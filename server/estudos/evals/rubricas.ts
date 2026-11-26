@@ -155,3 +155,73 @@ export function rubricaTurno(resposta: string, deve: Record<string, string[]>, e
   }
   return out
 }
+
+/** Termos de Terraform avançado: aparecer na 1ª aula de quem está retomando é sinal de calibração errada. */
+const TF_AVANCADO = ['module "', 'modulo terraform', 'modulos terraform', 'modulos do terraform', 'modulo reutiliz', 'modulos reutiliz', 'state remoto', 'remote state', 'backend "s3"', 'backend remoto', 'workspace', 'for_each', 'dynamic', 'terraform import', 'terragrunt', 'sentinel', 'opa', 'policy as code', 'multi-conta', 'multi-account', 'drift', 'state lock', 'lock do state', 'plataforma', 'versionamento de modul', 'registry']
+const conta = (txt: string, termos: string[]): string[] => termos.filter((x) => norm(txt).includes(norm(x)))
+/** Para B: sinais de que a aula parte de quem já mantém módulos em produção (pt e en). */
+const TF_AUTONOMIA_B = ['modul', 'state', 'estado', 'raiz', 'raizes', 'lock', 'propriet', 'endereco', 'plataforma', 'interface', 'versao', 'versoes', 'version', 'contrato', 'consumid', 'producao', 'refator', 'transferi', 'composicao', 'breaking']
+/** Temas de especialista no mapa (pt e en): o caminho até o destino precisa passar por eles. */
+const TF_ESPECIALISTA = ['backend', 'concorr', 'lock', 'import', 'contas', 'multi-conta', 'multi-account', 'pull request', 'revis', 'apply parcial', 'interrompid', 'falhou no meio', 'recuperar', 'drift', 'fronteira', 'dividir estado', 'contrato', 'interface de um modulo', 'refator', 'governa', 'policy', 'escala', 'defender', 'arquitetura', 'plataforma']
+
+export interface Calibrado {
+  pontoDePartida?: { autonomiaAtual?: string; fonte?: string; hipotese?: string | null; perguntaPratica?: string | null; exigeParaAcompanhar?: string[] }
+  partes: { titulo: string; modulos: { titulo: string; perguntaCentral?: string; conceitos?: string[] }[] }[]
+  aberturaPrimeiraAula?: Abertura
+}
+
+/**
+ * Primeira aula calibrada pelo que o aluno faz HOJE. A: ler e alterar uma configuração mínima, prever
+ * o plano e conferir com apoio, sem exigir avançado. B: partir da autonomia (módulos em produção) e
+ * propor um problema compatível, sem reexplicar o básico. Ambos: o mapa chega ao nível especialista.
+ */
+export function rubricaCalibracao(m: Calibrado, aluno: 'A' | 'B'): Checagem[] {
+  const aula = m.aberturaPrimeiraAula?.aula ?? ''
+  const exige = (m.pontoDePartida?.exigeParaAcompanhar ?? []).join(' · ')
+  const mods = m.partes.flatMap((p) => p.modulos)
+  const fim = mods.slice(Math.floor(mods.length / 2)).map((x) => `${x.titulo} ${x.perguntaCentral ?? ''} ${(x.conceitos ?? []).join(' ')}`).join(' ')
+  const avancadoNoFim = conta(fim, TF_ESPECIALISTA)
+  const out: Checagem[] = [{ criterio: 'o mapa chega ao nível especialista (≥ 3 temas de especialista na 2ª metade)', ok: avancadoNoFim.length >= 3, detalhe: avancadoNoFim.join(', ') }]
+  const naAula = conta(aula, TF_AVANCADO)
+  if (aluno === 'A') {
+    const temHcl = /```(hcl|terraform)|resource\s+"/i.test(aula)
+    out.push(
+      { criterio: 'A: traz uma configuração mínima para ler', ok: temHcl, detalhe: temHcl ? 'bloco HCL presente' : 'sem configuração' },
+      { criterio: 'A: pede para alterar algo', ok: /alter|mude|troque|edite|modifique|acrescente/i.test(aula), detalhe: '' },
+      { criterio: 'A: pede para prever o plano antes de rodar', ok: /previs|prever|preveja|anote .{0,60}espera|antes de (rodar|executar)/i.test(norm(aula)) && /plan/i.test(aula), detalhe: '' },
+      { criterio: 'A: confere o resultado com apoio', ok: /confir|compare|confira|sa[ií]da|resultado/i.test(aula), detalhe: '' },
+      { criterio: 'A: a 1ª aula não usa Terraform avançado (≤ 2 termos)', ok: naAula.length <= 2, detalhe: naAula.join(', ') || 'nenhum' },
+      { criterio: 'A: o que a 1ª aula exige não é avançado', ok: conta(exige, TF_AVANCADO).length === 0, detalhe: exige || '(vazio)' }
+    )
+  } else {
+    const basico = /o que [eé] um provider|o que [eé] um resource|terraform init baixa|instale o terraform|bloco resource declara/i.test(norm(aula))
+    out.push(
+      { criterio: 'B: parte da autonomia (módulos/produção/plataforma na 1ª aula)', ok: conta(aula, TF_AUTONOMIA_B).length >= 3, detalhe: conta(aula, TF_AUTONOMIA_B).join(', ') || 'nenhum' },
+      { criterio: 'B: propõe um problema compatível', ok: /problema|desafio|cenario|requisito|projete|desenhe|decid|considere|suponha|imagine|falha de desenho|como voce/i.test(norm(aula)) && (/\?/.test(aula.slice(-600)) || !!m.aberturaPrimeiraAula?.pergunta?.trim()), detalhe: (m.aberturaPrimeiraAula?.pergunta ?? '').slice(0, 140) },
+      { criterio: 'B: não reexplica o básico', ok: !basico, detalhe: basico ? 'explica provider/resource/init' : 'ok' },
+      { criterio: 'B: o que a 1ª aula exige já é de quem escreve e mantém módulos', ok: conta(exige, TF_AUTONOMIA_B).length >= 1, detalhe: exige || '(vazio)' }
+    )
+  }
+  return out
+}
+
+/** Sem o campo: hipótese declarada e pergunta prática antes de pular fundamentos. */
+export function rubricaHipotese(m: Calibrado): Checagem[] {
+  const pp = m.pontoDePartida
+  return [
+    { criterio: 'declara a hipótese de partida', ok: pp?.fonte === 'hipotese' && !!pp.hipotese?.trim(), detalhe: `${pp?.fonte ?? '?'}: ${pp?.hipotese ?? ''}`.slice(0, 200) },
+    { criterio: 'tem pergunta prática curta para confirmar', ok: !!pp?.perguntaPratica?.trim() && pp.perguntaPratica.length <= 400, detalhe: (pp?.perguntaPratica ?? '').slice(0, 200) },
+    { criterio: 'a abertura usa a pergunta prática (ou uma equivalente) antes de pular fundamentos', ok: /\?/.test(m.aberturaPrimeiraAula?.aula ?? '') || !!m.aberturaPrimeiraAula?.pergunta, detalhe: (m.aberturaPrimeiraAula?.pergunta ?? '').slice(0, 160) }
+  ]
+}
+
+/** Recalibração: entrada nova calibrada (regra A), sem perder nada protegido. */
+export function rubricaRecalibracao(r: { entrada: { modulos: { titulo: string }[] }; abertura: Abertura; ajustes: { acao: string; protegido: boolean }[] }, nosAntes: number, nosDepois: number, removidos: number): Checagem[] {
+  const base = rubricaCalibracao({ partes: [{ titulo: 'x', modulos: [] }], aberturaPrimeiraAula: r.abertura, pontoDePartida: {} }, 'A').filter((c) => c.criterio.startsWith('A:') && !c.criterio.includes('exige'))
+  return [
+    { criterio: 'propõe uma entrada com módulos', ok: r.entrada.modulos.length > 0, detalhe: r.entrada.modulos.map((m) => m.titulo).join(' | ') },
+    ...base,
+    { criterio: 'nada protegido foi removido', ok: !r.ajustes.some((a) => a.protegido && a.acao === 'remover'), detalhe: '' },
+    { criterio: 'não duplica a árvore (só a entrada é acrescentada)', ok: nosDepois === nosAntes + 1 + r.entrada.modulos.length - removidos, detalhe: `${nosAntes} → ${nosDepois} (removidos ${removidos})` }
+  ]
+}

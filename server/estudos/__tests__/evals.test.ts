@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { MASTERCLASS_BACKEND, MASTERCLASS_MANDARIM, pacoteMandarim } from './fixtures'
-import { rubricaAbertura, rubricaEditorial, rubricaMasterclass, rubricaSubtopicos, rubricaTurno, type Masterclass } from '../evals/rubricas'
+import { rubricaAbertura, rubricaCalibracao, rubricaEditorial, rubricaMasterclass, rubricaSubtopicos, rubricaTurno, type Masterclass } from '../evals/rubricas'
 import { CASO_TRAMA } from '../evals/casos'
 import { CASO_EDITORIAL } from '../evals/casos'
 
@@ -57,5 +57,18 @@ describe('rubricas dos evals', () => {
     assert.ok(ruim.filter((c) => !c.ok).length >= 3)
     const fu = rubricaTurno('O estado pendente dura até o snapshot chegar.', {}, { citado: 'o cliente mostra a gema como pendente até o snapshot confirmar' })
     assert.ok(fu.at(-1)!.ok)
+  })
+
+  it('calibração: A precisa de configuração mínima, alterar, prever e conferir; B parte da autonomia; uma aula avançada reprova A', () => {
+    const mapa = { titulo: 'x', modulos: [{ titulo: 'Estado remoto e locking' }, { titulo: 'Módulos reutilizáveis e registry' }, { titulo: 'Policy as code com OPA' }, { titulo: 'Drift multi-conta' }] }
+    const aulaA = 'Veja este arquivo:\n\n```hcl\nresource "aws_s3_bucket" "logs" {\n  bucket = "meu-bucket"\n}\n```\n\nAntes de rodar, preveja o que o `terraform plan` vai mostrar. Depois altere o nome do bucket e confira a saída do plan comparando com a sua previsão. O que mudou?'
+    const boaA = rubricaCalibracao({ partes: [{ titulo: 'Base', modulos: [] }, mapa, mapa], aberturaPrimeiraAula: { aula: aulaA }, pontoDePartida: { exigeParaAcompanhar: ['ler um bloco resource', 'rodar um comando no terminal'] } }, 'A')
+    assert.ok(boaA.every((c) => c.ok), JSON.stringify(boaA.filter((c) => !c.ok)))
+    const avancadaA = rubricaCalibracao({ partes: [mapa, mapa], aberturaPrimeiraAula: { aula: 'Vamos desenhar module "rede" com for_each, state remoto e workspace por ambiente. Como versionar?' }, pontoDePartida: { exigeParaAcompanhar: ['escrever módulos Terraform', 'state remoto'] } }, 'A')
+    assert.ok(avancadaA.filter((c) => !c.ok).length >= 4)
+    const aulaB = 'Seus módulos em produção têm consumidores em vários times. Uma mudança na interface (variável obrigatória nova) é breaking. Desafio: desenhe a versão 2 do módulo de rede para a plataforma sem quebrar os consumidores. Como você faria a transição de versões?'
+    const boaB = rubricaCalibracao({ partes: [mapa, mapa], aberturaPrimeiraAula: { aula: aulaB }, pontoDePartida: { exigeParaAcompanhar: ['escrever e versionar módulos'] } }, 'B')
+    assert.ok(boaB.every((c) => c.ok), JSON.stringify(boaB.filter((c) => !c.ok)))
+    assert.equal(rubricaCalibracao({ partes: [mapa, mapa], aberturaPrimeiraAula: { aula: 'O que é um provider? Instale o Terraform e rode terraform init. Como você começaria?' } }, 'B').find((c) => c.criterio.includes('básico'))!.ok, false)
   })
 })

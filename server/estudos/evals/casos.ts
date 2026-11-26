@@ -76,3 +76,29 @@ export const CASO_MANDARIM_AULA = {
     'reage ao que eu disse (sábado/amanhã)': ['星期六', '明天', 'sábado', 'sabado', 'amanhã', 'amanha']
   }
 }
+
+/**
+ * Calibração do ponto de partida: mesmo destino, dois alunos. A primeira aula precisa partir do que
+ * cada um faz HOJE em Terraform; AWS/Kubernetes só servem de apoio.
+ */
+const TF_DESTINO = 'Quero estudar Terraform até um nível engenheiro DevOps/infra especialista de nível big tech.'
+export const CASO_TF_A = {
+  id: 'calibracao-terraform-A',
+  aluno: 'A' as const,
+  topico: { name: 'Terraform (A)', goal: 'nível engenheiro DevOps/infra especialista de big tech', startMode: 'retomar' as const, startText: 'usei pouco Terraform, há anos; hoje preciso de ajuda para começar um projeto num diretório vazio' },
+  pedido: `${TF_DESTINO} Trabalho com AWS há anos.`
+}
+export const CASO_TF_B = {
+  id: 'calibracao-terraform-B',
+  aluno: 'B' as const,
+  topico: { name: 'Terraform (B)', goal: 'nível engenheiro DevOps/infra especialista de big tech', startMode: null, startText: 'escrevo configurações e mantenho módulos Terraform em produção; quero aprofundar desenho de plataformas' },
+  pedido: `${TF_DESTINO} Trabalho com AWS.`
+}
+/** O caso real: só o destino e "experiência em infra", sem o campo → hipótese; depois "ficou avançado". */
+export const CASO_TF_SEM_CAMPO = {
+  id: 'calibracao-terraform-sem-campo',
+  aluno: 'A' as const,
+  topico: { name: 'Terraform (sem campo)', goal: 'nível engenheiro DevOps/infra especialista de big tech' },
+  pedido: `${TF_DESTINO} Tenho experiência em infraestrutura.`,
+  recalibrar: { texto: 'Ficou avançado demais. Meu contato com Terraform é básico, antigo e principalmente de manutenção.', ponto: { startMode: 'retomar' as const, startText: 'mantive configurações prontas há anos; não começo sozinho do zero' } }
+}

@@ -56,7 +56,7 @@ async function main(): Promise<void> {
   }
 
   // continuidade: masterclass → aprovar → abertura → dúvida → follow-up que cita o fim da resposta
-  const { read, one } = await import('../sql')
+  const { read, one, all } = await import('../sql')
   const semMd = (x: string): string => x.replace(/[*_`#>]/g, '').replace(/\s+/g, ' ')
   const ctx = await import('../contexto')
   for (const caso of [casos.CASO_TRAMA, casos.CASO_MANDARIM_AULA]) {
@@ -102,6 +102,75 @@ async function main(): Promise<void> {
       { criterio: 'o trecho citado chegou ao provedor (contexto do turno 2)', ok: semMd(t2.contexto).includes(semMd(citado).slice(-60)), detalhe: `${t2.contextoChars} caracteres de contexto` },
       { criterio: 'o briefing chegou ao provedor', ok: t2.contexto.includes(caso.pedido), detalhe: 'pedido original no contexto' }
     ], { eu: followup, contextoChars: t2.contextoChars, tutor: t2.resposta }))
+  }
+
+  // calibração do ponto de partida: mesmo destino, alunos A e B; e o caso sem campo + recalibração
+  const recal = await import('../recalibrar')
+  const qn = await import('../../database/queries')
+  for (const caso of [casos.CASO_TF_A, casos.CASO_TF_B]) {
+    if (!quer(caso.id)) continue
+    const t = await repo.createTopic(caso.topico)
+    console.log(`→ ${caso.id}: masterclass…`)
+    const mrun = await esperar((await tutor.startMasterclass(t.id, caso.pedido)).id)
+    const plano = (await tutor.listPlans(t.id)).find((p) => p.status === 'proposed')
+    if (!plano) {
+      linhas.push(linha(caso.id, mrun, [], null))
+      continue
+    }
+    const m = JSON.parse(plano.content)
+    const { lessonId } = await tutor.approvePlan(plano.id)
+    const aula1 = (await tutor.getLesson(lessonId!)).turns[0]?.content ?? ''
+    linhas.push(linha(`${caso.id} · roteiro + aula 1`, mrun, r.rubricaCalibracao(m, caso.aluno), {
+      pedido: caso.pedido,
+      campo: `${caso.topico.startMode ?? '—'} · ${caso.topico.startText}`,
+      pontoDePartida: m.pontoDePartida,
+      mapa: m.partes.map((p: { titulo: string; modulos: { titulo: string }[] }) => `${p.titulo}: ${p.modulos.map((x) => x.titulo).join(' | ')}`),
+      aula1
+    }))
+    // aula 2 = segundo módulo do roteiro, aberta como no botão "Começar a aula"
+    const todos = await read((db) => repo.treeOrder(all<import('../repo').NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [t.id])))
+    const segundo = todos.filter((n) => n.parentId != null)[1]
+    const l2 = await tutor.openLesson(t.id, segundo.id)
+    console.log(`→ ${caso.id}: aula 2…`)
+    const run2 = await esperar((await tutor.sendTurn(l2.lesson.id, 'Começar a aula deste módulo.', `eval-${caso.aluno}-aula2-${Date.now()}`)).id)
+    const aula2 = (await tutor.getLesson(l2.lesson.id)).turns.at(-1)?.content ?? ''
+    const adv = r.rubricaCalibracao({ partes: m.partes, aberturaPrimeiraAula: { aula: aula2 }, pontoDePartida: {} }, caso.aluno).filter((c) => c.criterio.includes('avançado') && c.criterio.includes('1ª aula') || c.criterio.includes('autonomia'))
+    linhas.push(linha(`${caso.id} · aula 2 (${segundo.title})`, run2, adv.map((c) => ({ ...c, criterio: c.criterio.replace('1ª aula', '2ª aula') })), { modulo: segundo.title, aula2 }))
+  }
+  if (quer(casos.CASO_TF_SEM_CAMPO.id)) {
+    const caso = casos.CASO_TF_SEM_CAMPO
+    const t = await repo.createTopic(caso.topico)
+    console.log(`→ ${caso.id}: masterclass…`)
+    const mrun = await esperar((await tutor.startMasterclass(t.id, caso.pedido)).id)
+    const plano = (await tutor.listPlans(t.id)).find((p) => p.status === 'proposed')
+    if (plano) {
+      const m = JSON.parse(plano.content)
+      const { lessonId } = await tutor.approvePlan(plano.id)
+      linhas.push(linha(`${caso.id} · roteiro sem o campo`, mrun, r.rubricaHipotese(m), {
+        pedido: caso.pedido,
+        pontoDePartida: m.pontoDePartida,
+        mapa: m.partes.map((p: { titulo: string; modulos: { titulo: string }[] }) => `${p.titulo}: ${p.modulos.map((x) => x.titulo).join(' | ')}`),
+        aula1: (await tutor.getLesson(lessonId!)).turns[0]?.content ?? ''
+      }))
+      // uso real antes de recalibrar: uma nota no 1º módulo (precisa sobreviver)
+      const l = await tutor.getLesson(lessonId!)
+      await qn.saveStudyNote(t.id, l.lesson.nodeId, 'minha nota: não entendi o que é o state')
+      const antes = (await qn.getStudyNodes(t.id)).length
+      console.log(`→ ${caso.id}: recalibrar…`)
+      const rrun = await esperar((await recal.startRecalibrar(t.id, caso.recalibrar.texto, caso.recalibrar.ponto)).id)
+      const v = await recal.getRecalibracao(t.id)
+      if (v) {
+        const removidos = v.ajustes.filter((a) => a.acao === 'remover').length
+        const { lessonId: nova } = await recal.aplicarRecalibracao(v.id)
+        const depois = (await qn.getStudyNodes(t.id)).length
+        const aberturaNova = nova ? (await tutor.getLesson(nova)).turns[0]?.content ?? '' : ''
+        const notaOk = (await qn.getStudyNote(t.id, l.lesson.nodeId))?.content === 'minha nota: não entendi o que é o state'
+        linhas.push(linha(`${caso.id} · recalibração`, rrun, [
+          ...r.rubricaRecalibracao({ entrada: v.entrada, abertura: { aula: aberturaNova }, ajustes: v.ajustes }, antes, depois, removidos),
+          { criterio: 'a nota do aluno sobreviveu', ok: notaOk, detalhe: '' }
+        ], { diagnostico: v.diagnostico, pontoDePartida: v.pontoDePartida, entrada: v.entrada, ajustes: v.ajustes, aberturaNova }))
+      } else linhas.push(linha(`${caso.id} · recalibração`, rrun, [], null))
+    } else linhas.push(linha(caso.id, mrun, [], null))
   }
 
   if (quer(casos.CASO_EDITORIAL.id)) {
