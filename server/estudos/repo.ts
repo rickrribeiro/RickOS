@@ -1,6 +1,8 @@
 import type { Database } from 'sql.js'
 import {
   groupOf,
+  START_MODES,
+  type StartMode,
   localDate,
   nodeMinutes,
   schedule,
@@ -134,6 +136,7 @@ export async function getTopic(id: number): Promise<TopicRow | null> {
 
 
 const clean = (s: string | null | undefined): string | null => (s == null ? null : s.trim() || null)
+const startMode = (m: unknown): StartMode | null => (START_MODES.includes(m as StartMode) ? (m as StartMode) : null)
 
 export async function createTopic(input: TopicInput): Promise<TopicRow> {
   const name = (input.name ?? '').trim()
@@ -142,8 +145,8 @@ export async function createTopic(input: TopicInput): Promise<TopicRow> {
   return tx((db) => {
     const id = exec(
       db,
-      `INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt, kind, targetLanguage, explanationLanguage, goal, reviewWhenArchived, readingMode, uid)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8))))`,
+      `INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt, kind, targetLanguage, explanationLanguage, goal, reviewWhenArchived, readingMode, startMode, startText, uid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8))))`,
       [
         name,
         clean(input.category),
@@ -157,7 +160,9 @@ export async function createTopic(input: TopicInput): Promise<TopicRow> {
         clean(input.explanationLanguage),
         clean(input.goal),
         input.reviewWhenArchived ? 1 : 0,
-        input.readingMode === 'visible' ? 'visible' : 'hidden'
+        input.readingMode === 'visible' ? 'visible' : 'hidden',
+        startMode(input.startMode),
+        clean(input.startText)
       ]
     )
     return one<TopicRow>(db, 'SELECT * FROM study_topics WHERE id = ?', [id])!
@@ -179,7 +184,7 @@ export async function updateTopic(id: number, patch: Partial<TopicInput>): Promi
     exec(
       db,
       `UPDATE study_topics SET name = ?, category = ?, status = ?, targetDate = ?, priority = ?, color = ?, kind = ?, targetLanguage = ?,
-       explanationLanguage = ?, goal = ?, reviewWhenArchived = ?, readingMode = ? WHERE id = ?`,
+       explanationLanguage = ?, goal = ?, reviewWhenArchived = ?, readingMode = ?, startMode = ?, startText = ? WHERE id = ?`,
       [
         name,
         has('category') ? clean(patch.category) : cur.category,
@@ -193,6 +198,8 @@ export async function updateTopic(id: number, patch: Partial<TopicInput>): Promi
         has('goal') ? clean(patch.goal) : cur.goal,
         has('reviewWhenArchived') ? (patch.reviewWhenArchived ? 1 : 0) : cur.reviewWhenArchived,
         has('readingMode') ? (patch.readingMode === 'visible' ? 'visible' : 'hidden') : cur.readingMode,
+        has('startMode') ? startMode(patch.startMode) : cur.startMode,
+        has('startText') ? clean(patch.startText) : cur.startText,
         id
       ]
     )

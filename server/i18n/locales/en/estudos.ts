@@ -19,6 +19,7 @@ export const estudos: Record<K, string> = {
   'estudos.modeloAulaGeralExiste': 'The topic already has a general lesson: the template one will not be imported.',
   'estudos.modeloNotaGeralAnexada': 'The template general note will be appended to the topic general note.',
   'estudos.modeloRoteiroVigente': 'The template roadmap becomes the current one; the existing one stays in history and its items stay where they are.',
+  'estudos.semRoteiroAprovado': 'This topic has no approved roadmap to recalibrate yet.',
   'estudos.semCopiaParaRestaurar': 'The managed folder has no copy to restore yet.',
   'estudos.perguntaVazia': 'The question is empty.',
   'estudos.arquivoVazio': 'Empty file.',

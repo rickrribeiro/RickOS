@@ -640,6 +640,17 @@ const MIGRATIONS: Migration[] = [
       } catch { /* exists */ }
       db.run("UPDATE study_topics SET uid = lower(hex(randomblob(8))) WHERE uid IS NULL OR uid = ''")
     }
+  },
+  {
+    version: 47,
+    label: 'Estudos: ponto de partida do tópico (o que já consigo fazer sozinho nesse assunto)',
+    run: (db) => {
+      for (const sql of ['ALTER TABLE study_topics ADD COLUMN startMode TEXT', 'ALTER TABLE study_topics ADD COLUMN startText TEXT']) {
+        try {
+          db.run(sql)
+        } catch { /* exists */ }
+      }
+    }
   }
 ]
 

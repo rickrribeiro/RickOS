@@ -226,6 +226,32 @@ export interface TopicRow {
   reviewWhenArchived: number
   readingMode: 'hidden' | 'visible'
   uid: string | null
+  /** Ponto de partida na habilidade específica (null = não informado). */
+  startMode: StartMode | null
+  /** O que já consigo fazer sozinho, com as minhas palavras (opcional). */
+  startText: string | null
+}
+
+/** comecando = nunca fiz sozinho; retomar = já usei, preciso retomar; base = começar pela base e ajustar na aula. */
+export type StartMode = 'comecando' | 'retomar' | 'base'
+export const START_MODES: StartMode[] = ['comecando', 'retomar', 'base']
+
+/**
+ * Ponto de partida em texto para os prompts (pt, sem IA). Separa o que consigo fazer HOJE na
+ * habilidade específica do destino e dos conhecimentos adjacentes, que vêm do pedido.
+ */
+export function pontoDePartidaTexto(t: { startMode?: StartMode | null; startText?: string | null }): string | null {
+  const modo =
+    t.startMode === 'comecando'
+      ? 'Estou começando nesta habilidade específica: hoje não consigo fazer sozinho nem uma tarefa simples.'
+      : t.startMode === 'retomar'
+        ? 'Já usei, mas preciso retomar: o contato foi pouco ou antigo e hoje não faço sozinho sem consultar.'
+        : t.startMode === 'base'
+          ? 'Não sei bem meu nível: comece pela base e ajuste durante a aula conforme eu responder.'
+          : ''
+  const txt = (t.startText ?? '').trim()
+  const out = [modo, txt && `O que consigo fazer hoje sozinho, nas minhas palavras: ${txt}`].filter(Boolean).join('\n')
+  return out || null
 }
 
 export interface LibraryTopic extends TopicRow {
@@ -368,6 +394,8 @@ export interface TopicInput {
   goal?: string | null
   reviewWhenArchived?: boolean
   readingMode?: 'hidden' | 'visible'
+  startMode?: StartMode | null
+  startText?: string | null
 }
 
 export interface TimeFilters {
@@ -527,7 +555,7 @@ export interface RestoreReport {
 
 // ── Tutor (server/estudos/tutor.ts) ──
 
-export type Operacao = 'masterclass' | 'aula' | 'pacote' | 'secao' | 'revisao' | 'subtopicos'
+export type Operacao = 'masterclass' | 'aula' | 'pacote' | 'secao' | 'revisao' | 'subtopicos' | 'recalibrar'
 
 export interface RunRow {
   id: number
@@ -702,4 +730,33 @@ export interface ModeloImportOpts {
   nome?: string | null
   aulas?: boolean
   notas?: boolean
+}
+
+// ── Recalibrar o início do roteiro ("ficou avançado demais") ──
+
+export interface RecalAjuste {
+  id: number
+  titulo: string
+  /** Ação efetiva (remover em item protegido vira adiar). */
+  acao: 'manter' | 'adiar' | 'remover'
+  /** O que o tutor sugeriu. */
+  sugerida: 'manter' | 'adiar' | 'remover'
+  motivo: string
+  /** Tem nota, aula, progresso, cartões ou filhos: nunca é removido. */
+  protegido: boolean
+}
+
+export interface RecalibracaoView {
+  id: number
+  createdAt: string
+  /** O mapa mudou desde a geração (a proposta continua aplicável pelos IDs). */
+  mapaMudou: boolean
+  diagnostico: string
+  pedido: string
+  pontoDePartida: { destino?: string; autonomiaAtual?: string; adjacentes?: string[]; hipotese?: string | null; perguntaPratica?: string | null; exigeParaAcompanhar?: string[] }
+  entrada: { titulo: string; porque: string; modulos: { titulo: string; minutos: number | null; perguntaCentral: string }[] }
+  ajustes: RecalAjuste[]
+  /** Itens do mapa que não mudam. */
+  intactos: number
+  aberturaMd: string
 }

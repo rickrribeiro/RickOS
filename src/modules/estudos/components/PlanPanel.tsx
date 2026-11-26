@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import type { PlanRow, RunRow, TopicRow } from '../../../../shared/estudos'
 import { renderMarkdown } from '../markdown'
 import { IaDiagnostico } from './IaSettings'
+import { PontoDePartidaField, pontoDoTopico, pontoIgual, type PontoValue } from './PontoDePartida'
+import { RecalibrarPanel } from './RecalibrarPanel'
 import { t } from '../../../i18n'
 
 interface Modulo {
@@ -29,6 +31,7 @@ interface Plano {
   suposicoes: string[]
   situacao: string
   jaSei: string
+  pontoDePartida?: { destino?: string; autonomiaAtual?: string; adjacentes?: string[]; fonte?: string; hipotese?: string | null; perguntaPratica?: string | null; exigeParaAcompanhar?: string[] }
   restricoes?: string[]
   preferenciasEnsino?: string[]
   decisoesEmAberto?: string[]
@@ -62,7 +65,7 @@ function aberturaMd(ab: Abertura): string {
  * Masterclass (prompt A): "quero estudar X para conseguir Y" → mapa completo editável → aprovar.
  * Gerar = 1 chamada (perfil plano). Abrir, editar, aprovar, descartar = zero chamadas.
  */
-export function PlanPanel({ topic, onClose, onApproved }: { topic: TopicRow; onClose: () => void; onApproved: (lessonId: number | null) => void }): React.ReactElement {
+export function PlanPanel({ topic, onClose, onApproved, recalibrarCom }: { topic: TopicRow; onClose: () => void; onApproved: (lessonId: number | null) => void; recalibrarCom?: string }): React.ReactElement {
   const [pedido, setPedido] = useState(topic.goal ? t('est.pedidoPadrao', { objetivo: topic.goal }) : '')
   const [plans, setPlans] = useState<PlanRow[]>([])
   const [run, setRun] = useState<RunRow | null>(null)
@@ -72,6 +75,7 @@ export function PlanPanel({ topic, onClose, onApproved }: { topic: TopicRow; onC
   const [ctx, setCtx] = useState<{ chars: number; contexto: string } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [ponto, setPonto] = useState<PontoValue>(pontoDoTopico(topic))
   // celular: uma coluna por vez (no desktop as duas ficam lado a lado)
   const [view, setView] = useState<'mapa' | 'aula'>('aula')
 
@@ -104,6 +108,11 @@ export function PlanPanel({ topic, onClose, onApproved }: { topic: TopicRow; onC
     const texto = [pedido.trim(), extra].filter(Boolean).join('\n\n')
     if (!texto) return
     try {
+      // o ponto de partida fica salvo no tópico (vale para o roteiro e para as aulas)
+      if (!pontoIgual(ponto, pontoDoTopico(topic))) {
+        await window.api.estudos.updateTopic(topic.id, { startMode: ponto.startMode, startText: ponto.startText.trim() || null })
+        window.api.estudos.masterclassContext(topic.id).then(setCtx)
+      }
       setRun(await window.api.estudos.masterclass(topic.id, texto))
       setDirty(false)
     } catch (e) {
@@ -152,6 +161,7 @@ export function PlanPanel({ topic, onClose, onApproved }: { topic: TopicRow; onC
         />
         <span className="study-hint">{t('est.pedidoDica')}</span>
       </div>
+      <PontoDePartidaField value={ponto} onChange={setPonto} />
       {ctx && (
         <details className="privacy-note">
           <summary>{t('est.privacidadeResumo', { count: ctx.chars })}</summary>
@@ -185,6 +195,7 @@ export function PlanPanel({ topic, onClose, onApproved }: { topic: TopicRow; onC
           pedidoForm
         )}
         {running && <p className="study-hint">{t('est.podeNavegar')}</p>}
+        {!(draft && proposta) && plans.some((p) => p.status === 'approved') && <RecalibrarPanel topic={topic} prefill={recalibrarCom} onApplied={onApproved} />}
         {failed && run && (
           <div className="study-error">
             {t(`est.run.${run.status}` as 'est.run.error', { erro: run.error ?? '' })}
@@ -223,6 +234,15 @@ export function PlanPanel({ topic, onClose, onApproved }: { topic: TopicRow; onC
               <section className={`plan-map ${view === 'mapa' ? 'pane-on' : 'pane-off'}`}>
                 <div className="plan-brief">
                   <div><strong>{t('est.situacao')}</strong> {draft.situacao}</div>
+                  {draft.pontoDePartida?.destino && <div><strong>{t('est.ppDestino')}</strong> {draft.pontoDePartida.destino}</div>}
+                  {draft.pontoDePartida?.autonomiaAtual && (
+                    <div>
+                      <strong>{t('est.ppHoje')}</strong> {draft.pontoDePartida.autonomiaAtual}
+                      {draft.pontoDePartida.fonte === 'hipotese' && <span className="project-chip warn">{t('est.ppHipotese')}</span>}
+                    </div>
+                  )}
+                  {draft.pontoDePartida?.adjacentes?.length ? <div><strong>{t('est.ppAdjacentes')}</strong> {draft.pontoDePartida.adjacentes.join(' · ')}</div> : null}
+                  {draft.pontoDePartida?.exigeParaAcompanhar?.length ? <div><strong>{t('est.ppExige')}</strong> {draft.pontoDePartida.exigeParaAcompanhar.join(' · ')}</div> : null}
                   {draft.jaSei && <div><strong>{t('est.jaSei')}</strong> {draft.jaSei}</div>}
                   {draft.restricoes?.length ? <div><strong>{t('est.restricoes')}</strong> {draft.restricoes.join(' · ')}</div> : null}
                   {draft.preferenciasEnsino?.length ? <div><strong>{t('est.preferencias')}</strong> {draft.preferenciasEnsino.join(' · ')}</div> : null}

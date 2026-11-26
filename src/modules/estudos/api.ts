@@ -6,6 +6,8 @@ import type {
   LessonView,
   ModeloImportOpts,
   ModeloPreview,
+  RecalibracaoView,
+  StartMode,
   PlanRow,
   RunRow,
   TurnRow,
@@ -104,6 +106,10 @@ export interface EstudosApi {
   sync(): Promise<SyncResult>
   gitTree(): Promise<string[]>
   restoreFromRepo(): Promise<RestoreReport>
+  recalibrar(topicId: number, pedido: string, ponto?: { startMode?: StartMode | null; startText?: string | null }): Promise<RunRow>
+  recalibracao(topicId: number): Promise<RecalibracaoView | null>
+  aplicarRecalibracao(suggestionId: number, escolhas?: Record<number, 'manter' | 'adiar' | 'remover'>): Promise<{ nodeIds: number[]; lessonId: number | null }>
+  descartarRecalibracao(suggestionId: number): Promise<void>
   modeloExport(topicId: number, opts?: { aulas?: boolean; notas?: boolean }): Promise<{ nome: string; conteudo: string }>
   modeloPreview(json: string, topicId?: number | null): Promise<ModeloPreview>
   modeloImport(json: string, opts: ModeloImportOpts): Promise<{ topicId: number; itens: number; aulas: number; notas: number; primeiraAulaNodeId: number | null }>
@@ -187,6 +193,10 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'gitTree',
   'restoreFromRepo',
   'modeloExport',
+  'recalibrar',
+  'recalibracao',
+  'aplicarRecalibracao',
+  'descartarRecalibracao',
   'modeloPreview',
   'modeloImport',
   'adoptPreview',

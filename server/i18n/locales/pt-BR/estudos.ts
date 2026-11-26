@@ -15,6 +15,7 @@ export const estudos = {
   'estudos.modeloAulaGeralExiste': 'O tópico já tem uma aula geral: a do modelo não será importada.',
   'estudos.modeloNotaGeralAnexada': 'A nota geral do modelo será acrescentada ao fim da nota geral do tópico.',
   'estudos.modeloRoteiroVigente': 'O roteiro do modelo passa a ser o vigente; o atual continua no histórico e os itens dele ficam onde estão.',
+  'estudos.semRoteiroAprovado': 'Este tópico ainda não tem roteiro aprovado para recalibrar.',
   'estudos.semCopiaParaRestaurar': 'A pasta gerenciada ainda não tem cópia para restaurar.',
   'estudos.perguntaVazia': 'A pergunta está vazia.',
   'estudos.arquivoVazio': 'Arquivo vazio.',

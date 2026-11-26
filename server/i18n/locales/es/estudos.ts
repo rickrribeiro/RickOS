@@ -19,6 +19,7 @@ export const estudos: Record<K, string> = {
   'estudos.modeloAulaGeralExiste': 'El tema ya tiene una clase general: la de la plantilla no se importará.',
   'estudos.modeloNotaGeralAnexada': 'La nota general de la plantilla se añadirá al final de la nota general del tema.',
   'estudos.modeloRoteiroVigente': 'El itinerario de la plantilla pasa a ser el vigente; el actual queda en el historial y sus ítems se quedan donde están.',
+  'estudos.semRoteiroAprovado': 'Este tema aún no tiene un itinerario aprobado para recalibrar.',
   'estudos.semCopiaParaRestaurar': 'La carpeta gestionada aún no tiene copia para restaurar.',
   'estudos.perguntaVazia': 'La pregunta está vacía.',
   'estudos.arquivoVazio': 'Archivo vacío.',

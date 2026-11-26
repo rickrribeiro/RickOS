@@ -47,6 +47,16 @@ Tabelas novas: `study_card_categories`, `study_card_states` (agenda por direçã
   entrega final) entram no contexto de **toda** aula do roteiro. O plano certo vem da aula → nó →
   ancestral (`planoDaAula` em `contexto.ts`), então vários roteiros no mesmo tópico não se misturam.
   Sem IA extra: nada é resumido por modelo.
+* **Ponto de partida** (`startMode`/`startText` no tópico, migração 47): "o que você já consegue fazer
+  sozinho nesse assunto?", no novo tópico e no roteiro, opcional e sem IA. O prompt A separa **destino**,
+  **autonomia atual na habilidade** e **adjacentes** (`pontoDePartida` no plano); a entrada da trilha parte
+  da autonomia, adjacentes só escolhem analogias. Sem informação, o tutor declara uma hipótese e abre com
+  uma pergunta prática curta. O ponto vai ao gerador e a toda aula (`secaoPontoDePartida`).
+* **Recalibrar o início** (`recalibrar.ts`, prompt F): "ficou avançado demais" (pela aula, que pode sugerir,
+  ou em 🗺️ Roteiro → 🧭) gera uma proposta (1 chamada) com a nova parte de entrada, ajustes nos itens
+  existentes e a nova primeira aula. Ver o que muda e aplicar = zero chamadas; aplicar exige aprovação,
+  insere só a entrada **antes** do roteiro (mesmo plano, sem duplicar), adia ou mantém o resto e só remove
+  item vazio; nota, aula, progresso e cartões nunca são removidos.
 * **Abertura que ensina**: `aberturaPrimeiraAula.aula` (Markdown) vem na mesma geração do roteiro e
   vira o 1º turno ao aprovar (`textoAbertura`). Planos antigos, sem `aula`, continuam legíveis.
 * **Turnos no contexto** (`turnosParaContexto`): abertura e último turno do tutor com cota própria e
@@ -100,6 +110,10 @@ aprovar → a primeira aula abre com a abertura do roteiro (sem nova chamada) �
 ＋ Adicionar à minha nota → abrir no celular: **Continuar** leva ao mesmo ponto.
 Depois um pedido curto ("quero conseguir remarcar um encontro em mandarim") para ver a trilha mudar
 de método e de escala.
+
+**Calibração com o Codex real**: `npm run estudos:evals -- calibracao` compara os alunos A (pouco Terraform,
+há anos) e B (mantém módulos em produção) com o mesmo destino: primeiras duas aulas, o que a 1ª aula exige
+e o caminho até especialista; e o caso sem o campo (hipótese + pergunta prática) seguido da recalibração.
 
 **Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda o briefing do Trama e o
 de mandarim: masterclass → aprovar → abertura → uma dúvida → um follow-up que cita o fim da resposta

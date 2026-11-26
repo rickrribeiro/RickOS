@@ -361,6 +361,7 @@ export const settings = {
   'settings.iaChamada.estudos.secaoNo': 'Regenerate one material section',
   'settings.iaChamada.estudos.revisaoEditorial': 'Review my note',
   'settings.iaChamada.estudos.subtopicos': 'Suggest subtopics',
+  'settings.iaChamada.estudos.recalibrar': 'Recalibrate the start of the roadmap',
   'settings.iaChamada.projetos.plano': 'Suggest plan',
   'settings.iaChamada.projetos.proximaAcao': 'Suggest next action',
   'settings.iaChamada.projetos.ondePareiProjeto': 'Where I left off (project page)',

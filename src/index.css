@@ -3522,6 +3522,12 @@ details.plan-module[open] > summary::before { content: '▾'; }
   .plan-modal.has-draft .plan-map, .plan-modal.has-draft .plan-lesson { height: auto; overflow: visible; }
   .plan-switch { position: sticky; top: -24px; z-index: 1; background: var(--bg-secondary); }
 }
+.ponto-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.recal-panel { border-color: var(--accent); }
+.recal-view { display: flex; flex-direction: column; gap: 8px; }
+.recal-entrada { border-color: var(--success, var(--accent)); }
+.recal-open { align-self: flex-start; margin: 4px 0; }
+.lesson-recal { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px dashed var(--accent); border-radius: var(--radius-sm); }
 .lesson-brief { font-size: 12px; }
 .lesson-brief pre { white-space: pre-wrap; font-size: 12px; max-height: 220px; overflow: auto; background: var(--bg-tertiary); padding: 6px; border-radius: var(--radius-sm); }
 .privacy-note summary { cursor: pointer; font-size: 12px; color: var(--text-secondary); }

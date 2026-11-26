@@ -361,6 +361,7 @@ export const settings = {
   'settings.iaChamada.estudos.secaoNo': 'Generar de nuevo una sección del material',
   'settings.iaChamada.estudos.revisaoEditorial': 'Revisar mi nota',
   'settings.iaChamada.estudos.subtopicos': 'Sugerir subtemas',
+  'settings.iaChamada.estudos.recalibrar': 'Recalibrar el inicio del itinerario',
   'settings.iaChamada.projetos.plano': 'Sugerir plan',
   'settings.iaChamada.projetos.proximaAcao': 'Sugerir próxima acción',
   'settings.iaChamada.projetos.ondePareiProjeto': 'Dónde me quedé (página del proyecto)',

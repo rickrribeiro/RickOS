@@ -20,6 +20,7 @@ import { estudosPacoteNo } from './estudos/pacoteNo'
 import { estudosSecaoNo } from './estudos/secaoNo'
 import { estudosRevisaoEditorial } from './estudos/revisaoEditorial'
 import { estudosSubtopicos } from './estudos/subtopicos'
+import { estudosRecalibrar } from './estudos/recalibrar'
 import { githubCriarIssue } from './github/criarIssue'
 import { homeBriefing } from './home/briefingMatinal'
 import { homeRevisaoSemanal } from './home/revisaoSemanal'
@@ -79,6 +80,7 @@ export const DEFINICOES = {
   'estudos.secaoNo': estudosSecaoNo,
   'estudos.revisaoEditorial': estudosRevisaoEditorial,
   'estudos.subtopicos': estudosSubtopicos,
+  'estudos.recalibrar': estudosRecalibrar,
   'projetos.plano': projetosPlano,
   'projetos.proximaAcao': projetosProximaAcao,
   'projetos.ondePareiProjeto': projetosOndePareiProjeto,

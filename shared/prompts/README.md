@@ -57,6 +57,7 @@ Fora daqui (de propósito): os **prompts do usuário** (agentes, skills e jobs a
 | `secaoNo.ts` | C: gerar de novo UMA seção com o mesmo bloco do pacote | `server/estudos/material.ts` |
 | `revisaoEditorial.ts` | D: revisar minha anotação mantendo minha voz (Codex, sol/low) | `server/estudos/material.ts` |
 | `subtopicos.ts` | E: subtópicos que faltam, com o pai certo (Codex, sol/low) | `server/estudos/material.ts` |
+| `recalibrar.ts` | F: "ficou avançado demais" → nova entrada do roteiro aprovado, sem duplicar a árvore (Codex, astra/high) | `server/estudos/recalibrar.ts` |
 | **github/** | | |
 | `criarIssue.ts` | Cria no GitHub (via `gh`) uma issue local | `server/services/github.ts` |
 | **home/** | | |

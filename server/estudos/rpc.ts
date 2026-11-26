@@ -9,7 +9,8 @@ import { exportAll } from './bundle'
 import * as tutor from './tutor'
 import * as material from './material'
 import { exportarModelo, importarModelo, previaModelo } from './modelo'
-import type { ModeloImportOpts } from '../../shared/estudos'
+import { aplicarRecalibracao, descartarRecalibracao, getRecalibracao, startRecalibrar } from './recalibrar'
+import type { ModeloImportOpts, StartMode } from '../../shared/estudos'
 import { SECOES, type Secao } from '../../shared/prompts/estudos/pedagogia/schemas'
 import { diagnosticoCodex } from '../ia/motores/codex'
 import { EFFORTS_DO_MOTOR, modeloValido } from '../../shared/prompts/motores'
@@ -261,6 +262,20 @@ export function registerEstudosRpc(handle: Handle): void {
   })
   handle('estudos:discardPlan', async (_e, planId: number) => {
     await tutor.discardPlan(id(planId))
+    changed('plans')
+  })
+  // recalibrar o início do roteiro: gerar = 1 chamada; ver/aplicar/descartar = zero
+  handle('estudos:recalibrar', (_e, topicId: number, pedido: string, ponto?: { startMode?: StartMode | null; startText?: string | null }) =>
+    startRecalibrar(id(topicId), String(pedido ?? ''), ponto ? { startMode: ponto.startMode ?? null, startText: typeof ponto.startText === 'string' ? ponto.startText : null } : undefined)
+  )
+  handle('estudos:recalibracao', (_e, topicId: number) => getRecalibracao(id(topicId)))
+  handle('estudos:aplicarRecalibracao', async (_e, suggestionId: number, escolhas?: Record<number, 'manter' | 'adiar' | 'remover'>) => {
+    const r = await aplicarRecalibracao(id(suggestionId), escolhas ?? {})
+    changed('plans')
+    return r
+  })
+  handle('estudos:descartarRecalibracao', async (_e, suggestionId: number) => {
+    await descartarRecalibracao(id(suggestionId))
     changed('plans')
   })
   // modelo de roadmap: zero chamadas de IA
