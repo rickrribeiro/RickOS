@@ -2515,6 +2515,18 @@ const MIGRATIONS = [
       }
       db2.run("UPDATE study_topics SET uid = lower(hex(randomblob(8))) WHERE uid IS NULL OR uid = ''");
     }
+  },
+  {
+    version: 47,
+    label: "Estudos: ponto de partida do tópico (o que já consigo fazer sozinho nesse assunto)",
+    run: (db2) => {
+      for (const sql of ["ALTER TABLE study_topics ADD COLUMN startMode TEXT", "ALTER TABLE study_topics ADD COLUMN startText TEXT"]) {
+        try {
+          db2.run(sql);
+        } catch {
+        }
+      }
+    }
   }
 ];
 function getUserVersion(database) {
@@ -3032,6 +3044,7 @@ const estudos$2 = {
   "estudos.modeloAulaGeralExiste": "O tópico já tem uma aula geral: a do modelo não será importada.",
   "estudos.modeloNotaGeralAnexada": "A nota geral do modelo será acrescentada ao fim da nota geral do tópico.",
   "estudos.modeloRoteiroVigente": "O roteiro do modelo passa a ser o vigente; o atual continua no histórico e os itens dele ficam onde estão.",
+  "estudos.semRoteiroAprovado": "Este tópico ainda não tem roteiro aprovado para recalibrar.",
   "estudos.semCopiaParaRestaurar": "A pasta gerenciada ainda não tem cópia para restaurar.",
   "estudos.perguntaVazia": "A pergunta está vazia.",
   "estudos.arquivoVazio": "Arquivo vazio.",
@@ -3337,6 +3350,7 @@ const estudos$1 = {
   "estudos.modeloAulaGeralExiste": "The topic already has a general lesson: the template one will not be imported.",
   "estudos.modeloNotaGeralAnexada": "The template general note will be appended to the topic general note.",
   "estudos.modeloRoteiroVigente": "The template roadmap becomes the current one; the existing one stays in history and its items stay where they are.",
+  "estudos.semRoteiroAprovado": "This topic has no approved roadmap to recalibrate yet.",
   "estudos.semCopiaParaRestaurar": "The managed folder has no copy to restore yet.",
   "estudos.perguntaVazia": "The question is empty.",
   "estudos.arquivoVazio": "Empty file.",
@@ -3659,6 +3673,7 @@ const estudos = {
   "estudos.modeloAulaGeralExiste": "El tema ya tiene una clase general: la de la plantilla no se importará.",
   "estudos.modeloNotaGeralAnexada": "La nota general de la plantilla se añadirá al final de la nota general del tema.",
   "estudos.modeloRoteiroVigente": "El itinerario de la plantilla pasa a ser el vigente; el actual queda en el historial y sus ítems se quedan donde están.",
+  "estudos.semRoteiroAprovado": "Este tema aún no tiene un itinerario aprobado para recalibrar.",
   "estudos.semCopiaParaRestaurar": "La carpeta gestionada aún no tiene copia para restaurar.",
   "estudos.perguntaVazia": "La pregunta está vacía.",
   "estudos.arquivoVazio": "Archivo vacío.",
@@ -6374,8 +6389,10 @@ Material:
   preparar: (p) => ({ topico: p.topico, material: p.material }),
   exemplo: { topico: ex("tópico"), material: ex("anotações do tópico") }
 });
-const VERSAO_PEDAGOGIA = "estudos-pedagogia-2026-11-27.2";
-const A_MASTERCLASS = `Você é meu mentor neste assunto. A entrada pode ser tão curta quanto “quero estudar X para conseguir Y”. Transforme isso em uma formação que me dê condições de fazer Y com autonomia. Comece identificando a situação na qual vou usar o que aprender, o que já sei, quais fundamentos ainda preciso construir e qual demonstração final revelará que aprendi. Aproveite meus materiais e contexto autorizado. Se faltar algo que mude profundamente a trilha, faça até duas perguntas curtas. Caso contrário, declare a suposição, entregue a proposta e deixe que eu a edite.
+const VERSAO_PEDAGOGIA = "estudos-pedagogia-2026-11-28.1";
+const A_MASTERCLASS = `Você é meu mentor neste assunto. A entrada pode ser tão curta quanto “quero estudar X para conseguir Y”. Transforme isso em uma formação que me dê condições de fazer Y com autonomia. Comece identificando a situação na qual vou usar o que aprender, o que já sei, quais fundamentos ainda preciso construir e qual demonstração final revelará que aprendi.
+
+Calibre o ponto de partida separando três coisas: o destino (o nível que quero alcançar), o que consigo fazer hoje sozinho na habilidade específica do tópico e os conhecimentos adjacentes. O destino define onde a trilha termina. Os adjacentes escolhem analogias, exemplos e ritmo, mas nunca autorizam pular fundamentos da habilidade específica: anos de nuvem não substituem saber escrever e aplicar uma configuração. A entrada da trilha e a primeira aula partem do que consigo fazer hoje. Use o ponto de partida informado no contexto ou no meu pedido, sem me pedir para repetir. Se nenhum dos dois disser, adote uma hipótese conservadora, declare-a e abra a primeira aula com uma pergunta prática curta que a confirme antes de pular fundamentos. Liste o que a primeira aula exige que eu já saiba fazer e compare com a minha autonomia atual; se exigir mais, recomece mais perto. Quando a minha autonomia na habilidade é pouca ou antiga, a primeira aula me faz ler e alterar algo mínimo, prever o resultado e conferir com apoio. Quando eu já faço sozinho, parta de um problema compatível com essa autonomia e não reexplique o que eu já domino. Em qualquer caso, mostre o caminho até o destino. Aproveite meus materiais e contexto autorizado. Se faltar algo que mude profundamente a trilha, faça até duas perguntas curtas. Caso contrário, declare a suposição, entregue a proposta e deixe que eu a edite.
 
 Desenhe primeiro o mapa completo, em partes e módulos progressivos. Escolha a quantidade pela dificuldade do objetivo. Uma formação de engenharia pode justificar 12 módulos e workshops; um objetivo delimitado merece uma trilha menor. O mapa precisa revelar o conteúdo de verdade: dê a cada módulo uma pergunta central específica, os conceitos e relações que devo compreender, um exemplo ligado à minha situação, uma atividade, uma pergunta diagnóstica e um critério observável para avançar. Mostre por que a ordem faz sentido e quais aprofundamentos são opcionais. Teste a cobertura caminhando de trás para frente a partir da entrega final. Se um passo indispensável ficou implícito, inclua-o.
 
@@ -6386,12 +6403,13 @@ Registre com as minhas palavras o que já sei, as restrições que declarei, com
 Na proposta inicial, entregue o mapa e a primeira aula já começando. A abertura não anuncia o que vou estudar: ela ensina. Em engenharia, abra por dentro um mecanismo central do primeiro módulo, percorra um exemplo da minha situação com começo, meio e fim (quem envia o quê, em que ordem, o que cada parte sabe em cada instante, o que dá errado) e, quando eu tiver experiência próxima, parta dela e diga onde ela deixa de valer. Só então faça uma pergunta que eu consiga responder usando o que acabou de ser explicado. Em idioma, comece por um diálogo curto da situação no idioma-alvo, com leitura e tradução, explique só o necessário das estruturas para eu produzir a minha fala e termine me dando a vez no diálogo. A profundidade acompanha o objetivo: uma decisão de arquitetura merece uma explicação densa; um objetivo delimitado, uma abertura curta. Torne visível também o primeiro passo que posso fazer hoje. Ao aceitar o plano e abrir a primeira aula, reutilize essa abertura sem gerar outra. Avance de módulo quando eu pedir. Fatos que dependem de versão, preço ou disponibilidade precisam de fonte verificável; se não há fonte acessível, registre o que falta conferir. Não invente links, resultados de testes ou conhecimentos meus.
 
 Teste de qualidade antes de responder: se eu trocar o assunto no título, a maior parte deste roteiro ainda serviria? Se sim, substitua os módulos genéricos por perguntas, casos e entregas que só façam sentido para meu objetivo.`;
-const B_AULA = `Retome a pergunta aberta, o módulo, minhas tentativas e a última dúvida. Use o briefing do roteiro: parta do que já sei (aproveite essa experiência e diga onde ela deixa de valer), respeite minhas restrições e preferências e não feche por mim as decisões em aberto. Comece por uma situação concreta em que o conceito faz diferença. Construa um modelo mental, abra o mecanismo por dentro e percorra um exemplo do começo ao fim. Escolha um segundo exemplo em que uma premissa muda e peça que eu preveja o efeito. Quando existirem alternativas plausíveis, mostre em que circunstância cada uma serve e que custo implica. Use diagrama, código, tabela, frase ou diálogo só quando isso realmente facilitar entender. Para idiomas, ajuste o idioma-alvo, o nível de apoio e o registro; aceite formulações válidas alternativas.
+const B_AULA = `Retome a pergunta aberta, o módulo, minhas tentativas e a última dúvida. Use o briefing do roteiro: parta do que já sei (aproveite essa experiência e diga onde ela deixa de valer), respeite minhas restrições e preferências e não feche por mim as decisões em aberto. Calibre pelo que consigo fazer hoje na habilidade específica, não pelo destino nem pelos conhecimentos adjacentes; se o ponto de partida ainda é uma hipótese, confirme-o com uma pergunta prática curta antes de pular fundamentos. Se eu disser que ficou avançado demais ou que me falta base, desça um degrau já neste turno, com um exemplo menor e mais apoio, e diga no campo "recalibrar" o que mudaria no início da trilha; o roteiro só muda se eu aprovar. Comece por uma situação concreta em que o conceito faz diferença. Construa um modelo mental, abra o mecanismo por dentro e percorra um exemplo do começo ao fim. Escolha um segundo exemplo em que uma premissa muda e peça que eu preveja o efeito. Quando existirem alternativas plausíveis, mostre em que circunstância cada uma serve e que custo implica. Use diagrama, código, tabela, frase ou diálogo só quando isso realmente facilitar entender. Para idiomas, ajuste o idioma-alvo, o nível de apoio e o registro; aceite formulações válidas alternativas.
 
 Conduza um turno de cada vez. Se eu fizer uma pergunta lateral, responda-a de verdade, ligue a resposta ao que está sendo ensinado, marque o ponto de retorno e termine retomando a pergunta da aula. Se eu me referir a um detalhe da sua resposta anterior, use o texto dela, que vem completo no contexto. Se eu disser que não entendi, mude a representação ou construa um exemplo menor. Quando eu responder, identifique o que entendi, o ponto específico a corrigir e uma próxima tentativa. Se eu pedir diretamente a explicação ou solução, forneça-a. Separe minha resposta, sua explicação e o que ainda é hipótese. Antes de encerrar, ofereça uma frase de retomada. Decisões, notas e cartões só são incorporados por ação minha.`;
 const C_PACOTE = `Leia o objetivo, o módulo, a nota ou aula selecionada e as tentativas relevantes. Cada seção tem uma finalidade própria. Na explicação, use um exemplo que esclareça o mecanismo. No resumo, preserve o fio da ideia. Nos exercícios, dê um problema solucionável, uma pista opcional e critérios ou solução em campos separados. Nas perguntas socráticas, desenhe uma progressão do exemplo concreto ao princípio. Na revisão ativa, peça que eu recupere de memória algo importante; guarde a referência para depois da tentativa. Nos cartões, priorize conceitos que preciso distinguir e erros que já cometi. Se eu escolher cobertura de vocabulário, cubra o conjunto selecionado e evite duplicatas. Para a revisão da nota e os subtópicos, aplique as regras D e E. Não repita a mesma pergunta em cinco formatos. Se houver apenas nota externa, trabalhe com ela; se houver apenas aula gerada, prepare prática sobre a aula e deixe a revisão autoral vazia.`;
 const D_REVISAO = `Leia como um colega que quer entender exatamente o que eu quis dizer. Preserve meu português, minhas abreviações, analogias, exemplos, informalidade e ordem de raciocínio. Procure apenas intervenções com ganho real: conceito importante que ficou implícito, ambiguidade que muda o sentido, relação causal ausente, afirmação que precisa de ressalva ou exemplo que torna uma explicação utilizável. Cite o menor trecho exato que ancora a proposta. Explique o motivo em uma frase e proponha o menor acréscimo ou ajuste possível. Uma dúvida sobre a minha intenção deve virar uma pergunta. Diferencie simplificação aceitável de erro factual. Se a anotação já cumpre seu papel, devolva zero propostas. Toda sugestão editorial fica fora da nota até eu aprová-la.`;
 const E_SUBTOPICOS = `Compare o objetivo, o mapa completo e as notas selecionadas. Para cada lacuna real, diga qual capacidade fica comprometida, onde o novo subtópico entra e por que vale um nó próprio. Use o ID do pai existente e a posição sugerida. Se cabe em uma linha da nota, prefira uma sugestão editorial. Respeite sinônimos, nós concluídos e recusas anteriores. Diferencie pré-requisito essencial de aprofundamento opcional. Se eu der uma direção (um foco, um tipo de exemplo, um recorte), procure as lacunas por esse ângulo e ligue cada sugestão a ele; ainda assim aponte um pré-requisito essencial que falte, dizendo que ele vem de fora da direção. Retorne zero itens quando houver cobertura suficiente.`;
+const F_RECALIBRAR = `O roteiro aprovado começou acima do que consigo fazer hoje na habilidade específica. Proponha uma nova sequência inicial que parta da minha autonomia atual, sem refazer a trilha. Diga em poucas frases o que ficou avançado e por quê, separando o destino, o que faço hoje sozinho na habilidade e os conhecimentos adjacentes. Desenhe uma parte de entrada curta, com módulos que me levem da autonomia atual até o primeiro módulo do roteiro que continua fazendo sentido, e escreva a abertura da primeira aula dessa entrada seguindo a regra A: ensinar antes de perguntar, ler e alterar algo mínimo, prever o resultado e conferir com apoio quando minha autonomia é pouca. Use os adjacentes para analogias, nunca para pular fundamentos. Para os itens existentes, mantenha os marcos avançados que ainda fazem sentido no caminho até o destino, adie o que só faz sentido depois da base e só proponha remover um item vazio e redundante com a nova entrada. Itens com nota, aula ou progresso nunca são removidos. Use apenas IDs que existem no mapa. Nada muda sem a minha aprovação.`;
 const INSTRUCOES_COMUNS = `Você é o tutor do módulo Estudos de um app pessoal. Regras gerais:
 - Trabalhe SÓ com o contexto que o app enviou abaixo; não invente links, resultados de testes nem conhecimentos meus.
 - Não edite arquivos, notas, cartões nem repositórios: você só devolve conteúdo estruturado; quem decide incorporar sou eu.
@@ -6446,7 +6464,7 @@ ${A_MASTERCLASS}
 {{contexto}}
 
 ## Contrato de saída
-JSON conforme o schema: perguntas (0 a 2; preencha só se a resposta mudar profundamente a trilha — mesmo assim entregue o mapa com as suposições declaradas), suposicoes, situacao, jaSei, restricoes, preferenciasEnsino, decisoesEmAberto, fundamentos, demonstracaoFinal, partes[{titulo, porque, modulos[...]}], ordemJustificativa, aprofundamentosOpcionais, workshops, coberturaReversa, aberturaPrimeiraAula ({titulo, situacao, aula — a primeira aula em Markdown, que ensina antes de perguntar —, primeiroPasso, pergunta}), aConferir.`,
+JSON conforme o schema: perguntas (0 a 2; preencha só se a resposta mudar profundamente a trilha — mesmo assim entregue o mapa com as suposições declaradas), suposicoes, situacao, jaSei, pontoDePartida ({destino, autonomiaAtual, adjacentes, fonte, hipotese, perguntaPratica, exigeParaAcompanhar}), restricoes, preferenciasEnsino, decisoesEmAberto, fundamentos, demonstracaoFinal, partes[{titulo, porque, modulos[...]}], ordemJustificativa, aprofundamentosOpcionais, workshops, coberturaReversa, aberturaPrimeiraAula ({titulo, situacao, aula — a primeira aula em Markdown, que ensina antes de perguntar —, primeiroPasso, pergunta}), aConferir.`,
   preparar: prepararTutor,
   exemplo: { idioma: "pt-BR", idiomaAlvo: "—", contexto: ex("objetivo, mapa atual, notas"), pedido: ex("quero estudar X para conseguir Y") }
 });
@@ -6470,7 +6488,7 @@ ${B_AULA}
 {{pedido}}
 
 ## Contrato de saída
-JSON: resposta (o seu turno, em Markdown), tipo, minhaResposta ({entendi, corrigir, proximaTentativa} quando eu respondi algo; senão null), hipoteses, perguntaAberta, pontoDeRetorno, fraseDeRetomada.`,
+JSON: resposta (o seu turno, em Markdown), tipo, minhaResposta ({entendi, corrigir, proximaTentativa} quando eu respondi algo; senão null), hipoteses, perguntaAberta, pontoDeRetorno, fraseDeRetomada, recalibrar (só se eu disse que ficou avançado demais ou que me falta base; senão null).`,
   preparar: prepararTutor,
   exemplo: { idioma: "pt-BR", idiomaAlvo: "—", contexto: ex("módulo + turnos"), pedido: ex("minha mensagem") }
 });
@@ -6480,8 +6498,17 @@ const num$1 = () => ({ type: ["number", "null"] });
 const bool$2 = () => ({ type: "boolean" });
 const arr$1 = (items, description) => ({ type: "array", items, ...description ? { description } : {} });
 function obj(props, description) {
-  return { type: "object", properties: props, required: Object.keys(props), additionalProperties: false, ...{} };
+  return { type: "object", properties: props, required: Object.keys(props), additionalProperties: false, ...description ? { description } : {} };
 }
+const PONTO_DE_PARTIDA = obj({
+  destino: str$2("o nível ou resultado que quero alcançar"),
+  autonomiaAtual: str$2("o que consigo fazer HOJE, sozinho, na habilidade específica do tópico"),
+  adjacentes: arr$1(str$2(), "conhecimentos vizinhos que servem para analogias e exemplos, sem pular fundamentos"),
+  fonte: { type: "string", enum: ["campo", "pedido", "hipotese"], description: "de onde veio a autonomia atual" },
+  hipotese: strOrNull("se eu não informei: a hipótese de partida adotada; senão null"),
+  perguntaPratica: strOrNull("se eu não informei: pergunta prática curta que confirma a hipótese antes de pular fundamentos; senão null"),
+  exigeParaAcompanhar: arr$1(str$2(), "o que a primeira aula supõe que eu já saiba FAZER na habilidade específica")
+});
 const MODULO = obj({
   titulo: str$2(),
   perguntaCentral: str$2("pergunta central específica do módulo"),
@@ -6495,11 +6522,19 @@ const MODULO = obj({
   minutos: num$1(),
   prerequisitos: arr$1(str$2())
 });
+const ABERTURA = obj({
+  titulo: str$2(),
+  situacao: str$2("a situação concreta, em 1–2 frases"),
+  aula: str$2("a primeira aula começando de verdade, em Markdown: ensina antes de perguntar (ver instrução A)"),
+  primeiroPasso: str$2("o que posso fazer hoje"),
+  pergunta: str$2("a pergunta que fecha a abertura e aproveita o que ela acabou de explicar")
+});
 const SCHEMA_MASTERCLASS = obj({
   perguntas: arr$1(str$2(), "até duas perguntas curtas, só se a resposta mudar profundamente a trilha; senão []"),
   suposicoes: arr$1(str$2()),
   situacao: str$2("situação em que vou usar o que aprender"),
   jaSei: str$2("o que eu disse que já sei, com as minhas palavras"),
+  pontoDePartida: PONTO_DE_PARTIDA,
   restricoes: arr$1(str$2(), "restrições que declarei (plataforma, escala, prazo, tecnologia…); [] se nenhuma"),
   preferenciasEnsino: arr$1(str$2(), "como pedi para ser ensinado; [] se não disse"),
   decisoesEmAberto: arr$1(str$2(), "decisões que deixei em aberto e que a trilha NÃO deve tomar por mim"),
@@ -6510,14 +6545,18 @@ const SCHEMA_MASTERCLASS = obj({
   aprofundamentosOpcionais: arr$1(str$2()),
   workshops: arr$1(obj({ titulo: str$2(), entrega: str$2(), experimento: str$2() })),
   coberturaReversa: str$2("teste de trás para frente a partir da entrega final"),
-  aberturaPrimeiraAula: obj({
-    titulo: str$2(),
-    situacao: str$2("a situação concreta, em 1–2 frases"),
-    aula: str$2("a primeira aula começando de verdade, em Markdown: ensina antes de perguntar (ver instrução A)"),
-    primeiroPasso: str$2("o que posso fazer hoje"),
-    pergunta: str$2("a pergunta que fecha a abertura e aproveita o que ela acabou de explicar")
-  }),
+  aberturaPrimeiraAula: ABERTURA,
   aConferir: arr$1(str$2(), "fatos que dependem de versão/preço/disponibilidade sem fonte acessível")
+});
+const SCHEMA_RECALIBRAR = obj({
+  diagnostico: str$2("o que ficou avançado para mim e por quê, em 2 a 4 frases"),
+  pontoDePartida: PONTO_DE_PARTIDA,
+  entrada: obj({ titulo: str$2("título da nova parte de entrada"), porque: str$2(), modulos: arr$1(MODULO) }, "nova sequência inicial, que entra ANTES do roteiro atual"),
+  ajustes: arr$1(
+    obj({ id: { type: "integer", description: "ID de um item que existe no mapa" }, acao: { type: "string", enum: ["manter", "adiar", "remover"] }, motivo: str$2() }),
+    "itens existentes: manter (marco avançado que ainda faz sentido), adiar (vai para depois) ou remover (só item vazio, sem nota, aula nem progresso)"
+  ),
+  abertura: ABERTURA
 });
 const SCHEMA_AULA = obj({
   resposta: str$2("o turno do tutor em Markdown"),
@@ -6528,7 +6567,8 @@ const SCHEMA_AULA = obj({
   hipoteses: arr$1(str$2(), "o que ainda é hipótese"),
   perguntaAberta: strOrNull("pergunta que deixei para responder"),
   pontoDeRetorno: strOrNull("onde retomar depois de uma pergunta lateral"),
-  fraseDeRetomada: strOrNull()
+  fraseDeRetomada: strOrNull(),
+  recalibrar: strOrNull("se eu disse que ficou avançado demais ou que me falta base: o que mudar no início da trilha; senão null")
 });
 const SECOES = ["explicacao", "resumo", "exercicios", "socraticas", "revisaoAtiva", "revisaoEditorial", "subtopicos", "cartoes"];
 const VAZIO = strOrNull("se a seção ficou vazia, justificativa curta; senão null");
@@ -6672,6 +6712,30 @@ ${E_SUBTOPICOS}
 JSON: subtopicos { itens: [{parentId, posicao, titulo, motivo, conexaoObjetivo, tipo, prerequisito}], vazio }. parentId é um ID que existe no mapa (ou null para raiz). Zero itens é uma resposta válida; nota longa não significa roteiro incompleto.`,
   preparar: prepararTutor,
   exemplo: { idioma: "pt-BR", idiomaAlvo: "—", contexto: ex("mapa com IDs"), pedido: ex("sugerir; direção: foco em exemplos de games") }
+});
+const estudosRecalibrar = definirChamada({
+  id: "estudos.recalibrar",
+  modulo: "estudos",
+  tipo: "executa",
+  motor: "codex",
+  modelo: PERFIL_PLANO.modelo,
+  effort: PERFIL_PLANO.effort,
+  arquivo: "estudos/recalibrar.ts + estudos/pedagogia/textos.ts",
+  usadoEm: "server/estudos/recalibrar.ts",
+  sistema: INSTRUCOES_COMUNS,
+  template: `## Instrução pedagógica (F — recalibrar o início)
+${F_RECALIBRAR}
+
+## O que eu disse
+{{pedido}}
+
+## Contexto enviado pelo app (ponto de partida, briefing do roteiro, mapa com IDs e o que cada item já tem)
+{{contexto}}
+
+## Contrato de saída
+JSON: diagnostico, pontoDePartida ({destino, autonomiaAtual, adjacentes, fonte, hipotese, perguntaPratica, exigeParaAcompanhar}), entrada ({titulo, porque, modulos[...]}), ajustes ([{id, acao: manter|adiar|remover, motivo}]), abertura ({titulo, situacao, aula, primeiroPasso, pergunta}).`,
+  preparar: prepararTutor,
+  exemplo: { idioma: "pt-BR", idiomaAlvo: "—", contexto: ex("ponto de partida, briefing, mapa com IDs"), pedido: ex("ficou avançado demais: só mantive módulos prontos") }
 });
 const githubCriarIssue = definirChamada({
   id: "github.criarIssue",
@@ -7773,6 +7837,7 @@ const DEFINICOES = {
   "estudos.secaoNo": estudosSecaoNo,
   "estudos.revisaoEditorial": estudosRevisaoEditorial,
   "estudos.subtopicos": estudosSubtopicos,
+  "estudos.recalibrar": estudosRecalibrar,
   "projetos.plano": projetosPlano,
   "projetos.proximaAcao": projetosProximaAcao,
   "projetos.ondePareiProjeto": projetosOndePareiProjeto,
@@ -86853,6 +86918,13 @@ function normalizeAnswer(s2) {
 function nodeMinutes(estimatedHours) {
   return estimatedHours != null && estimatedHours > 0 ? Math.round(estimatedHours * 60) : null;
 }
+const START_MODES = ["comecando", "retomar", "base"];
+function pontoDePartidaTexto(t) {
+  const modo = t.startMode === "comecando" ? "Estou começando nesta habilidade específica: hoje não consigo fazer sozinho nem uma tarefa simples." : t.startMode === "retomar" ? "Já usei, mas preciso retomar: o contato foi pouco ou antigo e hoje não faço sozinho sem consultar." : t.startMode === "base" ? "Não sei bem meu nível: comece pela base e ajuste durante a aula conforme eu responder." : "";
+  const txt = (t.startText ?? "").trim();
+  const out = [modo, txt && `O que consigo fazer hoje sozinho, nas minhas palavras: ${txt}`].filter(Boolean).join("\n");
+  return out || null;
+}
 function all(db2, sql, params = []) {
   const st2 = db2.prepare(sql);
   if (params.length) st2.bind(params);
@@ -86943,6 +87015,7 @@ async function getTopic(id2) {
   return read((db2) => one(db2, "SELECT * FROM study_topics WHERE id = ?", [id2]));
 }
 const clean = (s2) => s2 == null ? null : s2.trim() || null;
+const startMode = (m) => START_MODES.includes(m) ? m : null;
 async function createTopic(input) {
   const name = (input.name ?? "").trim();
   if (!name) throw new StudyError(tt("estudos.topicoSemTitulo"));
@@ -86950,8 +87023,8 @@ async function createTopic(input) {
   return tx((db2) => {
     const id2 = exec(
       db2,
-      `INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt, kind, targetLanguage, explanationLanguage, goal, reviewWhenArchived, readingMode, uid)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8))))`,
+      `INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt, kind, targetLanguage, explanationLanguage, goal, reviewWhenArchived, readingMode, startMode, startText, uid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8))))`,
       [
         name,
         clean(input.category),
@@ -86965,7 +87038,9 @@ async function createTopic(input) {
         clean(input.explanationLanguage),
         clean(input.goal),
         input.reviewWhenArchived ? 1 : 0,
-        input.readingMode === "visible" ? "visible" : "hidden"
+        input.readingMode === "visible" ? "visible" : "hidden",
+        startMode(input.startMode),
+        clean(input.startText)
       ]
     );
     return one(db2, "SELECT * FROM study_topics WHERE id = ?", [id2]);
@@ -86984,7 +87059,7 @@ async function updateTopic(id2, patch) {
     exec(
       db2,
       `UPDATE study_topics SET name = ?, category = ?, status = ?, targetDate = ?, priority = ?, color = ?, kind = ?, targetLanguage = ?,
-       explanationLanguage = ?, goal = ?, reviewWhenArchived = ?, readingMode = ? WHERE id = ?`,
+       explanationLanguage = ?, goal = ?, reviewWhenArchived = ?, readingMode = ?, startMode = ?, startText = ? WHERE id = ?`,
       [
         name,
         has("category") ? clean(patch.category) : cur.category,
@@ -86998,6 +87073,8 @@ async function updateTopic(id2, patch) {
         has("goal") ? clean(patch.goal) : cur.goal,
         has("reviewWhenArchived") ? patch.reviewWhenArchived ? 1 : 0 : cur.reviewWhenArchived,
         has("readingMode") ? patch.readingMode === "visible" ? "visible" : "hidden" : cur.readingMode,
+        has("startMode") ? startMode(patch.startMode) : cur.startMode,
+        has("startText") ? clean(patch.startText) : cur.startText,
         id2
       ]
     );
@@ -88626,6 +88703,11 @@ ${s2.slice(s2.length - pe)}`;
 function idiomaDe(t) {
   return { idioma: t.explanationLanguage || "pt-BR", idiomaAlvo: t.kind === "language" ? t.targetLanguage || "—" : "—" };
 }
+function secaoPontoDePartida(t) {
+  const p = pontoDePartidaTexto(t);
+  return `## Ponto de partida (o que consigo fazer hoje sozinho neste assunto)
+${p ?? "(não informei no campo; use o que o pedido disser ou declare uma hipótese e confirme com uma pergunta prática curta)"}`;
+}
 function cabecalhoTopico(t) {
   return [
     `Tópico: ${t.name}`,
@@ -88675,6 +88757,7 @@ ${piece}`);
   const plano = one(db2, "SELECT content FROM study_plans WHERE topicId = ? AND status = 'approved' ORDER BY approvedAt DESC LIMIT 1", [t.id]);
   return [
     cabecalhoTopico(t),
+    secaoPontoDePartida(t),
     `## Mapa atual (com IDs)
 ${mapaComIds(nodes)}`,
     plano ? `## Roteiro aprovado anterior (resumo)
@@ -88772,8 +88855,15 @@ function briefingDoPlano(plano) {
   }
   const lista = (k) => Array.isArray(c[k]) ? c[k].map(String).filter((x) => x.trim()) : [];
   const txt = (k) => typeof c[k] === "string" ? String(c[k]).trim() : "";
+  const pp = c.pontoDePartida && typeof c.pontoDePartida === "object" ? c.pontoDePartida : {};
+  const ppTxt = (k) => typeof pp[k] === "string" ? String(pp[k]).trim() : "";
+  const ppLista = (k) => Array.isArray(pp[k]) ? pp[k].map(String).filter((x) => x.trim()) : [];
   const linhas = [
     txt("situacao") && `- Situação: ${txt("situacao")}`,
+    ppTxt("destino") && `- Destino: ${ppTxt("destino")}`,
+    ppTxt("autonomiaAtual") && `- O que faço hoje sozinho na habilidade: ${ppTxt("autonomiaAtual")}`,
+    ppLista("adjacentes").length ? `- Conhecimentos adjacentes (para analogias, não para pular fundamentos): ${ppLista("adjacentes").join("; ")}` : "",
+    ppTxt("hipotese") && `- Hipótese de partida ainda não confirmada: ${ppTxt("hipotese")}`,
     txt("jaSei") && `- Já sei: ${txt("jaSei")}`,
     lista("restricoes").length ? `- Restrições: ${lista("restricoes").join("; ")}` : "",
     lista("preferenciasEnsino").length ? `- Preferências de ensino: ${lista("preferenciasEnsino").join("; ")}` : "",
@@ -88815,6 +88905,7 @@ function contextoAula(db2, t, lesson, turnos) {
     cabecalhoTopico(t),
     plano ? `## Briefing do roteiro
 ${briefingDoPlano(plano)}` : "",
+    secaoPontoDePartida(t),
     `## Módulo
 ${lesson.title}${node?.description ? `
 ${node.description}` : ""}`,
@@ -88850,7 +88941,7 @@ function contextoNo(db2, t, nodeId, opts = {}) {
     [t.id, nodeId, nodeId]
   );
   const cartoes = all(db2, "SELECT front FROM study_flashcards WHERE topicId = ? AND (? IS NULL OR nodeId = ?) AND status <> 'suggested' LIMIT 80", [t.id, nodeId, nodeId]);
-  const recusas = all(db2, "SELECT kind, payload FROM study_suggestions WHERE topicId = ? AND status = 'rejected' ORDER BY id DESC LIMIT 30", [t.id]);
+  const recusas = all(db2, "SELECT kind, payload FROM study_suggestions WHERE topicId = ? AND status = 'rejected' AND kind IN ('editorial', 'subtopic') ORDER BY id DESC LIMIT 30", [t.id]);
   const recusasTxt = recusas.map((r) => {
     try {
       const p = JSON.parse(r.payload);
@@ -89063,7 +89154,7 @@ function validPlanContent(c) {
     throw new StudyError(tt("estudos.planoInvalido"));
   }
 }
-function descricaoModulo(m) {
+function descricaoModulo$1(m) {
   const l = [];
   if (m.opcional) l.push("_(aprofundamento opcional)_");
   if (m.perguntaCentral) l.push(`**Pergunta central:** ${m.perguntaCentral}`);
@@ -89106,7 +89197,7 @@ async function approvePlan(planId, edited) {
       const pid = insertNode(null, parte.titulo, parte.porque || null, nextRoot(), null);
       nodeIds.push(pid);
       mods.forEach((m, i) => {
-        const id2 = insertNode(pid, m.titulo, descricaoModulo(m) || null, i, typeof m.minutos === "number" ? m.minutos : null);
+        const id2 = insertNode(pid, m.titulo, descricaoModulo$1(m) || null, i, typeof m.minutos === "number" ? m.minutos : null);
         nodeIds.push(id2);
         if (!firstModule) firstModule = { id: id2, title: m.titulo };
       });
@@ -89823,6 +89914,207 @@ ${texto.trim()}
     return { topicId, itens, aulas, notas, primeiraAulaNodeId };
   });
 }
+function planoAprovado(db2, topicId) {
+  const p = one(db2, "SELECT id, topicId, request, content FROM study_plans WHERE topicId = ? AND status = 'approved' ORDER BY approvedAt DESC LIMIT 1", [topicId]);
+  if (!p) throw new StudyError(tt("estudos.semRoteiroAprovado"));
+  return p;
+}
+function conteudoDosNos(db2, topicId) {
+  const m = /* @__PURE__ */ new Map();
+  const nodes = all(db2, "SELECT * FROM study_nodes WHERE topicId = ?", [topicId]);
+  const notas = new Set(all(db2, "SELECT nodeId FROM study_notes WHERE topicId = ? AND nodeId IS NOT NULL AND TRIM(content) <> ''", [topicId]).map((r) => r.nodeId));
+  const aulas = new Set(
+    all(db2, "SELECT DISTINCT l.nodeId FROM study_lessons l JOIN study_lesson_turns t ON t.lessonId = l.id WHERE l.topicId = ? AND l.nodeId IS NOT NULL", [topicId]).map((r) => r.nodeId)
+  );
+  const cartoes = new Set(all(db2, "SELECT DISTINCT nodeId FROM study_flashcards WHERE topicId = ? AND nodeId IS NOT NULL", [topicId]).map((r) => r.nodeId));
+  for (const n of nodes) m.set(n.id, { nota: notas.has(n.id), aula: aulas.has(n.id), progresso: n.status !== "todo", cartoes: cartoes.has(n.id) });
+  return m;
+}
+const temConteudo = (c) => !!c && (c.nota || c.aula || c.progresso || c.cartoes);
+function mapaComConteudo(db2, topicId) {
+  const nodes = all(db2, "SELECT * FROM study_nodes WHERE topicId = ?", [topicId]);
+  const c = conteudoDosNos(db2, topicId);
+  const by = new Map(nodes.map((n) => [n.id, n]));
+  const depth2 = (n) => {
+    let d = 0;
+    let x = n;
+    while (x?.parentId != null && by.has(x.parentId) && d < 20) {
+      x = by.get(x.parentId);
+      d++;
+    }
+    return d;
+  };
+  const ordem = treeOrder(nodes);
+  if (!ordem.length) return "(mapa vazio)";
+  return ordem.map((n) => {
+    const k = c.get(n.id);
+    const marcas = [n.status === "done" ? "concluído" : n.status === "doing" ? "em andamento" : "", k?.nota ? "tem nota" : "", k?.aula ? "tem aula" : "", k?.cartoes ? "tem cartões" : ""].filter(Boolean).join(", ");
+    return `${"  ".repeat(depth2(n))}- [id ${n.id}] ${n.title}${marcas ? ` (${marcas})` : ""}`;
+  }).join("\n");
+}
+async function startRecalibrar(topicId, pedido, ponto) {
+  if (ponto && ("startMode" in ponto || "startText" in ponto)) await updateTopic(topicId, { startMode: ponto.startMode ?? null, startText: ponto.startText ?? null });
+  const { t, contexto, plano } = await read((db2) => {
+    const t2 = one(db2, "SELECT * FROM study_topics WHERE id = ?", [topicId]);
+    if (!t2) throw new StudyError(tt("estudos.topicoNaoEncontrado"));
+    const plano2 = planoAprovado(db2, topicId);
+    const contexto2 = [
+      cabecalhoTopico(t2),
+      secaoPontoDePartida(t2),
+      `## Briefing do roteiro aprovado
+${briefingDoPlano({ ...plano2, status: "approved" })}`,
+      `## Mapa atual (com IDs e o que cada item já tem)
+${mapaComConteudo(db2, topicId)}`
+    ].join("\n\n");
+    return { t: t2, contexto: contexto2, plano: plano2 };
+  });
+  const texto = (pedido ?? "").trim() || "Ficou avançado demais para o que consigo fazer hoje.";
+  const params = { ...idiomaDe(t), contexto, pedido: texto };
+  return startRun({
+    operation: "recalibrar",
+    chamada: "estudos.recalibrar",
+    topicId,
+    nodeId: null,
+    requestKey: `recalibrar:${topicId}`,
+    params,
+    signature: assinatura(texto, contexto),
+    schema: SCHEMA_RECALIBRAR,
+    timeoutMs: 15 * 6e4,
+    apply: (db2, parsed, run2, isLatest) => {
+      const p = parsed;
+      if (!p || !Array.isArray(p.entrada?.modulos) || !Array.isArray(p.ajustes)) throw Object.assign(new Error(tt("estudos.respostaInvalida")), { invalid: true });
+      if (!isLatest) return;
+      exec(db2, "UPDATE study_suggestions SET status = 'superseded', decidedAt = ? WHERE topicId = ? AND kind = 'recalibracao' AND status = 'pending'", [nowIso(), topicId]);
+      exec(db2, "INSERT INTO study_suggestions (topicId, nodeId, kind, fingerprint, payload, status, runId, baseSignature, createdAt) VALUES (?, NULL, 'recalibracao', ?, ?, 'pending', ?, ?, ?)", [
+        topicId,
+        `recalibracao:${run2.id}`,
+        JSON.stringify({ ...parsed, planId: plano.id, pedido: texto }),
+        run2.id,
+        assinatura(mapaComConteudo(db2, topicId)),
+        nowIso()
+      ]);
+    }
+  });
+}
+async function getRecalibracao(topicId) {
+  return read((db2) => {
+    const s2 = one(
+      db2,
+      "SELECT id, payload, createdAt, baseSignature FROM study_suggestions WHERE topicId = ? AND kind = 'recalibracao' AND status = 'pending' ORDER BY id DESC LIMIT 1",
+      [topicId]
+    );
+    if (!s2) return null;
+    const p = JSON.parse(s2.payload);
+    const nodes = new Map(all(db2, "SELECT * FROM study_nodes WHERE topicId = ?", [topicId]).map((n) => [n.id, n]));
+    const cont = conteudoDosNos(db2, topicId);
+    const ajustes = p.ajustes.filter((a) => nodes.has(a.id)).map((a) => {
+      const protegido = temConteudo(cont.get(a.id)) || [...nodes.values()].some((n) => n.parentId === a.id);
+      const acao = a.acao === "remover" && protegido ? "adiar" : a.acao;
+      return { id: a.id, titulo: nodes.get(a.id).title, acao, sugerida: a.acao, motivo: a.motivo, protegido };
+    });
+    return {
+      id: s2.id,
+      createdAt: s2.createdAt,
+      mapaMudou: s2.baseSignature !== assinatura(mapaComConteudo(db2, topicId)),
+      diagnostico: p.diagnostico,
+      pedido: p.pedido,
+      pontoDePartida: p.pontoDePartida,
+      entrada: { titulo: p.entrada.titulo, porque: p.entrada.porque, modulos: p.entrada.modulos.map((m) => ({ titulo: m.titulo, minutos: m.minutos ?? null, perguntaCentral: m.perguntaCentral ?? "" })) },
+      ajustes,
+      intactos: [...nodes.values()].filter((n) => !ajustes.some((a) => a.id === n.id)).length,
+      aberturaMd: textoAbertura(p.abertura)
+    };
+  });
+}
+function descricaoModulo(m) {
+  const l = [];
+  const s2 = (k) => typeof m[k] === "string" ? String(m[k]).trim() : "";
+  if (m.opcional) l.push("_(aprofundamento opcional)_");
+  if (s2("perguntaCentral")) l.push(`**Pergunta central:** ${s2("perguntaCentral")}`);
+  if (Array.isArray(m.conceitos) && m.conceitos.length) l.push(`**Conceitos:** ${m.conceitos.map(String).join("; ")}`);
+  if (s2("relacoes")) l.push(`**Relações:** ${s2("relacoes")}`);
+  if (s2("exemplo")) l.push(`**Exemplo:** ${s2("exemplo")}`);
+  if (s2("atividade")) l.push(`**Atividade:** ${s2("atividade")}`);
+  if (s2("perguntaDiagnostica")) l.push(`**Pergunta diagnóstica:** ${s2("perguntaDiagnostica")}`);
+  if (s2("criterioAvanco")) l.push(`**Para avançar:** ${s2("criterioAvanco")}`);
+  return l.join("\n") || null;
+}
+async function aplicarRecalibracao(suggestionId, escolhas = {}) {
+  const view = await read((db2) => one(db2, "SELECT topicId FROM study_suggestions WHERE id = ? AND kind = 'recalibracao' AND status = 'pending'", [suggestionId]));
+  if (!view) throw new StudyError(tt("estudos.sugestaoNaoEncontrada"));
+  const atual = await getRecalibracao(view.topicId);
+  if (!atual || atual.id !== suggestionId) throw new StudyError(tt("estudos.sugestaoNaoEncontrada"));
+  return tx((db2) => {
+    const s2 = one(db2, "SELECT payload FROM study_suggestions WHERE id = ?", [suggestionId]);
+    const p = JSON.parse(s2.payload);
+    const topicId = view.topicId;
+    const plano = one(db2, "SELECT id, topicId, request, content, status FROM study_plans WHERE id = ?", [p.planId]);
+    if (!plano || plano.status !== "approved") throw new StudyError(tt("estudos.semRoteiroAprovado"));
+    const now = nowIso();
+    const cont = conteudoDosNos(db2, topicId);
+    const nodes = new Map(all(db2, "SELECT * FROM study_nodes WHERE topicId = ?", [topicId]).map((n) => [n.id, n]));
+    for (const a of atual.ajustes) {
+      const acao = escolhas[a.id] ?? a.acao;
+      const n = nodes.get(a.id);
+      if (!n || acao === "manter") continue;
+      if (acao === "remover" && !a.protegido && !temConteudo(cont.get(a.id))) {
+        exec(db2, "DELETE FROM study_lessons WHERE nodeId = ?", [a.id]);
+        exec(db2, "DELETE FROM study_nodes WHERE id = ?", [a.id]);
+        continue;
+      }
+      const max = one(db2, "SELECT COALESCE(MAX(orderIndex), 0) AS m FROM study_nodes WHERE topicId = ? AND IFNULL(parentId, -1) = IFNULL(?, -1)", [topicId, n.parentId]).m;
+      exec(db2, "UPDATE study_nodes SET orderIndex = ? WHERE id = ?", [max + 1, a.id]);
+    }
+    const raizes = all(db2, "SELECT id, orderIndex, planId FROM study_nodes WHERE topicId = ? AND parentId IS NULL ORDER BY orderIndex, id", [topicId]);
+    const primeira = raizes.find((r) => r.planId === plano.id);
+    const pos = primeira ? primeira.orderIndex : (raizes.at(-1)?.orderIndex ?? -1) + 1;
+    exec(db2, "UPDATE study_nodes SET orderIndex = orderIndex + 1 WHERE topicId = ? AND parentId IS NULL AND orderIndex >= ?", [topicId, pos]);
+    const ins = (parentId, title, description, order, minutes) => exec(db2, "INSERT INTO study_nodes (topicId, parentId, title, description, status, orderIndex, estimatedHours, createdAt, origin, planId) VALUES (?, ?, ?, ?, 'todo', ?, ?, ?, 'plan', ?)", [
+      topicId,
+      parentId,
+      title.trim().slice(0, 300),
+      description,
+      order,
+      minutes && minutes > 0 ? Math.round(minutes / 60 * 100) / 100 : null,
+      now,
+      plano.id
+    ]);
+    const parte = ins(null, p.entrada.titulo || "Entrada", p.entrada.porque || null, pos, null);
+    const nodeIds = [parte];
+    let primeiroModulo = null;
+    p.entrada.modulos.forEach((m, i) => {
+      if (!m.titulo?.trim()) return;
+      const id2 = ins(parte, m.titulo, descricaoModulo(m), i, typeof m.minutos === "number" ? m.minutos : null);
+      nodeIds.push(id2);
+      primeiroModulo ??= { id: id2, title: m.titulo };
+    });
+    let c = {};
+    try {
+      c = JSON.parse(plano.content);
+    } catch {
+    }
+    const historico = Array.isArray(c.recalibracoes) ? c.recalibracoes : [];
+    c.pontoDePartida = p.pontoDePartida;
+    c.recalibracoes = [...historico, { em: now, pedido: p.pedido, diagnostico: p.diagnostico, entrada: p.entrada.titulo }];
+    exec(db2, "UPDATE study_plans SET content = ? WHERE id = ?", [JSON.stringify(c), plano.id]);
+    let lessonId = null;
+    const fm = primeiroModulo;
+    if (fm && (p.abertura?.aula || p.abertura?.situacao)) {
+      lessonId = exec(db2, "INSERT INTO study_lessons (topicId, nodeId, planId, title, openQuestion, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)", [topicId, fm.id, plano.id, fm.title, p.abertura.pergunta || null, now, now]);
+      exec(db2, "INSERT INTO study_lesson_turns (lessonId, role, content, payload, createdAt) VALUES (?, 'tutor', ?, ?, ?)", [
+        lessonId,
+        textoAbertura(p.abertura),
+        JSON.stringify({ tipo: "explicacao", doPlano: true, perguntaAberta: p.abertura.pergunta ?? null }),
+        now
+      ]);
+    }
+    exec(db2, "UPDATE study_suggestions SET status = 'accepted', decidedAt = ? WHERE id = ?", [now, suggestionId]);
+    return { nodeIds, lessonId };
+  });
+}
+async function descartarRecalibracao(suggestionId) {
+  await tx((db2) => exec(db2, "UPDATE study_suggestions SET status = 'rejected', decidedAt = ? WHERE id = ? AND kind = 'recalibracao' AND status = 'pending'", [nowIso(), suggestionId]));
+}
 const changed$1 = (kind, topicId) => broadcast("estudos:updated", { kind, topicId: topicId ?? null });
 const id = (v) => {
   const n = Number(v);
@@ -90037,6 +90329,20 @@ function registerEstudosRpc(handle) {
   });
   handle("estudos:discardPlan", async (_e, planId) => {
     await discardPlan(id(planId));
+    changed$1("plans");
+  });
+  handle(
+    "estudos:recalibrar",
+    (_e, topicId, pedido, ponto) => startRecalibrar(id(topicId), String(pedido ?? ""), ponto ? { startMode: ponto.startMode ?? null, startText: typeof ponto.startText === "string" ? ponto.startText : null } : void 0)
+  );
+  handle("estudos:recalibracao", (_e, topicId) => getRecalibracao(id(topicId)));
+  handle("estudos:aplicarRecalibracao", async (_e, suggestionId, escolhas) => {
+    const r = await aplicarRecalibracao(id(suggestionId), escolhas ?? {});
+    changed$1("plans");
+    return r;
+  });
+  handle("estudos:descartarRecalibracao", async (_e, suggestionId) => {
+    await descartarRecalibracao(id(suggestionId));
     changed$1("plans");
   });
   handle("estudos:modeloExport", (_e, topicId, opts) => exportarModelo(id(topicId), { aulas: opts?.aulas !== false, notas: opts?.notas === true }));
