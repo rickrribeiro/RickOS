@@ -25,6 +25,8 @@ export const DIR_PACOTE_R3_V11_AVALIACAO = path.join(DIR_R3, 'pacote-r3-v11-aval
 export const DIR_PACOTE_VIABILIDADE = path.join(DIR_R3, 'pacote-viabilidade-integracao')
 /** Sétimo pacote (revisão F1–F4, gates F5/F7 e prompts/contratos do F8). */
 export const DIR_PACOTE_F8 = path.join(DIR_R3, 'pacote-f8')
+/** Oitavo pacote (calibração inicial antes do currículo: prompt, contrato e gates C1–C3). */
+export const DIR_PACOTE_CALIBRACAO = path.join(DIR_R3, 'pacote-calibracao')
 /** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
 export const gravarTextos = (a: string): boolean => TEXTO.test(a)
 

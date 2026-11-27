@@ -45,6 +45,7 @@ describe('v2 · prompts e contratos externos', () => {
     }
     // os quatro prompts novos e os três contratos novos conferem com o SHA256SUMS do pacote
     for (const f of ['prompts/technical-reviewer.v1.md', 'prompts/interactive-tutor.v1.md', 'contratos/technical-reviewer.v1.schema.json', 'contratos/interactive-tutor.v1.schema.json']) assert.ok(pac.lerDoPacote(f, pac.DIR_PACOTE_F8).sha256)
+    for (const f of ['prompts/initial-calibration.v1.md', 'contratos/initial-calibration.v1.schema.json']) assert.ok(pac.lerDoPacote(f, pac.DIR_PACOTE_CALIBRACAO).sha256)
     for (const f of ['prompts/curriculum-revision.v1.md', 'prompts/diagnostic-designer.v1.md', 'prompts/workshop-designer.v1.md', 'prompts/learning-assessor.v1.md', 'contratos/curriculum-revision.v1.schema.json', 'contratos/unit-execution.v1.schema.json', 'contratos/learning-assessor.v1.schema.json'])
       assert.ok(pac.lerDoPacote(f, pac.DIR_PACOTE_VIABILIDADE).sha256)
     assert.equal(ext.PROMPTS_EXTERNOS['curriculum-architect.v1.1'].sha256, (await imp()).mon.lerManifestoDerivado('curriculum-architect-v1.1').sha256)
@@ -59,9 +60,9 @@ describe('v2 · prompts e contratos externos', () => {
     assert.deepEqual(ext.PROMPTS_EXTERNOS['curriculum-revision.v1'].blocos.slice(-3), ['versao_base_id', 'curriculo_base', 'achados_aceitos'])
   })
 
-  it('os oito contratos são compatíveis com a saída estrita do executor (sem adaptação)', async () => {
+  it('os nove contratos são compatíveis com a saída estrita do executor (sem adaptação)', async () => {
     const { base, estrito } = await imp()
-    for (const idc of ['curriculum-architect.v1', 'curriculum-reviewer.v1', 'curriculum-revision.v1', 'unit-execution.v1', 'learning-assessor.v1', 'json-markdown', 'technical-reviewer.v1', 'interactive-tutor.v1'] as const) assert.deepEqual(estrito.conferirSchemaEstrito(base.contratoExterno(idc)), [], idc)
+    for (const idc of ['curriculum-architect.v1', 'curriculum-reviewer.v1', 'curriculum-revision.v1', 'unit-execution.v1', 'learning-assessor.v1', 'json-markdown', 'technical-reviewer.v1', 'interactive-tutor.v1', 'initial-calibration.v1'] as const) assert.deepEqual(estrito.conferirSchemaEstrito(base.contratoExterno(idc)), [], idc)
     assert.ok(estrito.conferirSchemaEstrito({ type: 'object', properties: { a: { type: 'string' } } }).length >= 2)
   })
 
