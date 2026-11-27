@@ -104,6 +104,8 @@ export interface UnidadePainelV2 {
 export interface RunV2View {
   id: number
   operation: 'arquiteto' | 'revisor' | 'correcao' | 'diagnostico' | 'aula'
+  /** Chave lógica: 'aula:<uid da unidade>', 'revisor:<uid da versão>'… */
+  requestKey: string
   status: 'running' | 'ok' | 'invalid' | 'error' | 'timeout' | 'canceled' | 'descartada'
   error: string | null
   validation: string | null

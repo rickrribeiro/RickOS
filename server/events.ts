@@ -2,7 +2,8 @@
  * Server → client push events, delivered over SSE (`GET /api/events`).
  * Channels: ai:chunk, ai:done, conv:update, calendar:updated, inbox:updated, notify, notifications:updated, db:replaced, flights:updated,
  * chats:updated, chats:status, chats:ai, memory:updated, memory:job, news:updated,
- * estudos:updated (dados de Estudos mudaram), estudos:ia (execução do tutor), estudos:sync (Sincronizar).
+ * estudos:updated (dados de Estudos mudaram), estudos:ia (execução do tutor), estudos:sync (Sincronizar),
+ * estudos:v2ia (execução do Learning Engine v2, piloto; ids próprios, separados do tutor).
  */
 export type EventListener = (channel: string, payload: unknown) => void
 

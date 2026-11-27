@@ -87,7 +87,7 @@ const kills = new Map<number, () => void>()
 const sha = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
 
 function emit(run: RunV2, extra: Record<string, unknown> = {}): void {
-  broadcast('estudos:ia', { v2: true, runId: run.id, status: run.status, operation: run.operation, topicId: run.topicId, ...extra })
+  broadcast('estudos:v2ia', { runId: run.id, status: run.status, operation: run.operation, topicId: run.topicId, ...extra })
 }
 
 /** Hash canônico da entrada efetiva (sem timestamps). */

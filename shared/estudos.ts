@@ -230,6 +230,8 @@ export interface TopicRow {
   startMode: StartMode | null
   /** O que já consigo fazer sozinho, com as minhas palavras (opcional). */
   startText: string | null
+  /** Motor pedagógico: null/'v1' = fluxo atual; 'v2' = Learning Engine v2 (piloto). */
+  engine?: string | null
 }
 
 /** comecando = nunca fiz sozinho; retomar = já usei, preciso retomar; base = começar pela base e ajustar na aula. */

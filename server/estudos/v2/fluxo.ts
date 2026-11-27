@@ -194,6 +194,25 @@ export async function editarCurriculo(curriculumId: number, conteudo: unknown, m
   return r.nova
 }
 
+/**
+ * Importa um currículo já existente (ex.: currículo congelado e avaliado externamente) como
+ * PROPOSTA (origem `importado`), validado como uma saída do arquiteto. Não aprova nada.
+ */
+export async function importarCurriculo(topicId: number, conteudo: string, motivo: string): Promise<repo.CurriculoRow> {
+  return tx((db) => {
+    repo.exigirTopicoV2(db, topicId)
+    let json: unknown
+    try {
+      json = JSON.parse(conteudo)
+    } catch {
+      throw new StudyError('Currículo importado não é JSON.')
+    }
+    const v = validarSaidaArquiteto(json)
+    if (!v.ok || !v.curriculo) throw new StudyError(`Currículo importado inválido: ${v.erros.slice(0, 5).join(' · ')}`)
+    return repo.registrarVersao(db, { topicId, origin: 'importado', baseId: null, content: conteudo, mapa: identidadePrimeiraVersao(v.curriculo), profileId: repo.perfilVigente(db, topicId).id, identityNotes: { avisos: v.avisos }, reason: motivo })
+  })
+}
+
 export async function aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao: boolean): Promise<repo.CurriculoRow> {
   return tx((db) => repo.aprovarVersao(db, topicId, curriculumId, ativoEsperado, { semRevisao }))
 }
@@ -414,7 +433,7 @@ export async function painel(topicId: number): Promise<unknown> {
     const lista = repo.versoes(db, topicId)
     const ativa = st.activeCurriculumId ? lista.find((v) => v.id === st.activeCurriculumId) ?? null : null
     const proj = projecaoDoTopico(db, topicId)
-    const runs = all<Record<string, unknown>>(db, 'SELECT id, operation, status, error, validation, resultUid, startedAt, finishedAt, durationMs, model, effort FROM study_v2_runs WHERE topicId = ? ORDER BY id DESC LIMIT 20', [topicId])
+    const runs = all<Record<string, unknown>>(db, 'SELECT id, operation, requestKey, status, error, validation, resultUid, startedAt, finishedAt, durationMs, model, effort FROM study_v2_runs WHERE topicId = ? ORDER BY id DESC LIMIT 20', [topicId])
     const propostas = lista
       .filter((v) => v.status === 'proposto')
       .map((v) => {

@@ -7,7 +7,7 @@ import type { PerfilV2 } from './recortes'
 /**
  * Canais `estudos:v2*` (Learning Engine v2, piloto opt-in por tópico). Abrir, ler, decidir achados,
  * aprovar e registrar tentativa NÃO chamam IA; gerar currículo/revisão/correção/diagnóstico/aula
- * são ações explícitas que rodam em segundo plano (resultado pelo SSE `estudos:ia` com `v2: true`).
+ * são ações explícitas que rodam em segundo plano (resultado pelo SSE `estudos:v2ia`).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Handle = (channel: string, fn: (event: unknown, ...args: any[]) => unknown) => void

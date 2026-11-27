@@ -217,6 +217,18 @@ describe('v2 · F3 currículo', () => {
   })
 })
 
+describe('v2 · importação do currículo congelado', () => {
+  it('importa como PROPOSTA validada (origem importado), sem aprovar; JSON inválido é recusado', async () => {
+    const topicId = await fluxo.criarTopico({ nome: 'importado', perfil: perfil() })
+    const v = await fluxo.importarCurriculo(topicId, B, 'congelado B')
+    assert.equal(v.status, 'proposto')
+    assert.equal(v.origin, 'importado')
+    assert.equal(v.content, B, 'bytes preservados')
+    await assert.rejects(fluxo.importarCurriculo(topicId, '{"titulo":"x"}', 'r'), /inválido/)
+    assert.equal((await painel(topicId)).ativa, null)
+  })
+})
+
 describe('v2 · F4 diagnóstico e aula', () => {
   it('diagnóstico: só a parte visível antes da tentativa; tentativa imutável; dificuldade vira SUGESTÃO; autoavaliação não promove', async () => {
     const { topicId, p } = await topicoAprovado()
