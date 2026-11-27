@@ -98,7 +98,7 @@ export function blocosDelimitados(corpo: string): { nome: string; inicio: number
 export function validarTemplateV1(meta: Record<string, string>, descricoes: Record<string, string>, corpo: string): string[] {
   const e: string[] = []
   for (const k of ['id', 'version', 'output']) if (!meta[k]?.trim()) e.push(`frontmatter sem ${k}`)
-  if (meta.output && meta.output !== 'markdown') e.push(`output "${meta.output}" não suportado (esperado markdown)`)
+  if (meta.output && meta.output !== 'markdown' && meta.output !== 'json') e.push(`output "${meta.output}" não suportado (esperado markdown ou json)`)
   for (const [k, d] of Object.entries(descricoes)) if (!d.trim()) e.push(`variável ${k} sem descrição`)
   const declaradas = Object.keys(descricoes)
   if (!declaradas.length) e.push('nenhuma variável declarada')
@@ -119,7 +119,16 @@ export function validarTemplateV1(meta: Record<string, string>, descricoes: Reco
 export interface ManifestoPrompts {
   origem: string
   recebidoEm: string
-  operacoes: Partial<Record<Operacao, { arquivo: string; sha256: string }>>
+  operacoes: Partial<Record<Operacao, EntradaManifesto>>
+}
+
+export interface EntradaManifesto {
+  arquivo: string
+  sha256: string
+  /** Versão derivada: de qual arquivo preservado ela saiu, com o diff registrado. */
+  derivadoDe?: { versao: string; arquivo: string; sha256: string }
+  diff?: { arquivo: string; sha256: string }
+  mudanca?: string
 }
 
 export const sha256 = (s: string | Buffer): string => crypto.createHash('sha256').update(s).digest('hex')
@@ -160,6 +169,12 @@ export function carregarTemplate(versao: string, operacao: Operacao): Template {
     const bruto = fs.readFileSync(arquivo)
     const h = sha256(bruto)
     if (h !== ent.sha256) throw new Error(`${path.relative(DIR_LAB, arquivo)} foi alterado (SHA-256 ${h.slice(0, 12)}…, manifesto ${ent.sha256.slice(0, 12)}…). Prompts externos são preservados como vieram.`)
+    if (ent.derivadoDe) {
+      const orig = path.join(DIR_PROMPTS, ent.derivadoDe.versao, ent.derivadoDe.arquivo)
+      if (!fs.existsSync(orig) || sha256(fs.readFileSync(orig)) !== ent.derivadoDe.sha256) throw new Error(`${path.relative(DIR_LAB, arquivo)}: o arquivo de origem (${ent.derivadoDe.versao}/${ent.derivadoDe.arquivo}) não bate com o SHA-256 registrado.`)
+      const dif = ent.diff ? path.join(DIR_PROMPTS, versao, ent.diff.arquivo) : null
+      if (!dif || !fs.existsSync(dif) || sha256(fs.readFileSync(dif)) !== ent.diff!.sha256) throw new Error(`${path.relative(DIR_LAB, arquivo)}: versão derivada sem o diff registrado (ou diff alterado).`)
+    }
     const { meta, variaveis: descricoes, corpo } = lerFrontmatterV1(bruto.toString('utf8'))
     const erros = validarTemplateV1(meta, descricoes, corpo)
     if (erros.length) throw new Error(`${path.relative(DIR_LAB, arquivo)}:\n- ${erros.join('\n- ')}`)
@@ -201,7 +216,7 @@ export function carregarContrato(contrato: Contrato, op: Operacao): { texto: str
   if (contrato === 'json-markdown') {
     const schema = JSON.parse(fs.readFileSync(path.join(DIR_CONTRATOS, 'json-markdown.schema.json'), 'utf8')) as Record<string, unknown>
     delete schema.$comment
-    return { texto: 'Responda somente com um JSON válido que siga o JSON Schema fornecido ao motor: o campo "markdown" contém o documento inteiro em Markdown.', schema }
+    return { texto: 'Responda somente com um JSON válido que siga o JSON Schema fornecido ao motor: o campo "conteudoMarkdown" contém o documento inteiro em Markdown.', schema }
   }
   if (contrato === 'markdown-livre') return { texto: fs.readFileSync(path.join(DIR_CONTRATOS, 'markdown-livre.md'), 'utf8').trim(), schema: null }
   if (contrato === 'curriculo-v0') {
@@ -249,7 +264,8 @@ export function montarPromptExperimental(c: CenarioCarregado, op: Operacao, vers
   const t = carregarTemplate(versao, op)
   if (t.formato === 'v1') {
     if (!o.contexto) throw new Error(`O prompt ${versao}/${op} usa o contexto estruturado: informe o contexto (ex.: ${c.id}-r2).`)
-    if (contrato !== 'markdown-livre' && contrato !== 'json-markdown') throw new Error(`O prompt ${versao} pede Markdown: use o contrato markdown-livre ou json-markdown (não ${contrato}).`)
+    const esperado: Contrato = t.meta.output === 'json' ? 'json-markdown' : 'markdown-livre'
+    if (contrato !== esperado) throw new Error(`O prompt ${versao} declara output ${t.meta.output}: use o contrato ${esperado} (não ${contrato}). Contrato e instrução de serialização nunca se contradizem.`)
     const todas = variaveisV1(o.contexto.dados, op, { aulaReferencia: o.aulaReferencia })
     if (t.variaveis.includes('aula_referencia') && !todas.aula_referencia) throw new Error('Este prompt exige a aula de referência congelada (--aula-referencia <arquivo.md>): todos os motores recebem a mesma.')
     const semFonte = t.variaveis.filter((v) => !(v in todas))
@@ -257,7 +273,7 @@ export function montarPromptExperimental(c: CenarioCarregado, op: Operacao, vers
     const variaveis = Object.fromEntries(t.variaveis.map((v) => [v, todas[v]])) as Record<string, string>
     const escapes = t.variaveis.reduce((n, v) => n + escaparDados(variaveis[v], t.blocos).trocas, 0)
     const k = contrato === 'json-markdown' ? carregarContrato(contrato, op) : { texto: '', schema: null }
-    const observacoes = contrato === 'json-markdown' ? ['O prompt V1 pede Markdown e proíbe JSON; o contrato JSON mínimo é imposto só pelo schema do motor (o texto do prompt não muda). Esse conflito faz parte da variável testada.'] : []
+    const observacoes = contrato === 'json-markdown' ? [`Prompt derivado (${versao}): a própria instrução pede o JSON {conteudoMarkdown}, e o schema do motor exige o mesmo campo.`] : []
     return { origem: 'experimental', formato: 'v1', versao, arquivo: t.arquivo, templateSha256: t.sha256, prompt: renderizar(t, variaveis), schema: k.schema, variaveis, contexto: o.contexto.id, escapes, contratoNoPrompt: false, observacoes }
   }
   if (contrato === 'json-markdown') throw new Error('O contrato json-markdown só se aplica aos prompts V1.')
