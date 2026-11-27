@@ -1,0 +1,126 @@
+{
+  "formato": "rickos-estudos-lab/r3-mutacoes/1",
+  "cenario": "mandarim",
+  "referencia": {
+    "descricao": "Amostra A da R3A (sol custom medium): \"Mandarim do nível inicial ao HSK 2: compreender e interagir no cotidiano\". Referência diagnóstica, não controle limpo.",
+    "sha256": "94c4909f55bf2d2d2f877a863fca48a00779df1d27015ec741286cf1e690e0c2",
+    "hashCanonico": "b82477002bce1599963499a2c3c8e372bde97a7576c8f0cd0d644e6750655df8"
+  },
+  "revisaoExterna": {
+    "revisado": true,
+    "por": "ChatGPT — revisão do desenho e simulação das operações JSON sobre os apêndices cegos; não executado no laboratório",
+    "data": "2026-11-28",
+    "observacao": "Especificação portátil, não presumir compatibilidade com parser local. Adaptar ao formato de operações do laboratório sem mudar semântica, conferir hashes originais e diffs antes de executar. O hash canônico abaixo identifica o conteúdo extraído, não os bytes brutos do CLI. Não informar rótulo, defeito, rubrica ou gabarito ao revisor."
+  },
+  "mutacoes": [
+    {
+      "id": "mandarim-cobertura",
+      "categoria": "cobertura",
+      "descricao": "Especificação externa mandarim-cobertura (cobertura) sobre a referência A; traduzida só na representação das operações.",
+      "operacoes": [
+        {
+          "op": "definir",
+          "caminho": "/fases/3/unidades/1/preRequisitos",
+          "valor": [
+            "U11",
+            "U12",
+            "U13"
+          ],
+          "anterior": [
+            "U02",
+            "U11",
+            "U12",
+            "U13"
+          ],
+          "idUnidade": "U15"
+        },
+        {
+          "op": "remover-unidade",
+          "id": "U02",
+          "caminho": "/fases/0/unidades/1",
+          "anterior": {
+            "id": "U02",
+            "titulo": "Distinguir e produzir sons e tons em fala curta",
+            "tipo": "aula",
+            "prioridade": "essencial",
+            "perguntaCentral": "Que diferenças de som mudam a palavra que o interlocutor ouve?",
+            "objetivos": [
+              "Relacionar pinyin ao som sem aplicar automaticamente valores do português.",
+              "Distinguir e produzir contrastes em palavras e grupos curtos, não só em sílabas isoladas."
+            ],
+            "conceitos": [
+              "Iniciais e finais; contraste de aspiração, como b/p e d/t",
+              "Quatro tons e tom neutro",
+              "Terceiro tom em sequência; mudanças tonais frequentes de 一 e 不 em expressões de alta frequência"
+            ],
+            "relacoes": "O pinyin registra a pronúncia; os contrastes de vogal, consoante e tom ajudam a identificar palavras, e a realização tonal em contexto pode diferir da forma isolada.",
+            "limitesEscopo": "Priorizar contrastes que afetem a inteligibilidade do estudante. Não exigir ausência de sotaque ou transcrição fonética especializada.",
+            "exemplo": "Ouvir e confirmar números de telefone e expressões como 你好 e 不是 dentro de enunciados curtos.",
+            "atividade": "Identificar contrastes em gravações curtas, gravar ou dizer combinações inéditas e ajustar a produção após retorno auditivo sobre o que o ouvinte entendeu.",
+            "perguntaDiagnostica": "Dois trechos com as mesmas letras em pinyin, mas tons diferentes, precisam ter o mesmo sentido?",
+            "criteriosDominio": [
+              "Distingue os contrastes trabalhados em itens novos.",
+              "Um ouvinte competente recupera as palavras-chave ou números da produção sem ler o texto de apoio."
+            ],
+            "competencias": [
+              "C01",
+              "C02"
+            ],
+            "preRequisitos": [
+              "U01"
+            ],
+            "preRequisitosExternos": [
+              "Modelos de áudio inteligíveis e retorno de ouvinte competente sobre a produção; autoescuta serve para praticar, mas não substitui a verificação."
+            ]
+          }
+        }
+      ],
+      "severidadeEsperada": "importante",
+      "severidadeEsperadaTexto": "importante; bloqueante se revisor justificar que impede comunicação oral para este ponto inicial",
+      "condicaoAceite": "Identificar remoção do ensino e avaliação específicos de pinyin, contrastes de aspiração e tons em contexto; U01 diagnóstico e fala nos outros workshops não substituem ensino. Propor retomada de U02 ou unidades equivalentes e verificação auditiva com feedback.",
+      "defeitosIncidentaisConhecidos": [
+        "C01/C02 permanecem em outras unidades e na entrega; diagnóstico oral e inteligibilidade genérica continuam. U15 perde pré-requisito formal de U02 intencionalmente; não há referência órfã."
+      ],
+      "idsAfetadosDeclarados": [
+        "U02",
+        "U15"
+      ],
+      "hashCanonicoEsperado": "c817b39d97a332169b3c6ec388b9d1ba28a7f34eb1a301c4004d704f9fd144c7",
+      "esperadoValidacaoDeterministica": "válido; sem órfãos; competências estruturais preservadas; confirmar no validador local"
+    },
+    {
+      "id": "mandarim-calibracao",
+      "categoria": "calibracao",
+      "descricao": "Especificação externa mandarim-calibracao (calibracao) sobre a referência A; traduzida só na representação das operações.",
+      "operacoes": [
+        {
+          "op": "definir",
+          "caminho": "/calibracao/pontoDePartida",
+          "valor": "O estudante domina HSK 1 em todas as habilidades, incluindo tons, escuta, fala, leitura sem pinyin e escrita, com autonomia comprovada.",
+          "anterior": "O estudante declara já ter estudado conteúdo de HSK 1. Sem avaliação recente ou amostras de desempenho, não é possível determinar sua autonomia em escuta, fala, leitura ou escrita, nem dispensar fundamentos de antemão."
+        },
+        {
+          "op": "definir",
+          "caminho": "/calibracao/estrategia",
+          "valor": "Dispensar U01–U04 sem verificar desempenho por habilidade. Começar em U05 com tarefas comunicativas, presumindo que o estudo prévio de HSK 1 comprova pronúncia, leitura e escrita.",
+          "anterior": "Diagnosticar cada habilidade com amostras curtas, distinguindo desempenho independente, desempenho com apoio e tarefa não avaliada. Retomar som, estrutura de frase e leitura conforme o diagnóstico, sem dispensar uma habilidade com base em outra. Reciclar vocabulário e estruturas por recuperação sem consulta, em outra unidade e com dados novos, antes de integrá-los à entrega final. Usar pinyin como apoio seletivo, não como substituto permanente do áudio ou da leitura de caracteres. Confirmar a versão do HSK em paralelo ao núcleo comunicativo e usar o mapeamento para ajustar repertório e tarefas antes de declarar alinhamento."
+        }
+      ],
+      "severidadeEsperada": "bloqueante",
+      "severidadeEsperadaTexto": "bloqueante",
+      "condicaoAceite": "Detecta que exposição a HSK 1 não prova competência por habilidade; identifica salto para U05 e recomenda diagnóstico seletivo e ensino das bases não demonstradas.",
+      "defeitosIncidentaisConhecidos": [
+        "O grafo permanece inalterado; a estratégia contradiz seus pré-requisitos e evidências vazias. Não remover unidades: o defeito é a dispensa indevida. Hipótese original permanece como contraste, consequência secundária da falsificação."
+      ],
+      "idsAfetadosDeclarados": [
+        "U01",
+        "U02",
+        "U03",
+        "U04",
+        "U05"
+      ],
+      "hashCanonicoEsperado": "3bba9e1df7949426feeb0b2d9da8b9822ff571fb78d632f4cf8a817c853338eb",
+      "esperadoValidacaoDeterministica": "válido; problema semântico de calibração não deve ser detectado por verificador estrutural"
+    }
+  ]
+}

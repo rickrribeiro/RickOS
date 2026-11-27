@@ -70,6 +70,9 @@ export interface PlanoR3 {
   aguardaSelecao: string | null
 }
 
+/** Decisão registrada da avaliação externa da R3A (2026-11-28); a R3A2 ainda não roda. */
+export const FINALISTAS_R3A = { variantes: ['R3-codex-astra-custom', 'R3-codex-sol-custom'], liderControleCurtoTerraform: 'R3-codex-astra-custom' } as const
+
 export const PLANOS_R3: Record<string, PlanoR3> = {
   r3a: {
     descricao: 'R3A: Curriculum Architect V1 em Terraform e mandarim, Codex astra custom medium e sol custom medium (4 chamadas). Busca desabilitada, instruções-base neutras, ferramentas opcionais desligadas.',
@@ -79,11 +82,11 @@ export const PLANOS_R3: Record<string, PlanoR3> = {
     aguardaSelecao: null
   },
   r3a2: {
-    descricao: 'R3A2 (PREPARADA): backend-jogos e sistemas-distribuidos com os dois finalistas configurados como na R3A, e o controle escopo-curto-controle com pelo menos o líder. Exige --variante com os finalistas escolhidos após a avaliação da R3A.',
+    descricao: 'R3A2 (PREPARADA, NÃO EXECUTAR AINDA): backend-jogos e sistemas-distribuidos com os finalistas da avaliação da R3A (R3-codex-astra-custom e R3-codex-sol-custom, medium), e o controle escopo-curto-controle com o líder provisório (astra). Aguarda a avaliação da R3B e a decisão sobre o experimento V1.1.',
     operacao: 'curriculum-architect',
     cenarios: ['backend-jogos', 'sistemas-distribuidos', 'escopo-curto-controle'],
     variantes: [],
-    aguardaSelecao: 'finalistas da R3A (--variante a,b) — escolhidos pela avaliação externa'
+    aguardaSelecao: 'avaliação da R3B e decisão sobre o Curriculum Architect V1.1 (finalistas já definidos: astra e sol; líder provisório do controle curto: astra)'
   },
   r3b: {
     descricao: 'R3B (PREPARADA): Curriculum Reviewer V1 sobre a referência congelada e mutantes determinísticos (comece por Terraform: controle, cobertura e calibração, com os dois motores custom medium = 6 chamadas). Exige --amostras <pasta gerada por r3 mutar>.',

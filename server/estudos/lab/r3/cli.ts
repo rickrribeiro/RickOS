@@ -11,6 +11,7 @@ export const AJUDA_R3 = `R3 · Curriculum Engine — \`npm run estudos:lab -- r3
   rodar --plano <r3a|r3a2|r3b> [--rodada nome] [--seco] [--cenario id] [--variante v1,v2] [--sobrescrever]
         r3a2: exige --variante com os finalistas escolhidos na avaliação da R3A
         r3b:  exige --amostras <pasta gerada por "r3 mutar"> com o plano revisado externamente
+  preparar-r3b --rodada-r3a <r3a> --rodada <r3b>   congela as referências D (Terraform) e A (mandarim), traduz o plano externo e gera as amostras
   mutar --referencia <curriculo.json congelado> --plano <mutacoes.json> --saida <pasta> [--semente s]
   exportar --rodada <nome> [--notas <achados.md>] [--sem-legado]
                                               pacote identificado (para-avaliacao-externa-curriculo.md), pacote cego e fichas vazias
@@ -65,6 +66,29 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     return
   }
 
+  if (sub === 'preparar-r3b') {
+    const { prepararR3B } = await import('./r3b')
+    const { gerarAmostras } = await import('./mutacoes')
+    const rodadaR3A = exigir('rodada-r3a')
+    const rodada = exigir('rodada')
+    const r = prepararR3B(rodadaR3A, [
+      { amostra: 'D', cenario: 'terraform' },
+      { amostra: 'A', cenario: 'mandarim' }
+    ])
+    for (const ref of r.referencias) {
+      console.log(`referência ${ref.amostra} (${ref.cenario}): ${ref.arquivoLocal} · bytes ${ref.sha256Bytes.slice(0, 12)} · canônico ${ref.hashCanonico.slice(0, 12)}`)
+      const plano = JSON.parse(fs.readFileSync(r.planos[ref.cenario], 'utf8'))
+      const dir = path.join(pastaRodada(rodada), 'amostras', ref.cenario)
+      const g = gerarAmostras(ref.texto, plano, dir, `${rodada}-${ref.cenario}`)
+      const chave = JSON.parse(fs.readFileSync(path.join(dir, 'gabarito', 'chave.json'), 'utf8')) as { amostras: import('./mutacoes').ChaveAmostra[] }
+      for (const a of chave.amostras)
+        console.log(`  ${a.amostra} ${a.condicao}${a.mutacao ? ` (${a.mutacao})` : ''} · ${a.modo} · canônico ${a.hashCanonico?.slice(0, 12)}${a.hashCanonicoEsperado ? (a.hashCanonico === a.hashCanonicoEsperado ? ' = esperado' : ' ≠ ESPERADO') : ''} · schema ${a.validacao.estrutura.length ? `${a.validacao.estrutura.length} erro(s)` : 'ok'} · semântica ${a.validacao.semantica.erros} erro(s) · detectável ${a.detectavelAutomaticamente}`)
+      console.log(`  ${g.amostras} amostras em ${path.relative(process.cwd(), dir)}`)
+    }
+    console.log(`registro: ${path.relative(process.cwd(), r.registro)}`)
+    return
+  }
+
   if (sub === 'conferir') {
     const r = conferirPacote()
     let erros = 0
@@ -99,6 +123,7 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     if (!p) throw new Error(`Plano R3 desconhecido: ${nome}. Disponíveis: ${Object.keys(PLANOS_R3).join(', ')}`)
     const filtro = s('variante')?.split(',').map((x) => x.trim()).filter(Boolean)
     if (p.aguardaSelecao && !filtro?.length) throw new Error(`O plano ${nome} aguarda: ${p.aguardaSelecao}. Informe --variante explicitamente.`)
+    if (nome === 'r3a2' && !o.liberada) throw new Error(`A R3A2 está preparada mas não liberada (${p.aguardaSelecao}). Quando for decidido rodar: --liberada.`)
     const variantes = (filtro?.length ? filtro : p.variantes).map(varianteR3)
     for (const v of variantes) if (v.comparadorPosterior && !filtro?.includes(v.id)) throw new Error(`${v.id} é comparador posterior: só com --variante explícita.`)
     const cenarios = s('cenario') ? [s('cenario')!] : p.cenarios
