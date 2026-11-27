@@ -651,6 +651,23 @@ const MIGRATIONS: Migration[] = [
         } catch { /* exists */ }
       }
     }
+  },
+  {
+    version: 48,
+    label: 'Estudos v2 (piloto): motor pedagógico por tópico e projeção das unidades na árvore',
+    run: (db) => {
+      // As tabelas study_v2_* nascem no SCHEMA (CREATE IF NOT EXISTS); aqui só colunas em tabelas existentes.
+      for (const sql of [
+        'ALTER TABLE study_topics ADD COLUMN engine TEXT',
+        'ALTER TABLE study_nodes ADD COLUMN v2EntityUid TEXT',
+        'ALTER TABLE study_nodes ADD COLUMN v2CurriculumId INTEGER',
+        'ALTER TABLE study_nodes ADD COLUMN v2Archived INTEGER NOT NULL DEFAULT 0'
+      ]) {
+        try {
+          db.run(sql)
+        } catch { /* exists */ }
+      }
+    }
   }
 ]
 

@@ -779,6 +779,171 @@ export const SCHEMA = `
     createdAt TEXT NOT NULL
   );
 
+  -- Estudos v2 (Learning Engine, piloto opt-in por tópico: study_topics.engine = 'v2').
+  -- Currículo = fonte de verdade (versões imutáveis); árvore = projeção; Learning State = eventos.
+  CREATE TABLE IF NOT EXISTS study_v2_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    operation TEXT NOT NULL,             -- arquiteto | revisor | correcao | diagnostico | aula
+    chamada TEXT NOT NULL,
+    requestKey TEXT NOT NULL,            -- lógico (o que se quer), ≠ inputHash ≠ id da tentativa
+    inputHash TEXT NOT NULL,             -- hash canônico da entrada efetivamente enviada
+    targetRef TEXT,                      -- versão alvo que precisa continuar corrente para materializar
+    status TEXT NOT NULL,                -- running | ok | invalid | error | timeout | canceled | descartada
+    motor TEXT,
+    model TEXT,
+    effort TEXT,
+    promptId TEXT,
+    promptSha256 TEXT,
+    schemaSha256 TEXT,
+    contextChars INTEGER,
+    resultUid TEXT,
+    validation TEXT,                     -- JSON {erros, avisos}
+    error TEXT,
+    startedAt TEXT NOT NULL,
+    finishedAt TEXT,
+    durationMs INTEGER,
+    inputTokens INTEGER,
+    outputTokens INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_study_v2_runs_req ON study_v2_runs(requestKey, status);
+  CREATE TABLE IF NOT EXISTS study_v2_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    content TEXT NOT NULL,               -- JSON PerfilV2 (declarado / evidências / hipóteses)
+    origin TEXT NOT NULL,                -- criacao | atualizacao
+    createdAt TEXT NOT NULL,
+    UNIQUE(topicId, version)
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_curricula (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    baseId INTEGER REFERENCES study_v2_curricula(id) ON DELETE SET NULL,
+    status TEXT NOT NULL,                -- proposto | aprovado | substituido | descartado
+    origin TEXT NOT NULL,                -- arquiteto | correcao | edicao | importado
+    reason TEXT,
+    content TEXT NOT NULL,               -- bytes validados (imutável)
+    contentSha256 TEXT NOT NULL,
+    revisionMeta TEXT,                   -- JSON: mudanças, mapeamento e pendências da correção
+    identityNotes TEXT,                  -- JSON: avisos da confirmação de identidade
+    runId INTEGER REFERENCES study_v2_runs(id) ON DELETE SET NULL,
+    profileId INTEGER REFERENCES study_v2_profiles(id) ON DELETE SET NULL,
+    approvedUnreviewed INTEGER NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL,
+    approvedAt TEXT,
+    decidedAt TEXT,
+    UNIQUE(topicId, version)
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_topic_state (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topicId INTEGER NOT NULL UNIQUE REFERENCES study_topics(id) ON DELETE CASCADE,
+    activeCurriculumId INTEGER REFERENCES study_v2_curricula(id) ON DELETE SET NULL,
+    architectProfile TEXT NOT NULL DEFAULT 'sol',
+    autoReviewEdits INTEGER NOT NULL DEFAULT 0,
+    updatedAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_entities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                  -- unidade | competencia | criterio
+    derivedFrom TEXT,                    -- JSON: uids de origem (divisão/fusão)
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_curriculum_map (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    curriculumId INTEGER NOT NULL REFERENCES study_v2_curricula(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    localId TEXT NOT NULL,               -- U01, C01, U01/c2, final/c1, C01/dominio (local à versão)
+    entityUid TEXT NOT NULL,
+    relation TEXT NOT NULL,              -- preservada | alterada | dividida | fundida | nova
+    fingerprint TEXT NOT NULL,
+    UNIQUE(curriculumId, kind, localId)
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    curriculumId INTEGER NOT NULL REFERENCES study_v2_curricula(id) ON DELETE CASCADE,
+    baseSha256 TEXT NOT NULL,            -- hash da versão revisada (a revisão vale só para ela)
+    verdict TEXT NOT NULL,
+    content TEXT NOT NULL,
+    validation TEXT,
+    runId INTEGER REFERENCES study_v2_runs(id) ON DELETE SET NULL,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_findings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    reviewId INTEGER NOT NULL REFERENCES study_v2_reviews(id) ON DELETE CASCADE,
+    curriculumId INTEGER NOT NULL REFERENCES study_v2_curricula(id) ON DELETE CASCADE,
+    findingId TEXT NOT NULL,
+    baseSha256 TEXT NOT NULL,
+    category TEXT,
+    severity TEXT,
+    payload TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendente', -- pendente | aceito | recusado | incorporado | aplicado | expirado
+    studentNote TEXT,
+    proposalId INTEGER REFERENCES study_v2_curricula(id) ON DELETE SET NULL,
+    decidedAt TEXT,
+    UNIQUE(reviewId, findingId)
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_artifacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    curriculumId INTEGER NOT NULL REFERENCES study_v2_curricula(id) ON DELETE CASCADE,
+    unitLocalId TEXT NOT NULL,
+    unitUid TEXT NOT NULL,
+    kind TEXT NOT NULL,                  -- diagnostico | aula | workshop | pratica
+    version INTEGER NOT NULL,
+    content TEXT NOT NULL,               -- resposta validada (imutável)
+    contentSha256 TEXT NOT NULL,
+    inputHash TEXT NOT NULL,
+    promptId TEXT,
+    runId INTEGER REFERENCES study_v2_runs(id) ON DELETE SET NULL,
+    createdAt TEXT NOT NULL,
+    UNIQUE(unitUid, kind, version)
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_current (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    unitUid TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    artifactId INTEGER NOT NULL REFERENCES study_v2_artifacts(id) ON DELETE CASCADE,
+    updatedAt TEXT NOT NULL,
+    UNIQUE(unitUid, kind)
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    artifactId INTEGER NOT NULL REFERENCES study_v2_artifacts(id) ON DELETE CASCADE,
+    taskId TEXT NOT NULL,
+    idempotencyKey TEXT NOT NULL UNIQUE,
+    answer TEXT NOT NULL,
+    condition TEXT NOT NULL,             -- independente | com-apoio | solucao-visivel
+    modality TEXT NOT NULL,
+    execution TEXT NOT NULL,             -- observada | simulada | declarada | nao-se-aplica
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS study_v2_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    idempotencyKey TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL,
+    origin TEXT NOT NULL,                -- estudante | sistema | avaliador-ia
+    supersedesUid TEXT,
+    payload TEXT NOT NULL,               -- JSON discriminado por type
+    createdAt TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_study_v2_events_topic ON study_v2_events(topicId, createdAt);
+
   -- Travel Stay Finder (busca de hospedagens)
   CREATE TABLE IF NOT EXISTS travel_stay_favorites (
     id TEXT PRIMARY KEY,

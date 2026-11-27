@@ -38,7 +38,7 @@ interface TableSpec {
 }
 
 export const TABLES: TableSpec[] = [
-  { table: 'study_nodes', refs: { topicId: 'study_topics', parentId: 'study_nodes', planId: 'study_plans' }, by: { column: 'topicId' } },
+  { table: 'study_nodes', refs: { topicId: 'study_topics', parentId: 'study_nodes', planId: 'study_plans', v2CurriculumId: 'study_v2_curricula' }, by: { column: 'topicId' } },
   { table: 'study_notes', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
   { table: 'study_sources', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
   { table: 'study_flashcards', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
@@ -53,8 +53,41 @@ export const TABLES: TableSpec[] = [
   { table: 'study_materials', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
   { table: 'study_suggestions', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
   { table: 'study_checkpoints', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
-  { table: 'study_origins', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } }
+  { table: 'study_origins', refs: { topicId: 'study_topics', nodeId: 'study_nodes' }, by: { column: 'topicId' } },
+  // Estudos v2 (piloto). Referências DENTRO de JSON usam uid (sobrevivem à importação); as colunas
+  // numéricas abaixo são remapeadas. As execuções vão como registro mínimo sanitizado (sem prompt
+  // nem entrada), para que nenhum runId fique pendurado.
+  { table: 'study_v2_runs', refs: { topicId: 'study_topics' }, by: { column: 'topicId' } },
+  { table: 'study_v2_profiles', refs: { topicId: 'study_topics' }, by: { column: 'topicId' } },
+  { table: 'study_v2_curricula', refs: { topicId: 'study_topics', baseId: 'study_v2_curricula', runId: 'study_v2_runs', profileId: 'study_v2_profiles' }, by: { column: 'topicId' } },
+  { table: 'study_v2_topic_state', refs: { topicId: 'study_topics', activeCurriculumId: 'study_v2_curricula' }, by: { column: 'topicId' } },
+  { table: 'study_v2_entities', refs: { topicId: 'study_topics' }, by: { column: 'topicId' } },
+  { table: 'study_v2_curriculum_map', refs: { topicId: 'study_topics', curriculumId: 'study_v2_curricula' }, by: { column: 'topicId' } },
+  { table: 'study_v2_reviews', refs: { topicId: 'study_topics', curriculumId: 'study_v2_curricula', runId: 'study_v2_runs' }, by: { column: 'topicId' } },
+  { table: 'study_v2_findings', refs: { topicId: 'study_topics', reviewId: 'study_v2_reviews', curriculumId: 'study_v2_curricula', proposalId: 'study_v2_curricula' }, by: { column: 'topicId' } },
+  { table: 'study_v2_artifacts', refs: { topicId: 'study_topics', curriculumId: 'study_v2_curricula', runId: 'study_v2_runs' }, by: { column: 'topicId' } },
+  { table: 'study_v2_current', refs: { topicId: 'study_topics', artifactId: 'study_v2_artifacts' }, by: { column: 'topicId' } },
+  { table: 'study_v2_attempts', refs: { topicId: 'study_topics', artifactId: 'study_v2_artifacts' }, by: { column: 'topicId' } },
+  { table: 'study_v2_events', refs: { topicId: 'study_topics' }, by: { column: 'topicId' } }
 ]
+
+/** Colunas v2 em tabelas v1: só vão na cópia quando têm valor (a cópia de um tópico v1 não muda de bytes). */
+const V2_COLS: Record<string, Record<string, unknown>> = {
+  study_topics: { engine: null },
+  study_nodes: { v2EntityUid: null, v2CurriculumId: null, v2Archived: 0 }
+}
+function semV2Vazio(table: string, row: Row): Row {
+  const cols = V2_COLS[table]
+  if (!cols) return row
+  const out = { ...row }
+  for (const [c, vazio] of Object.entries(cols)) if (out[c] === vazio || out[c] === undefined) delete out[c]
+  return out
+}
+/** Execução v2 na cópia: só metadados; erro sem caminhos locais. */
+function sanitizarRun(row: Row): Row {
+  const e = typeof row.error === 'string' ? row.error.replace(/\/(Users|home)\/[^/\s]+/g, '~').split('\n')[0].slice(0, 300) : row.error
+  return { ...row, error: e }
+}
 
 /** Dados de outros módulos que apontam para Estudos e NÃO vão na cópia (exigem o banco do app). */
 export const EXTERNAL_LINKS = [
@@ -118,8 +151,9 @@ function topicData(db: Database, topic: Row): TopicData {
       const parents = idsOf[by.parent] ?? []
       rows = parents.length ? all<Row>(db, `SELECT * FROM ${spec.table} WHERE ${by.column} IN (${parents.map(() => '?').join(',')}) ORDER BY id`, parents) : []
     }
-    tables[spec.table] = rows
     idsOf[spec.table] = rows.map((r) => Number(r.id))
+    if (spec.table.startsWith('study_v2_') && !rows.length) continue // tópico v1: nenhuma chave nova na cópia
+    tables[spec.table] = rows.map((r) => (spec.table === 'study_v2_runs' ? sanitizarRun(r) : semV2Vazio(spec.table, r)))
   }
   const categories: Record<string, string> = {}
   for (const c of tables.study_flashcards ?? []) {
@@ -127,7 +161,7 @@ function topicData(db: Database, topic: Row): TopicData {
     const k = one<{ name: string }>(db, 'SELECT name FROM study_card_categories WHERE id = ?', [c.categoryId])
     if (k) categories[String(c.categoryId)] = k.name
   }
-  return { formato: BUNDLE_FORMAT, versao: BUNDLE_VERSION, topic, tables, categories }
+  return { formato: BUNDLE_FORMAT, versao: BUNDLE_VERSION, topic: semV2Vazio('study_topics', topic), tables, categories }
 }
 
 function nodeMarkdown(n: Row, note: string): string {
@@ -298,7 +332,7 @@ export async function restoreTopic(data: TopicData): Promise<number | null> {
           if (r[col] == null) continue
           const m = maps[target]?.get(Number(r[col]))
           if (m != null) override[col] = m
-          else if (target === spec.table || target === 'study_plans' || target === 'study_card_states') {
+          else if (target === spec.table || TABLES.findIndex((t) => t.table === target) > TABLES.indexOf(spec)) {
             override[col] = null // resolvido depois (autorreferência ou tabela posterior)
             deferred.push({ table: spec.table, id: -1, col, target, old: Number(r[col]) })
           } else override[col] = null
