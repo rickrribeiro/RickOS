@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { before, describe, it } from 'node:test'
+import { isolateDb } from './helpers'
+
+/**
+ * Laboratório de qualidade pedagógica (server/estudos/lab): fixtures, prompts experimentais,
+ * captura do prompt de produção, ambientes, rubrica, indicadores, importação, avaliação cega e
+ * relatório. Nenhuma chamada real: a captura intercepta o motor; nada é executado.
+ */
+isolateDb('estudos-lab')
+const SAIDA = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-saida-'))
+process.env.RICKOS_LAB_SAIDA = SAIDA
+
+/* eslint-disable @typescript-eslint/consistent-type-imports */
+let cen: typeof import('../lab/cenarios')
+let pr: typeof import('../lab/prompts')
+let exp: typeof import('../lab/experimentos')
+let rub: typeof import('../lab/rubrica')
+let ind: typeof import('../lab/indicadores')
+let amb: typeof import('../lab/ambientes')
+let av: typeof import('../lab/avaliacao')
+
+before(async () => {
+  cen = await import('../lab/cenarios')
+  pr = await import('../lab/prompts')
+  exp = await import('../lab/experimentos')
+  rub = await import('../lab/rubrica')
+  ind = await import('../lab/indicadores')
+  amb = await import('../lab/ambientes')
+  av = await import('../lab/avaliacao')
+})
+
+describe('laboratório: cenários', () => {
+  it('os quatro cenários existem, são válidos e separam conhecimento atual, adjacente e objetivo', () => {
+    assert.deepEqual(cen.listarCenarios(), ['backend-jogos', 'mandarim', 'sistemas-distribuidos', 'terraform'])
+    for (const id of cen.listarCenarios()) {
+      const c = cen.carregarCenario(id)
+      assert.ok(c.estudante.conhecimentoAtual.length && c.estudante.conhecimentosAdjacentes.length && c.estudante.objetivoFinal, id)
+      for (const k of c.estudante.conhecimentoAtual) assert.ok(!c.estudante.conhecimentosAdjacentes.includes(k), `${id}: "${k}" está como atual e adjacente`)
+      const bloco = cen.blocoEstudante(c)
+      assert.match(bloco, /Conhecimento atual no assunto \(declarado\)/)
+      assert.match(bloco, /Conhecimentos adjacentes \(declarados\)/)
+      assert.match(bloco, /Objetivo final \(declarado\)/)
+    }
+    assert.equal(cen.carregarCenario('mandarim').dominio, 'idioma')
+  })
+
+  it('cenário inválido é recusado com o motivo', () => {
+    const c = cen.carregarCenario('terraform')
+    const ruim = { ...c, estudante: { ...c.estudante, conhecimentosAdjacentes: [] }, moduloReferencia: { parte: 9, modulo: 0 } }
+    const erros = cen.validarCenario(ruim)
+    assert.ok(erros.some((e) => e.includes('conhecimentosAdjacentes')))
+    assert.ok(erros.some((e) => e.includes('moduloReferencia')))
+  })
+
+  it('o módulo de referência do Terraform é o módulo 2 do roteiro real congelado', () => {
+    const r = cen.moduloDeReferencia(cen.carregarCenario('terraform'))
+    assert.equal(r.modulo.titulo, '2. Modelar serviços com identidades estáveis')
+    assert.equal(r.idx, 1)
+  })
+})
+
+describe('laboratório: prompts experimentais', () => {
+  it('renderizam todas as operações sem variável sobrando, com os dados do estudante só dentro do bloco delimitado', () => {
+    for (const id of cen.listarCenarios()) {
+      const c = cen.carregarCenario(id)
+      for (const op of cen.OPERACOES) {
+        const m = pr.montarPromptExperimental(c, op, exp.PROMPT_EXPERIMENTAL_ATUAL, op === 'curriculo' ? 'curriculo-v0' : 'markdown-livre')
+        assert.doesNotMatch(m.prompt, /\{\{\w+\}\}/, `${id}/${op}`)
+        const dentro = m.prompt.match(/<dados_do_estudante>([\s\S]*?)<\/dados_do_estudante>/)
+        assert.ok(dentro, `${id}/${op}: sem bloco de dados`)
+        assert.ok(dentro![1].includes(c.pedido.trim()), `${id}/${op}: pedido fora do bloco`)
+        const fora = m.prompt.replace(dentro![0], '')
+        assert.ok(!fora.includes(c.pedido.trim()), `${id}/${op}: pedido vazou para fora do bloco`)
+      }
+    }
+  })
+
+  it('não fixam quantidade de módulos, aulas ou horas (âncora) e o currículo não pede aula', () => {
+    for (const op of cen.OPERACOES) {
+      const t = pr.carregarTemplate(exp.PROMPT_EXPERIMENTAL_ATUAL, op)
+      assert.doesNotMatch(t.corpo, /\b\d+\s*(m[oó]dulos|aulas|horas|partes|semanas)\b/i, op)
+    }
+    const cur = pr.carregarTemplate(exp.PROMPT_EXPERIMENTAL_ATUAL, 'curriculo').corpo
+    assert.match(cur, /APENAS o currículo/)
+    const schema = pr.carregarContrato('curriculo-v0', 'curriculo').schema as { properties: Record<string, unknown> }
+    assert.ok(!('aberturaPrimeiraAula' in schema.properties) && !('aula' in schema.properties))
+  })
+
+  it('variável usada sem declarar no frontmatter é erro', () => {
+    const t = { versao: 'x', operacao: 'aula' as const, meta: {}, variaveis: ['a'], corpo: '{{a}} {{b}}', arquivo: 'x' }
+    assert.throws(() => pr.renderizar(t, { a: '1' }), /b/)
+    assert.equal(pr.renderizar({ ...t, corpo: '{{a}}' }, { a: '1' }), '1\n')
+  })
+})
+
+describe('laboratório: prompt de produção capturado', () => {
+  it('aula e material saem do fluxo real, idênticos entre capturas (IDs determinísticos)', async () => {
+    const { capturarPromptDeProducao } = await import('../lab/producao')
+    const c = cen.carregarCenario('terraform')
+    const a1 = await capturarPromptDeProducao(c, 'aula')
+    const a2 = await capturarPromptDeProducao(c, 'aula')
+    assert.equal(a1.chamada, 'estudos.aula')
+    assert.equal(a1.entrada, a2.entrada)
+    assert.ok(a1.entrada.includes('2. Modelar serviços com identidades estáveis'))
+    assert.ok(a1.entrada.includes('Começar a aula deste módulo.'))
+    assert.ok(a1.entrada.startsWith(a1.sistema!), 'stdin do Codex = sistema + --- + prompt')
+    assert.ok(a1.schema && a1.modelo && a1.effort)
+    const p1 = await capturarPromptDeProducao(c, 'pratica')
+    const p2 = await capturarPromptDeProducao(c, 'pratica')
+    assert.equal(p1.chamada, 'estudos.pacoteNo')
+    assert.equal(p1.entrada, p2.entrada)
+    const t = await capturarPromptDeProducao(c, 'tutor')
+    assert.ok(t.entrada.includes(c.turnoTutor.mensagem))
+    const m = await capturarPromptDeProducao(c, 'curriculo')
+    assert.equal(m.chamada, 'estudos.masterclass')
+    assert.ok(m.entrada.includes(c.pedido.trim()))
+  })
+
+  it('a captura não deixa o motor de teste instalado (a execução real usaria o motor certo)', async () => {
+    const { criarMotor } = await import('../../ia/motores')
+    assert.equal(criarMotor('codex').id, 'codex')
+    assert.equal(typeof (criarMotor('codex') as { executar: unknown }).executar, 'function')
+  })
+})
+
+describe('laboratório: ambientes e variantes', () => {
+  it('Codex custom só usa mecanismos oficiais; native não acrescenta nada', () => {
+    const a = amb.argsCodexCustom('/x/neutra.md', ['/s/a/SKILL.md'])
+    assert.ok(a.includes('model_instructions_file="/x/neutra.md"'))
+    assert.ok(a.includes('mcp_servers={}'))
+    assert.ok(a.includes('--disable') && a.includes('shell_tool'))
+    assert.ok(a.some((x) => x.startsWith('skills.config=[{path="/s/a/SKILL.md",enabled=false}]')))
+    assert.ok(!a.some((x) => /sandbox|danger|bypass/i.test(x)), 'não mexe no sandbox')
+  })
+
+  it('Claude custom SUBSTITUI o system prompt (não usa --append-system-prompt) e não carrega settings', () => {
+    const c = amb.argsClaude('custom', '/x/neutra.md', { type: 'object' })
+    assert.deepEqual(c.slice(0, 6), ['--system-prompt-file', '/x/neutra.md', '--disable-slash-commands', '--setting-sources', '', '--no-session-persistence'])
+    assert.ok(c.includes('--json-schema'))
+    assert.ok(!c.includes('--append-system-prompt') && !c.includes('--bare'))
+    assert.deepEqual(amb.argsClaude('native', null, null), ['--no-session-persistence'])
+  })
+
+  it('R1: as duas variantes do Codex só diferem no ambiente (mesmo modelo, effort, prompt e contrato)', () => {
+    const n = exp.variante('R1-codex-native')
+    const c = exp.variante('R1-codex-custom')
+    for (const k of ['motor', 'modelo', 'effort', 'prompt', 'contrato'] as const) assert.equal(n[k], c[k], k)
+    assert.equal(n.ambiente, 'native')
+    assert.equal(c.ambiente, 'custom')
+    assert.equal(c.instrucoesBase, 'neutra-v1')
+  })
+
+  it('variantes indisponíveis e combinações inválidas são recusadas com o motivo', () => {
+    assert.throws(() => exp.variante('F'), /Gemini/)
+    assert.throws(() => exp.variante('A', { contrato: 'markdown-livre' }), /schema-producao/)
+    const d = exp.variante('C', { ambiente: 'custom' })
+    assert.equal(d.instrucoesBase, 'neutra-v1')
+    assert.match(d.id, /ambiente=custom/)
+  })
+
+  it('as instruções-base neutras não trazem metodologia pedagógica', () => {
+    const t = pr.carregarInstrucoesBase('neutra-v1').texto
+    assert.ok(t.length < 300)
+    assert.doesNotMatch(t, /aula|professor|socr|pedag|aluno|estudante/i)
+  })
+})
+
+describe('laboratório: rubrica', () => {
+  it('pesos normalizados somam 100 em cada operação; currículo não usa profundidade; tutor não usa exercícios', () => {
+    for (const op of cen.OPERACOES) {
+      const p = rub.pesosNormalizados(op)
+      const soma = Object.values(p).reduce((s, x) => s + x!, 0)
+      assert.ok(Math.abs(soma - 100) < 1e-9, `${op}: ${soma}`)
+    }
+    assert.ok(!('profundidade' in rub.pesosNormalizados('curriculo')))
+    assert.ok(!('pratica' in rub.pesosNormalizados('tutor')))
+    assert.equal(rub.pesosNormalizados('aula').profundidade, 20)
+    assert.equal(rub.pesosNormalizados('curriculo').abrangencia, 25)
+  })
+
+  it('engenharia e idioma têm descritores próprios para todo critério aplicável', () => {
+    for (const d of ['engenharia', 'idioma'] as const) {
+      for (const op of cen.OPERACOES) for (const k of rub.APLICAVEIS[op]) assert.ok(rub.rubricaEmTexto(d, op).includes(rub.NOMES[k]), `${d}/${op}/${k}`)
+    }
+    assert.notEqual(rub.rubricaEmTexto('engenharia', 'aula'), rub.rubricaEmTexto('idioma', 'aula'))
+    assert.match(rub.rubricaEmTexto('idioma', 'aula'), /pinyin/)
+  })
+
+  const amostra = 'Com `count`, o índice faz parte do endereço. Com `for_each` sobre um mapa, a chave faz parte do endereço.'
+  const ficha = (nota: number, extra: Partial<import('../lab/rubrica').NotaCriterio> = {}): import('../lab/rubrica').Ficha => {
+    const f = rub.fichaEmBranco({ amostra: 'A', cenario: 'terraform', operacao: 'tutor', dominio: 'engenharia' })
+    f.avaliador = 'teste'
+    for (const k of rub.APLICAVEIS.tutor) f.criterios[k] = { nota, justificativa: 'Explica o endereçamento por índice e por chave de forma correta.', evidencias: [{ tipo: 'trecho', texto: 'o índice faz parte do endereço' }], ...extra }
+    return f
+  }
+
+  it('ficha válida pontua; notas extremas dão 0 e 100', () => {
+    assert.deepEqual(rub.validarFicha(ficha(10), amostra), [])
+    assert.equal(rub.pontuar(ficha(10)).total, 100)
+    assert.equal(rub.pontuar(ficha(5)).total, 50)
+    assert.equal(rub.pontuar(ficha(0)).total, 0)
+  })
+
+  it('evidência inventada, ausência falsa, quantidade como argumento e nota sem justificativa são recusadas', () => {
+    assert.ok(rub.validarFicha(ficha(7, { evidencias: [{ tipo: 'trecho', texto: 'moved blocks evitam recriação' }] }), amostra).some((e) => e.includes('não encontrado')))
+    assert.ok(rub.validarFicha(ficha(7, { evidencias: [{ tipo: 'ausencia', texto: 'for_each' }] }), amostra).some((e) => e.includes('aparece na resposta')))
+    assert.ok(rub.validarFicha(ficha(9, { justificativa: 'A resposta tem 1200 palavras, então é profunda.', evidencias: [{ tipo: 'ausencia', texto: 'moved' }] }), amostra).some((e) => e.includes('quantidade')))
+    assert.ok(rub.validarFicha(ficha(7, { justificativa: 'ok' }), amostra).some((e) => e.includes('justificativa')))
+    assert.ok(rub.validarFicha(ficha(11), amostra).some((e) => e.includes('0 a 10')))
+    const f = ficha(7)
+    f.criterios.pratica = { nota: 5, justificativa: 'x'.repeat(40), evidencias: [{ tipo: 'trecho', texto: 'o índice faz parte' }] }
+    assert.ok(rub.validarFicha(f, amostra).some((e) => e.includes('não se aplica')))
+  })
+})
+
+describe('laboratório: indicadores', () => {
+  it('detecta a contaminação REAL da auditoria no roteiro congelado do Terraform', () => {
+    const c = cen.carregarCenario('terraform')
+    const cont = ind.contaminacaoDoPerfil(c.curriculo, c)
+    assert.ok(cont.some((x) => x.campo === 'restricoes' && /contexto autorizado/.test(x.texto)), JSON.stringify(cont))
+    assert.ok(cont.some((x) => x.campo === 'restricoes' && /abertura/.test(x.texto)))
+    // "Começar com leitura e alteração mínimas…" veio do texto A do prompt, não do aluno
+    assert.ok(cont.some((x) => x.campo === 'preferenciasEnsino' && /leitura e altera/.test(x.texto) && /pouco apoio/.test(x.motivo)), JSON.stringify(cont))
+  })
+
+  it('não acusa contaminação quando o campo repete o que o estudante declarou', () => {
+    const c = cen.carregarCenario('backend-jogos')
+    assert.deepEqual(ind.contaminacaoDoPerfil({ restricoes: c.estudante.restricoesDeclaradas }, c), [])
+  })
+
+  it('conceitos do módulo, código, tabelas e micro-turno', () => {
+    const c = cen.carregarCenario('terraform')
+    const t = '## Endereços\n\nUse `for_each` e `count`.\n\n```hcl\nvariable "x" { type = map(object({})) }\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nO que acontece?'
+    const i = ind.calcularIndicadores(t, null, c, 'aula')
+    assert.equal(i.blocosCodigo, 1)
+    assert.deepEqual(i.linguagensCodigo, ['hcl'])
+    assert.equal(i.tabelas, 1)
+    assert.equal(i.terminaComPergunta, true)
+    assert.equal(i.conceitosDoModulo!.find((x) => x.conceito === 'for_each')!.citado, true)
+    assert.equal(i.conceitosDoModulo!.find((x) => x.conceito === 'outputs')!.citado, false)
+    assert.ok(i.aviso.includes('não são nota'))
+    const m = ind.calcularIndicadores('我买了三本书 (Wǒ mǎi le sān běn shū)', null, cen.carregarCenario('mandarim'), 'aula')
+    assert.equal(m.idioma!.caracteresChineses, 6)
+    assert.ok(m.idioma!.silabasPinyinComTom >= 4)
+  })
+})
+
+describe('laboratório: importação, avaliação cega e relatório', () => {
+  it('importa um baseline externo, gera o pacote cego sem identificar a origem e relata notas humanas e do juiz separadas', async () => {
+    const { importarResposta } = await import('../lab/importar')
+    const { gerarRelatorio } = await import('../lab/relatorio')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-import-'))
+    const texto = '# Endereços no Terraform\n\nCom `count`, o índice faz parte do endereço. Com `for_each` sobre um mapa, a chave faz parte do endereço. Isto foi gerado pelo ChatGPT.'
+    fs.writeFileSync(path.join(dir, 'a.md'), texto)
+    fs.writeFileSync(path.join(dir, 'b.md'), '# Outra\n\nUma resposta curta do Claude sobre for_each, sem detalhes.')
+    const a = importarResposta({ rodada: 'teste', cenario: 'terraform', operacao: 'aula', arquivo: path.join(dir, 'a.md'), fonte: 'ChatGPT', modelo: 'desconhecido' })
+    importarResposta({ rodada: 'teste', cenario: 'terraform', operacao: 'aula', arquivo: path.join(dir, 'b.md'), fonte: 'Outro', modelo: 'x' })
+    assert.equal(a.reg.status, 'importada')
+    assert.equal(a.reg.metricas.duracaoMs, null)
+    assert.equal(a.reg.efetivo.modeloFonte, 'informado pelo usuário na importação')
+
+    const r = av.gerarPacoteCego('teste', 'semente')
+    assert.equal(r.amostras, 2)
+    const g = path.join(SAIDA, 'rodadas', 'teste', 'cego', 'terraform__aula')
+    const amostras = fs.readdirSync(g).filter((f) => f.startsWith('amostra-'))
+    for (const f of amostras) {
+      const s = fs.readFileSync(path.join(g, f), 'utf8')
+      assert.doesNotMatch(s, /chatgpt|claude|importada de/i, 'origem vazou para a amostra cega')
+    }
+    // preencher a ficha humana de A e uma "do juiz" para B
+    const chave = JSON.parse(fs.readFileSync(path.join(SAIDA, 'rodadas', 'teste', 'cego', 'chave.json'), 'utf8')) as import('../lab/avaliacao').Chave
+    const letraA = Object.entries(chave.grupos['terraform__aula']).find(([, x]) => x.execucao === a.reg.id)![0]
+    const textoA = fs.readFileSync(path.join(g, `amostra-${letraA}.md`), 'utf8')
+    const f = rub.fichaEmBranco({ amostra: letraA, cenario: 'terraform', operacao: 'aula', dominio: 'engenharia' })
+    f.avaliador = 'eu'
+    for (const k of rub.APLICAVEIS.aula) f.criterios[k] = { nota: 6, justificativa: 'Explica corretamente a diferença de endereçamento.', evidencias: [{ tipo: 'trecho', texto: 'a chave faz parte do endereço' }] }
+    fs.writeFileSync(path.join(g, `ficha-${letraA}.json`), JSON.stringify(f))
+    assert.ok(textoA.includes('a chave faz parte do endereço'))
+    fs.mkdirSync(path.join(g, 'juiz'), { recursive: true })
+    fs.writeFileSync(path.join(g, 'juiz', `ficha-${letraA}.json`), JSON.stringify({ ...f, tipo: 'modelo', avaliador: 'modelo-x' }))
+
+    // regerar o pacote não apaga a ficha preenchida
+    av.gerarPacoteCego('teste')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(g, `ficha-${letraA}.json`), 'utf8')).avaliador, 'eu')
+
+    const fichas = av.lerFichas('teste')
+    assert.equal(fichas.find((x) => x.letra === letraA && x.ficha.tipo === 'humano')!.total, 60)
+    const oculto = gerarRelatorio('teste')
+    assert.ok(oculto.includes('modelo (sugestão)'))
+    assert.ok(!oculto.includes('Importada: ChatGPT'), 'sem --revelar, a variante fica oculta')
+    const revelado = gerarRelatorio('teste', { revelar: true })
+    assert.ok(revelado.includes('Importada: ChatGPT'))
+  })
+
+  it('mascarar remove nomes de motores e o cabeçalho com a variante; embaralhar é determinístico', () => {
+    assert.equal(av.mascarar('<!-- terraform · aula · variante R1-codex-native -->\n\nO Codex e o Claude Code usam gpt-6.2-sol.'), 'O [oculto] e o [oculto] usam [oculto].')
+    assert.deepEqual(av.embaralhar([1, 2, 3, 4, 5], 's'), av.embaralhar([1, 2, 3, 4, 5], 's'))
+  })
+
+  it('redige caminhos pessoais e credenciais antes de gravar', async () => {
+    const { redigir } = await import('../lab/registro')
+    const s = redigir(`${os.homedir()}/x Bearer abcdefghijklmnopqrstuvwxyz sk-abcdefghijklmnopqrstuvwx`)
+    assert.ok(s.startsWith('~/x'))
+    assert.ok(!s.includes('abcdefghijklmnopqrstuvwxyz'))
+  })
+})
