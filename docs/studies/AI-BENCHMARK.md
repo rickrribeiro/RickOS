@@ -137,6 +137,8 @@ npm run estudos:lab -- plano matriz-curriculo
 npm run estudos:lab -- plano r2a-aula              # aula-completa V1: Codex sol native/custom, astra custom, Claude opus custom
 npm run estudos:lab -- plano r2b-contrato [--variante R2B-…,R2B-…]   # preparada: aula V1 serializada em {conteudoMarkdown}
 npm run estudos:lab -- plano r2c-material --aula-referencia <aula.md> # material-pratica V1, mesma aula congelada para todos
+npm run estudos:lab -- plano r2b-pareada                 # astra e sol custom: Markdown × JSON {conteudoMarkdown}, busca desabilitada
+npm run estudos:lab -- envelope --rodada <r2b>           # contrato JSON: validade, schema, extração, escapes, truncamento
 
 # baseline externo (ex.: ChatGPT)
 npm run estudos:lab -- importar --rodada 2026-12-01-aula --cenario backend-jogos --operacao aula \
@@ -167,7 +169,8 @@ npm run estudos:lab -- verificar --rodada <r> --caso <arquivo.json|nome em lab/v
 | R2A-* | Codex `gpt-6.2-sol` native e custom, `gpt-6.2-astra` custom, Claude `opus` custom · todos `medium` | `v1-externo` (aula-completa) + contexto r2 | Markdown livre | capacidade do prompt V1 por ambiente/motor ([RODADA-R2](RODADA-R2.md)) |
 | R2B-* | os mesmos quatro · busca desabilitada | `v1-externo-json` (derivado: só a serialização muda) + contexto r2 | JSON `{conteudoMarkdown}` | a serialização em JSON (R2A × R2B) |
 | R2C-* | os mesmos quatro · busca desabilitada | `v1-externo` (material-pratica) + contexto r2 + aula de referência congelada | Markdown livre | o material com a mesma aula para todos |
-| R2A-codex-sol-custom-sem-busca | Codex sol custom · busca desabilitada | igual à R2A | Markdown livre | com busca × sem busca |
+| R2A-codex-sol-custom-sem-busca | Codex sol custom · busca desabilitada | igual à R2A | Markdown livre | com busca × sem busca; B3 da R2B pareada |
+| R2A-codex-astra-custom-sem-busca | Codex astra custom · busca desabilitada | igual à R2A | Markdown livre | B1 da R2B pareada (par do R2B-codex-astra-custom) |
 | R2A-G-chatgpt | importado | o `prompt.md` da R2A | livre | baseline externo da R2A |
 
 Qualquer variante aceita `--ambiente custom`, que vira uma variante derivada com id próprio, por exemplo `C+ambiente=custom`.

@@ -3,8 +3,9 @@
 Status:
 
 - **R2A** executada, preservada e avaliada externamente (seção 6).
-- **R2C** executada com a aula do astra congelada e aguardando avaliação (seção 7).
-- **R2B** preparada e não executada.
+- **R2C** executada e avaliada externamente, com assistência de IA (seção 7).
+- **R2B pareada** executada e aguardando avaliação (seção 8).
+- **Baseline do ChatGPT:** pendente de importação.
 
 Nada aqui muda a produção. O laboratório e os comandos estão descritos em [`AI-BENCHMARK.md`](AI-BENCHMARK.md), e a direção geral em [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
 
@@ -263,7 +264,17 @@ As aprovações do astra e do sol custom são qualitativas: os laboratórios das
 
 ### Próximos passos
 
-Feitos: avaliação externa e escolha da aula de referência (seção 7). Pendentes: importar o ChatGPT (`R2A-G-chatgpt`) numa conversa nova, rodar a R2B e, se fizer sentido, a repetição sem busca do sol custom.
+Feitos: avaliação externa, escolha da aula de referência (seção 7), R2B pareada e repetição sem busca do sol custom (B3, seção 8).
+
+Pendente: importar o ChatGPT (`R2A-G-chatgpt`) numa conversa nova, com o `prompt.md` da R2A.
+
+- **Só o que foi informado:** o importador registra apenas o que for informado (modelo como aparecia, ou `desconhecido`, e a data), além das diferenças de ambiente conhecidas.
+- **Diferenças conhecidas:**
+  - instruções de sistema do produto;
+  - ferramentas possivelmente ativas;
+  - memória e instruções personalizadas da conta;
+  - modelo e modo escolhidos na interface;
+  - latência, tokens e custo desconhecidos.
 
 ## 7. Aula de referência e resultados da R2C
 
@@ -341,7 +352,121 @@ As condições, as métricas e os hashes de cada execução estão em `server/es
   - as limitações.
 - **Pacote cego:** `cego/terraform__pratica/`. Fichas `ficha/2` com o campo `especializada`, e `RUBRICA.md` com as duas rubricas.
 
-## 8. Como reproduzir
+### Avaliação externa da R2C
+
+A avaliação foi do ChatGPT, recebida em 2026-11-28, e está registrada em `server/estudos/lab/avaliacoes/2026-11-27-r2c-material.externa.json`.
+
+- **Tipo:** **externa assistida por IA**.
+- **Cegamento parcial:** o pacote cego foi acompanhado do identificado, e a amostra D é reconhecível.
+- **Não é aprovação humana independente.**
+
+Os testes conferem as somas ponderadas das duas rubricas.
+
+| Amostra | Original (prof., abr., prog., prec., ex., calib., prát., clar.) | Total | Especializada (exerc., gab., cob., dific., transf., flash., soluç., calib.) | Total |
+|---|---|---|---|---|
+| A · Codex sol custom | 9, 9, 9, 9, 9, 8, 9, 9 | 89 | 9, 9, 9, 9, 9, 9, 9, 8 | 89,5 |
+| B · Codex sol native | 8, 9, 9, 9, 8, 8, 9, 9 | 86 | 9, 9, 8, 8, 9, 8, 9, 8 | 86 |
+| C · Codex astra custom | 9, 9, 9, 9, 9, 8, 9, 9 | 89 | 8, 9, 9, 9, 8, 8, 9, 8 | 85,5 |
+| D · Claude opus custom | 9, 10, 9, 8, 9, 9, 9, 8 | 90 | 8, 8, 10, 10, 10, 7, 9, 8 | 87 |
+
+As quatro foram aprovadas qualitativamente, e a revisão estática e documental não encontrou erro técnico material. Isso **não** equivale à validação executável dos exemplos.
+
+**Achados no Opus custom**, todos não materiais e sem correção aplicada às respostas:
+
+- **R2C-E01:** o C-03 não explicita a premissa (`terraform_data`, só o `input` muda). Em outros recursos, a ação pode ser substituição.
+- **R2C-E02:** o E-08 recomenda `for_each` sem dizer, ali, o que acontece ao migrar um estado `count` existente. O E-12 explica isso corretamente.
+- **R2C-E03:** o C-06 diz "objeto/mapa"; formalmente, `for` produz tuple ou object, com conversão posterior.
+- **R2C-E04:** o E-12 apresenta a perda de dados em bancos e filas como certa. É um risco, não um resultado inevitável.
+- **R2C-E05:** o apoio do E-14 mostra `validation` em uma linha, de forma esquemática. O gabarito está correto; é problema de apresentação.
+
+**Pendente:** as justificativas e evidências por critério, as seis observações e os sete pontos de atenção do avaliador. A mensagem recebida trouxe só as notas e os achados. As fichas cegas da R2C ficam em branco até chegar o texto integral, e nada foi preenchido por suposição.
+
+### Decisões pedagógicas (provisórias, sem efeito na produção)
+
+Os prompts aula-completa V1 e material-pratica V1 ficam preservados. Não haverá V2 nesta etapa.
+
+| Papel | Candidato provisório |
+|---|---|
+| Lesson Author | Codex astra custom |
+| Practice Designer | Codex sol custom |
+| Banco de desafios e aprofundamentos | Claude opus custom (hipótese ainda não testada) |
+
+Para avaliação futura, sem implementar agora:
+
+- **Prática:** separar a prática essencial dos desafios opcionais.
+- **Flashcards:** autossuficientes, preservando as premissas relevantes (ver R2C-E01).
+- **Exercícios:** cada um identifica o que acrescenta, para evitar redundância.
+- **Domínios:** generalizar os prompts para outros domínios.
+
+## 8. R2B pareada: efeito da serialização da aula
+
+Rodada `2026-11-28-r2b-pareada`, executada em 2026-11-28 com `plano r2b-pareada`. Status: 4 de 4 ok.
+
+O objetivo é medir se o envelope JSON mínimo preserva a qualidade da aula, e não só se o modelo consegue produzir JSON válido.
+
+| Par | Variante | Serialização | Prompt |
+|---|---|---|---|
+| B1 | `R2A-codex-astra-custom-sem-busca` | Markdown livre | V1 original, `58520cf2c871` (o mesmo da R2A) |
+| B2 | `R2B-codex-astra-custom` | JSON `{conteudoMarkdown}` | V1 derivado, `aecacb0cd74c` |
+| B3 | `R2A-codex-sol-custom-sem-busca` | Markdown livre | V1 original, `58520cf2c871` |
+| B4 | `R2B-codex-sol-custom` | JSON `{conteudoMarkdown}` | V1 derivado, `aecacb0cd74c` |
+
+- **O que se mantém dentro de cada par:**
+  - modelo e effort `medium`;
+  - ambiente custom, instruções-base e ferramentas;
+  - busca desabilitada (0 buscas);
+  - contexto `terraform-r2` e o escopo da R2A.
+- **O que muda:** o texto enviado difere **só na linha 60**, a instrução de serialização do diff aprovado. Um teste confere isso.
+- **Repetição sem busca:** o B3 também é a repetição sem busca do sol custom da R2A.
+- **Diferenças inevitáveis:**
+  - só as variantes JSON recebem o `--output-schema`, o que faz parte do tratamento;
+  - a entrada visível difere só em IDs e timestamps;
+  - o B1 teve 3.968 tokens de entrada em cache.
+- **Execuções anteriores:** nenhuma foi alterada. A preservação da R2A e da R2C foi reconferida.
+
+| Variante | Modelo efetivo | Duração | Tokens entrada (cache) → saída | Raciocínio | Palavras |
+|---|---|---|---|---|---|
+| B1 astra Markdown | gpt-6.2-astra | 143,7 s | 9.173 (3.968) → 4.926 | 0 | 3.013 |
+| B2 astra JSON | gpt-6.2-astra | 142,4 s | 9.237 (0) → 4.458 | 0 | 2.667 |
+| B3 sol Markdown | gpt-6.2-sol | 118,5 s | 9.173 (0) → 4.937 | 1.133 | 2.372 |
+| B4 sol JSON | gpt-6.2-sol | 121,3 s | 9.237 (0) → 5.503 | 840 | 2.811 |
+
+### Contrato JSON (comando `envelope`)
+
+| | B2 astra | B4 sol |
+|---|---|---|
+| JSON válido | sim | sim |
+| Conforme o schema (um campo, sem extras) | sim | sim |
+| Markdown extraído | 17.053 caracteres, igual ao `conteudoMarkdown` (o `resposta.md` só apara as pontas) | 18.339 caracteres, idem |
+| Escapes problemáticos (`\n`, `\"`, `\uXXXX`, `\\` literais) | 0 | 0 |
+| Cercas de código | 14, balanceadas | 10, balanceadas |
+| Fim do turno | `turn.completed` | `turn.completed` |
+| Tentativas · erros | 1 · 0 | 1 · 0 |
+
+As variantes Markdown, usadas como linha de base, também têm 0 escapes e cercas balanceadas.
+
+O detalhamento está em `<rodada>/analise-envelope.json`, e o resumo versionado em `server/estudos/lab/avaliacoes/2026-11-28-r2b-pareada.condicoes.json`.
+
+### Avaliação pedagógica
+
+- **Pacote identificado** (`para-avaliacao-externa-aula.md`):
+  - os dois prompts distintos, cada um uma vez e com a linha que muda;
+  - métricas;
+  - **só a aula extraída** das respostas JSON, sem o envelope;
+  - a tabela do contrato JSON, à parte da nota;
+  - a mesma rubrica original da R2A;
+  - indicadores, achados preliminares e limitações.
+- **Pacote cego:** `cego/terraform__aula/`, com quatro amostras.
+
+**Leitura dirigida do laboratório** (não é revisão completa nem nota): não encontrei erro técnico nas quatro aulas. Conferi:
+
+- a ordem lexical de `keys()` e de `reverse(sort(keys))`;
+- as previsões de `count` ao retirar e ao inserir;
+- o uso de `each.value`.
+
+Dentro dos pares, o tamanho varia em direções opostas (astra: JSON menor; sol: JSON maior). Com uma amostra, isso não se atribui ao envelope.
+
+## 9. Como reproduzir
 
 ```bash
 npm run estudos:lab -- validar                                   # manifesto/SHA-256, frontmatter, variáveis, contexto r2
@@ -362,9 +487,11 @@ npm run estudos:lab -- plano r2c-material --rodada 2026-11-27-r2c-material \
 npm run estudos:lab -- exportar --rodada 2026-11-27-r2c-material --operacao pratica --notas <achados-preliminares.md>
 npm run estudos:lab -- cegar --rodada 2026-11-27-r2c-material   # fichas com a rubrica especializada
 
-# pendentes
-npm run estudos:lab -- plano r2b-contrato --rodada <r2b> [--variante R2B-codex-sol-custom,R2B-claude-opus-custom]
-npm run estudos:lab -- rodar --variante R2A-codex-sol-custom-sem-busca --cenario terraform --operacao aula --rodada <r2a-sem-busca>
+# R2B pareada (B1 astra Markdown, B2 astra JSON, B3 sol Markdown, B4 sol JSON; busca desabilitada)
+npm run estudos:lab -- plano r2b-pareada --rodada 2026-11-28-r2b-pareada
+npm run estudos:lab -- envelope --rodada 2026-11-28-r2b-pareada  # validade, schema, extração, escapes, truncamento
+npm run estudos:lab -- exportar --rodada 2026-11-28-r2b-pareada --operacao aula --notas <achados-preliminares.md>
+npm run estudos:lab -- cegar --rodada 2026-11-28-r2b-pareada
 
 # exemplos Terraform em isolamento (exige um binário)
 npm run estudos:lab -- verificar --rodada 2026-11-27-r1-ambiente --caso r1-ordem-lexical-keys --terraform <caminho/terraform>
@@ -374,7 +501,7 @@ npm run estudos:lab -- verificar --rodada 2026-11-27-r2a-aula --caso r2a-e01-for
 
 As saídas ficam em `docs/studies/benchmark/rodadas/<rodada>/`, só local e fora do git.
 
-## 9. Limitações e variáveis não controladas
+## 10. Limitações e variáveis não controladas
 
 - **Uma amostra por variante;** nada aqui mede variância.
 - **Prompt e contexto mudaram juntos** entre R1 e R2 (seção 3). Uma melhora da R2 não isola nenhum dos dois.

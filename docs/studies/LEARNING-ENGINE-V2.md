@@ -55,7 +55,7 @@ São sete componentes com contratos próprios. Cada componente corresponde a uma
 | Fase | Entrega | Saída para a próxima fase |
 |---|---|---|
 | **1. Laboratório** (concluída) | cenários, captura de produção, ambientes native/custom, matriz A–G, rubrica, avaliação cega, importação, relatório; smoke test real (rodada R1) | infraestrutura validada; primeiros dados sobre o ambiente |
-| **2. Prompts de alta qualidade** (em andamento: prompts V1 de aula e prática na [rodada R2](RODADA-R2.md); R2A avaliada, R2C executada com a aula do astra congelada) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
+| **2. Prompts de alta qualidade** (em andamento: prompts V1 de aula e prática na [rodada R2](RODADA-R2.md); R2A e R2C avaliadas, R2B pareada executada) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
 | **3. Contratos e estado** | schemas do perfil, do currículo e da prática; modelo de dados do estado de aprendizagem; plano de migração dos tópicos existentes (sem perder notas, cartões e árvore) | especificação aprovada |
 | **4. Produção, atrás de opção** | componentes 1–7 como novas chamadas do catálogo; aula completa e tutor sob demanda; o fluxo atual continua disponível até a migração | uso real lado a lado |
 | **5. Leitura** | aula em largura total, Markdown completo, Mermaid, ações por trecho ("explique melhor", "explorar", "virar cartão") | — |
@@ -78,3 +78,15 @@ Custo e latência desempatam.
 3. **Tutor.** O tutor deve ver a aula inteira ou só o trecho em discussão?
 4. **Execução.** Uma aula completa pode passar do limite prático de uma resposta. Ela deve ser gerada por seções, sob demanda ou de uma vez?
 5. **Idiomas.** Precisam de componentes próprios, como pronúncia e áudio, ou só de prompts e rubricas próprios?
+6. **Papéis por motor (provisório, da R2).**
+   - Lesson Author: Codex astra custom.
+   - Practice Designer: Codex sol custom.
+   - Banco de desafios e aprofundamentos: Claude opus custom, ainda como hipótese.
+
+   Nada disso muda a produção.
+7. **Prática.** Ideias para testar mais tarde:
+   - separar prática essencial de desafios opcionais;
+   - flashcards autossuficientes, com as premissas;
+   - dizer o que cada exercício acrescenta;
+   - generalizar para outros domínios.
+8. **Próximos componentes.** Curriculum Architect, Curriculum Reviewer e Technical Reviewer terão prompts desenvolvidos externamente. Ainda não foram implementados.
