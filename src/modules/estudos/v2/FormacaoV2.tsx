@@ -38,17 +38,30 @@ export function rodando(painel: PainelV2 | null, operation: RunV2View['operation
   return painel?.runs.find((r) => r.operation === operation && r.status === 'running') ?? null
 }
 
+/** Tempo desde o início da execução, atualizado a cada segundo (mostra que a geração está viva). */
+function Decorrido({ desde }: { desde: string }): React.ReactElement {
+  const [agora, setAgora] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setAgora(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const s = Math.max(0, Math.floor((agora - Date.parse(desde)) / 1000))
+  const tempo = s < 60 ? `${s}s` : `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s`
+  return <span className="mp-dica">({t('mp.decorrido', { tempo })})</span>
+}
+
 export function StatusRun({ run, onCancelar, onTentar }: { run: RunV2View | null | undefined; onCancelar?: () => void; onTentar?: () => void }): React.ReactElement | null {
   if (!run) return null
   if (run.status === 'running')
     return (
-      <div className="mp-status">
-        <span className="mp-spin" aria-hidden /> {t('mp.gerando')}
+      <div className="mp-status mp-status-rodando">
+        <span className="mp-spin" aria-hidden /> {t('mp.gerando')} <Decorrido desde={run.startedAt} />
         {onCancelar && (
           <button className="btn btn-secondary btn-sm" onClick={onCancelar}>
             {t('mp.cancelarGeracao')}
           </button>
         )}
+        <span className="mp-dica mp-status-nota">{t('mp.segundoPlano')}</span>
       </div>
     )
   if (run.status === 'ok' || run.status === 'canceled') return null
@@ -66,7 +79,7 @@ export function StatusRun({ run, onCancelar, onTentar }: { run: RunV2View | null
 
 export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: () => void }): React.ReactElement {
   const { painel, erro, recarregar } = usePainelV2(topicId)
-  const [aba, setAba] = useState<'estudar' | 'curriculo'>('estudar')
+  const [abaEscolhida, setAba] = useState<'estudar' | 'curriculo'>('estudar')
   const [unidadeUid, setUnidadeUid] = useState<string | null>(null)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
   // modo foco: recolhe a trilha e o painel de continuidade; a leitura ocupa a largura
@@ -83,10 +96,6 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
     } catch { /* sem storage */ }
   }, [foco])
 
-  // sem currículo aprovado, a aba útil é a do currículo
-  useEffect(() => {
-    if (painel && !painel.ativa) setAba('curriculo')
-  }, [painel?.ativa?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const acao = useCallback(
     async (fn: () => Promise<unknown>) => {
@@ -114,6 +123,9 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
   if (!painel) return <div className="module-page"><div className="empty-hint">{erro ? t('mp.erro', { erro }) : '…'}</div></div>
   const unidade = painel.unidades.find((u) => u.uid === unidadeUid) ?? null
   const prog = painel.progresso
+  // sem currículo aprovado não há o que estudar: a aba efetiva é a do currículo (derivada, não por efeito,
+  // porque o painel chega depois da montagem e `ativa` continua null)
+  const aba = painel.ativa ? abaEscolhida : 'curriculo'
 
   return (
     <div className="module-page mp-page">
