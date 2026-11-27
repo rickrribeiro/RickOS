@@ -18,6 +18,7 @@ import { PERFIS_ESTUDOS, type PerfilEstudos } from '../../shared/prompts/estudos
 import { getSetting, setSetting } from '../database/queries'
 import { tt } from '../i18n'
 import { StudyError } from './sql'
+import { registerEstudosV2Rpc } from './v2/rpc'
 
 /**
  * Canais `estudos:*` (Estudos v2). Nenhum deles chama IA: abrir, filtrar, revisar, aprovar,
@@ -36,6 +37,8 @@ export const id = (v: unknown): number => {
 const optId = (v: unknown): number | null => (v == null || v === '' ? null : id(v))
 
 export function registerEstudosRpc(handle: Handle): void {
+  // Learning Engine v2 (piloto opt-in por tópico; o fluxo atual continua o padrão)
+  registerEstudosV2Rpc(handle)
   // ── Biblioteca e retomada ──
   handle('estudos:library', () => repo.getLibrary())
   handle('estudos:topic', (_e, topicId: number) => repo.getTopic(id(topicId)))

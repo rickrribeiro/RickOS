@@ -51,6 +51,7 @@ desabilitadas até aprovação).
 | 19 | Delegação (planejar/executar tarefa em worktree) | `server/services/delegation.ts` | repo/tarefa | não | NONE | — | código |
 | 20 | "Onde parei" (hook SessionEnd) | `server/services/claudeHook.ts` | transcript da sessão | não | NONE | — | projeto; nunca virar produtor (loop + conteúdo técnico) |
 | 21 | Estudos: flashcards, lacunas, notas, quiz | `src/modules/estudos/components/*` | material do tópico | não | NONE | — | o material é o contexto; reavaliar "estilo de aprendizado" depois |
+| 22 | Estudos v2 (piloto): currículo, revisão, correção, diagnóstico, aula | `server/estudos/v2/executor.ts` | perfil e Learning State do próprio tópico | não | NONE | — | decisão explícita do usuário (2026-11-28): Memória Pessoal global nunca entra no v2; o Learning State é escopo do tópico |
 
 Itens sem LLM que aparecem no `ai_usage`/`source` (regras, notificações, Google) não entram.
 

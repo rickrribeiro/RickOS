@@ -1,0 +1,97 @@
+import { broadcast } from '../../events'
+import { exec, nowIso, StudyError, tx } from '../sql'
+import * as fluxo from './fluxo'
+import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
+import type { PerfilV2 } from './recortes'
+
+/**
+ * Canais `estudos:v2*` (Learning Engine v2, piloto opt-in por tópico). Abrir, ler, decidir achados,
+ * aprovar e registrar tentativa NÃO chamam IA; gerar currículo/revisão/correção/diagnóstico/aula
+ * são ações explícitas que rodam em segundo plano (resultado pelo SSE `estudos:ia` com `v2: true`).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handle = (channel: string, fn: (event: unknown, ...args: any[]) => unknown) => void
+
+const changed = (topicId: number | null): void => broadcast('estudos:updated', { kind: 'v2', topicId })
+const id = (v: unknown): number => {
+  const n = Number(v)
+  if (!Number.isInteger(n) || n <= 0) throw new StudyError('Identificador inválido.')
+  return n
+}
+const texto = (v: unknown, max = 4000): string => String(v ?? '').slice(0, max)
+const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => texto(x, 1000).trim()).filter(Boolean).slice(0, 50) : [])
+
+function perfilDe(input: Record<string, unknown>): PerfilV2 {
+  const tipo = input.tipoEstudo === 'idioma' || input.tipoEstudo === 'outro' ? input.tipoEstudo : 'engenharia'
+  return {
+    idiomaExplicacao: texto(input.idiomaExplicacao, 40).trim() || 'pt-BR',
+    tipoEstudo: tipo,
+    idiomaAlvo: tipo === 'idioma' ? texto(input.idiomaAlvo, 60).trim() || null : null,
+    pedidoOriginal: texto(input.pedidoOriginal).trim(),
+    objetivoFormacao: texto(input.objetivoFormacao).trim(),
+    perfil: { declarado: { conhecimentoEspecifico: texto(input.conhecimentoEspecifico).trim(), conhecimentosAdjacentes: lista(input.conhecimentosAdjacentes) }, evidencias: [], hipoteses: [] },
+    restricoes: { declaradas: lista(input.restricoes), decisoesReservadas: lista(input.decisoesReservadas) },
+    fontes: []
+  }
+}
+
+export function registerEstudosV2Rpc(handle: Handle): void {
+  void recuperarRunsV2()
+  handle('estudos:v2Topicos', () => fluxo.topicosV2())
+  handle('estudos:v2CriarTopico', async (_e, input: Record<string, unknown>) => {
+    const topicId = await fluxo.criarTopico({ nome: texto(input?.nome, 200), perfil: perfilDe(input ?? {}), arquitetoPerfil: input?.arquitetoPerfil === 'astra' ? 'astra' : 'sol' })
+    broadcast('estudos:updated', { kind: 'topics', topicId })
+    return topicId
+  })
+  handle('estudos:v2SetArquitetoPerfil', async (_e, topicId: number, perfil: string) => {
+    await tx((db) => exec(db, 'UPDATE study_v2_topic_state SET architectProfile = ?, updatedAt = ? WHERE topicId = ?', [perfil === 'astra' ? 'astra' : 'sol', nowIso(), id(topicId)]))
+    changed(id(topicId))
+  })
+  handle('estudos:v2Painel', (_e, topicId: number) => fluxo.painel(id(topicId)))
+  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2DecidirAchado', async (_e, findingId: number, decisao: string, nota?: string | null) => {
+    if (!['aceito', 'recusado', 'pendente'].includes(decisao)) throw new StudyError('Decisão inválida.')
+    const f = await fluxo.decidirAchado(id(findingId), decisao as 'aceito' | 'recusado' | 'pendente', nota == null ? null : texto(nota, 2000))
+    changed(f.topicId)
+    return f
+  })
+  handle('estudos:v2Corrigir', (_e, curriculumId: number) => fluxo.corrigir(id(curriculumId)))
+  handle('estudos:v2Editar', async (_e, curriculumId: number, conteudo: unknown, motivo?: string | null) => {
+    const v = await fluxo.editarCurriculo(id(curriculumId), conteudo, motivo == null ? null : texto(motivo, 500))
+    changed(v.topicId)
+    return v.id
+  })
+  handle('estudos:v2Aprovar', async (_e, topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean) => {
+    const v = await fluxo.aprovar(id(topicId), id(curriculumId), ativoEsperado == null ? null : id(ativoEsperado), !!semRevisao)
+    broadcast('estudos:updated', { kind: 'nodes', topicId: v.topicId })
+    changed(v.topicId)
+    return v.id
+  })
+  handle('estudos:v2Descartar', async (_e, curriculumId: number) => {
+    await fluxo.descartar(id(curriculumId))
+    changed(null)
+  })
+  handle('estudos:v2Diff', (_e, curriculumId: number) => fluxo.diff(id(curriculumId)))
+  handle('estudos:v2GerarDiagnostico', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarDiagnostico(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
+  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
+  handle('estudos:v2Abrir', (_e, artifactId: number) => fluxo.abrirArtefato(id(artifactId)))
+  handle('estudos:v2Versoes', (_e, unitUid: string, kind: string) => fluxo.versoesDaUnidade(texto(unitUid, 64), (['diagnostico', 'aula', 'workshop', 'pratica'].includes(kind) ? kind : 'aula') as 'aula'))
+  handle('estudos:v2Selecionar', async (_e, artifactId: number) => {
+    await fluxo.selecionarVersao(id(artifactId))
+    changed(null)
+  })
+  handle('estudos:v2Tentativa', async (_e, input: { artifactId: number; taskId: string; answer: string; condicao: string; autoavaliacao: string | null; idempotencyKey: string }) => {
+    const condicao = ['independente', 'com-apoio', 'solucao-visivel'].includes(input?.condicao) ? (input.condicao as 'independente') : 'independente'
+    const auto = ['consegui', 'parcial', 'nao-consegui', 'pulei'].includes(input?.autoavaliacao ?? '') ? (input.autoavaliacao as 'consegui') : null
+    const r = await fluxo.registrarTentativa({ artifactId: id(input?.artifactId), taskId: texto(input?.taskId, 100), answer: texto(input?.answer, 20000), condicao, autoavaliacao: auto, idempotencyKey: texto(input?.idempotencyKey, 120) })
+    changed(null)
+    return r
+  })
+  handle('estudos:v2Concluir', async (_e, topicId: number, unitUid: string, concluida: boolean) => {
+    await fluxo.concluirUnidade(id(topicId), texto(unitUid, 64), !!concluida)
+    broadcast('estudos:updated', { kind: 'nodes', topicId: id(topicId) })
+  })
+  handle('estudos:v2Cancelar', (_e, runId: number) => cancelarV2(id(runId)))
+  handle('estudos:v2Run', (_e, runId: number) => runV2(id(runId)))
+}

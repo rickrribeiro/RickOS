@@ -7,6 +7,10 @@
  * Extraído do laboratório R3 (server/estudos/lab/r3/contrato.ts), que agora reexporta daqui: as
  * regras são as mesmas que validaram as rodadas. Nada disso mede qualidade pedagógica.
  */
+import type { Curriculo, Evidencia, Revisao, Unidade } from '../../../shared/estudosV2'
+
+export type { Curriculo, Evidencia, Revisao, Unidade }
+
 export interface SchemaJson {
   type?: string | string[]
   enum?: (string | null)[]
@@ -51,36 +55,6 @@ export function validarEstrutura(v: unknown, s: SchemaJson, onde: (string | numb
 // ---------------------------------------------------------------------------------------------
 // Arquiteto
 // ---------------------------------------------------------------------------------------------
-
-export interface Unidade {
-  id: string
-  titulo: string
-  tipo: 'aula' | 'workshop' | 'diagnostico'
-  prioridade: 'essencial' | 'opcional'
-  perguntaCentral: string
-  objetivos: string[]
-  conceitos: string[]
-  relacoes: string
-  limitesEscopo: string
-  exemplo: string
-  atividade: string
-  perguntaDiagnostica: string
-  criteriosDominio: string[]
-  competencias: string[]
-  preRequisitos: string[]
-  preRequisitosExternos: string[]
-}
-
-export interface Curriculo {
-  titulo: string
-  objetivoInterpretado: string
-  calibracao: { pontoDePartida: string; conhecimentosAdjacentes: string[]; evidenciasUtilizadas: string[]; hipoteses: { hipotese: string; base: string; consequencia: string }[]; estrategia: string }
-  competencias: { id: string; descricao: string; prioridade: 'essencial' | 'opcional'; evidenciaDominio: string }[]
-  fases: { id: string; titulo: string; resultado: string; unidades: Unidade[] }[]
-  entregaFinal: { descricao: string; criterios: string[]; competencias: string[] }
-  decisoesEmAberto: string[]
-  lacunasEVerificacoes: { descricao: string; impacto: string }[]
-}
 
 export interface Problema {
   nivel: 'erro' | 'aviso'
@@ -257,22 +231,6 @@ export function validarCurriculo(c: Curriculo): ValidacaoSemantica {
 // ---------------------------------------------------------------------------------------------
 // Revisor
 // ---------------------------------------------------------------------------------------------
-
-export interface Evidencia {
-  tipo: 'literal' | 'ausencia'
-  caminho: string
-  trechoLiteral: string
-  descricao: string
-}
-
-export interface Revisao {
-  veredito: 'aprovavel' | 'revisar' | 'bloqueado'
-  justificativa: string
-  cobertura: { requisito: string; prioridade: 'essencial' | 'opcional'; situacao: 'suficiente' | 'parcial' | 'ausente' | 'incerto'; unidades: string[]; justificativa: string }[]
-  achados: { id: string; categoria: string; severidade: 'bloqueante' | 'importante' | 'menor'; evidencias: Evidencia[]; impacto: string; proposta: string; unidadesAfetadas: string[]; comoVerificar: string }[]
-  pontosFortes: { descricao: string; evidencia: Evidencia }[]
-  incertezas: string[]
-}
 
 /** Resolve um JSON Pointer (RFC 6901). `""` = raiz. */
 export function resolverPonteiro(doc: unknown, p: string): { ok: true; valor: unknown } | { ok: false; erro: string } {

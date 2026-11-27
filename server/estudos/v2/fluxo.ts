@@ -1,0 +1,481 @@
+import type { Database } from 'sql.js'
+import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
+import { unidadesEmOrdem, type Curriculo, type Revisao } from './contrato'
+import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type EntradaMapa } from './identidade'
+import { projetar, type Projecao } from './estado'
+import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, type AchadoAceito, type PerfilV2 } from './recortes'
+import * as repo from './repo'
+import { iniciarV2, type InicioV2 } from './executor'
+import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
+
+/**
+ * Serviços do fluxo v2 (piloto opt-in): currículo → revisão automática → achados → correção por
+ * PROPOSTA de nova versão → diff → aprovação explícita; diagnóstico e aula sob demanda, versionados,
+ * com cache; tentativas e eventos. Nada aqui altera notas, cartões ou o currículo sem uma ação
+ * explícita do estudante, e nenhuma chamada recebe Memória Pessoal.
+ */
+const MIN = 60_000
+
+function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
+  repo.exigirTopicoV2(db, topicId)
+  const perfil = repo.perfilVigente(db, topicId)
+  const st = repo.estadoTopico(db, topicId)
+  const ativa = st.activeCurriculumId ? repo.versao(db, st.activeCurriculumId) : null
+  return { perfil, ativa, mapa: ativa ? repo.mapaDaVersao(db, ativa.id) : [], curriculo: ativa ? (JSON.parse(ativa.content) as Curriculo) : null }
+}
+
+export function projecaoDoTopico(db: Database, topicId: number): Projecao | null {
+  const st = repo.estadoTopico(db, topicId)
+  if (!st.activeCurriculumId) return null
+  return projetar(repo.eventosDoTopico(db, topicId), repo.criteriosVigentes(db, st.activeCurriculumId))
+}
+
+// ── Tópico ───────────────────────────────────────────────────────────────────
+
+export async function criarTopico(d: { nome: string; perfil: PerfilV2; arquitetoPerfil?: 'sol' | 'astra' }): Promise<number> {
+  return tx((db) => repo.criarTopicoV2(db, d))
+}
+
+// ── F3: currículo ────────────────────────────────────────────────────────────
+
+/** Gera uma PROPOSTA de currículo (Architect V1.1). A revisão automática roda em seguida. */
+export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean } = {}): Promise<InicioV2> {
+  const ctx = await read((db) => {
+    const x = perfilEVersaoAtiva(db, topicId)
+    const st = repo.estadoTopico(db, topicId)
+    const t = repo.exigirTopicoV2(db, topicId)
+    return { ...x, st, uid: t.uid, proj: projecaoDoTopico(db, topicId) }
+  })
+  const dados = dadosArquiteto(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj))
+  return iniciarV2({
+    operacao: 'arquiteto',
+    topicId,
+    requestKey: `arquiteto:${ctx.uid}`,
+    alvo: null,
+    dados,
+    contrato: 'curriculum-architect.v1',
+    promptId: 'curriculum-architect.v1.1',
+    timeoutMs: 45 * MIN,
+    forcarNova: o.forcarNova,
+    // alternativa experimental por tópico (objetivos curtos): astra no lugar de sol
+    modelo: ctx.st.architectProfile === 'astra' ? 'gpt-6.2-astra' : undefined,
+    cache: (db, h) => one<{ uid: string }>(db, "SELECT c.uid FROM study_v2_curricula c JOIN study_v2_runs r ON r.id = c.runId WHERE c.topicId = ? AND r.inputHash = ? AND c.status = 'proposto' ORDER BY c.id DESC LIMIT 1", [topicId, h])?.uid ?? null,
+    alvoValido: () => true,
+    materializar: (db, parsed, _bruta, run) => {
+      const v = validarSaidaArquiteto(parsed)
+      if (!v.ok || !v.curriculo) return { invalida: { erros: v.erros, avisos: v.avisos } }
+      const nova = repo.registrarVersao(db, { topicId, origin: 'arquiteto', baseId: null, content: JSON.stringify(v.curriculo, null, 2), mapa: identidadePrimeiraVersao(v.curriculo), runId: run.id, profileId: ctx.perfil.id, identityNotes: { avisos: v.avisos } })
+      return { resultUid: nova.uid, avisos: v.avisos }
+    },
+    depois: async ({ resultUid }) => {
+      if (resultUid) await revisarPorUid(resultUid)
+    }
+  })
+}
+
+async function revisarPorUid(uid: string): Promise<void> {
+  const v = await read((db) => one<{ id: number }>(db, 'SELECT id FROM study_v2_curricula WHERE uid = ?', [uid]))
+  if (v) await revisar(v.id)
+}
+
+/** Revisão (Curriculum Reviewer V1) da versão EXATA. Achados viram pendências. */
+export async function revisar(curriculumId: number, o: { forcarNova?: boolean } = {}): Promise<InicioV2> {
+  const ctx = await read((db) => {
+    const v = repo.versao(db, curriculumId)
+    const x = perfilEVersaoAtiva(db, v.topicId)
+    return { v, ...x, proj: projecaoDoTopico(db, v.topicId) }
+  })
+  if (ctx.v.status !== 'proposto') throw new StudyError('Só uma proposta é revisada.')
+  const revisado = JSON.parse(ctx.v.content) as Curriculo
+  return iniciarV2({
+    operacao: 'revisor',
+    topicId: ctx.v.topicId,
+    requestKey: `revisor:${ctx.v.uid}`,
+    alvo: `${ctx.v.uid}@${ctx.v.contentSha256}`,
+    dados: dadosRevisor(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj), ctx.v.content),
+    contrato: 'curriculum-reviewer.v1',
+    promptId: 'curriculum-reviewer.v1',
+    timeoutMs: 45 * MIN,
+    forcarNova: o.forcarNova,
+    cache: (db, h) => one<{ uid: string }>(db, 'SELECT rv.uid FROM study_v2_reviews rv JOIN study_v2_runs r ON r.id = rv.runId WHERE rv.curriculumId = ? AND r.inputHash = ? ORDER BY rv.id DESC LIMIT 1', [curriculumId, h])?.uid ?? null,
+    alvoValido: (db) => {
+      const cur = repo.versao(db, curriculumId)
+      return cur.status === 'proposto' && cur.contentSha256 === ctx.v.contentSha256
+    },
+    materializar: (db, parsed, _b, run) => {
+      const r = validarSaidaRevisor(parsed, revisado)
+      if (!r.ok || !r.revisao) return { invalida: { erros: r.erros, avisos: r.avisos } }
+      const rev = r.revisao as Revisao
+      const row = repo.registrarRevisao(db, { topicId: ctx.v.topicId, curriculumId, verdict: rev.veredito, content: JSON.stringify(rev), validation: { avisos: r.avisos }, runId: run.id, achados: rev.achados.map((a) => ({ id: a.id, categoria: a.categoria, severidade: a.severidade })) })
+      return { resultUid: row.uid, avisos: r.avisos }
+    }
+  })
+}
+
+export async function decidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota: string | null): Promise<repo.FindingRow> {
+  return tx((db) => repo.decidirAchado(db, findingId, decisao, nota))
+}
+
+/**
+ * Correção: com os achados ACEITOS, pede uma PROPOSTA de nova versão (curriculum-revision V1).
+ * A proposta tem revisão automática própria; nada é aprovado aqui.
+ */
+export async function corrigir(curriculumId: number): Promise<InicioV2> {
+  const ctx = await read((db) => {
+    const v = repo.versao(db, curriculumId)
+    const x = perfilEVersaoAtiva(db, v.topicId)
+    const aceitos = repo.achados(db, curriculumId).filter((f) => f.status === 'aceito')
+    return { v, ...x, aceitos, mapaBase: repo.mapaDaVersao(db, curriculumId), proj: projecaoDoTopico(db, v.topicId) }
+  })
+  if (ctx.v.status !== 'proposto') throw new StudyError('Só uma proposta recebe correção (a versão aprovada muda por uma proposta nova).')
+  if (!ctx.aceitos.length) throw new StudyError('Aceite pelo menos um achado antes de pedir a correção.')
+  const aceitos: AchadoAceito[] = ctx.aceitos.map((f) => {
+    const p = JSON.parse(f.payload) as Revisao['achados'][number]
+    return { id: f.findingId, categoria: p.categoria, severidade: p.severidade, impacto: p.impacto, proposta: p.proposta, unidadesAfetadas: p.unidadesAfetadas, comoVerificar: p.comoVerificar, instrucaoDoEstudante: f.studentNote }
+  })
+  const base = JSON.parse(ctx.v.content) as Curriculo
+  return iniciarV2({
+    operacao: 'correcao',
+    topicId: ctx.v.topicId,
+    requestKey: `correcao:${ctx.v.uid}`,
+    alvo: `${ctx.v.uid}@${ctx.v.contentSha256}`,
+    dados: dadosCorrecao(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj), ctx.v.uid, ctx.v.content, aceitos),
+    contrato: 'curriculum-revision.v1',
+    promptId: 'curriculum-revision.v1',
+    timeoutMs: 45 * MIN,
+    alvoValido: (db) => {
+      const cur = repo.versao(db, curriculumId)
+      const aindaAceitos = repo.achados(db, curriculumId).filter((f) => f.status === 'aceito').map((f) => f.findingId).sort()
+      return cur.status === 'proposto' && cur.contentSha256 === ctx.v.contentSha256 && JSON.stringify(aindaAceitos) === JSON.stringify(aceitos.map((a) => a.id).sort())
+    },
+    materializar: (db, parsed, _b, run) => {
+      const r = validarSaidaCorrecao(parsed, { versaoBaseId: ctx.v.uid, base: { curriculo: base, mapa: ctx.mapaBase }, aceitos: aceitos.map((a) => a.id) })
+      if (!r.ok) return { invalida: { erros: r.erros, avisos: r.avisos } }
+      const s = parsed as SaidaCorrecao
+      if (s.status === 'impedido' || !s.curriculo || !r.identidade) return { resultUid: null, avisos: r.avisos, extra: { impedido: true, pendencias: s.pendencias } }
+      const nova = repo.registrarVersao(db, {
+        topicId: ctx.v.topicId,
+        origin: 'correcao',
+        baseId: curriculumId,
+        content: JSON.stringify(s.curriculo, null, 2),
+        mapa: r.identidade.mapa,
+        runId: run.id,
+        profileId: ctx.perfil.id,
+        revisionMeta: { mudancas: s.mudancas, mapeamentoProposto: s.mapeamento, pendencias: s.pendencias },
+        identityNotes: { avisos: r.avisos },
+        reason: `correção com ${aceitos.length} achado(s) aceito(s)`
+      })
+      exec(db, "UPDATE study_v2_findings SET status = 'incorporado', proposalId = ? WHERE curriculumId = ? AND status = 'aceito'", [nova.id, curriculumId])
+      return { resultUid: nova.uid, avisos: r.avisos }
+    },
+    depois: async ({ resultUid }) => {
+      if (resultUid) await revisarPorUid(resultUid)
+    }
+  })
+}
+
+/**
+ * Edição manual: cria um RASCUNHO derivado (nova proposta) depois de validado; a revisão anterior
+ * fica desatualizada. Revisão automática só se o estudante configurou (autoReviewEdits).
+ */
+export async function editarCurriculo(curriculumId: number, conteudo: unknown, motivo: string | null): Promise<repo.CurriculoRow> {
+  const r = await tx((db) => {
+    const base = repo.versao(db, curriculumId)
+    if (base.status !== 'proposto' && base.status !== 'aprovado') throw new StudyError('Esta versão não pode mais ser editada.')
+    const v = validarSaidaArquiteto(conteudo)
+    if (!v.ok || !v.curriculo) throw new StudyError(`Edição inválida: ${v.erros.slice(0, 5).join(' · ')}`)
+    const ident = identidadeDerivada({ curriculo: JSON.parse(base.content) as Curriculo, mapa: repo.mapaDaVersao(db, curriculumId) }, v.curriculo, 'edicao-manual')
+    if (ident.erros.length) throw new StudyError(`Edição inválida: ${ident.erros.join(' · ')}`)
+    const nova = repo.registrarVersao(db, { topicId: base.topicId, origin: 'edicao', baseId: base.id, content: JSON.stringify(v.curriculo, null, 2), mapa: ident.mapa, profileId: base.profileId, identityNotes: { avisos: [...v.avisos, ...ident.avisos] }, reason: motivo?.trim() || 'edição manual' })
+    if (base.status === 'proposto') repo.descartarVersao(db, base.id)
+    return { nova, auto: repo.estadoTopico(db, base.topicId).autoReviewEdits === 1 }
+  })
+  if (r.auto) await revisar(r.nova.id)
+  return r.nova
+}
+
+export async function aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao: boolean): Promise<repo.CurriculoRow> {
+  return tx((db) => repo.aprovarVersao(db, topicId, curriculumId, ativoEsperado, { semRevisao }))
+}
+
+export async function descartar(curriculumId: number): Promise<void> {
+  await tx((db) => repo.descartarVersao(db, curriculumId))
+}
+
+export async function diff(curriculumId: number): Promise<ReturnType<typeof diffCurriculos> | null> {
+  return read((db) => {
+    const v = repo.versao(db, curriculumId)
+    if (!v.baseId) return null
+    const b = repo.versao(db, v.baseId)
+    return diffCurriculos({ curriculo: JSON.parse(b.content) as Curriculo, mapa: repo.mapaDaVersao(db, b.id) }, { curriculo: JSON.parse(v.content) as Curriculo, mapa: repo.mapaDaVersao(db, v.id) })
+  })
+}
+
+// ── F4: diagnóstico e aula ───────────────────────────────────────────────────
+
+function contextoUnidade(db: Database, topicId: number, unitUid: string): { ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: EntradaMapa[]; perfil: PerfilV2; localId: string; tipo: string; proj: Projecao | null } {
+  const x = perfilEVersaoAtiva(db, topicId)
+  if (!x.ativa || !x.curriculo) throw new StudyError('Aprove um currículo antes de estudar as unidades.')
+  const { u, localId } = repo.unidadePorUid(x.curriculo, x.mapa, unitUid)
+  return { ativa: x.ativa, curriculo: x.curriculo, mapa: x.mapa, perfil: x.perfil.perfil, localId, tipo: u.tipo, proj: projecaoDoTopico(db, topicId) }
+}
+
+const cacheArtefato = (unitUid: string, kind: repo.ArtifactRow['kind']) => (db: Database, h: string): string | null => one<{ uid: string }>(db, 'SELECT uid FROM study_v2_artifacts WHERE unitUid = ? AND kind = ? AND inputHash = ? ORDER BY version DESC LIMIT 1', [unitUid, kind, h])?.uid ?? null
+
+/** Diagnostic Designer: tarefas da unidade de diagnóstico (parte visível + guia privado). */
+export async function gerarDiagnostico(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null } = {}): Promise<InicioV2> {
+  const ctx = await read((db) => contextoUnidade(db, topicId, unitUid))
+  if (ctx.tipo !== 'diagnostico') throw new StudyError('Esta unidade não é de diagnóstico.')
+  const versao = { numero: ctx.ativa.version, aprovadaEm: ctx.ativa.approvedAt }
+  const { dados, referencias } = dadosExecucaoUnidade(ctx.perfil, ctx.curriculo, ctx.localId, ctx.mapa, ctx.proj, versao, [], o.pedido ?? null)
+  return iniciarV2({
+    operacao: 'diagnostico',
+    topicId,
+    requestKey: `diagnostico:${unitUid}`,
+    alvo: ctx.ativa.uid,
+    dados,
+    contrato: 'unit-execution.v1',
+    promptId: 'diagnostic-designer.v1',
+    timeoutMs: 20 * MIN,
+    forcarNova: o.forcarNova,
+    cache: cacheArtefato(unitUid, 'diagnostico'),
+    alvoValido: (db) => repo.estadoTopico(db, topicId).activeCurriculumId === ctx.ativa.id,
+    materializar: (db, parsed, bruta, run) => {
+      const v = validarSaidaExecucao(parsed, { tipo: 'diagnostico', unidadeId: ctx.localId, referencias })
+      if (!v.ok) return { invalida: { erros: v.erros, avisos: v.avisos } }
+      const r = repo.registrarArtefato(db, { topicId, curriculumId: ctx.ativa.id, unitLocalId: ctx.localId, unitUid, kind: 'diagnostico', content: bruta.trim(), inputHash: run.inputHash, promptId: 'diagnostic-designer.v1', runId: run.id })
+      return { resultUid: r.artefato.uid, avisos: v.avisos, extra: { virouAtual: r.virouAtual } }
+    }
+  })
+}
+
+/** Lesson Author: aula completa sob demanda (só unidades do tipo aula). */
+export async function gerarAula(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null } = {}): Promise<InicioV2> {
+  const ctx = await read((db) => contextoUnidade(db, topicId, unitUid))
+  if (ctx.tipo !== 'aula') throw new StudyError('O Lesson Author só gera unidades do tipo aula (workshop e diagnóstico têm fluxo próprio).')
+  const dados = dadosAula(ctx.perfil, ctx.curriculo, ctx.localId, ctx.mapa, ctx.proj, { numero: ctx.ativa.version, aprovadaEm: ctx.ativa.approvedAt }, o.pedido ?? null)
+  return iniciarV2({
+    operacao: 'aula',
+    topicId,
+    requestKey: `aula:${unitUid}`,
+    alvo: ctx.ativa.uid,
+    dados,
+    contrato: 'json-markdown',
+    promptId: 'aula-completa.v1-json',
+    timeoutMs: 30 * MIN,
+    forcarNova: o.forcarNova,
+    cache: cacheArtefato(unitUid, 'aula'),
+    alvoValido: (db) => repo.estadoTopico(db, topicId).activeCurriculumId === ctx.ativa.id,
+    materializar: (db, parsed, bruta, run) => {
+      const v = validarSaidaAula(parsed)
+      if (!v.ok) return { invalida: { erros: v.erros, avisos: v.avisos } }
+      const r = repo.registrarArtefato(db, { topicId, curriculumId: ctx.ativa.id, unitLocalId: ctx.localId, unitUid, kind: 'aula', content: bruta.trim(), inputHash: run.inputHash, promptId: 'aula-completa.v1-json', runId: run.id })
+      return { resultUid: r.artefato.uid, avisos: v.avisos, extra: { virouAtual: r.virouAtual } }
+    }
+  })
+}
+
+export interface ArtefatoVisivel {
+  id: number
+  uid: string
+  kind: repo.ArtifactRow['kind']
+  version: number
+  unitUid: string
+  unitLocalId: string
+  createdAt: string
+  atual: boolean
+  /** Aula: Markdown. */
+  markdown: string | null
+  /** Diagnóstico/workshop: só a parte visível; o reservado de cada tarefa só depois de uma tentativa dela. */
+  execucao: (ReturnType<typeof parteVisivel> & { tarefas: (ReturnType<typeof parteVisivel>['tarefas'][number] & { tentativas: { uid: string; answer: string; condition: string; createdAt: string }[]; liberado: { apoios: string[]; guiaAvaliadorMarkdown: string } | null })[]; orientacoesAposTentativaMarkdown: string | null }) | null
+}
+
+/** Leitura do material: NUNCA devolve guia, apoios ou orientações antes de uma tentativa da tarefa. */
+export async function abrirArtefato(artifactId: number, registrarAbertura = true): Promise<ArtefatoVisivel> {
+  return tx((db) => {
+    const a = repo.artefato(db, artifactId)
+    const atual = repo.artefatoAtual(db, a.unitUid, a.kind)?.id === a.id
+    if (registrarAbertura) repo.registrarEvento(db, a.topicId, { idempotencyKey: `aberto:${a.uid}`, origem: 'estudante', payload: { tipo: 'artefato-aberto', artefatoUid: a.uid, unidadeUid: a.unitUid, tipoArtefato: a.kind } })
+    const base = { id: a.id, uid: a.uid, kind: a.kind, version: a.version, unitUid: a.unitUid, unitLocalId: a.unitLocalId, createdAt: a.createdAt, atual }
+    if (a.kind === 'aula') return { ...base, markdown: (JSON.parse(a.content) as { conteudoMarkdown: string }).conteudoMarkdown, execucao: null }
+    const s = JSON.parse(a.content) as SaidaExecucao
+    const tts = repo.tentativas(db, a.id)
+    const vis = parteVisivel(s)
+    const tarefas = vis.tarefas.map((t) => {
+      const minhas = tts.filter((x) => x.taskId === t.id)
+      const orig = s.tarefas.find((x) => x.id === t.id)!
+      return { ...t, tentativas: minhas.map((x) => ({ uid: x.uid, answer: x.answer, condition: x.condition, createdAt: x.createdAt })), liberado: minhas.length ? { apoios: orig.apoiosAposTentativa, guiaAvaliadorMarkdown: orig.guiaAvaliadorMarkdown } : null }
+    })
+    const todas = tarefas.every((t) => t.tentativas.length)
+    return { ...base, markdown: null, execucao: { ...vis, tarefas, orientacoesAposTentativaMarkdown: todas ? s.orientacoesAposTentativaMarkdown : null } }
+  })
+}
+
+export async function selecionarVersao(artifactId: number): Promise<void> {
+  await tx((db) => repo.selecionarArtefato(db, artifactId))
+}
+
+/**
+ * Tentativa de uma tarefa de diagnóstico: imutável e idempotente. A autoavaliação é registrada
+ * como DECLARADA (nunca promove domínio). "Não consegui"/"parcial" gera uma SUGESTÃO de retomada
+ * (pendente, deduplicada), sem alterar o currículo nem dispensar unidades.
+ */
+export async function registrarTentativa(d: { artifactId: number; taskId: string; answer: string; condicao: 'independente' | 'com-apoio' | 'solucao-visivel'; autoavaliacao: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei' | null; idempotencyKey: string }): Promise<ArtefatoVisivel> {
+  await tx((db) => {
+    const a = repo.artefato(db, d.artifactId)
+    if (a.kind !== 'diagnostico' && a.kind !== 'workshop') throw new StudyError('Tentativas são registradas em diagnóstico e workshop.')
+    const s = JSON.parse(a.content) as SaidaExecucao
+    const t = s.tarefas.find((x) => x.id === d.taskId)
+    if (!t) throw new StudyError('Tarefa inexistente.')
+    const tent = repo.registrarTentativa(db, { topicId: a.topicId, artifactId: a.id, taskId: t.id, idempotencyKey: d.idempotencyKey, answer: d.answer, condition: d.condicao, modality: t.modalidade, execution: t.modalidade === 'execucao' ? 'declarada' : 'nao-se-aplica' })
+    if (!tent.nova) return
+    const mapa = repo.mapaDaVersao(db, a.curriculumId)
+    const fp = new Map(mapa.filter((e) => e.tipo === 'criterio').map((e) => [e.uid, e.fingerprint]))
+    const criterios = t.criterios.map((c) => ({ uid: c.referencia, fingerprint: fp.get(c.referencia) ?? '' })).filter((c) => c.fingerprint)
+    repo.registrarEvento(db, a.topicId, { idempotencyKey: `tentativa:${tent.uid}`, origem: 'estudante', payload: { tipo: 'tentativa', tentativaUid: tent.uid, artefatoUid: a.uid, tarefaId: t.id, unidadeUid: a.unitUid, criterios, condicao: d.condicao, modalidade: t.modalidade, execucao: t.modalidade === 'execucao' ? 'declarada' : 'nao-se-aplica' } })
+    if (d.autoavaliacao) {
+      for (const c of criterios) repo.registrarEvento(db, a.topicId, { idempotencyKey: `auto:${tent.uid}:${c.uid}`, origem: 'estudante', payload: { tipo: 'autoavaliacao', tentativaUid: tent.uid, criterio: c, resultado: d.autoavaliacao, observacao: '' } })
+      if (d.autoavaliacao === 'nao-consegui' || d.autoavaliacao === 'parcial') {
+        const fingerprint = `v2-retomada:${a.unitUid}:${t.id}`
+        if (!one(db, "SELECT 1 FROM study_suggestions WHERE topicId = ? AND fingerprint = ? AND status = 'pending'", [a.topicId, fingerprint])) {
+          const no = one<{ id: number }>(db, 'SELECT id FROM study_nodes WHERE topicId = ? AND v2EntityUid = ?', [a.topicId, a.unitUid])
+          exec(db, "INSERT INTO study_suggestions (topicId, nodeId, kind, fingerprint, payload, status, createdAt) VALUES (?, ?, 'v2-retomada', ?, ?, 'pending', ?)", [
+            a.topicId,
+            no?.id ?? null,
+            fingerprint,
+            JSON.stringify({ unidadeUid: a.unitUid, tarefa: t.id, criterios: criterios.map((c) => c.uid), autoavaliacao: d.autoavaliacao, motivo: 'Diagnóstico: o estudante registrou dificuldade nesta tarefa. Sugestão de retomada; nada foi alterado no currículo.' }),
+            nowIso()
+          ])
+        }
+      }
+    }
+  })
+  return abrirArtefato(d.artifactId, false)
+}
+
+/** Conclusão manual (camada pessoal): evento + status do nó. Não demonstra domínio. */
+export async function concluirUnidade(topicId: number, unitUid: string, concluida: boolean): Promise<void> {
+  await tx((db) => {
+    repo.exigirTopicoV2(db, topicId)
+    const n = (one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM study_v2_events WHERE topicId = ? AND type = 'conclusao-manual'", [topicId])?.n ?? 0) + 1
+    repo.registrarEvento(db, topicId, { idempotencyKey: `conclusao:${unitUid}:${n}`, origem: 'estudante', payload: { tipo: 'conclusao-manual', unidadeUid: unitUid, concluida } })
+    exec(db, 'UPDATE study_nodes SET status = ?, completedAt = ? WHERE topicId = ? AND v2EntityUid = ?', [concluida ? 'done' : 'todo', concluida ? nowIso() : null, topicId, unitUid])
+  })
+}
+
+// ── Painel e "Continuar" ─────────────────────────────────────────────────────
+
+export interface UnidadePainel {
+  uid: string
+  localId: string
+  titulo: string
+  tipo: 'aula' | 'workshop' | 'diagnostico'
+  prioridade: string
+  fase: string
+  perguntaCentral: string
+  preRequisitos: string[]
+  concluida: boolean
+  aberta: boolean
+  materialAtual: { id: number; kind: string; version: number } | null
+  versoes: number
+  criterios: { uid: string; localId: string; texto: string; situacao: string; autonomia: string | null }[]
+}
+
+export interface Recomendacao {
+  unidadeUid: string | null
+  motivo: 'diagnostico-pendente' | 'proximo-ensino' | 'retomada-sugerida' | 'pratica-pendente' | 'curriculo-pendente' | 'concluido'
+  texto: string
+  avisos: string[]
+}
+
+/** "Continuar" com motivo. Pré-requisito não estudado é sinalizado, nunca trava nem dispensa. */
+export function recomendar(unidades: UnidadePainel[], retomadas: string[], temCurriculo: boolean): Recomendacao {
+  if (!temCurriculo) return { unidadeUid: null, motivo: 'curriculo-pendente', texto: 'Gere e aprove um currículo para começar.', avisos: [] }
+  const ret = unidades.find((u) => retomadas.includes(u.uid))
+  if (ret) return { unidadeUid: ret.uid, motivo: 'retomada-sugerida', texto: `Retomar ${ret.localId}: o diagnóstico registrou dificuldade.`, avisos: [] }
+  const diag = unidades.find((u) => u.tipo === 'diagnostico' && !u.concluida)
+  if (diag) return { unidadeUid: diag.uid, motivo: 'diagnostico-pendente', texto: `Comece pelo diagnóstico (${diag.localId}): ele mostra o que retomar.`, avisos: [] }
+  const prox = unidades.find((u) => !u.concluida)
+  if (!prox) return { unidadeUid: null, motivo: 'concluido', texto: 'Todas as unidades foram marcadas como concluídas. Conclusão manual não é domínio demonstrado: veja os critérios.', avisos: [] }
+  const faltando = prox.preRequisitos.filter((p) => !unidades.find((u) => u.localId === p)?.concluida)
+  return {
+    unidadeUid: prox.uid,
+    motivo: prox.tipo === 'workshop' ? 'pratica-pendente' : 'proximo-ensino',
+    texto: `${prox.tipo === 'workshop' ? 'Aplicar' : 'Estudar'} ${prox.localId} · ${prox.titulo}`,
+    avisos: faltando.length ? [`Pré-requisito ainda não concluído: ${faltando.join(', ')} (não impede a leitura).`] : []
+  }
+}
+
+export async function painel(topicId: number): Promise<unknown> {
+  return read((db) => {
+    const t = repo.exigirTopicoV2(db, topicId)
+    const st = repo.estadoTopico(db, topicId)
+    const perfil = repo.perfilVigente(db, topicId)
+    const lista = repo.versoes(db, topicId)
+    const ativa = st.activeCurriculumId ? lista.find((v) => v.id === st.activeCurriculumId) ?? null : null
+    const proj = projecaoDoTopico(db, topicId)
+    const runs = all<Record<string, unknown>>(db, 'SELECT id, operation, status, error, validation, resultUid, startedAt, finishedAt, durationMs, model, effort FROM study_v2_runs WHERE topicId = ? ORDER BY id DESC LIMIT 20', [topicId])
+    const propostas = lista
+      .filter((v) => v.status === 'proposto')
+      .map((v) => {
+        const revs = repo.revisoes(db, v.id)
+        const atualizada = revs.find((r) => r.baseSha256 === v.contentSha256) ?? null
+        return { ...resumoVersao(v), conteudo: JSON.parse(v.content) as Curriculo, revisao: atualizada ? { id: atualizada.id, uid: atualizada.uid, verdict: atualizada.verdict, conteudo: JSON.parse(atualizada.content) as Revisao, avisos: (JSON.parse(atualizada.validation ?? 'null') as { avisos?: string[] } | null)?.avisos ?? [] } : null, achados: repo.achados(db, v.id).map((f) => ({ ...f, payload: JSON.parse(f.payload) })), revisaoDesatualizada: !atualizada && revs.length > 0 }
+      })
+    let unidades: UnidadePainel[] = []
+    if (ativa) {
+      const c = JSON.parse(ativa.content) as Curriculo
+      const mapa = repo.mapaDaVersao(db, ativa.id)
+      const crits = repo.criteriosVigentes(db, ativa.id)
+      unidades = unidadesEmOrdem(c).map(({ u, fase }) => {
+        const uid = mapa.find((e) => e.tipo === 'unidade' && e.localId === u.id)!.uid
+        const kind = u.tipo === 'aula' ? 'aula' : u.tipo
+        const atual = repo.artefatoAtual(db, uid, kind as repo.ArtifactRow['kind'])
+        return {
+          uid,
+          localId: u.id,
+          titulo: u.titulo,
+          tipo: u.tipo,
+          prioridade: u.prioridade,
+          fase: c.fases.find((f) => f.id === fase)?.titulo ?? fase,
+          perguntaCentral: u.perguntaCentral,
+          preRequisitos: u.preRequisitos,
+          concluida: !!proj?.progresso.concluidasManualmente.includes(uid),
+          aberta: !!proj?.progresso.unidadesAbertas.includes(uid),
+          materialAtual: atual ? { id: atual.id, kind: atual.kind, version: atual.version } : null,
+          versoes: repo.versoesDoArtefato(db, uid, kind as repo.ArtifactRow['kind']).length,
+          criterios: crits.filter((x) => x.donoUid === uid).map((x) => ({ uid: x.uid, localId: x.localId, texto: u.criteriosDominio[Number(x.localId.split('/c')[1]) - 1] ?? '', situacao: proj?.criterios[x.uid]?.situacao ?? 'nao-avaliado', autonomia: proj?.criterios[x.uid]?.autonomia ?? null }))
+        }
+      })
+    }
+    const retomadas = all<{ payload: string }>(db, "SELECT payload FROM study_suggestions WHERE topicId = ? AND kind = 'v2-retomada' AND status = 'pending'", [topicId]).map((r) => (JSON.parse(r.payload) as { unidadeUid: string }).unidadeUid)
+    return {
+      topico: { id: t.id, nome: t.name, uid: t.uid },
+      perfil: perfil.perfil,
+      arquitetoPerfil: st.architectProfile,
+      ativa: ativa ? { ...resumoVersao(ativa), conteudo: JSON.parse(ativa.content) as Curriculo } : null,
+      historico: lista.map(resumoVersao),
+      propostas,
+      unidades,
+      progresso: proj?.progresso ?? null,
+      retomadas,
+      continuar: recomendar(unidades, retomadas, !!ativa),
+      runs
+    }
+  })
+}
+
+function resumoVersao(v: repo.CurriculoRow): { id: number; uid: string; version: number; status: string; origin: string; reason: string | null; baseId: number | null; createdAt: string; approvedAt: string | null; approvedUnreviewed: boolean; revisionMeta: unknown; identityNotes: unknown } {
+  return { id: v.id, uid: v.uid, version: v.version, status: v.status, origin: v.origin, reason: v.reason, baseId: v.baseId, createdAt: v.createdAt, approvedAt: v.approvedAt, approvedUnreviewed: !!v.approvedUnreviewed, revisionMeta: v.revisionMeta ? JSON.parse(v.revisionMeta) : null, identityNotes: v.identityNotes ? JSON.parse(v.identityNotes) : null }
+}
+
+export async function versoesDaUnidade(unitUid: string, kind: repo.ArtifactRow['kind']): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]> {
+  return read((db) => {
+    const atual = repo.artefatoAtual(db, unitUid, kind)?.id
+    return repo.versoesDoArtefato(db, unitUid, kind).map((a) => ({ id: a.id, version: a.version, createdAt: a.createdAt, atual: a.id === atual }))
+  })
+}
+
+export async function topicosV2(): Promise<{ id: number; name: string }[]> {
+  return read((db) => all<{ id: number; name: string }>(db, "SELECT id, name FROM study_topics WHERE engine = 'v2' ORDER BY id DESC"))
+}

@@ -1,0 +1,175 @@
+/**
+ * Tipos do Learning Engine v2 compartilhados entre servidor e front: contratos externos
+ * curriculum-architect.v1 (Curriculo/Unidade) e curriculum-reviewer.v1 (Revisao), e as visões que
+ * as RPCs `estudos:v2*` devolvem. A validação fica no servidor (server/estudos/v2/).
+ */
+export interface Unidade {
+  id: string
+  titulo: string
+  tipo: 'aula' | 'workshop' | 'diagnostico'
+  prioridade: 'essencial' | 'opcional'
+  perguntaCentral: string
+  objetivos: string[]
+  conceitos: string[]
+  relacoes: string
+  limitesEscopo: string
+  exemplo: string
+  atividade: string
+  perguntaDiagnostica: string
+  criteriosDominio: string[]
+  competencias: string[]
+  preRequisitos: string[]
+  preRequisitosExternos: string[]
+}
+
+export interface Curriculo {
+  titulo: string
+  objetivoInterpretado: string
+  calibracao: { pontoDePartida: string; conhecimentosAdjacentes: string[]; evidenciasUtilizadas: string[]; hipoteses: { hipotese: string; base: string; consequencia: string }[]; estrategia: string }
+  competencias: { id: string; descricao: string; prioridade: 'essencial' | 'opcional'; evidenciaDominio: string }[]
+  fases: { id: string; titulo: string; resultado: string; unidades: Unidade[] }[]
+  entregaFinal: { descricao: string; criterios: string[]; competencias: string[] }
+  decisoesEmAberto: string[]
+  lacunasEVerificacoes: { descricao: string; impacto: string }[]
+}
+
+export interface Evidencia {
+  tipo: 'literal' | 'ausencia'
+  caminho: string
+  trechoLiteral: string
+  descricao: string
+}
+
+export interface Revisao {
+  veredito: 'aprovavel' | 'revisar' | 'bloqueado'
+  justificativa: string
+  cobertura: { requisito: string; prioridade: 'essencial' | 'opcional'; situacao: 'suficiente' | 'parcial' | 'ausente' | 'incerto'; unidades: string[]; justificativa: string }[]
+  achados: { id: string; categoria: string; severidade: 'bloqueante' | 'importante' | 'menor'; evidencias: Evidencia[]; impacto: string; proposta: string; unidadesAfetadas: string[]; comoVerificar: string }[]
+  pontosFortes: { descricao: string; evidencia: Evidencia }[]
+  incertezas: string[]
+}
+
+
+export type StatusVersao = 'proposto' | 'aprovado' | 'substituido' | 'descartado'
+
+export interface VersaoResumo {
+  id: number
+  uid: string
+  version: number
+  status: StatusVersao
+  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado'
+  reason: string | null
+  baseId: number | null
+  createdAt: string
+  approvedAt: string | null
+  approvedUnreviewed: boolean
+  revisionMeta: { mudancas?: { achadosAceitosIds: string[]; caminhos: string[]; descricao: string; justificativa: string; comoVerificar: string }[]; pendencias?: { achadoId: string | null; motivo: string; decisaoNecessaria: string }[] } | null
+  identityNotes: { avisos?: string[] } | null
+}
+
+export interface AchadoV2 {
+  id: number
+  findingId: string
+  category: string | null
+  severity: string | null
+  status: 'pendente' | 'aceito' | 'recusado' | 'incorporado' | 'aplicado' | 'expirado'
+  studentNote: string | null
+  proposalId: number | null
+  payload: Revisao['achados'][number]
+}
+
+export interface PropostaV2 extends VersaoResumo {
+  conteudo: Curriculo
+  revisao: { id: number; uid: string; verdict: string; conteudo: Revisao; avisos: string[] } | null
+  achados: AchadoV2[]
+  revisaoDesatualizada: boolean
+}
+
+export interface UnidadePainelV2 {
+  uid: string
+  localId: string
+  titulo: string
+  tipo: 'aula' | 'workshop' | 'diagnostico'
+  prioridade: string
+  fase: string
+  perguntaCentral: string
+  preRequisitos: string[]
+  concluida: boolean
+  aberta: boolean
+  materialAtual: { id: number; kind: string; version: number } | null
+  versoes: number
+  criterios: { uid: string; localId: string; texto: string; situacao: string; autonomia: string | null }[]
+}
+
+export interface RunV2View {
+  id: number
+  operation: 'arquiteto' | 'revisor' | 'correcao' | 'diagnostico' | 'aula'
+  status: 'running' | 'ok' | 'invalid' | 'error' | 'timeout' | 'canceled' | 'descartada'
+  error: string | null
+  validation: string | null
+  resultUid: string | null
+  startedAt: string
+  finishedAt: string | null
+  durationMs: number | null
+  model: string | null
+  effort: string | null
+}
+
+export interface PerfilV2View {
+  idiomaExplicacao: string
+  tipoEstudo: 'engenharia' | 'idioma' | 'outro'
+  idiomaAlvo: string | null
+  pedidoOriginal: string
+  objetivoFormacao: string
+  perfil: { declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[] }; evidencias: string[]; hipoteses: string[] }
+  restricoes: { declaradas: string[]; decisoesReservadas: string[] }
+  fontes: string[]
+}
+
+export interface PainelV2 {
+  topico: { id: number; nome: string; uid: string | null }
+  perfil: PerfilV2View
+  arquitetoPerfil: 'sol' | 'astra'
+  ativa: (VersaoResumo & { conteudo: Curriculo }) | null
+  historico: VersaoResumo[]
+  propostas: PropostaV2[]
+  unidades: UnidadePainelV2[]
+  progresso: { unidadesAbertas: string[]; concluidasManualmente: string[]; criteriosAplicaveis: number; criteriosAtende: number; criteriosAtendeIndependente: number; criteriosNaoVerificaveis: number; criteriosRequerRetomada: number } | null
+  retomadas: string[]
+  continuar: { unidadeUid: string | null; motivo: string; texto: string; avisos: string[] }
+  runs: RunV2View[]
+}
+
+export interface TarefaVisivelV2 {
+  id: string
+  modalidade: string
+  enunciadoMarkdown: string
+  recursos: string[]
+  requisitosExternos: string[]
+  criterios: string[]
+  tentativas: { uid: string; answer: string; condition: string; createdAt: string }[]
+  liberado: { apoios: string[]; guiaAvaliadorMarkdown: string } | null
+}
+
+export interface ArtefatoVisivelV2 {
+  id: number
+  uid: string
+  kind: 'diagnostico' | 'aula' | 'workshop' | 'pratica'
+  version: number
+  unitUid: string
+  unitLocalId: string
+  createdAt: string
+  atual: boolean
+  markdown: string | null
+  execucao: { tipo: string; unidadeId: string; apresentacaoMarkdown: string; entregaMarkdown: string; pendencias: string[]; tarefas: TarefaVisivelV2[]; orientacoesAposTentativaMarkdown: string | null } | null
+}
+
+export type InicioV2View = { tipo: 'cache'; resultUid: string } | { tipo: 'execucao'; run: RunV2View; reaproveitada: boolean }
+
+export interface DiffV2 {
+  unidades: { idBase: string | null; idNova: string | null; relacao: string; titulo: string; campos: string[] }[]
+  competencias: { idBase: string | null; idNova: string | null; relacao: string; descricao: string }[]
+  entregaFinal: boolean
+  ordemMudou: boolean
+  outros: string[]
+}
