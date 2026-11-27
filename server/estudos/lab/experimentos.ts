@@ -72,9 +72,12 @@ function variantesR2(): Record<string, Variante> {
     out[`R2B-${a.sufixo}`] = V({ ...base, id: `R2B-${a.sufixo}`, rotulo: `${a.rotulo} · aula-completa V1 serializada em JSON {conteudoMarkdown} · sem busca`, prompt: PROMPT_V1_JSON, contrato: 'json-markdown', operacoes: ['aula'], buscaWeb: 'desabilitada', investiga: 'efeito da serialização em JSON mínimo sobre a mesma aula (R2A × R2B, mesma variante de ambiente; única diferença pedagógica: a instrução de serialização)' })
     out[`R2C-${a.sufixo}`] = V({ ...base, id: `R2C-${a.sufixo}`, rotulo: `${a.rotulo} · material-pratica V1 · Markdown livre · aula de referência congelada · sem busca`, contrato: 'markdown-livre', operacoes: ['pratica'], exigeAulaReferencia: true, buscaWeb: 'desabilitada', investiga: 'capacidade do prompt material-pratica V1 por motor, todos com a MESMA aula de referência' })
   }
-  // Repetição controlada da única R2A que buscou na web (comparar com e sem busca)
+  // Repetição controlada da única R2A que buscou na web (comparar com e sem busca); também é o B3 da R2B pareada
   const solCustom = out['R2A-codex-sol-custom']
-  out['R2A-codex-sol-custom-sem-busca'] = V({ ...solCustom, id: 'R2A-codex-sol-custom-sem-busca', rotulo: `${solCustom.rotulo} · sem busca`, buscaWeb: 'desabilitada', investiga: 'a mesma R2A do Codex sol custom com a busca na web desabilitada (com busca × sem busca)' })
+  out['R2A-codex-sol-custom-sem-busca'] = V({ ...solCustom, id: 'R2A-codex-sol-custom-sem-busca', rotulo: `${solCustom.rotulo} · sem busca`, buscaWeb: 'desabilitada', investiga: 'a mesma R2A do Codex sol custom com a busca na web desabilitada (com busca × sem busca); par Markdown do R2B-codex-sol-custom' })
+  // Par Markdown do R2B-codex-astra-custom (B1): a R2A do astra com a busca desabilitada, como na R2B
+  const astraCustom = out['R2A-codex-astra-custom']
+  out['R2A-codex-astra-custom-sem-busca'] = V({ ...astraCustom, id: 'R2A-codex-astra-custom-sem-busca', rotulo: `${astraCustom.rotulo} · sem busca`, buscaWeb: 'desabilitada', investiga: 'par Markdown do R2B-codex-astra-custom: mesma configuração, só a serialização muda' })
   return out
 }
 
@@ -103,7 +106,7 @@ export const INDISPONIVEIS: Record<string, VarianteIndisponivel> = {
     id: 'R2A-G-chatgpt',
     rotulo: 'R2A · ChatGPT (importação manual)',
     indisponivel:
-      'Reservada para importação: cole o prompt.md de qualquer execução R2A (o texto é idêntico) numa conversa NOVA do ChatGPT e importe com `npm run estudos:lab -- importar --rodada <r2a> --cenario terraform --operacao aula --arquivo <resposta.md> --fonte ChatGPT --modelo "<como aparecia>" --prompt <prompt.md>`.'
+      'Reservada para importação: cole o prompt.md de qualquer execução R2A (o texto é idêntico) numa conversa NOVA do ChatGPT e importe com `npm run estudos:lab -- importar --rodada <r2a> --cenario terraform --operacao aula --arquivo <resposta.md> --fonte ChatGPT --modelo "<como aparecia, ou desconhecido>" --prompt <prompt.md>`. Nada além do informado é registrado (modelo, data); latência, tokens e uso de ferramentas ficam desconhecidos, e o registro lista as diferenças de ambiente conhecidas.'
   }
 }
 
@@ -126,6 +129,12 @@ export const PLANOS: Record<string, { descricao: string; cenarios: string[]; ope
     cenarios: ['terraform'],
     operacoes: ['aula'],
     variantes: ['R2B-codex-sol-native', 'R2B-codex-sol-custom', 'R2B-codex-astra-custom', 'R2B-claude-opus-custom']
+  },
+  'r2b-pareada': {
+    descricao: 'Rodada 2B pareada: efeito da serialização da aula. B1 astra custom Markdown, B2 astra custom JSON {conteudoMarkdown}, B3 sol custom Markdown (também a repetição sem busca do sol custom), B4 sol custom JSON. Tudo medium, busca desabilitada, contexto r2 e escopo da R2A; dentro de cada par só a instrução de serialização muda.',
+    cenarios: ['terraform'],
+    operacoes: ['aula'],
+    variantes: ['R2A-codex-astra-custom-sem-busca', 'R2B-codex-astra-custom', 'R2A-codex-sol-custom-sem-busca', 'R2B-codex-sol-custom']
   },
   'r2c-material': {
     descricao: 'Rodada 2C (PREPARADA, exige --aula-referencia): material-pratica V1 nos quatro ambientes, todos com a MESMA aula de referência congelada e o mesmo perfil.',
