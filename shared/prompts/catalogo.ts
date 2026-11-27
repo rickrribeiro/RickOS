@@ -27,6 +27,9 @@ import { estudosV2Revisor } from './estudos/v2/revisor'
 import { estudosV2Correcao } from './estudos/v2/correcao'
 import { estudosV2Diagnostico } from './estudos/v2/diagnostico'
 import { estudosV2Aula } from './estudos/v2/aula'
+import { estudosV2Pratica } from './estudos/v2/pratica'
+import { estudosV2Avaliacao } from './estudos/v2/avaliacao'
+import { estudosV2Workshop } from './estudos/v2/workshop'
 import { githubCriarIssue } from './github/criarIssue'
 import { homeBriefing } from './home/briefingMatinal'
 import { homeRevisaoSemanal } from './home/revisaoSemanal'
@@ -93,6 +96,9 @@ export const DEFINICOES = {
   'estudos.v2.correcao': estudosV2Correcao,
   'estudos.v2.diagnostico': estudosV2Diagnostico,
   'estudos.v2.aula': estudosV2Aula,
+  'estudos.v2.pratica': estudosV2Pratica,
+  'estudos.v2.avaliacao': estudosV2Avaliacao,
+  'estudos.v2.workshop': estudosV2Workshop,
   'projetos.plano': projetosPlano,
   'projetos.proximaAcao': projetosProximaAcao,
   'projetos.ondePareiProjeto': projetosOndePareiProjeto,

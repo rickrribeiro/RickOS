@@ -25,7 +25,10 @@ export const CHAMADAS_V2 = {
   revisor: 'estudos.v2.revisor',
   correcao: 'estudos.v2.correcao',
   diagnostico: 'estudos.v2.diagnostico',
-  aula: 'estudos.v2.aula'
+  aula: 'estudos.v2.aula',
+  pratica: 'estudos.v2.pratica',
+  avaliacao: 'estudos.v2.avaliacao',
+  workshop: 'estudos.v2.workshop'
 } as const
 export type OperacaoV2 = keyof typeof CHAMADAS_V2
 
@@ -64,7 +67,8 @@ export interface PedidoV2 {
   /** Referência da versão alvo (ex.: currículo ativo) que precisa continuar corrente. */
   alvo: string | null
   dados: DadosV2
-  contrato: IdContratoV2
+  /** Contrato JSON da saída; null = saída Markdown livre (ex.: Practice Designer V1). */
+  contrato: IdContratoV2 | null
   promptId: string
   timeoutMs: number
   /** Ignora o cache (estudante pediu uma versão nova). */
@@ -100,7 +104,7 @@ export async function iniciarV2(p: PedidoV2): Promise<InicioV2> {
   const montada = await montarChamada(chamada, p.dados)
   const modelo = p.modelo || montada.modelo
   const effort = p.effort || montada.effort
-  const schema = contratoExterno(p.contrato)
+  const schema = p.contrato ? contratoExterno(p.contrato) : null
   const inputHash = hashDeEntrada({ chamada, sistema: montada.sistema, prompt: montada.prompt, motor: montada.motor, modelo, effort, schema, ambiente: AMBIENTE_V2 })
   const r = await tx((db) => {
     if (!p.forcarNova && p.cache) {
@@ -123,7 +127,7 @@ export async function iniciarV2(p: PedidoV2): Promise<InicioV2> {
   return r
 }
 
-async function executar(p: PedidoV2, run: RunV2, schema: Record<string, unknown>, me: { modelo: string; effort: string }): Promise<void> {
+async function executar(p: PedidoV2, run: RunV2, schema: Record<string, unknown> | null, me: { modelo: string; effort: string }): Promise<void> {
   const t0 = Date.now()
   let tokens: { input: number; output: number } | null = null
   let resultUid: string | null = null
@@ -135,19 +139,21 @@ async function executar(p: PedidoV2, run: RunV2, schema: Record<string, unknown>
       cwd: amb.cwd,
       codexArgs: amb.args,
       timeoutMs: p.timeoutMs,
-      schemaSaida: schema,
+      ...(schema ? { schemaSaida: schema } : {}),
       modelo: me.modelo,
       effort: me.effort,
       usage: { source: `estudos.v2.${p.operacao}` },
       onTokens: (u) => (tokens = { input: u.input, output: u.output + u.reasoning }),
       registerChild: (kill) => kills.set(run.id, kill)
     })
-    let parsed: unknown
-    try {
-      parsed = parseJson(bruta)
-    } catch {
-      throw Object.assign(new Error('Resposta fora do contrato JSON (possível truncamento).'), { invalida: true })
-    }
+    let parsed: unknown = bruta
+    if (schema) {
+      try {
+        parsed = parseJson(bruta)
+      } catch {
+        throw Object.assign(new Error('Resposta fora do contrato JSON (possível truncamento).'), { invalida: true })
+      }
+    } else if (!bruta.trim()) throw Object.assign(new Error('Resposta vazia.'), { invalida: true })
     final = await tx((db) => {
       const cur = one<RunV2>(db, 'SELECT * FROM study_v2_runs WHERE id = ?', [run.id])!
       if (cur.status !== 'running') return cur // cancelada: descarta a resposta tardia

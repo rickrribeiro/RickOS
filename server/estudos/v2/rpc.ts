@@ -1,6 +1,7 @@
 import { broadcast } from '../../events'
 import { exec, nowIso, StudyError, tx } from '../sql'
 import * as fluxo from './fluxo'
+import * as fp from './fluxoPratica'
 import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 
@@ -81,12 +82,29 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     await fluxo.selecionarVersao(id(artifactId))
     changed(null)
   })
-  handle('estudos:v2Tentativa', async (_e, input: { artifactId: number; taskId: string; answer: string; condicao: string; autoavaliacao: string | null; idempotencyKey: string }) => {
-    const condicao = ['independente', 'com-apoio', 'solucao-visivel'].includes(input?.condicao) ? (input.condicao as 'independente') : 'independente'
+  // ── F5/F7: prática, workshop, tentativas e avaliação (gabarito só por ação explícita) ──
+  handle('estudos:v2Material', (_e, artifactId: number) => fp.abrirMaterial(id(artifactId)))
+  handle('estudos:v2GerarPratica', (_e, topicId: number, aulaArtifactId: number, opts?: { forcarNova?: boolean; pedido?: string | null }) => fp.gerarPratica(id(topicId), id(aulaArtifactId), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
+  handle('estudos:v2GerarWorkshop', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fp.gerarWorkshop(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
+  handle('estudos:v2VersoesPratica', (_e, aulaUid: string) => fp.versoesDaPratica(texto(aulaUid, 64)))
+  handle('estudos:v2Responder', async (_e, input: { artifactId: number; itemId: string; answer: string; idempotencyKey: string; autoavaliacao?: string | null }) => {
     const auto = ['consegui', 'parcial', 'nao-consegui', 'pulei'].includes(input?.autoavaliacao ?? '') ? (input.autoavaliacao as 'consegui') : null
-    const r = await fluxo.registrarTentativa({ artifactId: id(input?.artifactId), taskId: texto(input?.taskId, 100), answer: texto(input?.answer, 20000), condicao, autoavaliacao: auto, idempotencyKey: texto(input?.idempotencyKey, 120) })
+    const r = await fp.responder({ artifactId: id(input?.artifactId), itemId: texto(input?.itemId, 100), answer: texto(input?.answer, 20000), idempotencyKey: texto(input?.idempotencyKey, 120), autoavaliacao: auto })
     changed(null)
     return r
+  })
+  handle('estudos:v2Pista', (_e, artifactId: number, itemId: string) => fp.pedirPista(id(artifactId), texto(itemId, 100)))
+  handle('estudos:v2Revelar', (_e, artifactId: number, itemId: string) => fp.revelarSolucao(id(artifactId), texto(itemId, 100)))
+  handle('estudos:v2Indisponivel', (_e, artifactId: number, itemId: string, motivo: string) => fp.marcarIndisponivel(id(artifactId), texto(itemId, 100), motivo === 'desistencia' ? 'desistencia' : 'recurso'))
+  handle('estudos:v2Associar', (_e, artifactId: number, itemId: string, criterioUid: string, ativa: boolean) => fp.associarCriterio(id(artifactId), texto(itemId, 100), texto(criterioUid, 64), !!ativa))
+  handle('estudos:v2Avaliar', (_e, tentativaUid: string, forcarNova?: boolean) => fp.avaliarTentativa(texto(tentativaUid, 64), { forcarNova: !!forcarNova }))
+  handle('estudos:v2AprovarCartoes', async (_e, ids: number[]) => {
+    await fp.aprovarCartoes((Array.isArray(ids) ? ids : []).map(id))
+    changed(null)
+  })
+  handle('estudos:v2RecusarCartoes', async (_e, ids: number[]) => {
+    await fp.recusarCartoes((Array.isArray(ids) ? ids : []).map(id))
+    changed(null)
   })
   handle('estudos:v2Concluir', async (_e, topicId: number, unitUid: string, concluida: boolean) => {
     await fluxo.concluirUnidade(id(topicId), texto(unitUid, 64), !!concluida)
