@@ -148,3 +148,25 @@
 @media (max-width: 899px) {
   .mp-tutor { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 78vh; border-radius: 14px 14px 0 0; }
 }
+
+/* Briefing a partir da Memória Pessoal (formulário do estudo guiado) */
+.mp-briefing { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.mp-br-campo { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px 8px; margin: 0; }
+.mp-br-campo legend { font-size: 12px; color: var(--text-secondary); padding: 0 4px; }
+.mp-br-item { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.mp-br-item:last-child { border-bottom: none; }
+.mp-br-item.off .mp-br-texto { opacity: 0.6; }
+.mp-br-linha { display: flex; align-items: center; gap: 6px; }
+.mp-br-texto { flex: 1; min-width: 0; font-size: 13px; }
+.mp-br-classe { font-size: 11px; border-radius: 999px; padding: 1px 7px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.mp-br-experiencia { border-color: var(--accent); color: var(--accent); }
+.mp-br-hipotese { border-style: dashed; }
+.mp-br-origem { font-size: 11.5px; margin: 2px 0 0 24px; }
+.mp-briefing .btn { white-space: normal; text-align: left; }
+.mp-br-linha { align-items: flex-start; }
+.mp-br-texto { resize: vertical; }
+@media (max-width: 899px) {
+  .mp-br-linha { flex-wrap: wrap; }
+  .mp-br-texto { flex-basis: 100%; order: 3; }
+  .mp-br-origem { margin-left: 0; }
+}

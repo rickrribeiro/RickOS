@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { t } from '../../../i18n'
+import { aplicarBriefing } from '../../../../shared/briefingEstudo'
+import { BriefingMemoria } from './BriefingMemoria'
 
 /**
  * Criação (sem `topicId`) ou edição de um tópico no motor v2 (piloto). O v1 continua o padrão em "＋ Tópico".
@@ -110,6 +112,16 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
           <label>{t('mp.objetivo')}</label>
           <textarea rows={2} value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
         </div>
+        <BriefingMemoria
+          pedido={{ nome, tipoEstudo, idiomaAlvo: tipoEstudo === 'idioma' ? idiomaAlvo : null, pedido, objetivo }}
+          onAplicar={(aprovadas) => {
+            const f = aplicarBriefing({ objetivo, jaSei, adjacentes, restricoes }, aprovadas)
+            setObjetivo(f.objetivo)
+            setJaSei(f.jaSei)
+            setAdjacentes(f.adjacentes)
+            setRestricoes(f.restricoes)
+          }}
+        />
         <div className="editor-field">
           <label>{t('mp.jaSei')}</label>
           <textarea rows={2} value={jaSei} onChange={(e) => setJaSei(e.target.value)} />
