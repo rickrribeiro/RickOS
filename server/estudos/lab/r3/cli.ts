@@ -13,6 +13,8 @@ export const AJUDA_R3 = `R3 · Curriculum Engine — \`npm run estudos:lab -- r3
         r3b:  exige --amostras <pasta gerada por "r3 mutar"> com o plano revisado externamente
   preparar-r3b --rodada-r3a <r3a> --rodada <r3b>   congela as referências D (Terraform) e A (mandarim), traduz o plano externo e gera as amostras
   mutar --referencia <curriculo.json congelado> --plano <mutacoes.json> --saida <pasta> [--semente s]
+  exportar-r3b --rodada <r3b> --amostras <pasta das amostras> [--notas <achados.md>]
+                                              pacote identificado e cego do revisor, gabarito separado, fichas vazias e condições
   exportar --rodada <nome> [--notas <achados.md>] [--sem-legado]
                                               pacote identificado (para-avaliacao-externa-curriculo.md), pacote cego e fichas vazias
 Variantes: ${Object.keys(VARIANTES_R3).join(', ')}`
@@ -160,6 +162,15 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     const plano = JSON.parse(fs.readFileSync(path.resolve(exigir('plano')), 'utf8'))
     const r = gerarAmostras(ref, plano, path.resolve(exigir('saida')), s('semente'))
     console.log(`${r.amostras} amostras (controle + mutantes) em ${path.relative(process.cwd(), r.dir)} · gabarito separado em gabarito/`)
+    return
+  }
+
+  if (sub === 'exportar-r3b') {
+    const { exportarR3B, condicoesR3B } = await import('./exportarR3B')
+    const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
+    const r = exportarR3B(exigir('rodada'), { amostras: exigir('amostras'), notas })
+    console.log(`condições: ${path.relative(process.cwd(), condicoesR3B(exigir('rodada'), exigir('amostras')))}`)
+    console.log(`identificado: ${path.relative(process.cwd(), r.identificado)}\ncego: ${path.relative(process.cwd(), r.cego)}\nchave (fora do cego): ${path.relative(process.cwd(), r.chave)}`)
     return
   }
 

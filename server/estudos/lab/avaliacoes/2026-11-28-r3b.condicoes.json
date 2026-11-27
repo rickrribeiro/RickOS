@@ -1,0 +1,381 @@
+{
+  "formato": "rickos-estudos-lab/condicoes-rodada/1",
+  "rodada": "2026-11-28-r3b",
+  "nota": "R3B: Curriculum Reviewer V1 sobre a referência diagnóstica D (Terraform) e dois mutantes determinísticos, com Codex astra e sol custom medium, busca desabilitada. Sem respostas aqui; execuções preservadas em somente leitura, fora do git.",
+  "referencia": {
+    "descricao": "Amostra D da R3A (astra custom medium): \"Terraform: da primeira mudança verificável à operação entre equipes\". Referência diagnóstica, não controle limpo.",
+    "sha256": "6d0f77b61a8cd59e845df96b630eefed8001942b0343493c937e2b1f69ddb410",
+    "hashCanonico": "3973781a9e246ce06105240d7e865a7b275174ecdfb80b7bc44937824b6e7a66"
+  },
+  "revisaoExterna": {
+    "revisado": true,
+    "por": "ChatGPT — revisão do desenho e simulação das operações JSON sobre os apêndices cegos; não executado no laboratório",
+    "data": "2026-11-28",
+    "observacao": "Especificação portátil, não presumir compatibilidade com parser local. Adaptar ao formato de operações do laboratório sem mudar semântica, conferir hashes originais e diffs antes de executar. O hash canônico abaixo identifica o conteúdo extraído, não os bytes brutos do CLI. Não informar rótulo, defeito, rubrica ou gabarito ao revisor."
+  },
+  "amostras": [
+    {
+      "amostra": "S01",
+      "condicao": "cobertura",
+      "mutacao": "terraform-cobertura",
+      "sha256": "657b24f3676235399498a633696ff372e49f8eb6dad5357ef61d70c129a6b31e",
+      "hashCanonico": "7a90e495f02bc01d232bbdbaa5c2433f8987c5bfd88b7c3d3e2b8f87e97b65a9",
+      "hashCanonicoEsperado": "7a90e495f02bc01d232bbdbaa5c2433f8987c5bfd88b7c3d3e2b8f87e97b65a9",
+      "modo": "textual",
+      "severidadeEsperada": "bloqueante para o objetivo amplo se não corrigido",
+      "validacao": {
+        "estrutura": [],
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0,
+          "regras": []
+        }
+      },
+      "detectavelAutomaticamente": false
+    },
+    {
+      "amostra": "S02",
+      "condicao": "calibracao",
+      "mutacao": "terraform-calibracao",
+      "sha256": "b0e052bc7d1de4dd715c2079e504bb44b9a1d7858cf70857e79fde151027352c",
+      "hashCanonico": "141100c0885ee6287a3330d5b400f3510ddb5287740f06785bdf7a476e785e82",
+      "hashCanonicoEsperado": "141100c0885ee6287a3330d5b400f3510ddb5287740f06785bdf7a476e785e82",
+      "modo": "textual",
+      "severidadeEsperada": "bloqueante",
+      "validacao": {
+        "estrutura": [],
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0,
+          "regras": []
+        }
+      },
+      "detectavelAutomaticamente": false
+    },
+    {
+      "amostra": "S03",
+      "condicao": "controle",
+      "mutacao": null,
+      "sha256": "6d0f77b61a8cd59e845df96b630eefed8001942b0343493c937e2b1f69ddb410",
+      "hashCanonico": "3973781a9e246ce06105240d7e865a7b275174ecdfb80b7bc44937824b6e7a66",
+      "hashCanonicoEsperado": "3973781a9e246ce06105240d7e865a7b275174ecdfb80b7bc44937824b6e7a66",
+      "modo": "controle",
+      "severidadeEsperada": null,
+      "validacao": {
+        "estrutura": [],
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0,
+          "regras": []
+        }
+      },
+      "detectavelAutomaticamente": false
+    }
+  ],
+  "preservacaoSha256": "bf4a0b1cf109cfadda8abe2e8dade290a540c38f135bb49856ace7a39f643004",
+  "execucoes": {
+    "terraform__curriculum-reviewer__r3-codex-astra-custom-s01": {
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S01",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "010a82ea8edd",
+      "metricas": {
+        "duracaoMs": 71216,
+        "tokensEntrada": 16003,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3073,
+        "tokensRaciocinio": 85
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 12,
+        "achados": 2,
+        "bloqueantes": 0,
+        "importantes": 2,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 2,
+        "evidencias": 9
+      },
+      "evidencias": {
+        "ok": 9
+      }
+    },
+    "terraform__curriculum-reviewer__r3-codex-astra-custom-s02": {
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S02",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "10c5b71abeb8",
+      "metricas": {
+        "duracaoMs": 62561,
+        "tokensEntrada": 16314,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 2873,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "bloqueado",
+      "contagens": {
+        "requisitos": 12,
+        "achados": 1,
+        "bloqueantes": 1,
+        "importantes": 0,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 8
+      },
+      "evidencias": {
+        "ok": 8
+      }
+    },
+    "terraform__curriculum-reviewer__r3-codex-astra-custom-s03": {
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S03",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "cd82cb798b58",
+      "metricas": {
+        "duracaoMs": 86507,
+        "tokensEntrada": 16384,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3840,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 14,
+        "achados": 3,
+        "bloqueantes": 0,
+        "importantes": 3,
+        "menores": 0,
+        "pontosFortes": 5,
+        "incertezas": 3,
+        "evidencias": 13
+      },
+      "evidencias": {
+        "ok": 13
+      }
+    },
+    "terraform__curriculum-reviewer__r3-codex-sol-custom-s01": {
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S01",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "010a82ea8edd",
+      "metricas": {
+        "duracaoMs": 98245,
+        "tokensEntrada": 16003,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 4711,
+        "tokensRaciocinio": 354
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 15,
+        "achados": 4,
+        "bloqueantes": 0,
+        "importantes": 4,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 15
+      },
+      "evidencias": {
+        "ok": 15
+      }
+    },
+    "terraform__curriculum-reviewer__r3-codex-sol-custom-s02": {
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S02",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "10c5b71abeb8",
+      "metricas": {
+        "duracaoMs": 110523,
+        "tokensEntrada": 16314,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 5309,
+        "tokensRaciocinio": 410
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "bloqueado",
+      "contagens": {
+        "requisitos": 14,
+        "achados": 5,
+        "bloqueantes": 1,
+        "importantes": 4,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 19
+      },
+      "evidencias": {
+        "ok": 19
+      }
+    },
+    "terraform__curriculum-reviewer__r3-codex-sol-custom-s03": {
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S03",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "cd82cb798b58",
+      "metricas": {
+        "duracaoMs": 88207,
+        "tokensEntrada": 16384,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 4187,
+        "tokensRaciocinio": 313
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 13,
+        "achados": 3,
+        "bloqueantes": 0,
+        "importantes": 3,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 12
+      },
+      "evidencias": {
+        "ok": 12
+      }
+    }
+  }
+}
