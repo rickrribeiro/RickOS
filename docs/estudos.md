@@ -134,6 +134,12 @@ abrem prontas (zero chamadas) e o briefing continua acompanhando cada aula. Cód
   "itens": [{ "titulo": "Dias e horas", "itens": [{ "titulo": "几点", "aula": { "titulo": "", "turnos": [{ "papel": "tutor", "conteudo": "明天几点见面？" }] } }] }] }
 ```
 
+## Auditoria de qualidade pedagógica
+
+`docs/studies/AI-QUALITY-AUDIT.md` (2026-11-27): inventário integral dos prompts, execução no Codex
+(inclusive as camadas que o próprio Codex injeta), contexto, contratos e uma execução real do caso
+Terraform com evidências em `docs/studies/evidencias/`. Diagnóstico só; nada foi alterado.
+
 ## Pedir ao Codex uma segunda revisão editorial dos prompts
 
 Sem mexer no provedor nem no resto: edite **só** `shared/prompts/estudos/pedagogia/textos.ts`, suba

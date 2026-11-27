@@ -1,0 +1,19 @@
+{
+  "id": 1,
+  "name": "Terraform",
+  "category": null,
+  "status": "studying",
+  "targetDate": null,
+  "priority": 0,
+  "color": "#6366f1",
+  "createdAt": "2026-11-26T23:17:05.907Z",
+  "kind": "general",
+  "targetLanguage": null,
+  "explanationLanguage": null,
+  "goal": "Quero estudar Terraform até um nível de engenheiro DevOps/Infra especialista de nível Big Tech.",
+  "reviewWhenArchived": 0,
+  "readingMode": "hidden",
+  "uid": "74056e2cb7116961",
+  "startMode": "retomar",
+  "startText": null
+}

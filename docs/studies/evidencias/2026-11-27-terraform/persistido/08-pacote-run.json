@@ -1,0 +1,20 @@
+{
+  "id": 2,
+  "topicId": 1,
+  "nodeId": 2,
+  "operation": "pacote",
+  "section": null,
+  "requestKey": "pacote:1:2",
+  "status": "ok",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "promptVersion": "estudos-pedagogia-2026-11-28.1",
+  "inputSignature": "fbefddaefa274475",
+  "contextChars": 4737,
+  "startedAt": "2026-11-26T23:21:13.069Z",
+  "finishedAt": "2026-11-26T23:21:48.196Z",
+  "durationMs": 35126,
+  "inputTokens": 22852,
+  "outputTokens": 1569,
+  "error": null
+}
