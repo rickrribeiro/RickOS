@@ -23,6 +23,8 @@ export const DIR_PACOTE_R3B_MANDARIM = path.join(DIR_R3, 'pacote-r3b-mandarim')
 export const DIR_PACOTE_R3_V11_AVALIACAO = path.join(DIR_R3, 'pacote-r3-v11-avaliacao')
 /** Sexto pacote (avaliação da bateria de viabilidade, revisão técnica da integração e prompts/contratos novos). */
 export const DIR_PACOTE_VIABILIDADE = path.join(DIR_R3, 'pacote-viabilidade-integracao')
+/** Sétimo pacote (revisão F1–F4, gates F5/F7 e prompts/contratos do F8). */
+export const DIR_PACOTE_F8 = path.join(DIR_R3, 'pacote-f8')
 /** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
 export const gravarTextos = (a: string): boolean => TEXTO.test(a)
 

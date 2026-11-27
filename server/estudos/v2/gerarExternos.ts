@@ -23,7 +23,9 @@ export const FONTES_PROMPTS: Record<string, string> = {
   'workshop-designer.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/workshop-designer.v1.md`,
   'learning-assessor.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/learning-assessor.v1.md`,
   'aula-completa.v1-json': `${LAB}/prompts/v1-externo-json/aula-completa.v1-json.md`,
-  'material-pratica.v1': `${LAB}/prompts/v1-externo/material-pratica.v1.md`
+  'material-pratica.v1': `${LAB}/prompts/v1-externo/material-pratica.v1.md`,
+  'technical-reviewer.v1': `${LAB}/r3/pacote-f8/prompts/technical-reviewer.v1.md`,
+  'interactive-tutor.v1': `${LAB}/r3/pacote-f8/prompts/interactive-tutor.v1.md`
 }
 
 export const FONTES_SCHEMAS: Record<string, string> = {
@@ -32,7 +34,9 @@ export const FONTES_SCHEMAS: Record<string, string> = {
   'curriculum-revision.v1': `${LAB}/r3/pacote-viabilidade-integracao/contratos/curriculum-revision.v1.schema.json`,
   'unit-execution.v1': `${LAB}/r3/pacote-viabilidade-integracao/contratos/unit-execution.v1.schema.json`,
   'learning-assessor.v1': `${LAB}/r3/pacote-viabilidade-integracao/contratos/learning-assessor.v1.schema.json`,
-  'json-markdown': `${LAB}/contratos/json-markdown.schema.json`
+  'json-markdown': `${LAB}/contratos/json-markdown.schema.json`,
+  'technical-reviewer.v1': `${LAB}/r3/pacote-f8/contratos/technical-reviewer.v1.schema.json`,
+  'interactive-tutor.v1': `${LAB}/r3/pacote-f8/contratos/interactive-tutor.v1.schema.json`
 }
 
 const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b).digest('hex')

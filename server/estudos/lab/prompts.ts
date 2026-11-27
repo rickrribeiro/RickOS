@@ -86,7 +86,8 @@ export function lerFrontmatterV1(src: string): { meta: Record<string, string>; v
 
 /** Blocos delimitados `<nome>\n…\n</nome>` do corpo, com as variáveis usadas dentro de cada um. */
 export function blocosDelimitados(corpo: string): { nome: string; inicio: number; fim: number; variaveis: string[] }[] {
-  return [...corpo.matchAll(/^<([a-z_][a-z0-9_]*)>\n([\s\S]*?)\n<\/\1>$/gm)].map((b) => ({
+  // nomes de bloco em camelCase também (ex.: <trechoSelecionado> do Interactive Tutor V1)
+  return [...corpo.matchAll(/^<([A-Za-z_][A-Za-z0-9_]*)>\n([\s\S]*?)\n<\/\1>$/gm)].map((b) => ({
     nome: b[1],
     inicio: b.index!,
     fim: b.index! + b[0].length,

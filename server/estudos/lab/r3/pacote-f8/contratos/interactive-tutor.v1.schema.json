@@ -1,0 +1,119 @@
+{
+  "type": "object",
+  "properties": {
+    "resposta_markdown": {
+      "type": "string"
+    },
+    "diagnostico": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dificuldade": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "criterio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidencia": {
+            "type": "object",
+            "properties": {
+              "origem": {
+                "type": "string",
+                "enum": [
+                  "pergunta",
+                  "historico"
+                ]
+              },
+              "referenciaId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "trecho": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "origem",
+              "referenciaId",
+              "trecho"
+            ],
+            "additionalProperties": false
+          },
+          "proveniencia": {
+            "type": "string",
+            "enum": [
+              "hipotese"
+            ]
+          }
+        },
+        "required": [
+          "dificuldade",
+          "competencia",
+          "criterio",
+          "evidencia",
+          "proveniencia"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sugestoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cartao",
+              "exercicio",
+              "retomada",
+              "nota",
+              "correcao-tecnica"
+            ]
+          },
+          "conteudo": {
+            "type": "string"
+          },
+          "criterio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tipo",
+          "conteudo",
+          "criterio"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "foraDoEscopo": {
+      "type": "boolean"
+    },
+    "requerRevelacao": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "resposta_markdown",
+    "diagnostico",
+    "sugestoes",
+    "foraDoEscopo",
+    "requerRevelacao"
+  ],
+  "additionalProperties": false
+}
