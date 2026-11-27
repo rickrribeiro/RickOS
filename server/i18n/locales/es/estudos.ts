@@ -46,6 +46,7 @@ export const estudos: Record<K, string> = {
   'estudos.previaInvalida': 'Vista previa no válida.',
   'estudos.remotoInvalido': 'Remoto no válido.',
   'estudos.repoNaoVinculado': 'Repositorio no vinculado.',
+  'estudos.guiadoSoMotorNovo': 'Este es un estudio guiado: usa las acciones de la propia formación (currículo, clase, práctica, tutor).',
   'estudos.resultadoInvalido': 'Resultado no válido.',
   'estudos.statusInvalido': 'Estado no válido.',
   'estudos.tempoInvalido': 'Tiempo no válido.',

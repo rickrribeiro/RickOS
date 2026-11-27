@@ -156,6 +156,7 @@ export type ContinueReason =
   | 'plan' // próximo nó elegível do roteiro aprovado
   | 'manual' // primeiro pendente pela ordem manual
   | 'empty-topic' // tópico ativo sem nada: começar escrevendo / importar / criar roteiro
+  | 'guided' // só há estudos guiados ativos: o próximo passo (com motivo) fica dentro do estudo
   | 'nothing' // nenhum tópico ativo
 
 export interface ContinueAction {

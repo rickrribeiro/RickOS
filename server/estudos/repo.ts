@@ -289,6 +289,9 @@ function activeTopics(db: Database): TopicRow[] {
   return all<TopicRow>(db, "SELECT * FROM study_topics WHERE status = 'studying' ORDER BY priority DESC, name COLLATE NOCASE ASC, id ASC")
 }
 
+/** Estudo guiado (Learning Engine novo): tem continuidade própria; as heurísticas do caderno não se aplicam. */
+export const ehGuiado = (t: { engine?: string | null }): boolean => t.engine === 'v2'
+
 function nodeTitle(db: Database, id: number | null): string | null {
   return id == null ? null : one<{ title: string }>(db, 'SELECT title FROM study_nodes WHERE id = ?', [id])?.title ?? null
 }
@@ -314,8 +317,11 @@ export async function getContinue(): Promise<ContinueAction> {
       const t = one<TopicRow>(db, 'SELECT * FROM study_topics WHERE id = ?', [p.topicId])
       if (t) return { ...base(t), reason: 'pinned', nodeId: p.nodeId, nodeTitle: nodeTitle(db, p.nodeId), target: p.target, refId: p.refId }
     }
-    const topics = activeTopics(db)
-    if (!topics.length) return { ...base(null), reason: 'nothing' }
+    const ativos = activeTopics(db)
+    if (!ativos.length) return { ...base(null), reason: 'nothing' }
+    // checkpoint, roteiro e "tópico vazio" são do Estudo livre; um estudo guiado só entra como último recurso
+    const topics = ativos.filter((t) => !ehGuiado(t))
+    if (!topics.length) return { ...base(ativos[0]), reason: 'guided' }
     const ids = topics.map((t) => t.id)
     const ph = ids.map(() => '?').join(',')
     const cp = one<CheckpointRow>(db, `SELECT * FROM study_checkpoints WHERE topicId IN (${ph}) ORDER BY updatedAt DESC, id DESC LIMIT 1`, ids)
@@ -366,6 +372,7 @@ export async function getTimeOptions(minutes: number, filters: TimeFilters = {})
     const topics = activeTopics(db).filter((t) => topicMatches(t, filters))
     const fits: TimeOption[] = []
     for (const t of topics) {
+      if (ehGuiado(t)) continue // estudo guiado: o próximo passo vem da formação, não de nós com estimativa
       const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [t.id])
       const pendingChildren = new Set<number>()
       for (const n of nodes) if (n.status !== 'done' && n.parentId != null) pendingChildren.add(n.parentId)

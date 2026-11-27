@@ -12,6 +12,7 @@ export const estudosV2: Record<K, string> = {
   'est.motivoRoteiro': 'Next step of the approved plan.',
   'est.motivoManual': 'First pending item in plan order.',
   'est.motivoVazio': 'Active topic is still empty: choose how to start.',
+  'est.motivoGuiado': 'Guided study: the next step and its reason are shown inside the study.',
   'est.motivoNada': 'No active topic.',
   'est.comecarEscrevendo': '✍️ Start writing',
   'est.importarMaterial': '📥 Import material',

@@ -9,6 +9,7 @@ export const estudosV2 = {
   'est.motivoRoteiro': 'Próxima etapa do roteiro aprovado.',
   'est.motivoManual': 'Primeiro item pendente na ordem do roteiro.',
   'est.motivoVazio': 'Tópico ativo ainda vazio: escolha como começar.',
+  'est.motivoGuiado': 'Estudo guiado: o próximo passo e o motivo aparecem dentro do estudo.',
   'est.motivoNada': 'Nenhum tópico ativo.',
   'est.comecarEscrevendo': '✍️ Começar escrevendo',
   'est.importarMaterial': '📥 Importar material',

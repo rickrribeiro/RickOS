@@ -38,6 +38,8 @@ function reasonText(c: ContinueAction): string {
       return tr('est.motivoManual')
     case 'empty-topic':
       return tr('est.motivoVazio')
+    case 'guided':
+      return tr('est.motivoGuiado')
     default:
       return tr('est.motivoNada')
   }

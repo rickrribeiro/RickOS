@@ -42,6 +42,7 @@ export const estudos = {
   'estudos.previaInvalida': 'Prévia inválida.',
   'estudos.remotoInvalido': 'Remoto inválido.',
   'estudos.repoNaoVinculado': 'Repositório não vinculado.',
+  'estudos.guiadoSoMotorNovo': 'Este é um estudo guiado: use as ações da própria formação (currículo, aula, prática, tutor).',
   'estudos.resultadoInvalido': 'Resultado inválido.',
   'estudos.statusInvalido': 'Status inválido.',
   'estudos.tempoInvalido': 'Tempo inválido.',

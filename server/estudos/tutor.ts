@@ -75,6 +75,9 @@ export function parseJson(raw: string): unknown {
 
 /** Inicia (ou reaproveita) uma execução. Devolve logo; o resultado chega pelo SSE. */
 export async function startRun<P extends ParamsTutor>(spec: RunSpec<P>): Promise<RunRow> {
+  // Estudo guiado usa exclusivamente o Learning Engine novo (server/estudos/v2)
+  const guiado = await read((db) => one<{ engine: string | null }>(db, 'SELECT engine FROM study_topics WHERE id = ?', [spec.topicId]))
+  if (guiado?.engine === 'v2') throw new StudyError(tt('estudos.guiadoSoMotorNovo'))
   const exec0 = await resolverExecucao(spec.chamada)
   const created = await tx((db) => {
     const running = one<RunRow>(db, "SELECT * FROM study_ai_runs WHERE requestKey = ? AND status = 'running' ORDER BY id DESC LIMIT 1", [spec.requestKey])
