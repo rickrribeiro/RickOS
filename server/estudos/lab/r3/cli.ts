@@ -15,6 +15,7 @@ export const AJUDA_R3 = `R3 · Curriculum Engine — \`npm run estudos:lab -- r3
   importar-derivado --arquivo <prompt.md> [--diff <arquivo.diff>] --procedencia <texto> --mudanca <texto> [--versao v]
                                               registra uma versão derivada do Curriculum Architect (V1 intacto), conferindo o diff
   mutar --referencia <curriculo.json congelado> --plano <mutacoes.json> --saida <pasta> [--semente s]
+  exportar-viabilidade --rodada <nome> [--notas <achados.md>]   pacotes identificado e cego da bateria r3-viabilidade (V1.1, um currículo por cenário)
   exportar-r3b --rodada <r3b> --amostras <pasta das amostras> [--notas <achados.md>]
                                               pacote identificado e cego do revisor, gabarito separado, fichas vazias e condições
   exportar --rodada <nome> [--notas <achados.md>] [--sem-legado]
@@ -259,6 +260,15 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
     const r = exportarV11(exigir('rodada'), { notas })
     console.log(`condições: ${path.relative(process.cwd(), condicoesV11(exigir('rodada')))}`)
+    console.log(`identificado: ${path.relative(process.cwd(), r.identificado)}\ncego: ${path.relative(process.cwd(), r.cego)}\nchave (fora do cego): ${path.relative(process.cwd(), r.chave)}`)
+    return
+  }
+
+  if (sub === 'exportar-viabilidade') {
+    const { exportarViabilidade, condicoesViabilidade } = await import('./exportarViabilidade')
+    const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
+    const r = exportarViabilidade(exigir('rodada'), { notas })
+    console.log(`condições: ${path.relative(process.cwd(), condicoesViabilidade(exigir('rodada')))}`)
     console.log(`identificado: ${path.relative(process.cwd(), r.identificado)}\ncego: ${path.relative(process.cwd(), r.cego)}\nchave (fora do cego): ${path.relative(process.cwd(), r.chave)}`)
     return
   }

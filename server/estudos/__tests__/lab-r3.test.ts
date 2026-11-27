@@ -820,4 +820,18 @@ describe('R3 · avaliação V1 × V1.1 e bateria de viabilidade', () => {
     assert.ok(!p.cenarios.includes('sistemas-distribuidos'))
     assert.equal(ex.CANDIDATOS_PROVISORIOS.find((c) => c.responsabilidade === 'Curriculum Architect')?.variante, 'R3-codex-sol-custom-v11')
   })
+
+  it('exportação da viabilidade: foco por cenário só para o avaliador; ficha sem nuvem/ecossistema fora de Terraform', async () => {
+    const xv = await import('../lab/r3/exportarViabilidade')
+    const ind = await import('../lab/r3/indicadoresV11')
+    for (const x of ex.PLANOS_R3['r3-viabilidade'].combinacoes ?? []) assert.ok(xv.FOCO_VIABILIDADE[x.cenario]?.questoes.length, x.cenario)
+    const f = ind.fichaV11EmBranco('A', curriculo(), 'mandarim', [{ questao: 'q', resposta: '', evidencia: '' }]).indicadoresV11 as Record<string, unknown>
+    assert.equal('nuvemEEcossistema' in f, false)
+    assert.deepEqual(f.focoDoCenario, [{ questao: 'q', resposta: '', evidencia: '' }])
+    assert.ok('nuvemEEcossistema' in (ind.fichaV11EmBranco('A', curriculo()).indicadoresV11 as object))
+    // as questões de foco e as âncoras nunca entram no prompt do motor
+    const m = mon.montarPromptR3('curriculum-architect', 'backend-jogos', { versao: ex.VERSAO_V11 })
+    for (const q of xv.FOCO_VIABILIDADE['backend-jogos'].questoes) assert.ok(!m.prompt.includes(q))
+    assert.ok(xv.proxiesDoCenario('backend-jogos', curriculo()).some((l) => l.includes('Modelo de autoridade')))
+  })
 })

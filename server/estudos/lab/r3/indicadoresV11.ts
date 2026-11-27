@@ -100,9 +100,9 @@ export function indicadoresEmMarkdown(i: IndicadoresEstruturais): string {
 }
 
 /** Ficha do experimento: rubrica original da R3A + indicadores diagnósticos a preencher pelo avaliador. */
-export function fichaV11EmBranco(amostra: string, c: Curriculo): FichaArquiteto & { indicadoresV11: object } {
+export function fichaV11EmBranco(amostra: string, c: Curriculo, cenario = 'terraform', foco: { questao: string; resposta: string; evidencia: string }[] | null = null): FichaArquiteto & { indicadoresV11: object } {
   return {
-    ...fichaArquitetoEmBranco(amostra, 'terraform'),
+    ...fichaArquitetoEmBranco(amostra, cenario),
     indicadoresV11: {
       nota: 'Preencha por leitura. Não trate unidade com laboratório como workshop automaticamente. Contagem de aulas é descritiva.',
       unidades: unidadesEmOrdem(c).map(({ u }) => ({ id: u.id, tipoDeclarado: u.tipo, papel: null as 'ensino-novo' | 'ensino-retomado' | 'aplicacao' | 'diagnostico' | null, tipoCoerente: null as 'coerente' | 'incoerente' | 'incerto' | null, evidencia: '' })),
@@ -120,7 +120,8 @@ export function fichaV11EmBranco(amostra: string, c: Curriculo): FichaArquiteto 
         taxaHandoff: null as string | null,
         errosFuncionais: null as number | null
       },
-      nuvemEEcossistema: { suficiente: null as boolean | null, observacao: 'avaliar separadamente; não declarar melhora se continuar insuficiente' }
+      ...(cenario === 'terraform' ? { nuvemEEcossistema: { suficiente: null as boolean | null, observacao: 'avaliar separadamente; não declarar melhora se continuar insuficiente' } } : {}),
+      ...(foco ? { focoDoCenario: foco } : {})
     }
   }
 }
