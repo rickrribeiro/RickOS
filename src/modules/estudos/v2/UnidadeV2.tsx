@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import type { ArtefatoVisivelV2, PainelV2, TarefaVisivelV2, UnidadePainelV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
 import { renderMarkdown } from '../markdown'
@@ -12,6 +12,11 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar }: { topicI
   const [versoes, setVersoes] = useState<{ id: number; version: number; createdAt: string; atual: boolean }[]>([])
   const [verId, setVerId] = useState<number | null>(null)
   const [pedido, setPedido] = useState('')
+  const topo = useRef<HTMLElement>(null)
+  // celular: a unidade substitui a lista; começa a leitura no topo da unidade
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 900) topo.current?.scrollIntoView({ block: 'start' })
+  }, [unidade.uid])
   const kind = unidade.tipo === 'aula' ? 'aula' : unidade.tipo
   const spec = painel.ativa?.conteudo.fases.flatMap((f) => f.unidades).find((u) => u.id === unidade.localId)
   // runs desta unidade (a chave lógica leva o uid estável): o mais recente decide o aviso
@@ -34,7 +39,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar }: { topicI
   const novaPendente = versoes.length > 1 && versoes[0] && !versoes[0].atual
 
   return (
-    <article className="mp-unidade">
+    <article className="mp-unidade" ref={topo}>
       <button className="btn btn-secondary btn-sm mp-voltar" onClick={onVoltar}>{t('mp.voltarLista')}</button>
       <header className="mp-unidade-cab">
         <span className={`mp-tipo mp-tipo-${unidade.tipo}`}>{t(`mp.tipoU.${unidade.tipo}` as 'mp.tipoU.aula')}</span>
@@ -82,7 +87,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar }: { topicI
           <StatusRun run={emCurso ?? run} onCancelar={emCurso ? () => acao(() => window.api.estudos.v2Cancelar(emCurso.id)) : undefined} onTentar={() => gerar(true)} />
           {!emCurso && (
             <div className="mp-gerar">
-              <input placeholder={t('mp.pedidoAula')} value={pedido} onChange={(e) => setPedido(e.target.value)} />
+              <input placeholder={unidade.tipo === 'aula' ? t('mp.pedidoAula') : t('mp.pedidoDiagnostico')} value={pedido} onChange={(e) => setPedido(e.target.value)} />
               <button className={`btn ${versoes.length ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={() => gerar(versoes.length > 0)}>
                 {versoes.length ? t('mp.gerarNovaVersao') : unidade.tipo === 'aula' ? t('mp.gerarAula') : t('mp.gerarDiagnostico')}
               </button>

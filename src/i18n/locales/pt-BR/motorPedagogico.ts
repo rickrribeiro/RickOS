@@ -97,6 +97,7 @@ export const motorPedagogico = {
   'mp.voltarLista': '← Unidades',
   'mp.gerarAula': 'Gerar aula',
   'mp.gerarNovaVersao': 'Gerar nova versão',
+  'mp.pedidoDiagnostico': 'Pedido para o diagnóstico (opcional)',
   'mp.pedidoAula': 'Pedido para esta aula (opcional)',
   'mp.versao': 'Versão {versao}',
   'mp.versaoAtual': 'atual',

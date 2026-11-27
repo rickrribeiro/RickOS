@@ -1,5 +1,7 @@
 /* Formação guiada (Learning Engine v2, piloto). Só variáveis de tema: funciona nas duas skins e nos dois temas. */
 .mp-page { display: flex; flex-direction: column; gap: 12px; }
+/* a página é coluna flex de altura fixa: nada pode encolher (as abas com overflow hidden sumiam) */
+.mp-page > * { flex-shrink: 0; }
 .mp-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mp-titulo h1 { margin: 0; font-size: 20px; }
 .mp-dica { color: var(--text-secondary); font-size: 12px; }
@@ -33,6 +35,8 @@
 .mp-versoes, .mp-gerar, .mp-acoes, .mp-achado-acoes, .mp-opcoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mp-gerar input, .mp-achado-acoes input { flex: 1; min-width: 160px; }
 .mp-md { font-size: 16px; line-height: 1.7; }
+/* o painel de Markdown do caderno tem altura mínima de editor; aqui é leitura */
+.mp-page .md-preview-pane.mp-md { min-height: 0; height: auto; max-height: none; flex: none; overflow: visible; }
 .mp-aula .mp-md { padding: 4px 0; }
 .mp-rodape { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
 .mp-criterios summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }

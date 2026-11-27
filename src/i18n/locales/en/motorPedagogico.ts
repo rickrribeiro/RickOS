@@ -101,6 +101,7 @@ export const motorPedagogico: Record<K, string> = {
   'mp.voltarLista': '← Units',
   'mp.gerarAula': 'Generate lesson',
   'mp.gerarNovaVersao': 'Generate new version',
+  'mp.pedidoDiagnostico': 'Request for the diagnostic (optional)',
   'mp.pedidoAula': 'Request for this lesson (optional)',
   'mp.versao': 'Version {versao}',
   'mp.versaoAtual': 'current',
