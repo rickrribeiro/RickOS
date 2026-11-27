@@ -24,6 +24,20 @@ export interface PedidoImportacao {
   sobrescrever?: boolean
 }
 
+/**
+ * Diferenças de ambiente CONHECIDAS de uma resposta importada de um chat (ex.: ChatGPT) em relação às
+ * execuções do laboratório. São fatos sobre o método, não suposições sobre a configuração usada:
+ * o que não foi informado fica "desconhecido".
+ */
+export const DIFERENCAS_CHAT_IMPORTADO = [
+  'Instruções de sistema próprias do produto de chat, que o laboratório não vê nem controla (o ambiente custom não se aplica).',
+  'Ferramentas (busca na web, execução de código, leitura de arquivos) podem estar disponíveis conforme o plano e as opções da conta; o uso não é registrado pelo laboratório.',
+  'Memória e instruções personalizadas da conta podem influenciar a resposta, a menos que tenham sido desligadas numa conversa nova.',
+  'Modelo, modo de raciocínio e esforço são os escolhidos na interface; só vale o que foi informado na importação.',
+  'Latência, tokens e custo não são conhecidos; a resposta é copiada da interface (a formatação pode mudar na cópia).',
+  'Uma única amostra; a data da geração é a informada.'
+]
+
 export function importarResposta(p: PedidoImportacao): { pasta: string; reg: RegistroExecucao } {
   if (!OPERACOES.includes(p.operacao)) throw new Error(`Operação inválida: ${p.operacao}`)
   if (!p.fonte?.trim()) throw new Error('Informe --fonte (ex.: ChatGPT).')
@@ -60,7 +74,7 @@ export function importarResposta(p: PedidoImportacao): { pasta: string; reg: Reg
     metricas: { duracaoMs: null, tokensEntrada: null, tokensEntradaCache: null, tokensSaida: null, tokensRaciocinio: null, custoInformadoUsd: null, observacao: 'Importada manualmente: latência, tokens e configuração do provedor não são conhecidos.' },
     status: 'importada',
     erro: null,
-    externa: { fonte: p.fonte, modeloInformado: p.modelo, data: p.data ?? null, observacao: p.observacao ?? null },
+    externa: { fonte: p.fonte, modeloInformado: p.modelo, data: p.data ?? null, observacao: p.observacao ?? null, diferencasConhecidas: DIFERENCAS_CHAT_IMPORTADO },
     arquivos: arquivos.sort()
   }
   gravar(pasta, 'execucao.json', reg)

@@ -139,7 +139,7 @@ export interface RegistroExecucao {
   }
   status: 'ok' | 'erro' | 'seco' | 'importada'
   erro: string | null
-  externa?: { fonte: string; modeloInformado: string; data: string | null; observacao: string | null }
+  externa?: { fonte: string; modeloInformado: string; data: string | null; observacao: string | null; diferencasConhecidas?: string[] }
   /** Prompts experimentais: de onde veio o texto enviado (template preservado, contexto, escapes, aula de referência). */
   experimental?: {
     formato: 'v0' | 'v1'
