@@ -65,7 +65,7 @@ export function exportarParaAvaliacao(rodada: string, operacao: Operacao, opts: 
         const a = p0.split('\n')
         const b = p.split('\n')
         const dif = b.map((l, i) => (l !== a[i] ? i : -1)).filter((i) => i >= 0)
-        if (a.length === b.length && dif.length) L.push(`Difere do prompt \`${h0}\` só nas linhas ${dif.map((i) => i + 1).join(', ')}:`, '', ...dif.flatMap((i) => [`- antes: ${a[i]}`, `- depois: ${b[i]}`]), '')
+        if (a.length === b.length && dif.length) L.push(`Difere do prompt \`${h0}\` só ${dif.length === 1 ? 'na linha' : 'nas linhas'} ${dif.map((i) => i + 1).join(', ')}:`, '', ...dif.flatMap((i) => [`- antes: ${a[i]}`, `- depois: ${b[i]}`]), '')
       }
       L.push(bloco(p), '')
     }
