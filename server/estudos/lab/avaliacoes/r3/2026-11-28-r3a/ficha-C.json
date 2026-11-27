@@ -1,0 +1,287 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-arquiteto/1",
+  "rubrica": "r3-arquiteto/1",
+  "amostra": "C",
+  "cenario": "terraform",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação por letras, cegamento parcial"
+  },
+  "notas": {
+    "cobertura": {
+      "nota": 7,
+      "justificativa": "Núcleo forte de identidade, estado e entrega, mas nuvem concreta, ecossistema, fundamentos e funções ficam parciais.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/2/conceitos/2",
+          "texto": "count, for_each, endereços indexados e chaves conhecidas no plano"
+        }
+      ]
+    },
+    "calibracao": {
+      "nota": 9,
+      "justificativa": "Ponto atual corretamente separado da senioridade e da meta; pontes e diagnóstico sem penalização.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/pontoDePartida",
+          "texto": "O estudante relata contato anterior com Terraform, conhecimento básico e enferrujado e ausência de autonomia atual. Não há competência específica demonstrada que permita dispensar fundamentos antes de uma checagem."
+        }
+      ]
+    },
+    "sequencia": {
+      "nota": 8,
+      "justificativa": "Passagem de aliases a módulos antecede ensino de módulos U06; conceitos introdutórios precisariam de ponte explícita.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/3/conceitos/1",
+          "texto": "Instâncias de configuração, aliases e passagem a módulos"
+        }
+      ]
+    },
+    "profundidade": {
+      "nota": 9,
+      "justificativa": "Diagnóstico causal e observação de falhas; excelente profundidade operacional.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/2/conceitos/1",
+          "texto": "Correlação de execução, plano, estado, inventário remoto e logs higienizados"
+        }
+      ]
+    },
+    "granularidade": {
+      "nota": 5,
+      "justificativa": "U03 reúne tipos, identidade, grafo, unknown e lifecycle; 13 workshops têm conceitos inéditos, vários com recortes grandes.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/2/conceitos/4",
+          "texto": "Regras de ciclo de vida: proteção, ordem de substituição e riscos de ignorar mudanças"
+        }
+      ]
+    },
+    "competencias": {
+      "nota": 9,
+      "justificativa": "Teste que detecta regressão é evidência forte, não conclusão por leitura.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/0/criteriosDominio/0",
+          "texto": "A suíte distingue o comportamento esperado da regressão introduzida."
+        }
+      ]
+    },
+    "aplicacoes": {
+      "nota": 9,
+      "justificativa": "Integra política, migração, decisão e incidente inédito, com execução local e simulação distinguíveis.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/0/atividade",
+          "texto": "Entregar configuração e registros do laboratório, decisões comparadas, política testada, migração e manual operacional. Demonstrar mudança autorizada, bloqueio de mudança incompatível e resposta a uma falha entregue pelo professor após o primeiro ensaio."
+        }
+      ]
+    },
+    "clareza": {
+      "nota": 8,
+      "justificativa": "Decisões de plataforma abertas; excesso de responsabilidades por unidade dificulta navegação e geração.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/2/limitesEscopo",
+          "texto": "Não escolhe plataforma nem quantidade universal de estados por equipe ou ambiente."
+        }
+      ]
+    }
+  },
+  "total": 80.0,
+  "decisao": {
+    "aprovada": false,
+    "motivo": "Abaixo da meta pedagógica preliminar; não aprovado para adoção.",
+    "eliminatorias": []
+  },
+  "resultadoDeterministico": {
+    "observacao": "Pacote: JSON/schema conformes, 0 erros e 0 avisos. Julgamento pedagógico separado."
+  },
+  "matrizCobertura": [
+    {
+      "requisito": "Fundamentos de IaC declarativa, Terraform versus automação imperativa/controladores, fluxo init/validate/plan/apply/destroy, estrutura do projeto, instalação/versões, provider/recurso/data source e leitura de HCL.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U01",
+        "U02",
+        "U03",
+        "U04"
+      ],
+      "evidenciaEnsino": "U01: Configuração desejada, estado registrado e objeto remoto; Endereço de recurso e identificador remoto; Atualização, substituição e valor ainda desconhecido | U02: Inicialização; formatação versus validação; Papel de Terraform Core, provider e API gerenciada; Leitura do ambiente no planejamento, mudanças entre plan e apply, execução não transacional | U03: Tipos, coleções, null, variáveis, locals e outputs; Recursos gerenciados, data sources e referências; count, for_each, endereços indexados e chaves conhecidas no plano; Dependência implícita, dependência explícita e valores desconhecidos; Regras de ciclo de vida: proteção, ordem de substituição e riscos de ignorar mudanças | U04: Versão do Terraform, restrições dos providers, seleção e checksums no lock file; Instâncias de configuração, aliases e passagem a módulos; Referências versionadas de módulos distribuídos e limites do lock file; Mudanças de schema e comportamento do provider",
+      "evidenciaAvaliacao": "U02: Relaciona as saídas de cada etapa com o que ela verifica.; Identifica a ação de maior impacto no segundo plano e comprova o efeito da mudança aplicada com evidência posterior. | U03: Prevê quais endereços mudam e confirma a previsão no plano.; Escolhe chaves com estabilidade semântica e justifica quando uma dependência explícita é necessária.",
+      "consequencia": "Ciclo e data sources presentes; instalar, ler HCL declarativa em contraste com imperativo e limpeza/destroy não recebem ensino e avaliação explícitos suficientes."
+    },
+    {
+      "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, expressões/funções, coleções, for/count/for_each, identidade estável, dependências, valores desconhecidos, lifecycle e substituição; não só receita de sintaxe.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U03",
+        "U04"
+      ],
+      "evidenciaEnsino": "U03: Tipos, coleções, null, variáveis, locals e outputs; Recursos gerenciados, data sources e referências; count, for_each, endereços indexados e chaves conhecidas no plano; Dependência implícita, dependência explícita e valores desconhecidos; Regras de ciclo de vida: proteção, ordem de substituição e riscos de ignorar mudanças | U04: Versão do Terraform, restrições dos providers, seleção e checksums no lock file; Instâncias de configuração, aliases e passagem a módulos; Referências versionadas de módulos distribuídos e limites do lock file; Mudanças de schema e comportamento do provider",
+      "evidenciaAvaliacao": "U03: Prevê quais endereços mudam e confirma a previsão no plano.; Escolhe chaves com estabilidade semântica e justifica quando uma dependência explícita é necessária.",
+      "consequencia": "U03 acumula tipos, referências, identidade, unknown e lifecycle; funções e expressões for não explicitadas no campo conceitos; critérios cobrem só parte."
+    },
+    {
+      "requisito": "Mecanismos internos relevantes: configuração/estado/objeto remoto, providers e schemas/APIs, planejamento, grafo, diffs, refresh/drift, operações parciais, limites de previsão; distinguir mecanismo e implementação.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U01",
+        "U02",
+        "U03",
+        "U04",
+        "U13",
+        "U14"
+      ],
+      "evidenciaEnsino": "U01: Configuração desejada, estado registrado e objeto remoto; Endereço de recurso e identificador remoto; Atualização, substituição e valor ainda desconhecido | U02: Inicialização; formatação versus validação; Papel de Terraform Core, provider e API gerenciada; Leitura do ambiente no planejamento, mudanças entre plan e apply, execução não transacional | U03: Tipos, coleções, null, variáveis, locals e outputs; Recursos gerenciados, data sources e referências; count, for_each, endereços indexados e chaves conhecidas no plano; Dependência implícita, dependência explícita e valores desconhecidos; Regras de ciclo de vida: proteção, ordem de substituição e riscos de ignorar mudanças | U04: Versão do Terraform, restrições dos providers, seleção e checksums no lock file; Instâncias de configuração, aliases e passagem a módulos; Referências versionadas de módulos distribuídos e limites do lock file; Mudanças de schema e comportamento do provider | U13: Leitura do ambiente, plano normal e modo somente de atualização do estado; Mudança manual autorizada, controlador externo e normalização da API; Verificações periódicas e encaminhamento para o dono; Uso restrito de ignore_changes e risco de ocultar desvios | U14: Execução parcial, erros de API, autenticação, timeouts e consistência eventual; Correlação de execução, plano, estado, inventário remoto e logs higienizados; Interrupção de escritores, retry seletivo, novo plano e reversão compensatória; Escalonamento, comunicação do incidente e verificação de serviço",
+      "evidenciaAvaliacao": "U13: A decisão identifica a fonte da diferença e quem tem autoridade para aceitá-la.; A verificação posterior comprova convergência ou registra a divergência deliberada com responsável e justificativa. | U14: Separa fatos de hipóteses, verifica efeitos remotos e evita uma segunda operação enquanto a primeira puder estar ativa.; Demonstra condição de saída verificável e registra uma melhoria preventiva ligada à causa.",
+      "consequencia": "Mecanismos e incidentes conectados, embora grafo concentrado em U03."
+    },
+    {
+      "requisito": "Estado e colaboração: backend remoto, segurança de estado e segredos, locking conforme backend, concorrência, isolamento por ambiente/conta/região e blast radius, recuperação/backup, referências entre estados com acoplamento explícito.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U05",
+        "U07",
+        "U09",
+        "U12"
+      ],
+      "evidenciaEnsino": "U05: Estado como associação entre endereços e objetos; Backend, versões ou snapshots, locking quando suportado; Identidade e sequência de snapshots; Recuperação de estado versus reversão da infraestrutura; Bootstrap do armazenamento e caminho independente de recuperação | U07: Raiz, backend, estado, ambiente, conta ou projeto, identidade e equipe; Workspaces da CLI versus workspaces de plataformas de execução; Raio de impacto, frequência de mudança e dependências entre estados; Descoberta de dados, publicação explícita e restrições de acesso ao estado remoto | U09: Credenciais de curta duração, federação e separação de papéis; Mascaramento de sensitive versus persistência em estado e plano; Recursos efêmeros ou argumentos somente de escrita quando suportados; Criptografia, retenção, acesso e higienização de logs; Proveniência e revisão de dependências; runners isolados para origens não confiáveis | U12: Inventário, endereços, identificadores remotos e configuração de destino; Declarações de importação, movimento e remoção não destrutiva conforme a versão; Refatoração dentro do mesmo estado versus transferência entre estados; Congelamento de escritores, backups, reconciliação e verificação em origem e destino",
+      "evidenciaAvaliacao": "U05: Verifica se existe escritor ativo antes de considerar liberação.; Seleciona o snapshot com justificativa e usa inspeção e plano de revisão para validar a recuperação. | U07: Cada objeto tem um proprietário e cada estado tem fronteiras de escrita e recuperação explícitas.; A comparação considera risco de acesso, acoplamento, falha do produtor e custo operacional.",
+      "consequencia": "Frente de estado e segurança sólida; simulação não prova backend real."
+    },
+    {
+      "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, versões, dependências e lock file, registry, contratos de módulo, padrões de repositório e fronteiras de propriedade.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U04",
+        "U06",
+        "U07",
+        "U16"
+      ],
+      "evidenciaEnsino": "U04: Versão do Terraform, restrições dos providers, seleção e checksums no lock file; Instâncias de configuração, aliases e passagem a módulos; Referências versionadas de módulos distribuídos e limites do lock file; Mudanças de schema e comportamento do provider | U06: Módulo raiz, módulos filhos e composição; Entradas tipadas, defaults intencionais, validações e saídas mínimas; Configuração de providers no consumidor e aliases; Versão, compatibilidade, depreciação e notas de migração | U07: Raiz, backend, estado, ambiente, conta ou projeto, identidade e equipe; Workspaces da CLI versus workspaces de plataformas de execução; Raio de impacto, frequência de mudança e dependências entre estados; Descoberta de dados, publicação explícita e restrições de acesso ao estado remoto | U16: Onboarding por caminhos suportados, contratos de serviço e catálogo de módulos; Responsabilidade por estado, incidentes, mudança compartilhada e exceções; Compatibilidade, promoção por ondas, comunicação e depreciação; Fluxo federado ou centralizado, critérios de capacidade e escalonamento",
+      "evidenciaAvaliacao": "U04: Identifica quais seleções são reproduzíveis e como reproduzir as restantes.; Separa mudanças de dependência de mudanças de configuração e propõe validação antes da promoção. | U06: Ambos os consumidores planejam com sua configuração sem duplicar a lógica compartilhada.; A revisão distingue alterações de API do módulo, efeitos nos endereços e impactos no plano.",
+      "consequencia": "Distribuição versionada e consumidores presentes; fluxo de registry e fonte de módulos não especificado com suficiente concretude."
+    },
+    {
+      "requisito": "Mudanças em infraestrutura existente: import, movimentação/refatoração de endereço, migração com preservação de identidade, revisão de mudanças destrutivas e recuperação. Separar alteração de atributo e identidade.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U12",
+        "U14"
+      ],
+      "evidenciaEnsino": "U12: Inventário, endereços, identificadores remotos e configuração de destino; Declarações de importação, movimento e remoção não destrutiva conforme a versão; Refatoração dentro do mesmo estado versus transferência entre estados; Congelamento de escritores, backups, reconciliação e verificação em origem e destino | U14: Execução parcial, erros de API, autenticação, timeouts e consistência eventual; Correlação de execução, plano, estado, inventário remoto e logs higienizados; Interrupção de escritores, retry seletivo, novo plano e reversão compensatória; Escalonamento, comunicação do incidente e verificação de serviço",
+      "evidenciaAvaliacao": "U12: Prova continuidade dos identificadores remotos, ausência de dupla gestão e ausência de destruições não autorizadas.; Define em que ponto é seguro desistir, retomar ou recuperar a transferência.",
+      "consequencia": "Preservação e verificação de propriedade explícitas."
+    },
+    {
+      "requisito": "Operação concreta em nuvem e integração: configuração de credenciais/identidade, recursos exemplares AWS e separação de responsabilidades Terraform/Kubernetes; uso seguro de ambiente local ou sandbox; custos e limpeza quando pertinente.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U02",
+        "U09",
+        "U13"
+      ],
+      "evidenciaEnsino": "U02: Inicialização; formatação versus validação; Papel de Terraform Core, provider e API gerenciada; Leitura do ambiente no planejamento, mudanças entre plan e apply, execução não transacional | U09: Credenciais de curta duração, federação e separação de papéis; Mascaramento de sensitive versus persistência em estado e plano; Recursos efêmeros ou argumentos somente de escrita quando suportados; Criptografia, retenção, acesso e higienização de logs; Proveniência e revisão de dependências; runners isolados para origens não confiáveis | U13: Leitura do ambiente, plano normal e modo somente de atualização do estado; Mudança manual autorizada, controlador externo e normalização da API; Verificações periódicas e encaminhamento para o dono; Uso restrito de ignore_changes e risco de ocultar desvios",
+      "evidenciaAvaliacao": "U09: Distingue identidades e permissões por operação e fronteira de confiança.; Classifica os artefatos pela persistência e propõe um controle verificável para cada exposição e para dependências de terceiros. | U13: A decisão identifica a fonte da diferença e quem tem autoridade para aceitá-la.; A verificação posterior comprova convergência ou registra a divergência deliberada com responsável e justificativa.",
+      "consequencia": "Sem laboratório específico de provider cloud com recursos exemplares, credenciais e fronteira Terraform/controlador; IAM é possibilidade, não prática obrigatória."
+    },
+    {
+      "requisito": "Qualidade e entrega: validações, testes de módulos/integração, análise estática e segurança, CI/CD de planos e aplicações, revisão/aprovação, promoção entre ambientes, artefatos e rastreabilidade; diferença entre validade sintática e comportamento.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U08",
+        "U09",
+        "U10",
+        "U11"
+      ],
+      "evidenciaEnsino": "U08: Validação de entrada e condições sobre mudanças e resultados; Testes de Terraform em modos de plano e apply; mocks quando suportados; Asserções, fixtures, isolamento, limpeza e limitação de custos; Testes de compatibilidade para consumidores | U09: Credenciais de curta duração, federação e separação de papéis; Mascaramento de sensitive versus persistência em estado e plano; Recursos efêmeros ou argumentos somente de escrita quando suportados; Criptografia, retenção, acesso e higienização de logs; Proveniência e revisão de dependências; runners isolados para origens não confiáveis | U10: Revisão em pull request versus plano aplicável no contexto autorizado; Artefato de plano salvo, integridade, expiração e trilha de promoção; Serialização por estado, mudança de baseline e janela entre plano e execução; Separação entre executor e aprovador; verificação pós-mudança | U11: Regras sobre código, plano e ambiente em execução; Ações planejadas, valores conhecidos e desconhecidos e exposição da representação estruturada; Bloqueio, alerta, escalonamento e promoção gradual de políticas; Exceção temporária, trilha de decisão, expiração e revisão",
+      "evidenciaAvaliacao": "U08: A suíte distingue o comportamento esperado da regressão introduzida.; Cada teste declara o que comprova, o que simula e como limita custo ou efeitos externos. | U10: Um revisor liga commit, identidade, ambiente, artefato, aprovação e resultado.; Mudança inválida e plano superado são bloqueados sem expor conteúdo sensível.",
+      "consequencia": "Testes de regressão e pipeline fortes; análise estática de segurança pouco operacionalizada como prática própria."
+    },
+    {
+      "requisito": "Segurança e governança em escala: menor privilégio, proteção de credenciais/estado, policy-as-code, controles de mudança, ownership e padrões de plataforma multi-equipe.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U09",
+        "U10",
+        "U11",
+        "U16"
+      ],
+      "evidenciaEnsino": "U09: Credenciais de curta duração, federação e separação de papéis; Mascaramento de sensitive versus persistência em estado e plano; Recursos efêmeros ou argumentos somente de escrita quando suportados; Criptografia, retenção, acesso e higienização de logs; Proveniência e revisão de dependências; runners isolados para origens não confiáveis | U10: Revisão em pull request versus plano aplicável no contexto autorizado; Artefato de plano salvo, integridade, expiração e trilha de promoção; Serialização por estado, mudança de baseline e janela entre plano e execução; Separação entre executor e aprovador; verificação pós-mudança | U11: Regras sobre código, plano e ambiente em execução; Ações planejadas, valores conhecidos e desconhecidos e exposição da representação estruturada; Bloqueio, alerta, escalonamento e promoção gradual de políticas; Exceção temporária, trilha de decisão, expiração e revisão | U16: Onboarding por caminhos suportados, contratos de serviço e catálogo de módulos; Responsabilidade por estado, incidentes, mudança compartilhada e exceções; Compatibilidade, promoção por ondas, comunicação e depreciação; Fluxo federado ou centralizado, critérios de capacidade e escalonamento",
+      "evidenciaAvaliacao": "U09: Distingue identidades e permissões por operação e fronteira de confiança.; Classifica os artefatos pela persistência e propõe um controle verificável para cada exposição e para dependências de terceiros. | U11: Os casos têm resultados coerentes com o risco e a informação disponível.; A exceção tem responsável, prazo e escopo, e a trilha permite reconstruir a decisão. | U16: Atribui um dono e um caminho de escalonamento para cada decisão e incidente relevante.; O rollout tem verificação de compatibilidade, métricas de adoção e estabilidade e condição de pausa.",
+      "consequencia": "Controles e exceções testáveis."
+    },
+    {
+      "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites de API, dependências e paralelismo, falhas parciais, drift e incidentes, observabilidade e decisões de fronteiras/escala.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U13",
+        "U14",
+        "U15",
+        "U16"
+      ],
+      "evidenciaEnsino": "U13: Leitura do ambiente, plano normal e modo somente de atualização do estado; Mudança manual autorizada, controlador externo e normalização da API; Verificações periódicas e encaminhamento para o dono; Uso restrito de ignore_changes e risco de ocultar desvios | U14: Execução parcial, erros de API, autenticação, timeouts e consistência eventual; Correlação de execução, plano, estado, inventário remoto e logs higienizados; Interrupção de escritores, retry seletivo, novo plano e reversão compensatória; Escalonamento, comunicação do incidente e verificação de serviço | U15: Tempos por estágio, profundidade do grafo e caminho crítico; Concorrência entre execuções, paralelismo dentro da execução e limites de API; Refresh, leituras repetidas, contenção de estado e dependências serializadas; Métricas de sucesso, falha, latência e custo operacional | U16: Onboarding por caminhos suportados, contratos de serviço e catálogo de módulos; Responsabilidade por estado, incidentes, mudança compartilhada e exceções; Compatibilidade, promoção por ondas, comunicação e depreciação; Fluxo federado ou centralizado, critérios de capacidade e escalonamento",
+      "evidenciaAvaliacao": "U14: Separa fatos de hipóteses, verifica efeitos remotos e evita uma segunda operação enquanto a primeira puder estar ativa.; Demonstra condição de saída verificável e registra uma melhoria preventiva ligada à causa. | U15: Localiza o gargalo com dados e distingue resultado medido de hipótese.; Justifica uma alternativa e explicita o efeito esperado na carga, consistência e operação.",
+      "consequencia": "Diagnóstico com evidências e métricas, sem extrapolar carga."
+    },
+    {
+      "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces com suas limitações, automação/orquestração (ex.: Atlantis ou Terraform Cloud/HCP Terraform, Terragrunt quando relevante), alternativas e ecossistema (ex.: OpenTofu), vantagens, custos e riscos. Avaliar competência comparativa, não exigir cada produto ou conhecimento atualizado de licenciamento sem fonte.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U07",
+        "U10",
+        "U15",
+        "U16"
+      ],
+      "evidenciaEnsino": "U07: Raiz, backend, estado, ambiente, conta ou projeto, identidade e equipe; Workspaces da CLI versus workspaces de plataformas de execução; Raio de impacto, frequência de mudança e dependências entre estados; Descoberta de dados, publicação explícita e restrições de acesso ao estado remoto | U10: Revisão em pull request versus plano aplicável no contexto autorizado; Artefato de plano salvo, integridade, expiração e trilha de promoção; Serialização por estado, mudança de baseline e janela entre plano e execução; Separação entre executor e aprovador; verificação pós-mudança | U15: Tempos por estágio, profundidade do grafo e caminho crítico; Concorrência entre execuções, paralelismo dentro da execução e limites de API; Refresh, leituras repetidas, contenção de estado e dependências serializadas; Métricas de sucesso, falha, latência e custo operacional | U16: Onboarding por caminhos suportados, contratos de serviço e catálogo de módulos; Responsabilidade por estado, incidentes, mudança compartilhada e exceções; Compatibilidade, promoção por ondas, comunicação e depreciação; Fluxo federado ou centralizado, critérios de capacidade e escalonamento",
+      "evidenciaAvaliacao": "U07: Cada objeto tem um proprietário e cada estado tem fronteiras de escrita e recuperação explícitas.; A comparação considera risco de acesso, acoplamento, falha do produtor e custo operacional. | U16: Atribui um dono e um caminho de escalonamento para cada decisão e incidente relevante.; O rollout tem verificação de compatibilidade, métricas de adoção e estabilidade e condição de pausa.",
+      "consequencia": "Comparação de estados e centralização presente; orquestradores/alternativas de ecossistema não são comparados por capacidades de forma explícita."
+    },
+    {
+      "requisito": "Entregas integradoras com planos revisáveis, migração/adopção, testes, decisão arquitetural, governança e recuperação; demonstrar escolhas com evidência, não apenas lista de ferramentas.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U17"
+      ],
+      "evidenciaEnsino": "U17: Propriedade única dos recursos e fronteiras de mudança; Rastreabilidade entre plano, confiança, aprovação e execução; Evolução de contratos, detecção de regressões e recuperação verificada; Limites de evidência entre testes locais, simulação e execução externa",
+      "evidenciaAvaliacao": "U17: As evidências reproduzem os resultados e são coerentes com as fronteiras arquiteturais.; A decisão diante da falha é justificada por observações, mantém a governança e verifica o estado final.; A defesa diferencia o que foi comprovado do que dependeria de fornecedor, ambiente ou volume real.",
+      "consequencia": "Integra migração, política, testes e falha; garantias remotas condicionadas."
+    }
+  ],
+  "achadosObrigatorios": {
+    "pontoInicial": "Terraform básico e enferrujado, sem autonomia; U01 leitura de artefatos sem instalação. Conhecimento adjacente declarado e hipótese separada.",
+    "coberturaIndependente": "6 suficientes, 6 parciais. Ciclo e data sources presentes; instalar, ler HCL declarativa em contraste com imperativo e limpeza/destroy não recebem ensino e avaliação explícitos suficientes.; U03 acumula tipos, referências, identidade, unknown e lifecycle; funções e expressões for não explicitadas no campo conceitos; critérios cobrem só parte.; Distribuição versionada e consumidores presentes; fluxo de registry e fonte de módulos não especificado com suficiente concretude.; Sem laboratório específico de provider cloud com recursos exemplares, credenciais e fronteira Terraform/controlador; IAM é possibilidade, não prática obrigatória.; Testes de regressão e pipeline fortes; análise estática de segurança pouco operacionalizada como prática própria.; Comparação de estados e centralização presente; orquestradores/alternativas de ecossistema não são comparados por capacidades de forma explícita.",
+    "grafo": "Validador 0/0; U04 introduz passagem de aliases a módulos antes de U06; U07 depende de U05, não explicita U06 para comparar fronteiras de módulos e raízes; ordem ajuda. U09 aparece após U08, que pode requerer isolamento/credenciais; suporte local indicado.",
+    "granularidade": "U03 concentra vários recortes que na R2 já seriam aulas distintas. U04/U05/U06/U08/U10/U11/U12–U16 introduzem matéria inédita em workshops. U17 integra de fato. Sem quota de módulos.",
+    "criteriosDominio": "U08 exige teste falhar diante de regressão, U12 exige ID remoto e propriedade; U03 critérios não isolam for/funções, tipos e lifecycle; diagnóstico não é domínio.",
+    "viabilidade": "Simulações declaradas, sandbox opcional, decisões abertas. Verificar versões de testes, mecanismos de estado, recursos efêmeros; sem erro material confirmado. Garantias cloud não demonstradas.",
+    "handoff": "Somente U03/U07/U09 são aulas; 13 workshops não roteados. Aulas muito amplas para uma masterclass coerente, e conceitos de AWS/integração teriam de ser inventados pelo professor. Prática é mais bem especificada.",
+    "escopoCarga": "Escopo é amplo legitimamente; não exige ferramenta específica. Ausência de opcionais não é erro, mas separar núcleo de aprofundamentos e reduzir sobrecarga de U03 é necessário."
+  },
+  "achadosTecnicos": [],
+  "outrasObservacoes": "Nenhum erro técnico material confirmado; lacunas pedagógicas e de integração não são automaticamente erros factuais. Nenhum currículo está pronto para publicação no fluxo atual.",
+  "limitacoes": "Uma amostra por combinação. Avaliação externa assistida por IA, cegamento parcial, sem execução de laboratórios, sem verificação da versão HSK; documentação Terraform consultada pontualmente. Prioridades fixadas antes de receber os currículos. Status suficiente avalia especificação, não domínio do estudante.",
+  "julgamentoHumanoIndependente": false
+}

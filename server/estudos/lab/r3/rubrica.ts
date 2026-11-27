@@ -103,7 +103,7 @@ export interface FichaArquiteto {
   rubrica: typeof RUBRICA_ARQUITETO_ID
   amostra: string
   cenario: string
-  avaliador: { tipo: 'humano' | 'externa assistida por IA' | null; identificacao: string }
+  avaliador: { tipo: 'humano' | 'externa assistida por IA' | 'ia' | null; identificacao: string }
   notas: Record<CriterioArquiteto, NotaR3>
   total: number | null
   decisao: { aprovada: boolean | null; motivo: string; eliminatorias: string[] }

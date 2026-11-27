@@ -35,6 +35,36 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     return
   }
 
+  if (sub === 'importar-avaliacao-r3a') {
+    const { importarPacoteSemSums, DIR_PACOTE_R3A_AVALIACAO } = await import('./pacote')
+    const r = importarPacoteSemSums(path.resolve(exigir('origem')), DIR_PACOTE_R3A_AVALIACAO)
+    for (const a of r.arquivos) console.log(`${a.ok ? '✅' : '❌'} ${a.arquivo} ${a.obtido?.slice(0, 12) ?? '(ausente)'} ${a.bytes ?? ''}`)
+    console.log(`espelho (SHA256SUMS gerado no recebimento: o pacote não trouxe um) em ${path.relative(process.cwd(), r.dir)}`)
+    return
+  }
+
+  if (sub === 'importar-fichas') {
+    const { importarFichasR3A } = await import('./fichas')
+    const r = importarFichasR3A(exigir('rodada'))
+    for (const c of r.conferencias) {
+      const ev = c.evidencias.reduce<Record<string, number>>((a, e) => ((a[e.situacao] = (a[e.situacao] ?? 0) + 1), a), {})
+      console.log(`${c.problemas.length ? '⚠' : '✅'} ${c.amostra} · ${c.execucao} · total ${c.total.declarado} (calculado ${c.total.calculado}) · evidências ${JSON.stringify(ev)} · matriz ${c.matriz.itens} (${JSON.stringify(c.matriz.porStatus)}) · aula/workshop/diag ${c.contagensDoCurriculo.aulas}/${c.contagensDoCurriculo.workshops}/${c.contagensDoCurriculo.diagnosticos}`)
+      for (const p of c.problemas) console.log(`   - ${p}`)
+      for (const d of c.diferencasDeContrato) console.log(`   · ${d}`)
+    }
+    const { registrarAvaliacaoR3A } = await import('./fichas')
+    const A = r.conferencias.find((c) => c.amostra === 'A')
+    const ext = registrarAvaliacaoR3A(exigir('rodada'), r.conferencias, {
+      divergencias: A
+        ? [`Amostra A: os achados preliminares do laboratório diziam 8 aulas / 7 workshops; o JSON integral tem ${A.contagensDoCurriculo.aulas} aulas, ${A.contagensDoCurriculo.workshops} workshops e ${A.contagensDoCurriculo.diagnosticos} diagnóstico (contagem programática, igual à do validacao.json). A avaliação externa usou o JSON como fonte.`]
+        : [],
+      errata: ['A contagem 8/7 da amostra A veio da tabela digitada à mão nos achados preliminares (RODADA-R3, pacote identificado e documento de resposta); os validadores contaram 7/8/1. A RODADA-R3 foi corrigida; o pacote e o documento já entregues ficam como estavam, com esta errata.']
+    })
+    console.log(path.relative(process.cwd(), r.arquivo))
+    console.log(path.relative(process.cwd(), ext))
+    return
+  }
+
   if (sub === 'conferir') {
     const r = conferirPacote()
     let erros = 0

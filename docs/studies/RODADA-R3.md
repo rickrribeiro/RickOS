@@ -166,7 +166,9 @@ Rodada `2026-11-28-r3a`: as 4 execuções terminaram ok, numa só tentativa cada
 | Terraform · astra | 11 (11) | 6 | 16 | 1 / 14 / 1 | 0 |
 | Terraform · sol | 11 (11) | 5 | 17 | 3 / 13 / 1 | 0 |
 | Mandarim · astra | 7 (7) | 4 | 12 | 4 / 7 / 1 | 0 |
-| Mandarim · sol | 8 (7) | 4 | 16 | 8 / 7 / 1 | 1 (formato do exame) |
+| Mandarim · sol | 8 (7) | 4 | 16 | 7 / 8 / 1¹ | 1 (formato do exame) |
+
+¹ **Errata:** a primeira versão desta tabela (e dos achados preliminares do pacote identificado e do documento de resposta) dizia 8 aulas e 7 workshops. A tabela foi digitada à mão; o `validacao.json` sempre registrou 7 / 8 / 1. A divergência foi apontada pela avaliação externa e está registrada em `avaliacoes/2026-11-28-r3a.externa.json`.
 
 ### Observações verificáveis (perguntas para a avaliação, não conclusões)
 

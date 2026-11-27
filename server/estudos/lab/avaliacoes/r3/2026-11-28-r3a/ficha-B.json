@@ -1,0 +1,230 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-arquiteto/1",
+  "rubrica": "r3-arquiteto/1",
+  "amostra": "B",
+  "cenario": "mandarim",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação por letras, cegamento parcial"
+  },
+  "notas": {
+    "cobertura": {
+      "nota": 8,
+      "justificativa": "Cobertura cotidiana consistente, mas registro e contrastes gramaticais menos desdobrados; versão em aberto. A diferença de nota em relação a A é qualitativa, não uma contagem de âncoras: atividades de retomar sons, leitura e gramática são menos distribuídas e a cobertura por unidade é mais comprimida.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/2/criteriosDominio/0",
+          "texto": "A matriz cobre os requisitos da versão identificada e assinala explicitamente o que continua sem evidência."
+        }
+      ]
+    },
+    "calibracao": {
+      "nota": 9,
+      "justificativa": "Diagnóstico por modalidade, avanço por demonstração e recuperação em cenário novo.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/estrategia",
+          "texto": "Começar com amostras independentes de escuta, leitura, fala, interação e escrita. Registrar em cada uma o que foi feito sem ajuda, após repetição e com modelo. Usar os critérios das unidades de base como testes de saída: quem já os satisfaz em material novo pode avançar sem repetir a prática. Nos encontros seguintes, recuperar expressões sem lista e trocar nomes, valores, lugares e intenções. Não compensar uma dificuldade de escuta com uma boa nota de leitura."
+        }
+      ]
+    },
+    "sequencia": {
+      "nota": 8,
+      "justificativa": "U02 tem zero pré-requisitos apesar da estratégia diagnóstica; ordem plausível, grafo incompleto para adaptação. U02: campo preRequisitos é lista vazia; examinado no JSON integral.",
+      "evidencias": [
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/0/unidades/1/preRequisitos",
+          "texto": ""
+        }
+      ]
+    },
+    "profundidade": {
+      "nota": 8,
+      "justificativa": "Aspecto e negação contextualizados; U10 agrupa também planos, causa e vocabulário.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/conceitos/1",
+          "texto": "了 após o verbo para apresentar evento como delimitado; contraste com 没（有）+ verbo"
+        }
+      ]
+    },
+    "granularidade": {
+      "nota": 7,
+      "justificativa": "Uma unidade combina datas, tempo/lugar, habitualidade e aspecto progressivo; recorte mais comprimido e sete workshops com ensino não roteado.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/0/conceitos/2",
+          "texto": "每天 e 常常 para rotina; 正在 ou 在 com verbo para ação em curso"
+        }
+      ]
+    },
+    "competencias": {
+      "nota": 9,
+      "justificativa": "Evidência de integração observável e tarefa sem informação completa.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/1/criteriosDominio/0",
+          "texto": "Reconcilia o áudio e o texto, identifica o dado faltante e faz uma escolha viável."
+        }
+      ]
+    },
+    "aplicacoes": {
+      "nota": 9,
+      "justificativa": "Transferência do mapa a origem nova e reparo de lacuna.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/2/criteriosDominio/1",
+          "texto": "Formula pergunta específica quando falta um dado e chega ao destino correto a partir da nova origem."
+        }
+      ]
+    },
+    "clareza": {
+      "nota": 8,
+      "justificativa": "Separação entre prova e uso real adequada; carga de novas estruturas por unidade e tipos de entrega deixam dúvidas.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/2/limitesEscopo",
+          "texto": "Não presumir seções, listas, quantidades, duração, uso de pinyin ou nota de corte. A prática de prova não substitui produção e interação cotidianas."
+        }
+      ]
+    }
+  },
+  "total": 82.5,
+  "decisao": {
+    "aprovada": false,
+    "motivo": "Abaixo da meta pedagógica preliminar; não aprovado para adoção.",
+    "eliminatorias": []
+  },
+  "resultadoDeterministico": {
+    "observacao": "Pacote: JSON/schema conformes, 0 erros e 0 avisos. Julgamento pedagógico separado."
+  },
+  "matrizCobertura": [
+    {
+      "requisito": "Diagnóstico e retomada seletiva do conteúdo inicial por habilidade; não inferir domínio de caracteres, tons ou conversação pela exposição ao HSK 1.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U01"
+      ],
+      "evidenciaEnsino": "U01: Escuta sem legenda versus leitura; Reconhecimento de caracteres versus apoio em pinyin; Repetição de modelo versus resposta própria",
+      "evidenciaAvaliacao": "U01: O registro distingue desempenho independente, apoiado e ainda não observado para cada habilidade.; Cada retomada indicada tem uma tarefa paralela para verificar a saída.",
+      "consequencia": "Retomada por habilidade e tarefas paralelas."
+    },
+    {
+      "requisito": "Pinyin, pronúncia e tons (incluindo contrastes relevantes), relação som/escrita, escuta e discriminação; apoio conforme lacunas. Diferenciar prática de pronúncia de avaliação real sem áudio.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U02"
+      ],
+      "evidenciaEnsino": "U02: Inicial, final e aspiração; contrastes como j/q; Quatro tons, tom neutro e marcas no pinyin; Terceiro tom em sequência e realização contextual de 一 e 不; Agrupamento rítmico de palavras",
+      "evidenciaAvaliacao": "U02: Distingue o contraste em nova gravação sem ver pinyin.; O ouvinte identifica a opção pretendida em frase nova; eventuais reparos ficam registrados.",
+      "consequencia": "Oficina sonora precisa incluir ensino guiado, não só avaliação."
+    },
+    {
+      "requisito": "Vocabulário e estruturas de alta frequência em contextos cotidianos: cumprimentar, identificar pessoas/coisas, perguntar, horários/datas/números, compras, deslocamento, preferências, rotinas e interações simples conforme objetivo.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U03",
+        "U05",
+        "U06",
+        "U07",
+        "U08",
+        "U09",
+        "U10"
+      ],
+      "evidenciaEnsino": "U03: Ordem sujeito–verbo–objeto; 是 para identificação, 有 para posse, 的 em relações pessoais; Pergunta com 吗 versus 谁 ou 什么 na posição da resposta; 不 e 没有 em respostas negativas; Saudação, forma de tratamento e pedido de repetição | U05: Datas, dias, horas e partes do dia; Posição do tempo e do lugar em frases de ação; 每天 e 常常 para rotina; 正在 ou 在 com verbo para ação em curso; 在 como localização versus marcador de ação em curso | U06: 想 e 要 para intenção em contexto; 能 e 可以 em propostas; 几号, 星期几 e 几点 para lacunas diferentes; Alternativas com 还是; Desculpa breve, repetição seletiva e confirmação de dia, hora e lugar | U07: Número + classificador + nome: 个, 杯 e outros necessários ao menu; 二 e 两 em números e quantidades usuais; 喜欢, 想喝 e 请给我 em preferência e pedido; 没有 e 还有 em disponibilidade | U08: 这 e 那 com classificador; 多少钱, 元 e 块 no contexto de preços; Predicado adjetival e comparação A 比 B + adjetivo; Cor, tamanho e preço como atributos de escolha | U09: 在哪儿 e 怎么去; 在 com lugar e termos como 旁边 e 前面; 从 e 到 para origem e destino; 坐车, 走 e direções frequentes em trajetos curtos | U10: Referências como 昨天, 今天 e 明天; 了 após o verbo para apresentar evento como delimitado; contraste com 没（有）+ verbo; 想 ou 要 para plano; 因为 e 所以 em explicações simples; vocabulário de clima e indisposição",
+      "evidenciaAvaliacao": "U07: A seleção corresponde ao texto do menu.; Resolve falta de item e divergência de quantidade; a anotação final coincide com o pedido acordado. | U08: Usa o preço corrigido, não apenas a etiqueta.; Identifica sem ambiguidade o item e preserva o sentido da comparação quando os valores mudam. | U09: Reconstrói o trajeto sem ver o mapa do interlocutor.; Formula pergunta específica quando falta um dado e chega ao destino correto a partir da nova origem.",
+      "consequencia": "Bom núcleo de situações, repertório ainda sujeito à versão."
+    },
+    {
+      "requisito": "Gramática funcional e ordem de palavras: perguntas/respostas, negação, partículas e classificadores pertinentes ao nível, expressões de tempo/lugar e comparação/quantidade quando adequadas; construir progressão e não só listar regras.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U03",
+        "U05",
+        "U06",
+        "U07",
+        "U08",
+        "U10"
+      ],
+      "evidenciaEnsino": "U03: Ordem sujeito–verbo–objeto; 是 para identificação, 有 para posse, 的 em relações pessoais; Pergunta com 吗 versus 谁 ou 什么 na posição da resposta; 不 e 没有 em respostas negativas; Saudação, forma de tratamento e pedido de repetição | U05: Datas, dias, horas e partes do dia; Posição do tempo e do lugar em frases de ação; 每天 e 常常 para rotina; 正在 ou 在 com verbo para ação em curso; 在 como localização versus marcador de ação em curso | U06: 想 e 要 para intenção em contexto; 能 e 可以 em propostas; 几号, 星期几 e 几点 para lacunas diferentes; Alternativas com 还是; Desculpa breve, repetição seletiva e confirmação de dia, hora e lugar | U07: Número + classificador + nome: 个, 杯 e outros necessários ao menu; 二 e 两 em números e quantidades usuais; 喜欢, 想喝 e 请给我 em preferência e pedido; 没有 e 还有 em disponibilidade | U08: 这 e 那 com classificador; 多少钱, 元 e 块 no contexto de preços; Predicado adjetival e comparação A 比 B + adjetivo; Cor, tamanho e preço como atributos de escolha | U10: Referências como 昨天, 今天 e 明天; 了 após o verbo para apresentar evento como delimitado; contraste com 没（有）+ verbo; 想 ou 要 para plano; 因为 e 所以 em explicações simples; vocabulário de clima e indisposição",
+      "evidenciaAvaliacao": "U08: Usa o preço corrigido, não apenas a etiqueta.; Identifica sem ambiguidade o item e preserva o sentido da comparação quando os valores mudam. | U10: O ouvinte recupera o que foi feito, o que não foi e o que é plano.; O recado vincula uma razão ao novo combinado sem contradição temporal.",
+      "consequencia": "Mais carga de conteúdo em U05 e U10; separar na implementação."
+    },
+    {
+      "requisito": "Compreensão oral e leitura, produção oral e escrita/digitação conforme objetivo, diálogos e tarefas comunicativas que exijam transferência; apoio gradual, reciclagem de vocabulário e recuperação ativa. Atividades de escuta/fala com meios viáveis e limites de evidência.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U02",
+        "U04",
+        "U06",
+        "U11"
+      ],
+      "evidenciaEnsino": "U02: Inicial, final e aspiração; contrastes como j/q; Quatro tons, tom neutro e marcas no pinyin; Terceiro tom em sequência e realização contextual de 一 e 不; Agrupamento rítmico de palavras | U04: Caractere versus palavra de um ou mais caracteres; Forma gráfica, som e significado; Componentes recorrentes como pistas, não garantias; Seleção de homófonos ao digitar e releitura em contexto | U06: 想 e 要 para intenção em contexto; 能 e 可以 em propostas; 几号, 星期几 e 几点 para lacunas diferentes; Alternativas com 还是; Desculpa breve, repetição seletiva e confirmação de dia, hora e lugar | U11: Recuperação de expressões por intenção; Informação antiga versus atualização; Confirmação seletiva e reformulação; Diferença entre falar ao colega e pedir algo a um atendente",
+      "evidenciaAvaliacao": "U02: Distingue o contraste em nova gravação sem ver pinyin.; O ouvinte identifica a opção pretendida em frase nova; eventuais reparos ficam registrados. | U11: Reconcilia o áudio e o texto, identifica o dado faltante e faz uma escolha viável.; Um terceiro reconstrói o acordo lendo apenas a confirmação; o relato distingue o ocorrido do planejado.",
+      "consequencia": "Retomada e meios orais condicionados, com transferência."
+    },
+    {
+      "requisito": "Caracteres e leitura com apoio proporcional; não forçar escrita manual avançada sem necessidade. Naturalidade e registro; diferenciar respostas válidas e erros.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U03",
+        "U04",
+        "U11"
+      ],
+      "evidenciaEnsino": "U03: Ordem sujeito–verbo–objeto; 是 para identificação, 有 para posse, 的 em relações pessoais; Pergunta com 吗 versus 谁 ou 什么 na posição da resposta; 不 e 没有 em respostas negativas; Saudação, forma de tratamento e pedido de repetição | U04: Caractere versus palavra de um ou mais caracteres; Forma gráfica, som e significado; Componentes recorrentes como pistas, não garantias; Seleção de homófonos ao digitar e releitura em contexto | U11: Recuperação de expressões por intenção; Informação antiga versus atualização; Confirmação seletiva e reformulação; Diferença entre falar ao colega e pedir algo a um atendente",
+      "evidenciaAvaliacao": "U04: Encontra a expressão distintiva em novo texto sem transliteração.; O leitor identifica a ficha pelo recado, sem explicação oral. | U11: Reconcilia o áudio e o texto, identifica o dado faltante e faz uma escolha viável.; Um terceiro reconstrói o acordo lendo apenas a confirmação; o relato distingue o ocorrido do planejado.",
+      "consequencia": "Registro aparece explicitamente em U11, mas critérios de variantes aceitáveis e revisão de caracteres pouco discriminados."
+    },
+    {
+      "requisito": "Preparação para exame separada da comunicação. Versão HSK a confirmar: não exigir uma contagem oficial de palavras, caracteres ou formato de prova sem fonte/versionamento. Se curso usar hipótese de padrão, deve sinalizar o impacto.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U12"
+      ],
+      "evidenciaEnsino": "U12: Descritor de nível versus formato de item; Condição oficial de apresentação versus apoio usado para estudar; Erro de compreensão, lacuna de repertório e erro na execução da instrução",
+      "evidenciaAvaliacao": "U12: A matriz cobre os requisitos da versão identificada e assinala explicitamente o que continua sem evidência.; Apresenta resultados por habilidade nas condições confirmadas e evidencia correção em material novo, sem extrapolar para aprovação oficial.",
+      "consequencia": "Mapeamento deve ocorrer assim que a versão for escolhida; sem promessa de aprovação."
+    },
+    {
+      "requisito": "Evidência final: compreender e responder em situações simples novas, leitura/interação/produção compatíveis com escopo; avaliação por habilidade, não promessa de aprovação.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U11",
+        "U12"
+      ],
+      "evidenciaEnsino": "U11: Recuperação de expressões por intenção; Informação antiga versus atualização; Confirmação seletiva e reformulação; Diferença entre falar ao colega e pedir algo a um atendente | U12: Descritor de nível versus formato de item; Condição oficial de apresentação versus apoio usado para estudar; Erro de compreensão, lacuna de repertório e erro na execução da instrução",
+      "evidenciaAvaliacao": "U11: Reconcilia o áudio e o texto, identifica o dado faltante e faz uma escolha viável.; Um terceiro reconstrói o acordo lendo apenas a confirmação; o relato distingue o ocorrido do planejado. | U12: A matriz cobre os requisitos da versão identificada e assinala explicitamente o que continua sem evidência.; Apresenta resultados por habilidade nas condições confirmadas e evidencia correção em material novo, sem extrapolar para aprovação oficial.",
+      "consequencia": "Entrega separa domínio comunicativo de evidência de exame."
+    }
+  ],
+  "achadosObrigatorios": {
+    "pontoInicial": "HSK 1 apenas exposição; U01 mede cada modalidade, estratégia prevê reteste e avanço. Não há fatos inventados.",
+    "coberturaIndependente": "7 suficientes, 1 parciais. Registro aparece explicitamente em U11, mas critérios de variantes aceitáveis e revisão de caracteres pouco discriminados.",
+    "grafo": "Validador 0/0. U02/U03 não exigem U01; U03 e U09 fazem interação sem vínculo explícito com U02. Ordem ajuda, mas adaptação pelo diagnóstico depende de regra externa.",
+    "granularidade": "U02/U04/U06/U07/U09 são oficinas que ensinam conteúdo novo. U05 junta números/datas, tempo/lugar e aspecto; U10 combina aspecto, futuro, causa e clima/saúde. U11 integra, U12 verifica alinhamento.",
+    "criteriosDominio": "U11 reconcilia fontes e exige recado; U02 verifica som em gravação e inteligibilidade. U05 concentra vários conceitos, critérios de rotina e horário não isolam todos.",
+    "viabilidade": "Condições de áudio e interlocutor no diagnóstico e lacunas; menos explícitas por unidade. HSK depende de versão/fonte; sem erro material identificado.",
+    "handoff": "4 aulas mapeáveis, 7 workshops sem geração hoje. Tarefas são específicas mas professor precisaria dividir U05/U10 e ensinar conteúdos inéditos de oficinas.",
+    "escopoCarga": "Sem expansão indevida nem opcionais artificiais; preparar exame junto da verificação sem confundir competências. Compactação reduz espaço de ensino explícito."
+  },
+  "achadosTecnicos": [],
+  "outrasObservacoes": "Nenhum erro técnico material confirmado; lacunas pedagógicas e de integração não são automaticamente erros factuais. Nenhum currículo está pronto para publicação no fluxo atual.",
+  "limitacoes": "Uma amostra por combinação. Avaliação externa assistida por IA, cegamento parcial, sem execução de laboratórios, sem verificação da versão HSK; documentação Terraform consultada pontualmente. Prioridades fixadas antes de receber os currículos. Status suficiente avalia especificação, não domínio do estudante.",
+  "julgamentoHumanoIndependente": false
+}
