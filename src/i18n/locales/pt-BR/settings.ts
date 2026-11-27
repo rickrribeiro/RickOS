@@ -362,6 +362,7 @@ export const settings = {
   'settings.iaChamada.estudos.revisaoEditorial': 'Revisar minha anotação',
   'settings.iaChamada.estudos.subtopicos': 'Sugerir subtópicos',
   'settings.iaChamada.estudos.recalibrar': 'Recalibrar o início do roteiro',
+  'settings.iaChamada.estudos.laboratorio': 'Laboratório de qualidade pedagógica (desenvolvimento)',
   'settings.iaChamada.projetos.plano': 'Sugerir plano',
   'settings.iaChamada.projetos.proximaAcao': 'Sugerir próxima ação',
   'settings.iaChamada.projetos.ondePareiProjeto': 'Onde parei (página do projeto)',

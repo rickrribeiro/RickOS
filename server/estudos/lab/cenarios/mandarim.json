@@ -1,0 +1,158 @@
+{
+  "id": "mandarim",
+  "versao": 1,
+  "dominio": "idioma",
+  "titulo": "Mandarim (HSK 1 → HSK 2)",
+  "descricao": "Estudante com conhecimento aproximado de HSK 1; destino: HSK 2 nas quatro habilidades, com pronúncia e capacidade comunicativa.",
+  "topico": {
+    "name": "Mandarim",
+    "goal": "Evoluir do HSK 1 para o HSK 2, desenvolvendo compreensão, produção, vocabulário, gramática, pronúncia e capacidade comunicativa.",
+    "kind": "language",
+    "targetLanguage": "zh",
+    "explanationLanguage": "pt-BR",
+    "startMode": "base",
+    "startText": "Tenho conhecimento aproximado de HSK 1."
+  },
+  "estudante": {
+    "conhecimentoAtual": [
+      "Conhecimento aproximado de HSK 1."
+    ],
+    "conhecimentosAdjacentes": [
+      "Lê as explicações em pt-BR (idioma da interface). Outros idiomas e experiências não foram declarados."
+    ],
+    "objetivoFinal": "HSK 2: compreensão, produção, vocabulário, gramática, pronúncia e capacidade comunicativa. A versão do exame (HSK 2.0 ou HSK 3.0) não foi declarada.",
+    "restricoesDeclaradas": [],
+    "preferenciasDeclaradas": [],
+    "contexto": null
+  },
+  "pedido": "Quero sair do meu nível atual, que é mais ou menos HSK 1, e chegar ao HSK 2. Quero melhorar compreensão, produção, vocabulário, gramática, pronúncia e conseguir me comunicar de verdade.",
+  "curriculoReferencia": {
+    "inline": {
+      "origem": "Currículo mínimo escrito à mão para o fixture (só para fixar o módulo de referência e seus vizinhos). Não é recomendação pedagógica nem gabarito.",
+      "partes": [
+        {
+          "titulo": "Consolidar a base do HSK 1",
+          "modulos": [
+            {
+              "titulo": "Tons em frases: sândi do 3º tom e as mudanças de 不 e 一",
+              "perguntaCentral": "Por que 你好 não se pronuncia com dois terceiros tons, e quando 不 vira bú?",
+              "conceitos": [
+                "quatro tons e tom neutro",
+                "sândi do 3º tom",
+                "不 antes de 4º tom",
+                "一 e suas mudanças de tom",
+                "pinyin com marcas de tom"
+              ]
+            },
+            {
+              "titulo": "Rotina e horários: 点、分、半、每天、星期",
+              "perguntaCentral": "Como dizer quando você faz cada coisa no seu dia?",
+              "conceitos": [
+                "horas com 点/分/半",
+                "dias da semana com 星期",
+                "posição da expressão de tempo antes do verbo",
+                "每天"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Narrar e descrever",
+          "modulos": [
+            {
+              "titulo": "Contar o que aconteceu: 了 e 过",
+              "perguntaCentral": "Como dizer em mandarim que algo já aconteceu, se o verbo não muda de forma?",
+              "conceitos": [
+                "了 depois do verbo (ação concluída)",
+                "了 no fim da frase (mudança de situação)",
+                "negação com 没(有) e a queda do 了",
+                "过 para experiência",
+                "没…过",
+                "perguntas: …了吗？ / …了没有？",
+                "contraste com o pretérito do português"
+              ],
+              "exemplo": "Contar o fim de semana: onde foi, o que comeu, o que comprou.",
+              "atividade": "Narrar oralmente três coisas que fez ontem e uma que nunca fez.",
+              "criterioAvanco": "Escolher entre 了, 过 e 没 numa narrativa curta e explicar a escolha."
+            },
+            {
+              "titulo": "Como algo é feito: complemento de grau com 得",
+              "perguntaCentral": "Como dizer que alguém fala rápido ou cozinha bem?",
+              "conceitos": [
+                "V + 得 + adjetivo",
+                "verbo com objeto: repetir o verbo",
+                "negação e pergunta com 得"
+              ]
+            },
+            {
+              "titulo": "Comparar: 比 e 没有…那么",
+              "perguntaCentral": "Como comparar duas coisas sem usar 'mais' como em português?",
+              "conceitos": [
+                "A 比 B + adjetivo",
+                "比 com diferença (多了/一点儿)",
+                "没有…那么"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Interagir",
+          "modulos": [
+            {
+              "titulo": "Pedir, sugerir e convidar: 吧、要、可以、能、会",
+              "perguntaCentral": "Como convidar alguém e responder a um convite com educação?",
+              "conceitos": [
+                "吧 para sugestão",
+                "要/想",
+                "可以/能/会"
+              ]
+            },
+            {
+              "titulo": "Justificar e contrastar: 因为…所以…、虽然…但是…",
+              "perguntaCentral": "Como explicar por que você não pode ir?",
+              "conceitos": [
+                "因为…所以…",
+                "虽然…但是…"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "origem": "Currículo mínimo escrito à mão para o fixture (só para fixar o módulo de referência e seus vizinhos). Não é recomendação pedagógica nem gabarito."
+  },
+  "moduloReferencia": {
+    "parte": 1,
+    "modulo": 0
+  },
+  "turnoTutor": {
+    "origem": "Histórico sintético escrito à mão para o fixture.",
+    "historico": [
+      {
+        "papel": "estudante",
+        "texto": "Começar a aula deste módulo."
+      },
+      {
+        "papel": "tutor",
+        "texto": "Em mandarim o verbo não muda de forma para indicar passado. Quem marca que uma ação se completou é a partícula 了 logo depois do verbo: 我买了三本书 (Wǒ mǎi le sān běn shū), 'comprei três livros'. Já 了 no fim da frase indica que a situação mudou: 下雨了 (Xià yǔ le), 'começou a chover'. Para negar uma ação que não aconteceu, use 没 antes do verbo: 我没去 (Wǒ méi qù), 'não fui'."
+      }
+    ],
+    "mensagem": "Então 我昨天吃饭了 e 我昨天吃了饭 são a mesma coisa? E por que eu não posso dizer 我昨天没去了?"
+  },
+  "referenciasDeQualidade": {
+    "nota": "Guia para o avaliador humano, não checklist de pontuação.",
+    "curriculo": [
+      "declara qual versão do HSK assume ou pergunta",
+      "as quatro habilidades (ouvir, falar, ler, escrever) e não só gramática",
+      "vocabulário e caracteres com estratégia de revisão",
+      "pronúncia e tons ao longo do curso, não só no início",
+      "situações comunicativas reais"
+    ],
+    "modulo": [
+      "pinyin com tons corretos e caracteres",
+      "contraste 了 verbal × 了 de fim de frase × 过 × 没",
+      "erros típicos de falantes de português (tratar 了 como pretérito)",
+      "produção oral/escrita guiada e compreensão auditiva"
+    ]
+  }
+}

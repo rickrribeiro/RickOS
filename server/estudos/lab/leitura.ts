@@ -1,0 +1,57 @@
+/**
+ * Versão LEGÍVEL (Markdown) de uma resposta, para comparação externa. A resposta bruta continua em
+ * resposta-bruta.txt; aqui só se reorganiza o JSON sem cortar nada.
+ */
+export function respostaLegivel(bruta: string): { markdown: string; json: unknown | null } {
+  const t = bruta.trim()
+  let json: unknown = null
+  if (t.startsWith('{') || t.startsWith('[')) {
+    try {
+      json = JSON.parse(t)
+    } catch {
+      json = null
+    }
+  }
+  if (json == null) return { markdown: t + '\n', json: null }
+  return { markdown: jsonParaMarkdown(json, 2).trim() + '\n', json }
+}
+
+const ehVazio = (v: unknown): boolean => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length)
+
+export function jsonParaMarkdown(v: unknown, nivel: number): string {
+  if (v == null) return '_(vazio)_'
+  if (typeof v === 'string') return v.trim()
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) {
+    if (v.every((x) => typeof x !== 'object' || x == null)) return v.map((x) => `- ${String(x)}`).join('\n')
+    return v.map((x, i) => `${'#'.repeat(Math.min(nivel, 6))} ${tituloItem(x, i)}\n\n${jsonParaMarkdown(x, nivel + 1)}`).join('\n\n')
+  }
+  const o = v as Record<string, unknown>
+  return Object.entries(o)
+    .map(([k, x]) => {
+      if (ehVazio(x)) return `**${k}:** _(vazio)_`
+      if (typeof x !== 'object') {
+        const s = String(x)
+        return s.includes('\n') || s.length > 160 ? `${'#'.repeat(Math.min(nivel, 6))} ${k}\n\n${s.trim()}` : `**${k}:** ${s}`
+      }
+      return `${'#'.repeat(Math.min(nivel, 6))} ${k}\n\n${jsonParaMarkdown(x, nivel + 1)}`
+    })
+    .join('\n\n')
+}
+
+function tituloItem(x: unknown, i: number): string {
+  if (x && typeof x === 'object' && !Array.isArray(x)) {
+    const o = x as Record<string, unknown>
+    for (const k of ['titulo', 'title', 'nome', 'front', 'pergunta', 'enunciado']) if (typeof o[k] === 'string' && o[k]) return String(o[k]).slice(0, 120)
+  }
+  return `item ${i + 1}`
+}
+
+/** Texto principal para indicadores/avaliação: o campo de aula quando existe; senão a resposta inteira. */
+export function textoPrincipal(bruta: string, json: unknown | null): string {
+  if (json && typeof json === 'object' && !Array.isArray(json)) {
+    const o = json as Record<string, unknown>
+    if (typeof o.resposta === 'string') return o.resposta
+  }
+  return bruta
+}

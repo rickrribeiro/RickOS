@@ -58,6 +58,7 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'server/estudos/tutor.ts': ['estudos.masterclass', 'estudos.aula'],
   'server/estudos/material.ts': ['estudos.pacoteNo', 'estudos.secaoNo', 'estudos.revisaoEditorial', 'estudos.subtopicos'],
   'server/estudos/recalibrar.ts': ['estudos.recalibrar'],
+  'server/estudos/lab/executar.ts': ['estudos.laboratorio'],
   'src/modules/projects/pages/ProjectDetailPage.tsx': ['projetos.plano', 'projetos.ondePareiProjeto'],
   'src/modules/projects/components/NextActionModal.tsx': ['projetos.proximaAcao'],
   'src/modules/projects/components/SaveContextModal.tsx': ['projetos.ondePareiTimer'],

@@ -1,0 +1,60 @@
+{
+  "$comment": "Contrato EXPERIMENTAL (rascunho) do gerador de currículo: sem primeira aula; fatos declarados separados de hipóteses. Não é usado pela produção.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["objetivo", "fatosDeclarados", "hipoteses", "partes", "aVerificar"],
+  "properties": {
+    "objetivo": { "type": "string" },
+    "fatosDeclarados": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conhecimentoAtual", "adjacentes", "restricoes", "preferencias"],
+      "properties": {
+        "conhecimentoAtual": { "type": "array", "items": { "type": "string" } },
+        "adjacentes": { "type": "array", "items": { "type": "string" } },
+        "restricoes": { "type": "array", "items": { "type": "string" } },
+        "preferencias": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "hipoteses": { "type": "array", "items": { "type": "string" } },
+    "partes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titulo", "porque", "modulos"],
+        "properties": {
+          "titulo": { "type": "string" },
+          "porque": { "type": "string" },
+          "modulos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["titulo", "problema", "conceitos", "relacoes", "exemplo", "demonstracao", "prerequisitos", "opcional"],
+              "properties": {
+                "titulo": { "type": "string" },
+                "problema": { "type": "string" },
+                "conceitos": { "type": "array", "items": { "type": "string" } },
+                "relacoes": { "type": "string" },
+                "exemplo": { "type": "string" },
+                "demonstracao": { "type": "string" },
+                "prerequisitos": { "type": "array", "items": { "type": "string" } },
+                "opcional": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "aVerificar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["afirmacao", "onde"],
+        "properties": { "afirmacao": { "type": "string" }, "onde": { "type": "string" } }
+      }
+    }
+  }
+}
