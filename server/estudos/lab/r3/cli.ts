@@ -225,6 +225,15 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     return
   }
 
+  if (sub === 'exportar-v11') {
+    const { exportarV11, condicoesV11 } = await import('./exportarV11')
+    const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
+    const r = exportarV11(exigir('rodada'), { notas })
+    console.log(`condições: ${path.relative(process.cwd(), condicoesV11(exigir('rodada')))}`)
+    console.log(`identificado: ${path.relative(process.cwd(), r.identificado)}\ncego: ${path.relative(process.cwd(), r.cego)}\nchave (fora do cego): ${path.relative(process.cwd(), r.chave)}`)
+    return
+  }
+
   if (sub === 'exportar-r3b') {
     const { exportarR3B, condicoesR3B } = await import('./exportarR3B')
     const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null

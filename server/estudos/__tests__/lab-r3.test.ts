@@ -688,3 +688,63 @@ describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
     assert.throws(() => mon.carregarTemplateR3('curriculum-architect', 'nao-existe'), /inexistente/)
   })
 })
+
+describe('R3 · indicadores do experimento V1 × V1.1 e fichas do revisor', () => {
+  it('indicadores estruturais: competência introduzida em workshop, workshops sem aula anterior, handoff das aulas', async () => {
+    const ind = await import('../lab/r3/indicadoresV11')
+    const c = curriculo()
+    c.fases[0].unidades[0].tipo = 'workshop'
+    c.fases[0].unidades[1].atividade = ''
+    const i = ind.indicadoresEstruturais(c)
+    assert.deepEqual(i.essenciaisPrimeiroEmWorkshop, ['C01'])
+    assert.ok(i.workshopsComCompetenciaSemAulaAnterior.includes('U01'))
+    assert.deepEqual(i.handoff, { aulas: 2, mapeaveis: 1 })
+    assert.equal(i.contagens.aulas, 2)
+    const f = ind.fichaV11EmBranco('A', c)
+    assert.equal((f.indicadoresV11 as { unidades: unknown[] }).unidades.length, 4)
+    assert.equal(f.julgamentoHumanoIndependente, false)
+  })
+
+  it('ficha do revisor: total, correspondência com a revisão e evidências contra a amostra revisada', async () => {
+    const fr = await import('../lab/r3/fichasRevisor')
+    const c = curriculo()
+    const rev: import('../lab/r3/contrato').Revisao = { veredito: 'revisar', justificativa: 'j', cobertura: [], achados: [{ id: 'A01', categoria: 'cobertura', severidade: 'importante', evidencias: [], impacto: 'i', proposta: 'p', unidadesAfetadas: [], comoVerificar: 'v' }, { id: 'A02', categoria: 'avaliacao', severidade: 'menor', evidencias: [], impacto: 'i', proposta: 'p', unidadesAfetadas: [], comoVerificar: 'v' }], pontosFortes: [], incertezas: [] }
+    const f = {
+      formato: 'rickos-estudos-lab/r3-ficha-revisor/1',
+      rubrica: 'r3-revisor/1',
+      amostra: 'R1',
+      amostraRevisada: 'S01',
+      avaliador: { tipo: 'ia', identificacao: 'x' },
+      achadosAdjudicados: [{ id: 'A01', categoria: 'cobertura', adjudicacao: 'indeterminado' as const, grupoDefeito: 'g', origem: 'indeterminado' as const, severidadeEsperada: 'importante', severidadeObservada: 'importante', justificativa: 'j', propostaAvaliada: 'p', evidencias: [{ tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', trechoLiteral: 'Unidade U01', descricao: 'd' }, { tipo: 'literal', caminho: '/titulo', trechoLiteral: 'inexistente', descricao: 'd' }], propostaIntroduzErro: false }],
+      metricas: {},
+      notas: Object.fromEntries(rub.CRITERIOS_REVISOR.map((k) => [k, { nota: 8, justificativa: '' }])),
+      pesosEfetivos: { ...rub.PESOS_REVISOR },
+      total: 80,
+      falhasEliminatorias: [],
+      veredito: { doRevisor: 'revisar', coerente: true, comentario: '' },
+      julgamentoHumanoIndependente: false
+    }
+    const r = fr.conferirFichaRevisor(f, rev, c, { arquivo: 'x', sha256: 'y', execucao: 'e', variante: 'v', amostra: 'S01', condicao: 'cobertura' })
+    assert.equal(r.total.confere, true)
+    assert.deepEqual(r.achados.semAdjudicacao, ['A02'])
+    assert.equal(r.evidencias.ok, 1)
+    assert.equal(r.contagem.indeterminado, 1, 'indeterminado continua indeterminado')
+    const ag = fr.agregar([r], { naoLocalizaveis: 0, total: 3 }, 0)
+    assert.deepEqual(ag.precisao, { verdadeiros: 0, adjudicados: 0, nota: ag.precisao.nota })
+    assert.equal(ag.deteccaoDiagnostica.detectados, 0)
+  })
+
+  it('registros versionados da R3B: métricas recalculadas batem com as declaradas', () => {
+    const dir = path.join(__dirname, '../lab/avaliacoes')
+    const t = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3b.externa.json'), 'utf8')).metricas
+    assert.deepEqual([t.calculadasDasFichas.deteccaoDiagnostica, t.calculadasDasFichas.severidadeAdequada, t.calculadasDasFichas.precisao.verdadeiros, t.calculadasDasFichas.precisao.adjudicados, t.calculadasDasFichas.preexistentesConfirmados], [{ detectados: 4, de: 4 }, { adequadas: 2, de: 4 }, 18, 18, 14])
+    const m = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3b-mandarim.externa.json'), 'utf8')).metricas
+    assert.deepEqual(m.calculadasDasFichas.achados, { adjudicados: 12, verdadeiros: 11, falsos: 0, indeterminados: 1, duplicatas: 0, naoAdjudicados: 0 })
+    assert.deepEqual(m.aceiteIntegralEstrito.aceitos, 2)
+    assert.deepEqual(m.calculadasDasFichas.evidenciasDoRevisorNaoLocalizaveis, { quantas: 0, de: 51 })
+    for (const p of [pac.DIR_PACOTE_R3B_V11, pac.DIR_PACOTE_R3B_MANDARIM]) assert.ok(pac.conferirPacote(p).ok)
+    const man = mon.lerManifestoDerivado('curriculum-architect-v1.1')
+    assert.equal(man.derivadoDe.sha256, pac.lerDoPacote('prompts/curriculum-architect.v1.md').sha256)
+    assert.equal(mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.1').sha256, man.sha256)
+  })
+})
