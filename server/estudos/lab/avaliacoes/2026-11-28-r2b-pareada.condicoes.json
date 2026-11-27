@@ -1,0 +1,240 @@
+{
+  "formato": "rickos-estudos-lab/condicoes-rodada/1",
+  "rodada": "2026-11-28-r2b-pareada",
+  "nota": "R2B pareada: efeito da serialização da aula. Dentro de cada par (B1×B2 astra custom, B3×B4 sol custom), o texto enviado difere só na instrução de serialização; modelo, effort, ambiente, instruções-base, ferramentas, busca (desabilitada), contexto e escopo são os mesmos. B3 também é a repetição sem busca do sol custom da R2A. Execuções preservadas em somente leitura, fora do git; aqui só métricas, hashes e a inspeção do envelope.",
+  "prompts": {
+    "markdown": {
+      "template": "prompts/v1-externo/aula-completa.v1.md",
+      "templateSha256": "694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7",
+      "promptHash": "58520cf2c871",
+      "igualAoDaR2A": true
+    },
+    "json": {
+      "template": "prompts/v1-externo-json/aula-completa.v1-json.md",
+      "templateSha256": "6b127b5dc27d5081faefa5d6c39821912971b74c145e2722f24076c854a4878c",
+      "promptHash": "aecacb0cd74c",
+      "diferencaDoMarkdown": "só a linha 60 (instrução de serialização)"
+    }
+  },
+  "diferencasInevitaveis": [
+    "Só as variantes JSON recebem --output-schema ({conteudoMarkdown}); faz parte do tratamento.",
+    "A entrada visível ao modelo difere dentro do par só em IDs, timestamps e na linha de serialização; camadas de contexto do CLI variam em 1–2 caracteres.",
+    "Cache de prompt: B1 teve 3.968 tokens de entrada em cache; B2, B3 e B4, nenhum.",
+    "Uma amostra por variante: diferenças de tamanho ou de nota dentro do par não podem ser atribuídas ao envelope."
+  ],
+  "preservacaoSha256": "a2f2acc82dad0400fbb2be2e03790c59697502479295a74764569550da411723",
+  "execucoes": {
+    "terraform__aula__r2a-codex-astra-custom-sem-busca": {
+      "par": "B1",
+      "variante": "R2A-codex-astra-custom-sem-busca",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "ambiente": "custom",
+      "contrato": "markdown-livre",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "58520cf2c871",
+      "metricas": {
+        "duracaoMs": 143718,
+        "tokensEntrada": 9173,
+        "tokensEntradaCache": 3968,
+        "tokensSaida": 4926,
+        "tokensRaciocinio": 0
+      },
+      "envelope": {
+        "json": null,
+        "markdown": {
+          "caracteres": 19816,
+          "extracaoIdentica": null,
+          "diferencaExtracao": "não se aplica (Markdown livre: o resposta.md é a resposta bruta)"
+        },
+        "escape": {
+          "barraNLiteral": 0,
+          "aspasEscapadas": 0,
+          "unicodeEscapado": 0,
+          "barraDupla": 0
+        },
+        "truncamento": {
+          "cercasDeCodigo": 16,
+          "cercasBalanceadas": true,
+          "fimDoTurno": true
+        },
+        "execucaoCli": {
+          "tentativas": 1,
+          "eventosDeErro": 0,
+          "status": "ok",
+          "erro": null
+        }
+      },
+      "sha256": {
+        "prompt.md": "58520cf2c871458b6a798ceb30b7d1a76e412aef96ede87bd2d639f3935fd539",
+        "resposta-bruta.txt": "7593a2114626c7eec3dc3e4c5d8989def37c5f0505f3be4498de5c31be7a0de0",
+        "resposta.md": "35b692230e89d5c931cbdb647d5a96c99466649f0bf281456616b490a9c5c331"
+      }
+    },
+    "terraform__aula__r2a-codex-sol-custom-sem-busca": {
+      "par": "B3",
+      "variante": "R2A-codex-sol-custom-sem-busca",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "ambiente": "custom",
+      "contrato": "markdown-livre",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "58520cf2c871",
+      "metricas": {
+        "duracaoMs": 118517,
+        "tokensEntrada": 9173,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 4937,
+        "tokensRaciocinio": 1133
+      },
+      "envelope": {
+        "json": null,
+        "markdown": {
+          "caracteres": 15424,
+          "extracaoIdentica": null,
+          "diferencaExtracao": "não se aplica (Markdown livre: o resposta.md é a resposta bruta)"
+        },
+        "escape": {
+          "barraNLiteral": 0,
+          "aspasEscapadas": 0,
+          "unicodeEscapado": 0,
+          "barraDupla": 0
+        },
+        "truncamento": {
+          "cercasDeCodigo": 12,
+          "cercasBalanceadas": true,
+          "fimDoTurno": true
+        },
+        "execucaoCli": {
+          "tentativas": 1,
+          "eventosDeErro": 0,
+          "status": "ok",
+          "erro": null
+        }
+      },
+      "sha256": {
+        "prompt.md": "58520cf2c871458b6a798ceb30b7d1a76e412aef96ede87bd2d639f3935fd539",
+        "resposta-bruta.txt": "131daa84b5f5d1b145271b99447aa07f92723c9305ef00bc528ac3d3be7af93d",
+        "resposta.md": "62ba4e8a9040597e2d338480f1e7432de16cb715025a12a09e93ac9110e443a0"
+      }
+    },
+    "terraform__aula__r2b-codex-astra-custom": {
+      "par": "B2",
+      "variante": "R2B-codex-astra-custom",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "ambiente": "custom",
+      "contrato": "json-markdown",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "aecacb0cd74c",
+      "metricas": {
+        "duracaoMs": 142382,
+        "tokensEntrada": 9237,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 4458,
+        "tokensRaciocinio": 0
+      },
+      "envelope": {
+        "json": {
+          "valido": true,
+          "erro": null,
+          "conformeSchema": true,
+          "errosSchema": []
+        },
+        "markdown": {
+          "caracteres": 17053,
+          "extracaoIdentica": false,
+          "diferencaExtracao": "só espaços nas pontas (o resposta.md apara o início e o fim e termina com uma quebra de linha)"
+        },
+        "escape": {
+          "barraNLiteral": 0,
+          "aspasEscapadas": 0,
+          "unicodeEscapado": 0,
+          "barraDupla": 0
+        },
+        "truncamento": {
+          "cercasDeCodigo": 14,
+          "cercasBalanceadas": true,
+          "fimDoTurno": true
+        },
+        "execucaoCli": {
+          "tentativas": 1,
+          "eventosDeErro": 0,
+          "status": "ok",
+          "erro": null
+        }
+      },
+      "sha256": {
+        "prompt.md": "aecacb0cd74c8354b55bea9efe974ec691b3565b35453d49c12d7a6c16b87a19",
+        "resposta-bruta.txt": "29cbd0b57b4b995fb012cfd0690029632b112587fe420f07138bbfdaac19e294",
+        "resposta.md": "5f2edd426f619b3caab9c05bf1d3151d8912327aa60366a1e600edb226d7ce31",
+        "schema.json": "dd43b2702707cf1ae6389632e46dfb4054c5d2cd2daa777ae436418493c55465"
+      }
+    },
+    "terraform__aula__r2b-codex-sol-custom": {
+      "par": "B4",
+      "variante": "R2B-codex-sol-custom",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "ambiente": "custom",
+      "contrato": "json-markdown",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "aecacb0cd74c",
+      "metricas": {
+        "duracaoMs": 121330,
+        "tokensEntrada": 9237,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 5503,
+        "tokensRaciocinio": 840
+      },
+      "envelope": {
+        "json": {
+          "valido": true,
+          "erro": null,
+          "conformeSchema": true,
+          "errosSchema": []
+        },
+        "markdown": {
+          "caracteres": 18339,
+          "extracaoIdentica": false,
+          "diferencaExtracao": "só espaços nas pontas (o resposta.md apara o início e o fim e termina com uma quebra de linha)"
+        },
+        "escape": {
+          "barraNLiteral": 0,
+          "aspasEscapadas": 0,
+          "unicodeEscapado": 0,
+          "barraDupla": 0
+        },
+        "truncamento": {
+          "cercasDeCodigo": 10,
+          "cercasBalanceadas": true,
+          "fimDoTurno": true
+        },
+        "execucaoCli": {
+          "tentativas": 1,
+          "eventosDeErro": 0,
+          "status": "ok",
+          "erro": null
+        }
+      },
+      "sha256": {
+        "prompt.md": "aecacb0cd74c8354b55bea9efe974ec691b3565b35453d49c12d7a6c16b87a19",
+        "resposta-bruta.txt": "95b38ed3165cbc1a5a3e7715ef94a1534c1e539d8772a56b13413b6d8efd28d9",
+        "resposta.md": "5c081311283e794de6290532daa982f2dff7d4dd7138106432102eef5ad7db31",
+        "schema.json": "dd43b2702707cf1ae6389632e46dfb4054c5d2cd2daa777ae436418493c55465"
+      }
+    }
+  }
+}
