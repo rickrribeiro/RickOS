@@ -285,6 +285,135 @@ Validação mínima: (1) depois de duas dúvidas sobre C03, a próxima aula rece
 
 **Ainda necessários (próximos pacotes externos):** Technical Reviewer, Interactive Tutor, recalibração v2 e, se o parser se mostrar frágil, um contrato estruturado para o Practice Designer. Um quiz estruturado só depois de um smoke em idioma e em engenharia. A calibração conversacional é opcional e não bloqueia.
 
-## 6. Implementação
+## 6. Implementação (F1–F4, ambiente de desenvolvimento)
 
-_Atualizada ao fim de cada fase._
+Situação em 2026-11-28: as fases F1 a F4 estão implementadas atrás da opção por tópico. O fluxo v1 continua o padrão e não mudou; as outras IAs do rickOS também não. Nada de F5, F7 ou F8 foi executado.
+
+### 6.1 Onde está
+
+| Peça | Arquivo |
+|---|---|
+| Prompts e contratos externos, byte a byte, com hash conferida | `shared/prompts/estudos/v2/externos.gerado.ts` (gerado por `server/estudos/v2/gerarExternos.ts`) |
+| Montagem com as regras do laboratório (serialização, escape de blocos, variável vazia = erro) | `shared/prompts/estudos/v2/base.ts` |
+| Chamadas no catálogo de IA (`estudos.v2.arquiteto`, `revisor`, `correcao`, `diagnostico`, `aula`) | `shared/prompts/estudos/v2/*.ts`, `catalogo.ts`, MANIFESTO do guardrail, nomes nos 3 idiomas |
+| Contratos e validadores (extraídos do laboratório, que agora reexporta daqui) | `server/estudos/v2/contrato.ts` |
+| Compatibilidade de schema com a saída estrita | `server/estudos/v2/schemaEstrito.ts` |
+| Validadores das saídas novas (correção, execução de unidade, avaliação, aula) e parte visível | `server/estudos/v2/validadores.ts` |
+| Identidade estável, mapeamento confirmado pelo sistema, critérios e diff | `server/estudos/v2/identidade.ts` |
+| Learning State (eventos e projeção pura por critério) | `server/estudos/v2/estado.ts` |
+| Recortadores de contexto | `server/estudos/v2/recortes.ts` |
+| Dados (versões, mapa, revisões, achados, artefatos, ponteiros, tentativas, eventos, execuções) | `server/database/schema.ts` (`study_v2_*`), migração 48 em `db.ts`, `server/estudos/v2/repo.ts` |
+| Exportação/importação | `server/estudos/bundle.ts` |
+| Executor (cache, dedupe, cerca, ambiente custom) | `server/estudos/v2/executor.ts`, `server/estudos/v2/ambiente.ts` |
+| Fluxos (currículo, revisão, achados, correção, edição, diff, aprovação, diagnóstico, aula, tentativa, conclusão, painel, Continuar) | `server/estudos/v2/fluxo.ts`, RPC `estudos:v2*` em `server/estudos/v2/rpc.ts`, SSE `estudos:v2ia` |
+| Interface | `src/modules/estudos/v2/` (Formação guiada, piloto), i18n `mp.*` |
+| Smoke real em pasta descartável | `server/estudos/v2/smoke.ts` |
+
+### 6.2 Decisões tomadas durante a implementação
+
+1. **Prompts como string TS gerada.** O catálogo também roda no front, onde não há leitura de arquivo. Por isso o texto vai num módulo gerado, e o teste confere o módulo contra as fontes e as fontes contra os `SHA256SUMS`. A montagem de produção é **byte a byte igual** à do laboratório para os três fixtures do arquiteto e para o revisor.
+2. **Nenhuma adaptação de schema foi necessária.** Os seis contratos passam na verificação de saída estrita (objetos fechados, `required` completo, só o subconjunto suportado). O validador estrutural ganhou `anyOf` e tipo em lista (usados pelo `curriculum-revision`); para os contratos antigos, o resultado é idêntico.
+3. **Ambiente custom em produção.** As chamadas v2 usam as instruções-base neutras (texto idêntico ao do laboratório, conferido em teste), MCP vazio, ferramentas e skills desligadas e busca desabilitada. Tudo vai por argumento; nada global muda. As funções foram movidas do laboratório para `v2/ambiente.ts`, e o laboratório as reexporta.
+4. **Perfis por chamada.** Sol medium para arquiteto, revisor, correção e diagnóstico; astra medium para a aula. O arquiteto pode usar astra por tópico (escopo curto). Todos são configuráveis em Configurações → IA.
+5. **Diagnostic Designer em sol medium.** Não havia candidato avaliado para ele; segue o perfil das chamadas estruturadas (Practice Designer/Reviewer). É uma decisão experimental.
+6. **Contexto curricular de produção.** A primeira linha passou a dizer "versão N, aprovada pelo estudante em …"; no laboratório era "proposta experimental não aprovada". O restante segue a estrutura do mapeamento validado.
+7. **Critérios.** A identidade estável é `cr-…`. Cada critério é de uma unidade, da entrega final ou do domínio de uma competência. Uma competência só aparece como **demonstrada** pelo critério de domínio dela, avaliado (por IA ou humano), atendido sem apoio e não contestado. O diagnóstico recebe apenas os critérios da própria unidade, de modo que registrar dificuldade nunca prova a habilidade investigada.
+8. **Diagnóstico sem Learning Assessor (F4).** A tentativa é registrada como imutável. A autoavaliação opcional ("consegui", "em parte", "não consegui", "pulei") vira evento **declarado**, que nunca promove domínio. "Não consegui" e "em parte" geram uma sugestão de retomada deduplicada (`study_suggestions`, tipo `v2-retomada`), sem mudar o currículo. A avaliação por critério entra na F5, com o Learning Assessor.
+9. **Árvore como projeção.**
+   - Aprovar cria ou atualiza fases e unidades em `study_nodes` (`origin='v2'`, `v2EntityUid`).
+   - Unidade que saiu da versão fica **arquivada** (`v2Archived`), com nota e cartão preservados.
+   - Status todo/doing/done, notas e nós manuais são camada pessoal.
+   - A conclusão manual grava evento e muda o status do nó, sem afetar domínio.
+10. **Um currículo ativo e uma versão atual por unidade.** São garantidos por chave única (`study_v2_topic_state.topicId`, `study_v2_current(unitUid, kind)`). A primeira geração vira a atual; regenerações esperam escolha.
+11. **Edição manual** é edição avançada (JSON) e cria um rascunho derivado. O editor mantém os IDs locais; o sistema infere preservada/alterada pelo conteúdo e registra isso como inferência. A revisão anterior fica marcada como desatualizada; nova revisão só a pedido (ou se `autoReviewEdits` estiver ligado, padrão desligado).
+12. **Canal SSE próprio** (`estudos:v2ia`). Os ids de execução v2 são de outra tabela e colidiriam com os do tutor v1 no `estudos:ia`.
+13. **Exclusão de tópico limpa as tabelas v2 explicitamente.** O `PRAGMA foreign_keys` do sql.js não sobrevive ao `export()` do `saveDb`, então a cascata não é garantida. Sem a limpeza, uids órfãos impediriam restaurar a cópia de um tópico apagado. O problema da cascata é anterior e vale também para o v1; está registrado como pendência.
+14. **Cópia de tópico v1 com bytes idênticos.** Colunas v2 vazias e tabelas v2 sem linhas não entram na exportação (testado).
+15. **Execuções na cópia.** Vão como registro mínimo: chamada, modelo, hashes, status e datas. O erro sai sem caminhos locais; prompt e entrada não vão.
+
+### 6.3 Testes, migração e ida e volta
+
+- **Suíte:** `npm test` com 391 testes, todos passando, e os dois typechecks. Arquivos novos:
+  - `v2-contratos` (20): prompts byte a byte, placeholders, schemas estritos, montagem = laboratório, identidade, validadores, projeção por critério, recortadores;
+  - `v2-dados` (7): migração 48 sobre banco legado v47 com dados v1, aprovação transacional com concorrência e rollback, projeção preservando nota e cartão, achados expirados/aplicados, ponteiro único, idempotência, exportação/importação;
+  - `v2-fluxo` (10, motor falso): revisão automática da versão exata, cache, "gerar nova", dedupe, resposta inválida, correção por proposta com diff e revisão própria, edição manual, gabarito escondido antes da tentativa, sugestão deduplicada, conclusão ≠ domínio, cerca de versão alvo, cancelamento, reinício, isolamento de contexto e template externo preservado.
+- **Migração em banco temporário (legado v47):** cria as 12 tabelas e as 4 colunas, preserva tópico, nó e nota v1 e chega a `user_version` 48. A cópia do tópico v1 sai sem nenhuma chave v2.
+- **Ida e volta:** um tópico v2 com versão aprovada, revisão, achado, artefato, ponteiro, tentativa, evento e execução foi exportado, apagado e restaurado. Contagens iguais e 0 referências penduradas em 7 verificações: run da versão, currículo ativo, ponteiro, revisão do achado, artefato da tentativa, currículo do nó e currículo do mapa. Critérios vigentes íntegros depois da restauração.
+
+### 6.4 Smoke real e fluxo funcional
+
+Rodado com `RICKOS_DATA_DIR=<pasta descartável> npx tsx server/estudos/v2/smoke.ts`. O script recusa o diretório padrão do app. Foram 4 chamadas reais ao Codex, no ambiente custom e sem busca:
+
+| Passo | Chamada · perfil | Resultado |
+|---|---|---|
+| Currículo congelado B (escopo curto) importado como proposta | — | validado, origem `importado` |
+| Revisão da versão exata | revisor · sol/medium | ok, 44,6 s; veredito `aprovavel` com 1 achado menor (A01) |
+| Aprovação | — | transação; árvore projetada |
+| Diagnóstico U01 | diagnóstico · sol/medium | ok, 51,3 s; 2 tarefas, referências de critério válidas, guia fora do enunciado, pendências declaradas (plan real e execução observada não verificáveis) |
+| Aula U02 (count) | aula · astra/medium | ok, 89,8 s; 12,8 mil caracteres, com seções, previsão, verificação e solução comentada |
+| Diagnóstico U01 de mandarim (currículo A, aprovado como não revisado) | diagnóstico · sol/medium | ok, 69,1 s; 4 tarefas por modalidade (escuta, leitura, fala, escrita) |
+
+No mandarim, escuta e fala vieram com requisito externo (áudio, interlocutor, gravação) e pendência "não verificável". Nenhum áudio foi inventado, e leitura e escrita seguem por texto.
+
+**Interface verificada** numa instância isolada (servidor na porta 4399 e web na 5399, com os dados do smoke), em desktop 1440 px e celular 390 px, com capturas:
+- lista de unidades por fase, "Continuar" com motivo, leitura da aula com versão e aviso de "sem revisão técnica";
+- diagnóstico com a parte visível;
+- aba Currículo com a versão ativa, o perfil do arquiteto e o histórico.
+
+**Teste de navegador na tentativa:**
+- antes, nenhum guia;
+- depois de registrar a tentativa da T1 com "em parte", o guia e os apoios da T1 aparecem, a T2 continua fechada e as orientações finais só aparecem com todas as tarefas feitas;
+- o "Continuar" passou a "Retomar U01: o diagnóstico registrou dificuldade";
+- o currículo continuou intacto.
+
+Dois defeitos de layout, encontrados nas capturas, foram corrigidos:
+- as abas encolhiam na coluna flex de altura fixa;
+- o painel de Markdown tinha altura mínima de editor.
+
+### 6.5 Incidente: migração 48 aplicada ao banco real pelo servidor de desenvolvimento em execução
+
+O `npm run dev:web` que já estava rodando (`tsx watch server/main.ts`) recarregou sozinho quando os arquivos do servidor mudaram (às 04:13 e 04:30) e aplicou a migração 48 ao banco real. Esta etapa pedia para **não** migrar o banco real. O laboratório e o smoke nunca tocaram o banco real; foi o recarregamento automático do servidor do usuário.
+
+Estado conferido **só por leitura**:
+- `user_version` 48;
+- as 12 tabelas `study_v2_*` existem e estão vazias (0 currículos, 0 execuções, 0 eventos);
+- nenhum tópico usa `engine='v2'` e nenhum nó tem `v2EntityUid`;
+- nenhum dado existente foi alterado (migração só aditiva).
+
+O snapshot de 2026-11-28 já foi tirado depois da migração; o anterior é o de 2026-11-27 (v46). Nada foi feito no banco real depois disso. O botão do piloto ficou visível no app em uso; criar um tópico pelo piloto gravaria no banco real.
+
+**Opções (decisão do usuário):**
+1. **Manter.** As estruturas estão vazias e o v1 não muda, inclusive nos bytes da cópia.
+2. **Reverter.** Parar o servidor, fazer backup, apagar as tabelas `study_v2_*` e as 4 colunas e voltar `user_version` para 47. Depois, rodar o servidor a partir de um commit anterior ao F2: o código atual reaplica a migração na próxima abertura.
+
+Para as próximas etapas, rodar o servidor de desenvolvimento com `RICKOS_DATA_DIR` apontando para uma cópia enquanto houver migração nova não autorizada.
+
+### 6.6 Preparado para F5 e F7 (sem executar)
+
+- **Prompts importados e validados** (placeholders e hash): Practice Designer `material-pratica.v1`, Learning Assessor `learning-assessor.v1` e Workshop Designer `workshop-designer.v1`. Ainda **não** estão no catálogo: a regra do projeto exige catalogar junto com o ponto de chamada, que só nasce na F5/F7.
+- **Contratos:**
+  - `learning-assessor.v1` e `unit-execution.v1` (workshop) passam na verificação estrita;
+  - `validarSaidaAvaliacao` (um resultado por critério, trecho literal do artefato, nenhum critério extra) e `validarSaidaExecucao` (`tipo: 'workshop'`) estão prontos e testados.
+- **Dados:**
+  - `study_v2_artifacts.kind` já aceita `workshop` e `pratica`;
+  - `study_v2_attempts` e `study_v2_events` têm o contrato de tentativa e o de `avaliacao` (resultado, condição, avaliador e versão, evidências);
+  - a projeção já consome avaliações.
+- **Recortes:** `dadosExecucaoUnidade` serve também ao Workshop Designer (unidade com referências estáveis, contexto, perfil, recorte do estado, artefatos anteriores).
+- **Interface:** tentativas e liberação do reservado já funcionam para diagnóstico e servem para workshop. A unidade de workshop mostra hoje a especificação e um aviso de "próxima fase".
+
+### 6.7 Limitações e pendências
+
+- **F5:**
+  - Practice Designer com parser estrito versionado (`E-…` com bijeção enunciado/gabarito, `C-…`);
+  - chave única `(practiceVersionId, itemKey)`;
+  - cartões como sugestão sem sobrescrever SRS;
+  - Learning Assessor nas tentativas, com eventos `avaliacao`;
+  - quiz estruturado só depois do smoke em idioma e engenharia.
+- **F7:** Workshop Designer na primeira fatia (o currículo curto termina num workshop).
+- **F8:** Technical Reviewer e Interactive Tutor, com os prompts externos do próximo pacote. A aula mostra o aviso "ainda não passou por revisão técnica".
+- **Banco real:** ver §6.5 (migração aplicada pelo servidor de desenvolvimento em execução; estruturas vazias).
+- **Cascata de exclusão do sql.js:** o `PRAGMA foreign_keys` se perde depois do `export()`. O v2 limpa explicitamente; o v1 continua dependendo da cascata (problema anterior, não alterado).
+- **Referências de execução do v1 penduradas:** `study_ai_runs` não vai na cópia, então os `runId` das tabelas v1 ficam pendurados depois de uma restauração. Não foi alterado, para não mudar os bytes da cópia v1; é uma proposta para a migração de tópicos v1 (F9).
+- **Edição do currículo:** é JSON (avançada). Um editor estruturado por unidade fica para depois do uso real.
+- **Calibração:** é o formulário de criação (perfil declarado). A calibração conversacional é opcional e externa.
+- **Áudio:** fora do MVP. Modalidades de fala e escuta aparecem como requisito externo e nunca como demonstradas.
