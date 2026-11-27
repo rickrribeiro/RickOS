@@ -24,6 +24,7 @@ const AJUDA = `Laboratório de Estudos — comandos:
   cegar --rodada <nome> [--semente s]      pacote de avaliação cega (amostras + fichas)
   juiz --rodada <nome> [--motor codex|claude-code] [--modelo m] [--effort e]   sugestões de nota por modelo (não substituem as suas)
   relatorio --rodada <nome> [--revelar]    relatório comparativo da rodada
+  exportar --rodada <nome> --operacao <op>  pacote para avaliação externa (prompt + respostas + rubrica), sem contexto dos motores
   verificar --rodada <nome> --caso <arquivo.json|nome em verificacoes/> [--terraform <binário>] [--seco]
                                            executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)`
 
@@ -215,6 +216,13 @@ async function main(): Promise<void> {
     const rodada = exigir('rodada')
     gerarRelatorio(rodada, { revelar: !!o.revelar })
     console.log(path.relative(process.cwd(), path.join((await import('./registro')).pastaRodada(rodada), 'relatorio.md')))
+    return
+  }
+
+  if (cmd === 'exportar') {
+    const { exportarParaAvaliacao } = await import('./exportar')
+    const r = exportarParaAvaliacao(exigir('rodada'), exigir('operacao') as import('./cenarios').Operacao)
+    console.log(`${r.respostas} respostas: ${path.relative(process.cwd(), r.arquivo)}`)
     return
   }
 

@@ -529,3 +529,22 @@ describe('laboratório R2: verificação isolada de exemplos Terraform', () => {
     assert.equal(r.status, 'recusado')
   })
 })
+
+describe('laboratório R2: exportação para avaliação externa', () => {
+  it('junta pedido, respostas e rubrica com achados, sem o contexto injetado pelos motores', async () => {
+    const { importarResposta } = await import('../lab/importar')
+    const { exportarParaAvaliacao } = await import('../lab/exportar')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-exp-'))
+    fs.writeFileSync(path.join(dir, 'a.md'), '# Aula A\n\nCom `for_each`, a chave faz parte do endereço.')
+    fs.writeFileSync(path.join(dir, 'p.md'), 'PROMPT IGUAL')
+    importarResposta({ rodada: 'teste-exportar', cenario: 'terraform', operacao: 'aula', arquivo: path.join(dir, 'a.md'), fonte: 'ChatGPT', modelo: 'x', prompt: path.join(dir, 'p.md') })
+    const r = exportarParaAvaliacao('teste-exportar', 'aula')
+    const md = fs.readFileSync(r.arquivo, 'utf8')
+    assert.equal(r.respostas, 1)
+    assert.match(md, /Prompt enviado \(idêntico/)
+    assert.match(md, /a chave faz parte do endereço/)
+    assert.match(md, /eliminatório/)
+    assert.doesNotMatch(md, /permissions instructions|entrada-visivel/)
+    assert.throws(() => exportarParaAvaliacao('teste-exportar', 'pratica'), /Nenhuma resposta/)
+  })
+})
