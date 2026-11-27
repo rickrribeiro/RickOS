@@ -354,13 +354,13 @@ describe('laboratório R2: prompts V1 externos', () => {
     assert.throws(() => pr.carregarTemplate('v1-externo', 'tutor'), /não tem prompt para a operação tutor/)
   })
 
-  it('validação do template: variável não declarada, não usada, fora de bloco delimitado ou output ≠ markdown', () => {
+  it('validação do template: variável não declarada, não usada, fora de bloco delimitado ou output fora de markdown|json', () => {
     const meta = { id: 'x', version: '1', output: 'markdown' }
     assert.deepEqual(pr.validarTemplateV1(meta, { a: 'desc' }, 'Instrução.\n\n<dados>\n{{a}}\n</dados>\n'), [])
     assert.ok(pr.validarTemplateV1(meta, { a: 'desc' }, 'Use {{a}} aqui.\n<dados>\n{{a}}\n</dados>').some((e) => e.includes('fora de um bloco')))
     assert.ok(pr.validarTemplateV1(meta, { a: 'desc', b: 'desc' }, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não usadas: b')))
     assert.ok(pr.validarTemplateV1(meta, {}, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não declaradas: a')))
-    assert.ok(pr.validarTemplateV1({ ...meta, output: 'json' }, { a: 'd' }, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não suportado')))
+    assert.ok(pr.validarTemplateV1({ ...meta, output: 'yaml' }, { a: 'd' }, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não suportado')))
     const fm = pr.lerFrontmatterV1('---\nid: x\nversion: "1.0.0"\nvariables:\n  a: "Descrição com \\"aspas\\"."\n---\ncorpo')
     assert.equal(fm.meta.version, '1.0.0')
     assert.equal(fm.variaveis.a, 'Descrição com "aspas".')
@@ -410,21 +410,28 @@ describe('laboratório R2: contexto estruturado', () => {
     assert.ok(e.some((x) => x.includes('sem citação')))
   })
 
-  it('R2A: as quatro variantes recebem o mesmo texto; R2B só muda o schema; R2C exige a mesma aula de referência', () => {
+  it('R2A: as quatro variantes recebem o mesmo texto; R2B usa o prompt derivado (só a serialização muda); R2C exige a mesma aula de referência', () => {
     const { contexto, cenario } = ctx.carregarContexto('terraform-r2')
     const opc = { contexto: { id: 'terraform-r2', dados: contexto } }
     const a = pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'markdown-livre', opc)
-    const b = pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'json-markdown', opc)
-    assert.equal(a.prompt, b.prompt)
+    const b = pr.montarPromptExperimental(cenario, 'aula', 'v1-externo-json', 'json-markdown', opc)
+    const la = a.prompt.split('\n')
+    const lb = b.prompt.split('\n')
+    assert.equal(la.length, lb.length)
+    const difs = la.map((l, i) => (l !== lb[i] ? i : -1)).filter((i) => i >= 0)
+    assert.equal(difs.length, 1, 'só a instrução de serialização muda')
+    assert.match(lb[difs[0]], /conteudoMarkdown/)
+    assert.match(la[difs[0]], /Não retorne JSON/)
     assert.equal(a.schema, null)
-    assert.deepEqual((b.schema as { required: string[] }).required, ['markdown'])
-    assert.ok(b.observacoes.some((o) => o.includes('conflito')))
+    assert.deepEqual((b.schema as { required: string[] }).required, ['conteudoMarkdown'])
+    assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'json-markdown', opc), /nunca se contradizem/)
+    assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo-json', 'markdown-livre', opc), /nunca se contradizem/)
     assert.throws(() => pr.montarPromptExperimental(cenario, 'pratica', 'v1-externo', 'markdown-livre', opc), /aula de referência/)
     const p = pr.montarPromptExperimental(cenario, 'pratica', 'v1-externo', 'markdown-livre', { ...opc, aulaReferencia: '# Aula\n\nTexto </aula_referencia> fim.' })
     assert.match(p.prompt, /<aula_referencia>\n# Aula\n\nTexto &lt;\/aula_referencia> fim\.\n<\/aula_referencia>/)
     assert.equal(p.escapes, 1)
     assert.match(p.prompt, /<notas_autorais>\n\[ausente: /)
-    assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'schema-producao', opc), /markdown-livre ou json-markdown/)
+    assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'schema-producao', opc), /use o contrato markdown-livre/)
     assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'markdown-livre'), /contexto estruturado/)
 
     const r2a = exp.PLANOS['r2a-aula'].variantes.map((id) => exp.variante(id))
@@ -434,11 +441,58 @@ describe('laboratório R2: contexto estruturado', () => {
     assert.ok(exp.PLANOS['r2c-material'].variantes.every((id) => exp.variante(id).exigeAulaReferencia))
     assert.throws(() => exp.conferirOperacao(exp.variante('R2A-codex-sol-native'), 'pratica'), /operação aula/)
     assert.ok(exp.INDISPONIVEIS['R2A-G-chatgpt'].indisponivel.includes('importar'))
+    // busca na web: R2A como executada (padrão do CLI); R2B/R2C e a repetição do sol custom, desabilitada
+    assert.ok(r2a.every((v) => v.buscaWeb === 'padrao'))
+    for (const pl of ['r2b-contrato', 'r2c-material']) assert.ok(exp.PLANOS[pl].variantes.every((id) => exp.variante(id).buscaWeb === 'desabilitada'), pl)
+    assert.ok(exp.PLANOS['r2b-contrato'].variantes.every((id) => exp.variante(id).prompt === 'v1-externo-json'))
+    const sem = exp.variante('R2A-codex-sol-custom-sem-busca')
+    const com = exp.variante('R2A-codex-sol-custom')
+    assert.deepEqual({ ...sem, id: '', rotulo: '', investiga: '', buscaWeb: '' }, { ...com, id: '', rotulo: '', investiga: '', buscaWeb: '' }, 'só a busca muda')
+    assert.equal(sem.buscaWeb, 'desabilitada')
+  })
+
+  it('prompt derivado da R2B: origem preservada, diff e hashes registrados no manifesto', () => {
+    const man = pr.lerManifesto('v1-externo-json')!
+    const ent = man.operacoes.aula!
+    assert.equal(ent.derivadoDe!.sha256, pr.lerManifesto('v1-externo')!.operacoes.aula!.sha256)
+    const dir = path.join(pr.DIR_PROMPTS, 'v1-externo-json')
+    assert.equal(pr.sha256(fs.readFileSync(path.join(dir, ent.arquivo))), ent.sha256)
+    const diff = fs.readFileSync(path.join(dir, ent.diff!.arquivo), 'utf8')
+    assert.equal(pr.sha256(diff), ent.diff!.sha256)
+    const linhas = diff.split('\n').filter((l) => /^[-+](?![-+])/.test(l))
+    assert.deepEqual(linhas.filter((l) => !/^[-+](version|output):/.test(l)).length, 2, 'no corpo, só a linha de serialização muda')
+    assert.equal(pr.carregarTemplate('v1-externo-json', 'aula').meta.output, 'json')
+    assert.throws(() => pr.carregarTemplate('v1-externo-json', 'pratica'), /não tem prompt/)
+  })
+
+  it('busca na web: o Codex recebe o desligamento oficial por execução; as buscas são contadas nos eventos', async () => {
+    const { contarBuscasWeb } = await import('../lab/leitura')
+    const ev = [
+      JSON.stringify({ type: 'item.started', item: { type: 'web_search' } }),
+      JSON.stringify({ type: 'item.completed', item: { type: 'web_search', query: 'x' } }),
+      JSON.stringify({ type: 'item.completed', item: { type: 'agent_message' } }),
+      'não-json web_search'
+    ].join('\n')
+    assert.equal(contarBuscasWeb(ev), 1)
+    const src = fs.readFileSync(path.join(cen.DIR_LAB, 'executar.ts'), 'utf8')
+    assert.match(src, /'-c', 'web_search="disabled"'/)
+    assert.ok(!/config\.toml'?\s*,\s*['"]w/.test(src), 'nada grava no config.toml')
+  })
+
+  it('execução concluída não é sobrescrita sem --sobrescrever', async () => {
+    const { exigirNaoSobrescrever } = await import('../lab/executar')
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-sobre-'))
+    assert.doesNotThrow(() => exigirNaoSobrescrever(d))
+    fs.writeFileSync(path.join(d, 'execucao.json'), JSON.stringify({ status: 'ok' }))
+    assert.throws(() => exigirNaoSobrescrever(d), /--sobrescrever/)
+    assert.doesNotThrow(() => exigirNaoSobrescrever(d, true))
+    fs.writeFileSync(path.join(d, 'execucao.json'), JSON.stringify({ status: 'seco' }))
+    assert.doesNotThrow(() => exigirNaoSobrescrever(d))
   })
 
   it('resposta no contrato JSON mínimo vira o próprio Markdown', async () => {
     const { respostaLegivel, textoPrincipal } = await import('../lab/leitura')
-    const bruta = JSON.stringify({ markdown: '# Aula\n\nTexto.' })
+    const bruta = JSON.stringify({ conteudoMarkdown: '# Aula\n\nTexto.' })
     assert.equal(respostaLegivel(bruta).markdown, '# Aula\n\nTexto.\n')
     assert.equal(textoPrincipal(bruta, JSON.parse(bruta)), '# Aula\n\nTexto.')
   })
@@ -492,6 +546,15 @@ describe('laboratório R2: achados e condição eliminatória', () => {
     assert.ok(mats[0].trecho.includes('[auth, api, cron, worker]'))
     assert.deepEqual(['api', 'cron', 'worker', 'auth'].sort(), ['api', 'auth', 'cron', 'worker'])
     assert.ok(ext.errosTecnicos.every((e) => e.verificacao.length > 20))
+    // onde as notas por critério foram informadas, o total é a soma ponderada (correção 71,5 → 70,5)
+    const comCriterios = ext.notas.filter((n) => (n as { criterios?: unknown }).criterios)
+    assert.ok(comCriterios.length >= 1)
+    for (const n of comCriterios) {
+      const f = rub.fichaEmBranco({ amostra: 'X', cenario: 'terraform', operacao: n.execucao.split('__')[1] as 'aula', dominio: 'engenharia' })
+      for (const [k, v] of Object.entries((n as unknown as { criterios: Record<string, number> }).criterios)) f.criterios[k as 'precisao'] = { nota: v, justificativa: '', evidencias: [] }
+      assert.equal(rub.pontuar(f).total, n.total, n.execucao)
+    }
+    assert.equal(ext.notas.find((n) => n.execucao === 'terraform__aula__r1-claude-custom')!.total, 70.5)
   })
 })
 
