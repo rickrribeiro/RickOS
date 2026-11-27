@@ -3,7 +3,7 @@ import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
 import { unidadesEmOrdem, type Curriculo, type Revisao } from './contrato'
 import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type EntradaMapa } from './identidade'
 import { projetar, type Projecao } from './estado'
-import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, type AchadoAceito, type PerfilV2 } from './recortes'
+import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, unidadesDeRetomada, type AchadoAceito, type PerfilV2 } from './recortes'
 import * as repo from './repo'
 import { iniciarV2, type InicioV2 } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
@@ -388,7 +388,8 @@ export function recomendar(unidades: UnidadePainel[], retomadas: { unidadeUid: s
   const acaoDe = (u: UnidadePainel): Recomendacao['acao'] => (u.tipo === 'diagnostico' ? 'fazer-diagnostico' : u.tipo === 'workshop' ? 'fazer-workshop' : u.materialAtual ? 'abrir-aula' : 'gerar-aula')
   if (!temCurriculo) return { unidadeUid: null, motivo: 'curriculo-pendente', acao: 'nenhuma', texto: 'Gere e aprove um currículo para começar.', avisos: [] }
   for (const r of retomadas) {
-    const alvo = r.aulas.map((uid) => unidades.find((u) => u.uid === uid)).find((u) => u && !u.concluida)
+    // destino de retomada é sempre uma AULA (nunca o próprio diagnóstico)
+    const alvo = r.aulas.map((uid) => unidades.find((u) => u.uid === uid)).find((u) => u && u.tipo === 'aula' && !u.concluida)
     const origem = unidades.find((u) => u.uid === r.unidadeUid)
     if (alvo) return { unidadeUid: alvo.uid, motivo: 'retomada-sugerida', acao: acaoDe(alvo), texto: `Estudar ${alvo.localId} · ${alvo.titulo}: retoma a dificuldade registrada em ${origem?.localId ?? 'uma tarefa'}.`, avisos: origem?.tipo === 'diagnostico' ? [`Depois da aula, você pode refazer a sondagem de ${origem.localId} com itens inéditos.`] : [] }
   }
@@ -469,7 +470,19 @@ export async function painel(topicId: number): Promise<unknown> {
       unidades,
       progresso: proj?.progresso ?? null,
       retomadas,
-      continuar: recomendar(unidades, retomadasPend.map((r) => ({ unidadeUid: r.unidadeUid, aulas: r.unidadesRetomada ?? [r.unidadeUid] })), !!ativa),
+      continuar: recomendar(
+        unidades,
+        retomadasPend.map((r) => {
+          if (r.unidadesRetomada?.length) return { unidadeUid: r.unidadeUid, aulas: r.unidadesRetomada }
+          // sugestão sem a lista (anterior à F5): deriva as aulas de retomada pelo currículo ativo
+          const origem = unidades.find((u) => u.uid === r.unidadeUid)
+          if (!origem || !ativa) return { unidadeUid: r.unidadeUid, aulas: [] }
+          if (origem.tipo === 'aula') return { unidadeUid: r.unidadeUid, aulas: [origem.uid] }
+          const locais = unidadesDeRetomada(JSON.parse(ativa.content) as Curriculo, origem.localId).map((u) => u.id)
+          return { unidadeUid: r.unidadeUid, aulas: unidades.filter((u) => locais.includes(u.localId)).map((u) => u.uid) }
+        }),
+        !!ativa
+      ),
       runs
     }
   })

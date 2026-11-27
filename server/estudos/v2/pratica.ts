@@ -11,7 +11,8 @@ import crypto from 'crypto'
  * Material inválido não é publicado. O resultado é derivado e reprodutível: mudar o parser muda
  * PARSER_PRATICA_VERSAO, e tentativas registram a versão e o hash do enunciado que viram.
  */
-export const PARSER_PRATICA_VERSAO = 'pratica-md/1'
+/** /2: o valor de um campo preserva o negrito que o abre (ex.: "**Verso:** **学校** …"). */
+export const PARSER_PRATICA_VERSAO = 'pratica-md/2'
 
 export interface ExercicioPratica {
   id: string
@@ -120,7 +121,7 @@ function campos(ls: Linha[]): { campo: string; valor: string }[] {
   const out: { campo: string; valor: string }[] = []
   for (const l of ls) {
     const m = l.emCodigo ? null : l.texto.match(ROTULO)
-    if (m) out.push({ campo: norm(m[1]), valor: m[2].replace(/^(\*\*|__)\s*/, '').trim() })
+    if (m) out.push({ campo: norm(m[1]), valor: m[2].trim() })
     else if (out.length) out[out.length - 1].valor = `${out[out.length - 1].valor}\n${l.texto}`.trim()
   }
   return out

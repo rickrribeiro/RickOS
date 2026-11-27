@@ -217,6 +217,20 @@ describe('v2 · F3 currículo', () => {
   })
 })
 
+describe('v2 · continuidade', () => {
+  it('retomada nunca aponta o próprio diagnóstico; diagnóstico já tentado não volta; aula lida sem prática → praticar', async () => {
+    const u = (localId: string, tipo: 'aula' | 'workshop' | 'diagnostico', extra: Partial<import('../v2/fluxo').UnidadePainel> = {}): import('../v2/fluxo').UnidadePainel => ({ uid: `un-${localId}`, localId, titulo: localId, tipo, prioridade: 'essencial', fase: 'F', perguntaCentral: '', preRequisitos: [], concluida: false, aberta: false, materialAtual: null, versoes: 0, criterios: [], tentado: false, pratica: null, revisaoTecnica: 'nao-revisado', ...extra })
+    const us = [u('U01', 'diagnostico', { tentado: true }), u('U02', 'aula'), u('U03', 'aula')]
+    const r = fluxo.recomendar(us, [{ unidadeUid: 'un-U01', aulas: ['un-U01', 'un-U02'] }], true)
+    assert.equal(r.unidadeUid, 'un-U02')
+    assert.equal(r.acao, 'gerar-aula')
+    const sem = fluxo.recomendar(us, [], true)
+    assert.equal(sem.unidadeUid, 'un-U02', 'diagnóstico já tentado não volta como destino')
+    const lida = fluxo.recomendar([u('U01', 'diagnostico', { tentado: true }), u('U02', 'aula', { aberta: true, materialAtual: { id: 1, kind: 'aula', version: 1 } })], [], true)
+    assert.deepEqual([lida.motivo, lida.acao], ['pratica-pendente', 'praticar'])
+  })
+})
+
 describe('v2 · importação do currículo congelado', () => {
   it('importa como PROPOSTA validada (origem importado), sem aprovar; JSON inválido é recusado', async () => {
     const topicId = await fluxo.criarTopico({ nome: 'importado', perfil: perfil() })
