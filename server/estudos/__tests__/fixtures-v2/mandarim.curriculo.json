@@ -1,0 +1,426 @@
+{
+  "titulo": "Mandarim cotidiano: do conteúdo de HSK 1 à meta HSK 2",
+  "objetivoInterpretado": "Construir autonomia inicial para compreender falas e textos curtos em mandarim, trocar informações sobre assuntos familiares, resolver necessidades cotidianas e produzir mensagens simples. O percurso parte do conteúdo de HSK 1 já estudado, sem presumir domínio, e desenvolve uma base para HSK 2. A compatibilidade formal depende da versão e da referência escolhidas e deverá ser verificada separadamente da capacidade de usar o idioma. A formação não promete aprovação em prova nem conversação irrestrita.",
+  "calibracao": {
+    "pontoDePartida": "O estudante declara ter estudado conteúdo de HSK 1. Não há avaliação recente nem demonstração de autonomia em escuta, fala, leitura ou escrita; o ponto de entrada pode variar por habilidade.",
+    "conhecimentosAdjacentes": [],
+    "evidenciasUtilizadas": [],
+    "hipoteses": [
+      {
+        "hipotese": "O repertório de HSK 1 pode estar mais acessível para reconhecimento do que para uso espontâneo.",
+        "base": "Há exposição anterior declarada, mas não há amostras de desempenho.",
+        "consequencia": "Diagnosticar compreensão e produção separadamente; abreviar somente as retomadas cujos critérios o estudante já demonstre."
+      },
+      {
+        "hipotese": "Enquanto a versão estiver em aberto, situações familiares de interação breve são um recorte útil para iniciar o percurso.",
+        "base": "O pedido combina HSK 2 com uso cotidiano, sem identificar a referência formal.",
+        "consequencia": "Ensinar o núcleo comunicativo desde o início. Se a referência escolhida exigir repertório, funções ou habilidades adicionais, inserir aulas e práticas específicas antes de avaliar a cobertura correspondente."
+      }
+    ],
+    "estrategia": "Usar tarefas diagnósticas sem modelo prévio e registrar o apoio usado por habilidade. Encaminhar lacunas às aulas de retomada, passando direto à aplicação quando houver evidência suficiente. Nas aulas, alternar compreensão, produção guiada e recuperação sem roteiro; nas fases seguintes, reciclar estruturas em novas situações, variando interlocutor, voz e conteúdo. Tratar velocidade, apoio visual e acesso ao pinyin como condições observáveis da tarefa, não como atributos fixos do nível."
+  },
+  "competencias": [
+    {
+      "id": "C01",
+      "descricao": "Distinguir contrastes relevantes de sílabas e tons e produzir enunciados curtos inteligíveis.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Diferencia itens em áudios sem transcrição e é compreendido por um interlocutor em fala gravada ou ao vivo, com verificação dos contrastes relevantes."
+    },
+    {
+      "id": "C02",
+      "descricao": "Compreender a intenção e os dados necessários para agir em falas curtas sobre situações familiares.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Ouve recados, perguntas ou respostas inéditas em ritmo claro e toma uma decisão coerente, registrando o apoio ou a repetição usados."
+    },
+    {
+      "id": "C03",
+      "descricao": "Iniciar, sustentar e encerrar uma troca cotidiana breve, fazendo perguntas, respondendo e reparando mal-entendidos.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Completa uma troca com informação não antecipada, confirma dados e pede repetição ou esclarecimento em mandarim quando necessário."
+    },
+    {
+      "id": "C04",
+      "descricao": "Ler textos funcionais curtos em caracteres e localizar informações pertinentes à tarefa.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Interpreta uma placa, menu, horário ou mensagem inédita sem pinyin integral e usa os dados para agir."
+    },
+    {
+      "id": "C05",
+      "descricao": "Produzir mensagens breves em mandarim que permitam ao destinatário entender o pedido, a confirmação ou a mudança.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Escreve uma mensagem em caracteres, digitada ou manuscrita conforme a tarefa, e revisa os dados essenciais e a seleção de caracteres."
+    },
+    {
+      "id": "C06",
+      "descricao": "Combinar repertório e estruturas elementares para descrever pessoas e rotinas, tratar de quantidades e lugares e distinguir ação em curso, evento concluído e plano.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Adapta enunciados a fatos novos e mantém recuperáveis as relações de pessoa, quantidade, lugar e tempo que mudam o sentido."
+    },
+    {
+      "id": "C07",
+      "descricao": "Verificar a correspondência entre evidências da formação e a referência HSK 2 escolhida, sem confundir desempenho comunicativo e prontidão para prova.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Produz um mapa que distingue requisitos cobertos, lacunas e itens ainda não verificáveis; usa a referência oficial quando a versão estiver definida."
+    }
+  ],
+  "fases": [
+    {
+      "id": "F01",
+      "titulo": "Diagnóstico e retomada da base",
+      "resultado": "Perfil por habilidade, com evidências iniciais e retomadas selecionadas para sons, caracteres e interação básica.",
+      "unidades": [
+        {
+          "id": "U01",
+          "titulo": "O que consigo fazer sem seguir um modelo?",
+          "tipo": "diagnostico",
+          "prioridade": "essencial",
+          "perguntaCentral": "O que do conteúdo já estudado consigo reconhecer e o que consigo usar?",
+          "objetivos": [
+            "Distinguir desempenho em escuta, fala, leitura e escrita.",
+            "Registrar o que muda quando há repetição, pinyin ou modelo."
+          ],
+          "conceitos": [
+            "Reconhecimento versus recuperação ativa",
+            "Desempenho independente versus desempenho com apoio"
+          ],
+          "relacoes": "O mesmo assunto aparece em modalidades diferentes para revelar se o bloqueio está no som, nos caracteres, na formulação ou na compreensão da intenção.",
+          "limitesEscopo": "Não é prova de nível e não substitui ensino. Sem amostra avaliável, registrar desempenho não verificado, não falha.",
+          "exemplo": "O estudante reconhece a hora num recado escrito, mas ainda não foi verificado se a identifica ao ouvi-la.",
+          "atividade": "Identificar lugar e horário em um áudio; ler um aviso breve; responder oralmente a perguntas de apresentação; redigir uma confirmação simples. Tentar primeiro sem modelo e registrar separadamente o que conseguiu após receber apoio.",
+          "perguntaDiagnostica": "Se você entende a mensagem só depois de ver o pinyin, que habilidade a resposta comprova e qual ainda precisa ser verificada?",
+          "criteriosDominio": [
+            "Há evidências e condições de realização registradas por habilidade, sem nota global presumida.",
+            "Lacunas sonoras encaminham a U02; lacunas de leitura e registro a U03; lacunas de estrutura e interação inicial a U04. A produção de mensagens é retomada e expandida em U07."
+          ],
+          "competencias": ["C01", "C02", "C03", "C04", "C05", "C06"],
+          "preRequisitos": [],
+          "preRequisitosExternos": ["Disponibilizar áudios e meio de registrar fala; se não houver devolutiva sobre a fala, deixar a inteligibilidade pendente de verificação."]
+        },
+        {
+          "id": "U02",
+          "titulo": "Sons, pinyin e tons em fala curta",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como reconhecer e dizer uma palavra conhecida quando ela aparece dentro de uma frase?",
+          "objetivos": [
+            "Discriminar contrastes sonoros que afetam a identificação de palavras.",
+            "Produzir palavras em enunciados curtos que um ouvinte consiga interpretar."
+          ],
+          "conceitos": [
+            "Sílabas, iniciais e finais no pinyin; contraste de aspiração",
+            "Contornos tonais, tom neutro e realização contextual do terceiro tom",
+            "Diferença entre transcrição, som ouvido e grafia do português"
+          ],
+          "relacoes": "O pinyin liga grafia e som, mas ler a transcrição não comprova reconhecimento auditivo. Contrastes praticados isoladamente precisam ser recuperados em enunciados reais.",
+          "limitesEscopo": "Concentrar a prática nos contrastes evidenciados ou usados no curso; não exigir sotaque nativo nem inventário fonético completo.",
+          "exemplo": "Em pedidos com 四 e 十, o ouvinte diferencia a quantidade pelo enunciado ouvido, não pela grafia.",
+          "atividade": "Identificar palavras e quantidades em gravações sem transcrição, conferir depois com pinyin e gravar pedidos curtos para que outra pessoa identifique o conteúdo sem ver o texto.",
+          "perguntaDiagnostica": "Se o terceiro tom não sobe como no modelo isolado, isso basta para concluir que a palavra foi pronunciada incorretamente?",
+          "criteriosDominio": [
+            "Reconhece contrastes praticados em enunciados não memorizados.",
+            "Os contrastes necessários ao sentido são inteligíveis para um ouvinte que não conhece o roteiro."
+          ],
+          "competencias": ["C01", "C02"],
+          "preRequisitos": [],
+          "preRequisitosExternos": ["Áudio de referência e ouvinte competente com devolutiva direta ou assíncrona; autoescuta é prática, não validação independente."]
+        },
+        {
+          "id": "U03",
+          "titulo": "Ler caracteres em avisos e registrar dados",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como extrair dados de um texto curto sem depender de pinyin em toda linha?",
+          "objetivos": [
+            "Reconhecer palavras familiares e agrupar caracteres em unidades de sentido.",
+            "Registrar dados breves usando caracteres e conferir se a grafia corresponde ao sentido."
+          ],
+          "conceitos": [
+            "Diferença entre caractere, sílaba e palavra",
+            "Segmentação pelo contexto; função dos componentes como pistas, não regras infalíveis",
+            "Entrada por pinyin e seleção contextual entre homófonos; cópia legível como ponte quando necessário"
+          ],
+          "relacoes": "A leitura de palavras em contexto ajuda a extrair dados e a escolher caracteres quando palavras de som parecido aparecem entre as sugestões do teclado.",
+          "limitesEscopo": "Não exigir caligrafia, etimologia ou produção manuscrita de memória como condição geral; verificar separadamente eventual exigência da referência escolhida.",
+          "exemplo": "Ler o horário e o local de um aviso e anotá-los sem trocar a palavra que identifica o local.",
+          "atividade": "Ler avisos curtos inicialmente com glossário seletivo e depois sem pinyin integral; entregar um registro em caracteres dos dados pedidos e justificar uma seleção entre sugestões homófonas quando usar teclado.",
+          "perguntaDiagnostica": "Se você conhece os caracteres separadamente, por que ainda pode interpretar mal a palavra ou a frase?",
+          "criteriosDominio": [
+            "Recupera informações de um aviso novo sem transcrição integral.",
+            "O registro preserva os dados e os caracteres escolhidos correspondem ao sentido pretendido."
+          ],
+          "competencias": ["C04", "C05"],
+          "preRequisitos": [],
+          "preRequisitosExternos": ["Se for usada digitação, disponibilizar entrada de mandarim e checar seleção de candidatos; sem teclado, fornecer modelo inicial e usar registro manuscrito legível."]
+        },
+        {
+          "id": "U04",
+          "titulo": "Apresentar-se e manter a conversa aberta",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como conhecer alguém e continuar a troca quando não entendo parte da resposta?",
+          "objetivos": [
+            "Trocar informações sobre nome, origem, família ou estudo.",
+            "Fazer perguntas pertinentes e pedir repetição ou fala mais lenta."
+          ],
+          "conceitos": [
+            "Ordem básica sujeito–verbo–objeto e omissão quando a referência é clara",
+            "是 para identificação, 有 para posse ou existência básica; contraste entre 不是 e 没有",
+            "Perguntas com 吗 e interrogativos na posição da informação pedida",
+            "Saudação, agradecimento, despedida e fórmulas de reparo"
+          ],
+          "relacoes": "A estrutura informa o tipo de dado esperado; o reparo ajuda a obter esse dado sem abandonar a conversa.",
+          "limitesEscopo": "Interações breves e familiares, sem aprofundar formas de tratamento ou construções interrogativas alternativas.",
+          "exemplo": "Conhecer alguém em um curso e confirmar como a pessoa se chama ou onde estuda.",
+          "atividade": "Trocar perfis com dados diferentes, sem acesso à ficha do interlocutor; usar reparo quando um dado não for entendido e entregar uma ficha preenchida a partir da conversa.",
+          "perguntaDiagnostica": "Uma pergunta com 谁 precisa também de 吗 para ser entendida como pergunta?",
+          "criteriosDominio": [
+            "Formula e responde a perguntas sem trocar a informação solicitada.",
+            "Usa um pedido de reparo pertinente e recupera o dado perdido."
+          ],
+          "competencias": ["C01", "C02", "C03", "C06"],
+          "preRequisitos": [],
+          "preRequisitosExternos": ["Parceiro ou tutor com respostas ramificadas; estímulos gravados treinam escuta e resposta, mas não substituem a verificação da interação."]
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "titulo": "Resolver necessidades do dia a dia",
+      "resultado": "O estudante usa horários e preferências, realiza transações simples, combina encontros e segue indicações breves.",
+      "unidades": [
+        {
+          "id": "U05",
+          "titulo": "Descrever rotinas, horários e preferências",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como descobrir o que alguém costuma fazer e em que momento?",
+          "objetivos": [
+            "Associar atividades familiares aos horários e à frequência correspondentes.",
+            "Perguntar e responder sobre rotinas e preferências."
+          ],
+          "conceitos": [
+            "Dias, partes do dia, horas e minutos; posição da expressão de tempo na oração",
+            "Marcadores de frequência em contexto, como 每天 e 常常",
+            "Repertório de estudo, trabalho, família e lazer; 喜欢 e negação com 不"
+          ],
+          "relacoes": "Posição temporal e frequência organizam a rotina; o contraste com preferências evita ler como hábito tudo o que a pessoa diz gostar.",
+          "limitesEscopo": "Tratar hábitos e horários, sem introduzir ainda o contraste entre relato concluído e ação em curso.",
+          "exemplo": "Distinguir a hora em que alguém costuma estudar do horário de uma atividade anunciada.",
+          "atividade": "Combinar uma agenda escrita com um relato gravado, resolver divergências perguntando ao interlocutor e resumir oralmente uma parte da rotina sem ler a agenda.",
+          "perguntaDiagnostica": "Se a pessoa diz que gosta de correr, isso basta para concluir que corre todos os dias?",
+          "criteriosDominio": [
+            "Associa horário e frequência à atividade correta.",
+            "Adapta perguntas e respostas quando mudam o dia, a atividade ou a preferência."
+          ],
+          "competencias": ["C02", "C03", "C04", "C06"],
+          "preRequisitos": ["U03", "U04"],
+          "preRequisitosExternos": []
+        },
+        {
+          "id": "U06",
+          "titulo": "Pedir comida e comprar com preço e quantidade",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como pedir o que quero e escolher outra opção se o preço ou a disponibilidade mudar?",
+          "objetivos": [
+            "Ler um menu ou etiqueta e confirmar oralmente item, preço e quantidade.",
+            "Escolher entre alternativas simples usando uma restrição dada."
+          ],
+          "conceitos": [
+            "Numerais, unidades de preço e perguntas com 多少",
+            "Estrutura numeral–classificador–nome e contraste contextual entre 二 e 两",
+            "Pedido com 要 ou 想要, disponibilidade com 有 e 没有; comparação de preço com 比 em enunciados simples"
+          ],
+          "relacoes": "Preço e quantidade têm funções diferentes na decisão. Classificadores e confirmação oral ajudam a evitar que o pedido entendido seja diferente do pretendido.",
+          "limitesEscopo": "Sem negociação complexa, pagamento real ou alegações sobre convenções universais de atendimento.",
+          "exemplo": "Escolher uma bebida quando a primeira opção não está disponível, mantendo a quantidade e o orçamento.",
+          "atividade": "Em simulação com menu e limite fictício de gasto, fazer um pedido, lidar com uma alteração de estoque ou preço e confirmar a escolha ao atendente. Entregar o registro final do pedido.",
+          "perguntaDiagnostica": "Se o atendente repete um número, como você verifica se confirmou o preço ou a quantidade?",
+          "criteriosDominio": [
+            "O pedido final corresponde ao menu, à resposta do atendente e à restrição.",
+            "O interlocutor identifica item e quantidade, inclusive após a mudança."
+          ],
+          "competencias": ["C01", "C02", "C03", "C04", "C06"],
+          "preRequisitos": ["U02", "U03", "U04"],
+          "preRequisitosExternos": ["Menu de prática e interlocutor com informações diferentes das do estudante."]
+        },
+        {
+          "id": "U07",
+          "titulo": "Convidar, combinar e remarcar por mensagem",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como chegar a um acordo que deixe claros dia, hora e local?",
+          "objetivos": [
+            "Propor um encontro, aceitar, recusar ou oferecer outra opção.",
+            "Escrever uma confirmação que preserve os dados acordados."
+          ],
+          "conceitos": [
+            "Tempo futuro indicado pelo contexto e por expressões como 明天",
+            "想 para intenção e 能 ou 可以 para disponibilidade ou possibilidade no contexto",
+            "Estrutura funcional de convite, contraproposta e confirmação; negação e cortesia em respostas curtas"
+          ],
+          "relacoes": "A expressão de tempo situa o plano; perguntas e contrapropostas distinguem intenção de compromisso. A mensagem final torna o acordo verificável.",
+          "limitesEscopo": "Mensagens funcionais curtas; não ensinar todos os usos dos modais ou correspondência formal.",
+          "exemplo": "Remarcar um café porque o horário proposto conflita com um compromisso.",
+          "atividade": "Negociar um encontro a partir de agendas diferentes e escrever em caracteres a confirmação para a outra pessoa anotar o combinado sem consultar o roteiro.",
+          "perguntaDiagnostica": "Dizer que você quer ir confirma que pode ir naquele horário?",
+          "criteriosDominio": [
+            "Responde à proposta, oferece alternativa pertinente e verifica o acordo.",
+            "A mensagem permite ao destinatário recuperar o plano vigente sem confundir o horário antigo com o novo."
+          ],
+          "competencias": ["C03", "C04", "C05", "C06"],
+          "preRequisitos": ["U05"],
+          "preRequisitosExternos": ["Interlocutor com agenda própria; disponibilizar teclado em mandarim ou papel."]
+        },
+        {
+          "id": "U08",
+          "titulo": "Localizar lugares e seguir um trajeto curto",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como distinguir onde um lugar fica de como se chega até ele?",
+          "objetivos": [
+            "Perguntar e informar a localização de um ponto de referência.",
+            "Compreender e transmitir instruções curtas de deslocamento."
+          ],
+          "conceitos": [
+            "在 para localização, locativos de posição e contraste com 有 para indicar existência",
+            "怎么走, verbos de movimento e instruções com direção e referência",
+            "Repertório de placas, estabelecimentos e transporte cotidiano"
+          ],
+          "relacoes": "A localização situa o destino; a sequência de ações muda conforme o ponto de partida e precisa ser confirmada com o interlocutor.",
+          "limitesEscopo": "Mapas simples, orientação local e transporte básico, sem sistemas reais de navegação ou complementos direcionais complexos.",
+          "exemplo": "Encontrar a entrada de uma estação usando uma loja como referência.",
+          "atividade": "Usar mapas com informações complementares: pedir orientação, traçar o percurso ouvido e descrever um trajeto alternativo após mudar o ponto de partida.",
+          "perguntaDiagnostica": "Saber que a estação fica ao lado da loja indica em qual rua você deve virar?",
+          "criteriosDominio": [
+            "Traça um percurso coerente com a orientação oral e a sinalização.",
+            "Ao instruir outra pessoa, identifica sem ambiguidade as referências indispensáveis."
+          ],
+          "competencias": ["C02", "C03", "C04", "C06"],
+          "preRequisitos": ["U03", "U04"],
+          "preRequisitosExternos": []
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "titulo": "Atualizar informações e demonstrar transferência",
+      "resultado": "O estudante lida com uma mudança de plano em situação nova e distingue a evidência comunicativa da cobertura formal de HSK 2.",
+      "unidades": [
+        {
+          "id": "U09",
+          "titulo": "Dizer o que está acontecendo e o que já aconteceu",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como evitar que alguém trate uma ação em curso como concluída ou um plano como fato?",
+          "objetivos": [
+            "Interpretar o estado de ações cotidianas em falas e mensagens breves.",
+            "Relatar um acontecimento simples e atualizar outra pessoa sobre o que ainda está em curso."
+          ],
+          "conceitos": [
+            "Tempo indicado por expressões como 昨天 e 现在 e pelo contexto",
+            "Ação em curso com 在 ou 正在; uso básico de 了 após verbo para apresentar evento como realizado",
+            "没 ou 没有 para negar a realização no recorte estudado; distinção entre aspecto e tempo verbal"
+          ],
+          "relacoes": "Expressões temporais situam o evento; as marcas de aspecto ajudam a indicar se ele está em curso ou é apresentado como realizado. Essa diferença altera a decisão do interlocutor.",
+          "limitesEscopo": "Não generalizar 了 como passado nem cobrir todos os seus usos, incluindo os usos de fim de frase.",
+          "exemplo": "Um colega precisa decidir se começa a comer ou se espera alguém que ainda está a caminho.",
+          "atividade": "Receber atualizações orais e escritas sobre tarefas e deslocamentos, organizar o estado de cada ação e enviar uma atualização coerente quando surgir uma informação nova.",
+          "perguntaDiagnostica": "Se a frase já tem 昨天, por que não se deve acrescentar 了 automaticamente, inclusive quando a ação é negada?",
+          "criteriosDominio": [
+            "Distingue ações em curso, realizadas e não realizadas ao interpretar os recados.",
+            "Produz uma atualização cujo estado da ação é compreendido e permite ao destinatário agir."
+          ],
+          "competencias": ["C02", "C04", "C05", "C06"],
+          "preRequisitos": ["U05", "U07"],
+          "preRequisitosExternos": []
+        },
+        {
+          "id": "U10",
+          "titulo": "Conferir a cobertura de HSK 2",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Que evidência sustenta uma afirmação sobre HSK 2 e o que ainda falta verificar?",
+          "objetivos": [
+            "Distinguir padrão de proficiência, programa de exame e amostra de tarefa.",
+            "Vincular requisitos documentados a evidências e transformar lacunas em alvos de estudo."
+          ],
+          "conceitos": [
+            "Requisitos de habilidade e repertório versus formato e condições de avaliação",
+            "Cobertura ensinada versus desempenho demonstrado",
+            "Estados de verificação: coberto por evidência, lacuna ou ainda não verificável"
+          ],
+          "relacoes": "Um diálogo bem-sucedido demonstra desempenho naquela situação. A compatibilidade formal exige confronto explícito com requisitos da referência adotada, não apenas associação a temas ou listas.",
+          "limitesEscopo": "Não escolher a versão, presumir equivalência entre referências nem inventar formato, contagens ou critérios de aprovação.",
+          "exemplo": "Uma resposta oral comprova uma função comunicativa, mas não comprova uma exigência escrita que eventualmente conste na referência escolhida.",
+          "atividade": "Montar uma matriz de requisitos, evidências, condições de realização e lacunas. Se a versão estiver em aberto, fazer o inventário comunicativo e deixar a coluna formal como pendente de confronto com a fonte oficial.",
+          "perguntaDiagnostica": "Reconhecer todo o vocabulário de uma amostra permite concluir que você cumpriu o padrão ou está pronto para a prova?",
+          "criteriosDominio": [
+            "Cada correspondência registra o que a evidência realmente permite afirmar.",
+            "Quando a referência estiver confirmada, identifica requisitos sem evidência e indica ensino ou prática adicional antes de reavaliá-los."
+          ],
+          "competencias": ["C07"],
+          "preRequisitos": [],
+          "preRequisitosExternos": ["Para fechar a verificação formal, confirmar a versão e obter a documentação oficial correspondente; o inventário comunicativo pode ser feito antes."]
+        },
+        {
+          "id": "U11",
+          "titulo": "Um encontro que mudou de plano",
+          "tipo": "workshop",
+          "prioridade": "essencial",
+          "perguntaCentral": "Consigo usar o que aprendi quando a informação nova invalida parte do meu plano?",
+          "objetivos": [
+            "Integrar leitura, escuta, negociação ao vivo e mensagem de confirmação.",
+            "Distinguir o que funcionou com autonomia do que dependeu de apoio ou ficou sem verificação."
+          ],
+          "conceitos": [
+            "Aplicação do reparo e da confirmação de informações de U04",
+            "Horários, transações, acordo e orientação de U05 a U08",
+            "Atualização temporal de U09 e mapeamento de evidências de U10"
+          ],
+          "relacoes": "O aviso e a atualização oral delimitam a decisão; a fala negocia uma alternativa e a escrita registra o novo acordo para outra pessoa agir.",
+          "limitesEscopo": "Sem ensinar estruturas novas durante a avaliação; as informações mudam, mas o repertório necessário já foi praticado.",
+          "exemplo": "Um encontro em um café precisa mudar de horário ou local após um aviso e um recado de voz.",
+          "atividade": "Ler um aviso e um mapa ou menu breves, ouvir uma atualização inédita, negociar uma alternativa com interlocutor que não revele o roteiro, confirmar um trajeto ou pedido pertinente e enviar a mensagem final. Anexar registro das decisões, apoios usados e matriz atualizada.",
+          "perguntaDiagnostica": "Se você obteve o resultado porque o interlocutor deduziu um dado que você não conseguiu dizer, o que ainda precisa ser demonstrado?",
+          "criteriosDominio": [
+            "O plano final respeita as informações do aviso e do recado, incluindo o estado da ação e a mudança relevante.",
+            "O estudante faz perguntas pertinentes, resolve ambiguidades e é compreendido sem o interlocutor depender do roteiro.",
+            "O destinatário consegue agir a partir da mensagem em caracteres; a matriz não apresenta pendências como competências demonstradas."
+          ],
+          "competencias": ["C01", "C02", "C03", "C04", "C05", "C06", "C07"],
+          "preRequisitos": ["U02", "U06", "U08", "U09", "U10"],
+          "preRequisitosExternos": ["Materiais inéditos, áudio, interlocutor competente com roteiro reservado e meio de enviar ou entregar a mensagem; se a troca for assíncrona, manter respostas genuinamente dependentes dos turnos do estudante."]
+        }
+      ]
+    }
+  ],
+  "entregaFinal": {
+    "descricao": "Dossiê curto do encontro remarcado de U11: interpretação do aviso e do recado, amostra da interação, mensagem final em caracteres e matriz de evidências. Incorporar explicitamente a amostra de inteligibilidade de U02, o pedido com mudança de U06 e o trajeto de U08 quando a situação integradora não oferecer evidência suficiente desses desempenhos.",
+    "criterios": [
+      "Identifica a intenção e os dados acionáveis de texto e áudio novos sem tradução pronta ou pinyin integral, anotando repetições e outros apoios.",
+      "A fala é inteligível nos dados que determinam a decisão; o estudante reage à informação inesperada, esclarece ambiguidades e confirma o acordo em mandarim.",
+      "Mantém corretas as relações de quantidade, lugar, horário e estado da ação que importam no cenário; as amostras de transação e trajeto completam a evidência quando necessário.",
+      "O destinatário identifica na mensagem em caracteres o que precisa fazer, sem depender da explicação em português.",
+      "A matriz distingue desempenho comunicativo e verificação formal. Quando a versão estiver confirmada, o fechamento formal exige documentação oficial e nova evidência para as lacunas; sem isso, a compatibilidade permanece pendente."
+    ],
+    "competencias": ["C01", "C02", "C03", "C04", "C05", "C06", "C07"]
+  },
+  "decisoesEmAberto": [
+    "Confirmar a versão e a referência de HSK 2 que orientarão a verificação formal."
+  ],
+  "lacunasEVerificacoes": [
+    {
+      "descricao": "Não há amostras recentes de desempenho em mandarim.",
+      "impacto": "Aplicar U01 para selecionar a retomada por habilidade; não usar exposição anterior como dispensa automática."
+    },
+    {
+      "descricao": "A documentação oficial da referência pretendida não foi fornecida.",
+      "impacto": "Após confirmar a versão, verificar repertório, habilidades, condições de avaliação e eventuais exigências de escrita. Se o recorte for mais amplo do que o núcleo proposto, acrescentar aulas que ensinem as lacunas e tarefas inéditas que as avaliem, sem substituir a prática cotidiana por preparação de prova."
+    },
+    {
+      "descricao": "Não há informação sobre acesso a áudios variados ou a um interlocutor capaz de avaliar a fala.",
+      "impacto": "Usar gravações que cubram vozes distintas e prever avaliação ao vivo ou assíncrona por tutor ou parceiro competente. Se só houver material gravado sem resposta contingente, registrar escuta e produção como amostras separadas e deixar interação e inteligibilidade sem validação independente."
+    }
+  ]
+}

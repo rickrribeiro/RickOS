@@ -1,0 +1,200 @@
+import type { DadosV2 } from '../../../shared/prompts/estudos/v2/base'
+import { unidadesEmOrdem, type Curriculo, type Unidade } from './contrato'
+import type { EntradaMapa } from './identidade'
+import type { Projecao } from './estado'
+
+/**
+ * Recortadores de contexto do v2: cada chamada recebe SÓ o necessário à sua responsabilidade.
+ * Nenhum recebe Memória Pessoal, notas integrais de outras unidades, conversas antigas nem dados
+ * de outros tópicos. As variáveis têm a forma dos fixtures da R3 (o laboratório validou os
+ * prompts com essa forma).
+ */
+export interface PerfilV2 {
+  idiomaExplicacao: string
+  tipoEstudo: 'engenharia' | 'idioma' | 'outro'
+  idiomaAlvo: string | null
+  pedidoOriginal: string
+  objetivoFormacao: string
+  perfil: { declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[] }; evidencias: string[]; hipoteses: string[] }
+  restricoes: { declaradas: string[]; decisoesReservadas: string[] }
+  fontes: string[]
+}
+
+/** Estado no formato do fixture (curriculum-architect/reviewer/revision). */
+export function estadoResumido(c: Curriculo | null, mapa: EntradaMapa[], proj: Projecao | null): { competenciasDemonstradas: string[]; unidadesConcluidas: string[]; duvidasRegistradas: string[]; errosRegistrados: string[] } {
+  if (!c || !proj) return { competenciasDemonstradas: [], unidadesConcluidas: [], duvidasRegistradas: [], errosRegistrados: [] }
+  const porUid = new Map(mapa.map((e) => [e.uid, e.localId]))
+  const comp = new Map(c.competencias.map((k) => [k.id, k]))
+  return {
+    competenciasDemonstradas: Object.entries(proj.competencias)
+      .filter(([, v]) => v.demonstrada)
+      .map(([uid]) => {
+        const id = porUid.get(uid)
+        return id ? `${id} — ${comp.get(id)?.descricao ?? ''} (critério de domínio atendido sem apoio; avaliação registrada)` : uid
+      }),
+    // conclusão manual é histórico de estudo, não domínio: vai marcada como tal
+    unidadesConcluidas: proj.progresso.concluidasManualmente.map((uid) => `${porUid.get(uid) ?? uid} (marcada como concluída pelo estudante; não comprova domínio)`),
+    duvidasRegistradas: [],
+    errosRegistrados: Object.values(proj.criterios)
+      .filter((x) => x.situacao === 'nao-atende' || x.situacao === 'requer-retomada')
+      .map((x) => `${porUid.get(x.uid) ?? x.uid}: ${x.situacao}`)
+  }
+}
+
+export function dadosBaseCurriculo(p: PerfilV2, estado: ReturnType<typeof estadoResumido>): DadosV2 {
+  return {
+    idioma_explicacao: p.idiomaExplicacao,
+    tipo_estudo: p.tipoEstudo,
+    idioma_alvo: p.idiomaAlvo,
+    pedido_original: p.pedidoOriginal,
+    perfil_estudante: p.perfil,
+    objetivo_formacao: p.objetivoFormacao,
+    restricoes_e_preferencias: p.restricoes,
+    estado_aprendizagem: estado,
+    fontes_disponiveis: p.fontes
+  }
+}
+
+export const dadosArquiteto = dadosBaseCurriculo
+
+/** O revisor recebe os BYTES exatos da versão revisada. */
+export function dadosRevisor(p: PerfilV2, estado: ReturnType<typeof estadoResumido>, conteudoVersao: string): DadosV2 {
+  return { ...dadosBaseCurriculo(p, estado), curriculo_proposto: conteudoVersao }
+}
+
+export interface AchadoAceito {
+  id: string
+  categoria: string
+  severidade: string
+  impacto: string
+  proposta: string
+  unidadesAfetadas: string[]
+  comoVerificar: string
+  instrucaoDoEstudante: string | null
+}
+
+export function dadosCorrecao(p: PerfilV2, estado: ReturnType<typeof estadoResumido>, versaoBaseUid: string, conteudoBase: string, aceitos: AchadoAceito[]): DadosV2 {
+  return { ...dadosBaseCurriculo(p, estado), versao_base_id: versaoBaseUid, curriculo_base: conteudoBase, achados_aceitos: aceitos }
+}
+
+const lista = (xs: string[]): string => (xs.length ? xs.map((x) => `- ${x}`).join('\n') : '- [ausente: nenhum item fornecido]')
+
+/**
+ * Contexto curricular da unidade (posição, dependências, limites). Mesma estrutura do mapeamento
+ * validado no laboratório; a primeira linha diz a verdade de produção: versão aprovada pelo
+ * estudante (no laboratório era "proposta experimental não aprovada").
+ */
+export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { numero: number; aprovadaEm: string | null }): string {
+  const ordem = unidadesEmOrdem(c)
+  const i = ordem.findIndex((x) => x.u.id === unidadeId)
+  if (i < 0) throw new Error(`Unidade inexistente: ${unidadeId}`)
+  const { u, fase } = ordem[i]
+  const f = c.fases.find((x) => x.id === fase)!
+  const porId = new Map(ordem.map((x) => [x.u.id, x.u]))
+  const comp = new Map(c.competencias.map((k) => [k.id, k]))
+  const anteriores = ordem.slice(0, i).map((x) => `- ${x.u.id} (${x.u.tipo}, ${x.u.prioridade}) — ${x.u.titulo}`)
+  const prox = ordem[i + 1]
+  return [
+    `Currículo: ${c.titulo} (versão ${versao.numero}${versao.aprovadaEm ? `, aprovada pelo estudante em ${versao.aprovadaEm.slice(0, 10)}` : ', ainda não aprovada'}).`,
+    `Objetivo interpretado: ${c.objetivoInterpretado}`,
+    `Posição: fase ${f.id} — ${f.titulo}; unidade ${u.id}, ${i + 1}ª de ${ordem.length} na ordem recomendada. Tipo: ${u.tipo}; prioridade: ${u.prioridade}.`,
+    `Resultado esperado da fase: ${f.resultado}`,
+    `Competências desta unidade:\n${(u.competencias ?? []).map((k) => `- ${k} (${comp.get(k)?.prioridade ?? '?'}) — ${comp.get(k)?.descricao ?? '[competência inexistente no mapa]'}`).join('\n') || '_(nenhuma)_'}`,
+    `Pré-requisitos (unidades anteriores necessárias):\n${(u.preRequisitos ?? []).map((r) => `- ${r} — ${porId.get(r)?.titulo ?? '[unidade inexistente]'} (${porId.get(r)?.tipo ?? '?'})`).join('\n') || 'nenhum'}`,
+    `Pré-requisitos externos:\n${lista(u.preRequisitosExternos)}`,
+    `Unidades anteriores na ordem recomendada (estudo e domínio conforme o estado de aprendizagem, não presumidos; workshop e diagnóstico não são aulas dominadas):\n${anteriores.join('\n') || 'nenhuma (esta é a primeira)'}`,
+    `Próxima unidade: ${prox ? `${prox.u.id} (${prox.u.tipo}) — ${prox.u.titulo}` : 'nenhuma (esta é a última)'}`
+  ].join('\n\n')
+}
+
+/** especificacao_aula do Lesson Author (mesmos campos e ordem do mapeamento do laboratório). */
+export function especificacaoAula(u: Unidade): string {
+  return [
+    `Título: ${u.titulo}`,
+    `Pergunta central: ${u.perguntaCentral}`,
+    `Objetivos de aprendizagem:\n${lista(u.objetivos)}`,
+    `Conceitos:\n${lista(u.conceitos)}`,
+    `Relações entre os conceitos: ${u.relacoes}`,
+    `Limites do escopo: ${u.limitesEscopo}`,
+    `Exemplo previsto no currículo: ${u.exemplo}`,
+    `Atividade prevista no currículo: ${u.atividade}`,
+    `Pergunta diagnóstica: ${u.perguntaDiagnostica}`,
+    `Critérios de domínio:\n${lista(u.criteriosDominio)}`
+  ].join('\n')
+}
+
+export interface CriterioRecorte {
+  referencia: string
+  localId: string
+  texto: string
+  situacao: string
+  autonomia: string | null
+  proveniencia: string | null
+}
+
+/** Recorte do estado por critério: os da unidade e os das dependências diretas. */
+export function recorteEstado(c: Curriculo, unidadeId: string, mapa: EntradaMapa[], proj: Projecao | null): { criterios: CriterioRecorte[]; observacao: string } {
+  const u = unidadesEmOrdem(c).find((x) => x.u.id === unidadeId)?.u
+  if (!u) throw new Error(`Unidade inexistente: ${unidadeId}`)
+  const donos = new Set([u.id, ...u.preRequisitos])
+  const criterios: CriterioRecorte[] = []
+  for (const x of unidadesEmOrdem(c)) {
+    if (!donos.has(x.u.id)) continue
+    x.u.criteriosDominio.forEach((t, i) => {
+      const e = mapa.find((m) => m.tipo === 'criterio' && m.localId === `${x.u.id}/c${i + 1}`)
+      const s = e && proj ? proj.criterios[e.uid] : undefined
+      criterios.push({ referencia: e?.uid ?? `${x.u.id}/c${i + 1}`, localId: `${x.u.id}/c${i + 1}`, texto: t, situacao: s?.situacao ?? 'nao-avaliado', autonomia: s?.autonomia ?? null, proveniencia: s?.proveniencia ?? null })
+    })
+  }
+  return { criterios, observacao: 'Situação por critério de domínio. nao-avaliado não significa falha; leitura e conclusão manual não demonstram domínio; evidência avaliada por IA não é aprovação humana.' }
+}
+
+export function dadosAula(p: PerfilV2, c: Curriculo, unidadeId: string, mapa: EntradaMapa[], proj: Projecao | null, versao: { numero: number; aprovadaEm: string | null }, pedido: string | null): DadosV2 {
+  const u = unidadesEmOrdem(c).find((x) => x.u.id === unidadeId)?.u
+  if (!u) throw new Error(`Unidade inexistente: ${unidadeId}`)
+  if (u.tipo !== 'aula') throw new Error(`${u.id} é ${u.tipo}: o Lesson Author só gera unidades do tipo aula.`)
+  return {
+    idioma_explicacao: p.idiomaExplicacao,
+    tipo_estudo: p.tipoEstudo,
+    idioma_alvo: p.idiomaAlvo,
+    perfil_estudante: p.perfil,
+    objetivo_formacao: p.objetivoFormacao,
+    contexto_curricular: contextoCurricular(c, unidadeId, versao),
+    especificacao_aula: especificacaoAula(u),
+    estado_aprendizagem: recorteEstado(c, unidadeId, mapa, proj),
+    pedido_estudante: pedido?.trim() ? pedido.trim() : null,
+    fontes_disponiveis: p.fontes
+  }
+}
+
+/** Unidade para o Diagnostic/Workshop Designer: a especificação íntegra + referências estáveis dos critérios. */
+export function unidadeComReferencias(c: Curriculo, unidadeId: string, mapa: EntradaMapa[]): { unidade: Record<string, unknown>; referencias: string[] } {
+  const u = unidadesEmOrdem(c).find((x) => x.u.id === unidadeId)?.u
+  if (!u) throw new Error(`Unidade inexistente: ${unidadeId}`)
+  const criterios = u.criteriosDominio.map((t, i) => {
+    const e = mapa.find((m) => m.tipo === 'criterio' && m.localId === `${u.id}/c${i + 1}`)
+    if (!e) throw new Error(`Critério ${u.id}/c${i + 1} sem identidade estável`)
+    return { referencia: e.uid, texto: t }
+  })
+  const { criteriosDominio: _c, ...resto } = u
+  return { unidade: { ...resto, criteriosDominio: criterios }, referencias: criterios.map((x) => x.referencia) }
+}
+
+export function dadosExecucaoUnidade(p: PerfilV2, c: Curriculo, unidadeId: string, mapa: EntradaMapa[], proj: Projecao | null, versao: { numero: number; aprovadaEm: string | null }, artefatosAnteriores: { unidade: string; tipo: string; resumo: string }[], pedido: string | null): { dados: DadosV2; referencias: string[] } {
+  const { unidade, referencias } = unidadeComReferencias(c, unidadeId, mapa)
+  return {
+    referencias,
+    dados: {
+      idioma_explicacao: p.idiomaExplicacao,
+      tipo_estudo: p.tipoEstudo,
+      idioma_alvo: p.idiomaAlvo,
+      unidade,
+      contexto_curricular: contextoCurricular(c, unidadeId, versao),
+      perfil_estudante: p.perfil,
+      estado_aprendizagem: recorteEstado(c, unidadeId, mapa, proj),
+      artefatos_anteriores: artefatosAnteriores,
+      fontes_disponiveis: p.fontes,
+      pedido_estudante: pedido?.trim() ? pedido.trim() : null
+    }
+  }
+}
