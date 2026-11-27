@@ -127,6 +127,7 @@ npm run estudos:lab -- rodar --variante C --cenario mandarim --operacao aula --r
 #   ajustes: --modelo m --effort e --ambiente native|custom --instrucoes-base neutra-v1
 #            --prompt producao|v0-rascunho|v1-externo --contrato schema-producao|markdown-livre|curriculo-v0|json-markdown
 #            --aula-referencia <aula.md>   (R2C: a mesma aula congelada para todos os motores)
+#            --sobrescrever                (sem ele, uma execução concluída nunca é substituída)
 #   --seco: monta tudo (prompt, schema, argumentos, entrada visível do Codex) sem chamar o modelo
 
 # conjuntos prontos
@@ -134,7 +135,7 @@ npm run estudos:lab -- plano r1-ambiente           # Codex native × Codex custo
 npm run estudos:lab -- plano matriz-aula [--cenario terraform]
 npm run estudos:lab -- plano matriz-curriculo
 npm run estudos:lab -- plano r2a-aula              # aula-completa V1: Codex sol native/custom, astra custom, Claude opus custom
-npm run estudos:lab -- plano r2b-contrato [--variante R2B-…,R2B-…]   # preparada: JSON mínimo {markdown}
+npm run estudos:lab -- plano r2b-contrato [--variante R2B-…,R2B-…]   # preparada: aula V1 serializada em {conteudoMarkdown}
 npm run estudos:lab -- plano r2c-material --aula-referencia <aula.md> # preparada: material-pratica V1
 
 # baseline externo (ex.: ChatGPT)
@@ -164,8 +165,9 @@ npm run estudos:lab -- verificar --rodada <r> --caso <arquivo.json|nome em lab/v
 | G | importado (ChatGPT etc.) | o que você usou | livre | baseline externo |
 | R1-* | Codex native, Codex custom, Claude custom | produção | schema atual | influência do ambiente (complemento) |
 | R2A-* | Codex `gpt-6.2-sol` native e custom, `gpt-6.2-astra` custom, Claude `opus` custom · todos `medium` | `v1-externo` (aula-completa) + contexto r2 | Markdown livre | capacidade do prompt V1 por ambiente/motor ([RODADA-R2](RODADA-R2.md)) |
-| R2B-* | os mesmos quatro | `v1-externo` + contexto r2 | JSON mínimo `{markdown}` | o envelope JSON (R2A × R2B) |
-| R2C-* | os mesmos quatro | `v1-externo` (material-pratica) + contexto r2 + aula de referência congelada | Markdown livre | o material com a mesma aula para todos |
+| R2B-* | os mesmos quatro · busca desabilitada | `v1-externo-json` (derivado: só a serialização muda) + contexto r2 | JSON `{conteudoMarkdown}` | a serialização em JSON (R2A × R2B) |
+| R2C-* | os mesmos quatro · busca desabilitada | `v1-externo` (material-pratica) + contexto r2 + aula de referência congelada | Markdown livre | o material com a mesma aula para todos |
+| R2A-codex-sol-custom-sem-busca | Codex sol custom · busca desabilitada | igual à R2A | Markdown livre | com busca × sem busca |
 | R2A-G-chatgpt | importado | o `prompt.md` da R2A | livre | baseline externo da R2A |
 
 Qualquer variante aceita `--ambiente custom`, que vira uma variante derivada com id próprio, por exemplo `C+ambiente=custom`.
@@ -287,7 +289,11 @@ Os prompts `v0-rascunho` são **rascunhos** para validar a infraestrutura, não 
 - **O texto do system prompt do Claude Code** não é exposto; só os tokens.
 - **O custom do Codex** mantém as ferramentas de orquestração, o papel multiagente, o `environment_context` e as instruções de permissão. O CLI 0.172 não oferece mecanismo oficial para removê-los.
 - **O modelo efetivo do Codex** vem do `-m` passado ou do `config.toml`. Os eventos do `codex exec` não informam o modelo.
-- **Busca na web.** O Codex tem a busca hospedada ativa por padrão, inclusive na produção e no perfil custom, e ela não aparece em `codex debug prompt-input`. Na R2A, o sol custom fez 3 buscas (os eventos `web_search` ficam em `eventos-codex.jsonl`). O Claude Code roda sem ferramentas e sem busca. Confira os eventos antes de comparar precisão ou fontes.
+- **Busca na web.** Os benchmarks controlados rodam sem busca (padrão de toda variante nova):
+  - Codex: `-c web_search="disabled"` por execução, sem tocar o `config.toml`;
+  - Claude Code: `--tools ""`.
+
+  A busca hospedada do Codex não aparece em `codex debug prompt-input`. As rodadas R1 e R2A rodaram com a busca no padrão do CLI (na R2A, o sol custom fez 3 buscas), e as variantes R1 e R2A continuam assim para serem reproduzidas como foram. A produção não mudou. O relatório mostra a condição e o número de buscas de cada execução.
 - **Timeout mínimo de 10 min** em todas as execuções (a produção usa 6 min na aula). Isso não muda o conteúdo.
 - **O juiz automático** é rascunho (`prompts/avaliacao/juiz-v1.md`, que pede também os achados) e não foi calibrado contra avaliações humanas.
 - **Exemplos Terraform não executados nesta máquina:** o CLI não está instalado e o laboratório não baixa binários. `verificar` roda os casos assim que houver um binário (`--terraform`).

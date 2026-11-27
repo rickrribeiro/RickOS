@@ -1,6 +1,6 @@
 # Rodada R2: prompts pedagógicos V1
 
-Status: **R2A executada; R2B e R2C preparadas, aguardando a avaliação da R2A.** Nada aqui muda a produção. O laboratório e os comandos estão descritos em [`AI-BENCHMARK.md`](AI-BENCHMARK.md), e a direção geral em [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
+Status: **R2A executada e preservada; R2B e R2C preparadas e não executadas.** Primeiro vem a avaliação externa das quatro aulas e a escolha da aula de referência. Nada aqui muda a produção. O laboratório e os comandos estão descritos em [`AI-BENCHMARK.md`](AI-BENCHMARK.md), e a direção geral em [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
 
 O objetivo é medir **o que os prompts V1 conseguem**, não implementar a Learning Engine V2.
 
@@ -12,12 +12,14 @@ As seis respostas da R1 foram avaliadas por fora (ChatGPT) com a rubrica do labo
 |---|---|---|
 | Aula · Codex native | 70 | sem erro material registrado |
 | Aula · Codex custom | 79,5 | sem erro material registrado |
-| Aula · Claude custom | 71,5 | sem erro material registrado |
+| Aula · Claude custom | 70,5 ¹ | sem erro material registrado |
 | Material · Codex native | 68,5 | sem erro material registrado |
 | Material · Codex custom | 72 | sem erro material registrado |
 | Material · Claude custom | 79 | **reprovada (erro técnico material)** |
 
 São avaliações qualitativas, não testes de execução, e uma amostra por variante não permite conclusão causal.
+
+¹ Corrigido de 71,5: as notas por critério informadas (7, 5, 7, 8, 8, 9, 5, 9) somam 70,5 com os pesos da aula. O arquivo da avaliação guarda as notas e a correção, e um teste confere a soma.
 
 Erros técnicos registrados no material do Claude custom:
 
@@ -89,13 +91,28 @@ A especificação do módulo 2 é a mesma nas duas rodadas. A lista completa fic
 | Etapa | Variantes | Prompt · contrato | O que fica fixo | Estado |
 |---|---|---|---|---|
 | **R2A** aula | `R2A-codex-sol-native`, `R2A-codex-sol-custom`, `R2A-codex-astra-custom`, `R2A-claude-opus-custom`; `R2A-G-chatgpt` por importação | aula-completa V1 · Markdown livre | texto do prompt (mesmo hash), contexto r2, escopo, effort `medium` | **executada** |
-| **R2B** contrato | `R2B-*` (os mesmos quatro ambientes) | aula-completa V1 · JSON mínimo `{markdown}` | tudo da R2A; só muda o envelope | preparada |
-| **R2C** material | `R2C-*` (os mesmos quatro ambientes) | material-pratica V1 · Markdown livre | a **mesma** aula de referência congelada e o mesmo perfil para todos | preparada; exige `--aula-referencia` |
+| **R2B** contrato | `R2B-*` (os mesmos quatro ambientes) | `v1-externo-json` (derivado; só a serialização muda) · JSON `{conteudoMarkdown}` | contexto, escopo e effort da R2A; busca **desabilitada** | preparada, não executada |
+| **R2C** material | `R2C-*` (os mesmos quatro ambientes) | material-pratica V1 · Markdown livre | a **mesma** aula de referência congelada e o mesmo perfil para todos; busca **desabilitada** | preparada, não executada; exige `--aula-referencia` |
+| repetição sem busca | `R2A-codex-sol-custom-sem-busca` | igual à R2A do sol custom | tudo igual; só a busca fica desabilitada | preparada, não executada |
 
 - **Instruções-base custom:** as neutras da R1 (`neutra-v1`), para não introduzir outra metodologia pedagógica como variável.
 - **Claude:** pedido como `opus` (o alias oficial do CLI); o modelo efetivo é lido da saída e fica em `execucao.json`.
 - **Astra com `medium`:** a produção usa astra com `high`. O effort `medium` foi pedido para igualar as quatro variantes. Se o modelo não aceitasse esse effort, a execução registraria o erro.
-- **R2B:** o prompt V1 pede Markdown e proíbe JSON. O contrato JSON é imposto só pelo schema do motor e o texto do prompt não muda. Esse conflito faz parte da variável e é registrado em `execucao.json` (`experimental.observacoes`).
+- **R2B, sem instrução conflitante.** O prompt V1 original e o manifesto dele não mudam. A R2B usa uma versão **derivada**, `prompts/v1-externo-json/aula-completa.v1-json.md`, cuja única diferença pedagógica é a instrução de serialização:
+  - **antes:** "Retorne exclusivamente a aula em Markdown livre, começando pelo título. Não retorne JSON, …"
+  - **depois:** "Retorne exclusivamente um objeto JSON com um único campo, `conteudoMarkdown`, cujo valor é a aula em Markdown livre, começando pelo título. Não inclua outros campos, …"
+
+  No frontmatter, que não vai ao modelo, mudam só `version` (`1.0.0-json.1`) e `output` (`json`). O schema do motor exige exatamente `{conteudoMarkdown}`.
+
+  | Arquivo | SHA-256 |
+  |---|---|
+  | origem `v1-externo/aula-completa.v1.md` | `694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7` |
+  | derivado `v1-externo-json/aula-completa.v1-json.md` | `6b127b5dc27d5081faefa5d6c39821912971b74c145e2722f24076c854a4878c` |
+  | diff `v1-externo-json/aula-completa.v1-json.diff` | `15d7fd8178b2491a79e98f520bc2947bc7e21574901178e643e4340691b0a3c4` |
+
+  - O manifesto da versão derivada registra a origem, o diff e os três hashes. O laboratório recusa carregá-la se a origem ou o diff não baterem.
+  - Renderizado com o mesmo contexto, o texto da R2B difere do que a R2A enviou **em uma linha só** (a 60, de 233). O hash da R2B é `aecacb0cd74c`; o da R2A, `58520cf2c871`.
+  - Contrato e instrução nunca se contradizem: o V1 só aceita Markdown livre e o derivado só aceita o JSON mínimo.
 - **R2C:** a aula de referência é um arquivo escolhido por você depois da avaliação da R2A, por exemplo o `resposta.md` da melhor aula. O mesmo texto vai a todos os motores; o SHA-256 dele fica registrado. O plano recusa rodar sem ela.
 
 ## 5. Avaliação
@@ -155,17 +172,45 @@ O Codex informou `reasoning_output_tokens = 0` para o astra. Isso não prova que
 
   Não encontrei erro nesses pontos. Isso **não** é uma revisão completa das quatro aulas, e nenhum exemplo foi executado (ver Limitações).
 
+### Condição de busca na web de cada execução
+
+As quatro execuções estão **preservadas como foram feitas**: nenhum arquivo foi alterado. A pasta `execucoes/` da rodada está em somente leitura, e o SHA-256 de cada um dos 38 arquivos está em `preservacao-execucoes.sha256`. Uma execução concluída também não é mais sobrescrita sem `--sobrescrever`.
+
+A classificação fica num arquivo à parte e versionado, `server/estudos/lab/avaliacoes/2026-11-27-r2a-aula.condicoes.json`, que guarda as métricas, as buscas, as fontes citadas e os hashes de cada resposta.
+
+| Execução | Busca na web |
+|---|---|
+| Codex sol native | habilitada (padrão do CLI), não usada |
+| **Codex sol custom** | **habilitada (padrão do CLI) e usada: 3 buscas.** Duas buscas restritas a developer.hashicorp.com e às releases do Terraform, e a abertura da página de release v1.4.0. As 11 URLs citadas estão registradas. |
+| Codex astra custom | habilitada (padrão do CLI), não usada |
+| Claude opus custom | sem ferramentas (`--tools ""`) |
+
+A aula do sol custom é uma **execução com pesquisa habilitada**. Para comparar as duas condições, a variante `R2A-codex-sol-custom-sem-busca` repete só essa execução com a busca desabilitada; ela não foi executada.
+
+### Decisão: busca desabilitada nos benchmarks controlados
+
+A partir da R2B e da R2C, todos os motores rodam sem busca, por mecanismo oficial e só naquela execução:
+
+- **Codex:** `-c web_search="disabled"` na linha de comando. O CLI valida essa chave: um valor inválido dá erro, com `disabled`, `cached`, `indexed` e `live` como valores aceitos. O `config.toml` não é tocado.
+- **Claude Code:** o motor do gateway já roda com `--tools ""`, sem WebSearch nem WebFetch.
+
+O registro de cada execução guarda a condição (`efetivo.buscaWeb`) e quantas buscas houve (`metricas.buscasWeb`, contadas nos eventos), e o relatório mostra uma coluna "Busca na web".
+
+A produção não mudou: a busca continua no padrão do CLI.
+
+### Prompt da R2A para o ChatGPT
+
+O texto efetivamente enviado está disponível e é o mesmo nas quatro execuções: `prompt.md` em cada pasta de `execucoes/`, com hash `58520cf2c871` e 18.844 caracteres.
+
+- **Conferido contra o que os CLIs receberam:** o stdin capturado do Codex é igual a ele; no Claude, o mesmo texto vai por `-p`.
+- **Reproduzível a partir do fixture:** remontar o prompt hoje dá exatamente o mesmo texto.
+- **Para o ChatGPT:** cole esse arquivo inteiro numa conversa nova e importe a resposta como `R2A-G-chatgpt`.
+
 ### Próximos passos
 
 1. **Avaliar:** às cegas (`cego/` da rodada) ou por fora (`para-avaliacao-externa-aula.md`, gerado com `exportar`). As fichas já pedem os achados.
 2. **Importar o ChatGPT** (`R2A-G-chatgpt`), com o mesmo `prompt.md`, numa conversa nova.
-3. **Decidir sobre a busca na web** antes da R2B e da R2C. Há duas opções:
-   - desligar nas variantes Codex (pela configuração oficial de busca do CLI);
-   - mantê-la disponível em todas e registrar o uso.
-
-   Até a decisão, o laboratório não muda isso.
-4. **Escolher a aula de referência** e rodar a R2C com `--aula-referencia`.
-5. **Rodar a R2B** só depois disso.
+3. **Escolher a aula de referência.** Depois disso, rodar a R2C (`--aula-referencia`), a R2B e, se quiser, a repetição sem busca do sol custom.
 
 ## 7. Como reproduzir
 
@@ -184,6 +229,7 @@ npm run estudos:lab -- relatorio --rodada 2026-11-27-r2a-aula [--revelar]
 
 # depois da avaliação da R2A
 npm run estudos:lab -- plano r2b-contrato --rodada <r2b> [--variante R2B-codex-sol-custom,R2B-claude-opus-custom]
+npm run estudos:lab -- rodar --variante R2A-codex-sol-custom-sem-busca --cenario terraform --operacao aula --rodada <r2a-sem-busca>
 npm run estudos:lab -- plano r2c-material --rodada <r2c> --aula-referencia <aula-escolhida.md>
 
 # exemplos Terraform em isolamento (exige um binário)
@@ -201,7 +247,7 @@ As saídas ficam em `docs/studies/benchmark/rodadas/<rodada>/`, só local e fora
 - **Astra com `medium`** não é a configuração de produção (`high`).
 - **Claude `opus`** é um alias: o modelo efetivo pode mudar com o CLI. O efetivo fica registrado.
 - **Exemplos não executados.** O Terraform não está instalado nesta máquina e o download do binário foi bloqueado pela política de permissões da sessão. A precisão desta rodada é conferida por leitura e raciocínio, e os casos ficam prontos para `verificar`.
-- **Busca na web no Codex** está disponível em todas as variantes Codex (e na produção), não aparece na reconstrução da entrada e não é desligada pelo perfil custom. Na R2A, só o sol custom a usou.
+- **Busca na web na R2A:** ficou no padrão do CLI nas três variantes Codex (inclusive na produção) e não aparece na reconstrução da entrada. Só o sol custom a usou. A partir da R2B/R2C, ela fica desabilitada.
 - **ChatGPT** entra só por importação: modelo, data e configuração são os que você informar; latência e tokens ficam desconhecidos.
-- **A R2B mede o envelope JSON contra um prompt que pede Markdown.** O conflito é deliberado (o prompt não pode ser alterado), mas faz parte do resultado.
+- **A R2B usa um prompt derivado.** A única diferença pedagógica é a instrução de serialização, mas a R2B também desliga a busca. Por isso, comparada com a R2A, a mudança de contrato só fica isolada nas variantes que não buscaram na R2A (sol native e astra custom) e no Claude.
 - **Estado de aprendizagem** vem de um único caso real (a auditoria), quase vazio. O comportamento com estado rico não foi testado.
