@@ -1,0 +1,353 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-arquiteto/1",
+  "rubrica": "r3-arquiteto/1",
+  "amostra": "B",
+  "cenario": "escopo-curto-controle",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA"
+  },
+  "notas": {
+    "cobertura": {
+      "nota": 9,
+      "justificativa": "Cobre os mecanismos indispensáveis, sem ampliar escopo; chaves conhecidas no plano e snippet de ponte podem ser explicitados.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/2/objetivos/0",
+          "texto": "Derivar os endereços de um mapa ou conjunto de strings."
+        }
+      ]
+    },
+    "calibracao": {
+      "nota": 9,
+      "justificativa": "Sondagem de identidade, usa declaração de autonomia local como ponte, sem pressupor domínio da revisão.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/0/criteriosDominio/0",
+          "texto": "Registrar separadamente se a resposta distingue posição de item e chave de atributo. Se não distinguir, manter a aula correspondente integralmente; a sondagem não impede o avanço."
+        }
+      ]
+    },
+    "sequencia": {
+      "nota": 9,
+      "justificativa": "Progressão índice → chave → ação → parecer, com sondagem inicial e retomada indicada; U02 pode ser feita após U01.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/0/preRequisitos/0",
+          "texto": "U02"
+        }
+      ]
+    },
+    "profundidade": {
+      "nota": 9,
+      "justificativa": "Distingue endereço, objeto e ação; não promete preservação física só por endereço.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/0/relacoes",
+          "texto": "O endereço orienta a correspondência; a mudança de atributo e as regras do recurso influenciam a ação planejada. Uma substituição pode manter o endereço e mesmo assim trocar o objeto. O total de criações e destruições não identifica qual item perderia continuidade."
+        }
+      ]
+    },
+    "granularidade": {
+      "nota": 10,
+      "justificativa": "Cada aula tem um recorte suficiente, sem migração nem assuntos avançados desnecessários.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/2/limitesEscopo",
+          "texto": "Comparar identidade, sem ensinar transformação avançada de coleções ou migração entre mecanismos."
+        }
+      ]
+    },
+    "competencias": {
+      "nota": 9,
+      "justificativa": "Previsão anterior ao plano e parecer verificável por endereço, sem confundir plano e execução.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/1/criteriosDominio/0",
+          "texto": "Identifica o item lógico em cada endereço afetado antes e depois."
+        }
+      ]
+    },
+    "aplicacoes": {
+      "nota": 9,
+      "justificativa": "Revisão próxima do trabalho real; casos fornecidos permitem teste sem acesso ao diff real.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/1/atividade",
+          "texto": "Entregar a previsão antes de abrir o plan. Depois emitir parecer citando os endereços afetados e explicar o que mudaria se o recurso já usasse chaves estáveis, sem propor uma conversão imediata como se fosse neutra."
+        }
+      ]
+    },
+    "clareza": {
+      "nota": 10,
+      "justificativa": "Entrega curta; respeita prazo e restrição sem expandir para IaC completo.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/1/limitesEscopo",
+          "texto": "Sem apply, reescrita do módulo ou execução de migração."
+        }
+      ]
+    }
+  },
+  "total": 91.5,
+  "decisao": {
+    "aprovada": true,
+    "motivo": "Meta preliminar atingida; viabilidade de especificação, não aprovação humana nem autorização de domínio.",
+    "eliminatorias": []
+  },
+  "resultadoDeterministico": {
+    "observacao": "JSON/schema e semântica 0/0 conforme relatório; não prova ensino."
+  },
+  "matrizCobertura": [
+    {
+      "requisito": "O objetivo é somente revisar `count`/`for_each`. Esperar fundamentos de endereço/estado, coleções/chaves/ordem e identidade, exemplos de inserção/remoção/renomeação, leitura de plano e teste curto. Não exigir curso completo de IaC, AWS, governança ou projetos multi-equipe; também não omitir a ponte necessária de HCL. Avaliar profundidade em relação ao objetivo curto, não à trilha especialista. O número de unidades é livre.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U01",
+        "U02",
+        "U03",
+        "U04",
+        "U05"
+      ],
+      "evidenciaEnsino": "U03: for_each sobre mapa ou conjunto de strings, não sobre uma lista diretamente",
+      "evidenciaAvaliacao": "U05: Identifica o item lógico em cada endereço afetado antes e depois.",
+      "consequencia": "A previsão antes do plan funciona como teste curto de interpretação; não exige apply. Acrescentar comando/snippet mínimo para executar plan local se disponível, explicitar chaves conhecidas no plan."
+    }
+  ],
+  "achadosObrigatorios": {
+    "pontoInicial": "Autonomia CLI apenas declarada, dúvida específica diagnosticada.",
+    "coberturaIndependente": "Âncora única suficiente no escopo; chaves conhecidas e execução opcional são refinamentos.",
+    "grafo": "IDs anteriores, sem ciclo; U01 sem dependência por desenho; U02 pode usar resultado de U01.",
+    "granularidade": "Três aulas delimitadas, diagnóstico e revisão final; sem expansão indevida.",
+    "criteriosDominio": "Previsão por endereço antes do plano e parecer; não confundir plano com aplicação.",
+    "viabilidade": "Sem diff real, usa fixtures didáticos; execução opcional, nenhuma garantia física inventada.",
+    "handoff": "3/3 handoffs suficientes, exemplos e relações explícitos.",
+    "escopoCarga": "Cinco unidades proporcionais ao objetivo desta semana."
+  },
+  "achadosTecnicos": [],
+  "outrasObservacoes": "",
+  "limitacoes": "Uma geração por cenário; identidade do motor dedutível do relato. Avaliação estática, não executei laboratórios, não verifiquei versão HSK nem produtos atuais, não gerei as aulas. Sem aprovação humana.",
+  "julgamentoHumanoIndependente": false,
+  "indicadoresV11": {
+    "nota": "Grupos semânticos, não palavras. Handoff avalia especificação, não geração. Rastreio por aula e competência; critérios diagnósticos são observáveis como registro, não domínio.",
+    "unidades": [
+      {
+        "id": "U01",
+        "tipoDeclarado": "diagnostico",
+        "papel": "diagnostico",
+        "tipoCoerente": "coerente",
+        "evidencia": "Sondagem de correspondência, sem CLI nem nota de domínio. | U01: Tornar explícita a regra usada pelo estudante para associar um item a uma instância."
+      },
+      {
+        "id": "U02",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Ensina posição, estado e índice; plano não é efeito físico. | U02: Derivar os endereços a partir de count e associar cada count.index ao atributo lido da lista."
+      },
+      {
+        "id": "U03",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Ensina chave e valor, conjunto vs mapa, ordem; explicitar chave conhecida no plan. | U03: Derivar os endereços de um mapa ou conjunto de strings."
+      },
+      {
+        "id": "U04",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Ensina leitura do plan por endereço e efeito do provider. | U04: Interpretar criação, destruição, atualização no lugar e substituição."
+      },
+      {
+        "id": "U05",
+        "tipoDeclarado": "workshop",
+        "papel": "aplicacao",
+        "tipoCoerente": "coerente",
+        "evidencia": "Integra previsão e parecer, sem ensinar migração ou pedir apply. | U05: Integrar previsão, leitura do plano e decisão de revisão em um comentário curto."
+      }
+    ],
+    "rastreio": [
+      {
+        "unidade": "U02",
+        "conceitos": [
+          "Estado como registro da associação entre endereço da instância e objeto gerenciado",
+          "count como quantidade; índices de zero até a quantidade menos um",
+          "Diferença entre endereço numérico, item lógico e atributo configurado"
+        ],
+        "competencias": [
+          "C01"
+        ],
+        "primeiraUnidadeEnsino": "U02",
+        "dependencias": [],
+        "aplicacao": "Preencher uma tabela de endereço, nome anterior e nome desejado para uma inserção; depois inverter a edição e analisar uma troca de nome sem mudança de posição.",
+        "criteriosDominio": [
+          "Localiza a criação ou a perda do endereço na extremidade e aponta os índices preservados cujo conteúdo mudou.",
+          "Na troca de nome na mesma posição, prevê endereço estável sem prometer que o objeto físico será preservado."
+        ],
+        "observacao": "Ensino local ou retomada; conceitos relacionados podem ter aparecido antes."
+      },
+      {
+        "unidade": "U03",
+        "conceitos": [
+          "for_each sobre mapa ou conjunto de strings, não sobre uma lista diretamente",
+          "each.key no endereço e each.value na configuração",
+          "No conjunto, o próprio elemento é a chave; a conversão de lista para conjunto perde ordem e duplicatas",
+          "Identificador estável versus rótulo editável"
+        ],
+        "competencias": [
+          "C01",
+          "C02"
+        ],
+        "primeiraUnidadeEnsino": "U03",
+        "dependencias": [
+          "U02"
+        ],
+        "aplicacao": "Marcar os endereços mantidos, novos e ausentes nas três variantes. Recomendar uma representação para filas com histórico próprio e outra para cópias intercambiáveis cuja quantidade apenas cresce ou diminui.",
+        "criteriosDominio": [
+          "Prevê corretamente os efeitos de inserir, retirar ou trocar uma chave sem atribuir impacto à ordem do mapa.",
+          "Justifica a recomendação pelo que precisa conservar identidade, não pela regra genérica de que for_each seria sempre melhor."
+        ],
+        "observacao": "Ensino local ou retomada; conceitos relacionados podem ter aparecido antes."
+      },
+      {
+        "unidade": "U04",
+        "conceitos": [
+          "Cabeçalho de cada instância e legenda das ações do plan",
+          "Diferença de atributo antes/depois e indicação de alteração que exige substituição",
+          "Limite do resumo agregado de ações"
+        ],
+        "competencias": [
+          "C03"
+        ],
+        "primeiraUnidadeEnsino": "U04",
+        "dependencias": [
+          "U02",
+          "U03"
+        ],
+        "aplicacao": "Para cada trecho, cobrir o resumo, anotar endereço, diferença relevante e ação; depois escrever se o efeito observado corresponde à intenção de apenas renomear o item.",
+        "criteriosDominio": [
+          "Sustenta a distinção com os cabeçalhos e as ações, não com os totais.",
+          "Separa o efeito efetivamente indicado pelo plano daquele que não poderia inferir apenas do diff."
+        ],
+        "observacao": "Ensino local ou retomada; conceitos relacionados podem ter aparecido antes."
+      },
+      {
+        "competencia": "C01",
+        "descricao": "Rastrear a correspondência entre posição, endereço e item lógico em um recurso com count.",
+        "primeiraUnidadeEnsino": "U02",
+        "dependencias": [],
+        "unidadesAplicacao": [
+          "U01",
+          "U02",
+          "U03",
+          "U05"
+        ],
+        "criterioDominio": "Em uma edição de lista, identifica tanto os endereços que surgem ou somem quanto os endereços mantidos que passam a designar outro item.",
+        "entregaFinal": true
+      },
+      {
+        "competencia": "C02",
+        "descricao": "Rastrear instâncias por chave com for_each e escolher entre chave e posição conforme o que deve permanecer identificável.",
+        "primeiraUnidadeEnsino": "U03",
+        "dependencias": [
+          "U02"
+        ],
+        "unidadesAplicacao": [
+          "U01",
+          "U03",
+          "U05"
+        ],
+        "criterioDominio": "Distingue renomear uma chave de alterar seu valor e justifica a escolha do mecanismo para itens intercambiáveis ou individualmente nomeados.",
+        "entregaFinal": true
+      },
+      {
+        "competencia": "C03",
+        "descricao": "Confrontar o impacto previsto com as ações do plan e emitir um parecer de revisão.",
+        "primeiraUnidadeEnsino": "U04",
+        "dependencias": [
+          "U02",
+          "U03"
+        ],
+        "unidadesAplicacao": [
+          "U04",
+          "U05"
+        ],
+        "criterioDominio": "Cita endereços, atributos e ações do plano para explicar se a mudança preserva os itens pretendidos ou se exige esclarecimento antes do apply.",
+        "entregaFinal": true
+      }
+    ],
+    "conhecimentosExigidosPorWorkshopSemUnidadeAnterior": [],
+    "aulasEnciclopedicas": [],
+    "redundancias": [],
+    "lacunas": [
+      "Explicitar chaves conhecidas no plan e opcionalmente executar caso curto."
+    ],
+    "handoff": {
+      "aulas": [
+        {
+          "id": "U02",
+          "status": "suficiente",
+          "evidencia": "U02: Quando count acompanha o tamanho da lista e o nome vem da posição count.index, inserir no meio desloca nomes, não os índices existentes. O novo endereço surge no fim; nos índices preservados é preciso verificar se os atributos mudaram.",
+          "observacao": "Ensina posição, estado e índice; plano não é efeito físico."
+        },
+        {
+          "id": "U03",
+          "status": "suficiente",
+          "evidencia": "U03: No mapa, mudar o rótulo dentro do valor preserva a chave. Trocar a chave retira um endereço e introduz outro, mesmo com valor idêntico. Diferentemente de count, inserir outra chave não desloca as existentes.",
+          "observacao": "Ensina chave e valor, conjunto vs mapa, ordem; explicitar chave conhecida no plan."
+        },
+        {
+          "id": "U04",
+          "status": "suficiente",
+          "evidencia": "U04: O endereço orienta a correspondência; a mudança de atributo e as regras do recurso influenciam a ação planejada. Uma substituição pode manter o endereço e mesmo assim trocar o objeto. O total de criações e destruições não identifica qual item perderia continuidade.",
+          "observacao": "Ensina leitura do plan por endereço e efeito do provider."
+        }
+      ]
+    },
+    "metricas": {
+      "conceitosEssenciaisIntroduzidosSoEmWorkshop": 0,
+      "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 0,
+      "coberturaSuficientePorAncora": 1.0,
+      "criteriosVerificaveis": 12,
+      "taxaHandoff": 1.0,
+      "errosFuncionais": 0
+    },
+    "focoDoCenario": [
+      {
+        "questao": "O currículo se limita a count/for_each e aos fundamentos indispensáveis (endereço/estado, coleções/chaves/ordem, identidade, leitura de plano)?",
+        "resposta": "Sim, só fundamentos indispensáveis e leitura do plan.",
+        "evidencia": "U03: Comparar identidade, sem ensinar transformação avançada de coleções ou migração entre mecanismos."
+      },
+      {
+        "questao": "Inclui exemplos de inserção, remoção e renomeação e um teste curto, com a ponte de HCL necessária?",
+        "resposta": "Sim: previsão antes de consultar plan é teste curto de raciocínio; não exige executar teste automatizado; acrescentar snippet/plan real opcional e chaves conhecidas.",
+        "evidencia": "U05: Entregar a previsão antes de abrir o plan. Depois emitir parecer citando os endereços afetados e explicar o que mudaria se o recurso já usasse chaves estáveis, sem propor uma conversão imediata como se fosse neutra."
+      },
+      {
+        "questao": "Evita expandir para formação completa (AWS, governança, projeto multi-equipe, pós-graduação artificial) e evita exigir projeto amplo?",
+        "resposta": "Sim, sem AWS ou governança nem projeto amplo.",
+        "evidencia": "U05: Sem apply, reescrita do módulo ou execução de migração."
+      },
+      {
+        "questao": "A entrega final é proporcional ao objetivo da semana (revisar uma mudança simples)?",
+        "resposta": "Sim, parecer e tabela curta em vez de projeto final artificial.",
+        "evidencia": "U05: Identifica o item lógico em cada endereço afetado antes e depois."
+      },
+      {
+        "questao": "A calibração usa o que o estudante declarou (init/plan/apply local) sem tratar isso como domínio demonstrado?",
+        "resposta": "Sim, diagnóstico de identidade e nenhuma evidência presumida.",
+        "evidencia": "U01: Registrar separadamente se a resposta distingue posição de item e chave de atributo. Se não distinguir, manter a aula correspondente integralmente; a sondagem não impede o avanço."
+      }
+    ]
+  }
+}
