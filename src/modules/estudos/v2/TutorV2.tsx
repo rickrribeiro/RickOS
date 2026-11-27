@@ -44,7 +44,10 @@ export function TutorV2({ topicId, aulaArtifactId }: { topicId: number; aulaArti
     return off
   }, [topicId, carregar])
 
-  useEffect(() => fim.current?.scrollIntoView({ block: 'end' }), [conversa?.mensagens.length, aberto])
+  // corpo em bloco: no Chromium recente scrollIntoView devolve uma Promise, que o React trataria como cleanup
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: 'end' })
+  }, [conversa?.mensagens.length, aberto])
 
   // trecho selecionado na leitura da aula
   useEffect(() => {
