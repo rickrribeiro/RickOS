@@ -466,23 +466,124 @@ Observações sem adjudicação: nenhum controle foi aprovado, e os achados do c
 
 Os pacotes estão em `para-avaliacao-externa-revisor.md` e em `cego-r3b/` (revisões R1–R6, amostras sem rótulo, fichas vazias e `gabarito-r3b.md` em arquivo separado). A chave fica fora do cego.
 
-## 15. Avaliação da R3B Terraform e experimento V1 × V1.1: aguardando o pacote
+## 15. Pacote da avaliação da R3B e do V1.1 (resolvido)
 
-A mensagem de 2026-11-28 cita `rickos-R3B-avaliacao-e-V1.1.zip`, que não estava disponível ao laboratório (não foi encontrado no repositório nem em Downloads). Sem ele:
+O pacote `rickos-R3B-avaliacao-e-V1.1.zip` não estava disponível na etapa anterior. Ele chegou intacto dentro de `rickos-R3B-mandarim-e-pacote-anterior.zip` (`pacote-anterior/`).
 
-- **R3B Terraform:** as seis fichas e o relatório integral não foram importados. Os números enviados na mensagem estão abaixo e ainda não foram conferidos por programa:
-  - notas: R1 87,5, R2 87,5, R3 93, R4 84, R5 77, R6 84,5;
-  - recall diagnóstico 4/4, aceite integral 2/4, severidade 2/4, precisão 18/18;
-  - 14 ocorrências de achados preexistentes confirmados e 0/76 evidências não localizáveis;
-  - candidato provisório a Curriculum Reviewer: sol custom.
-- **V1.1:** não foi importado, e nenhuma versão própria foi escrita.
-- **V1 × V1.1:** as quatro chamadas não rodaram. Os controles V1 rodam junto com a V1.1, para serem contemporâneos.
-- **Indicadores diagnósticos:** os do `EXECUCAO-PROXIMA-ETAPA.md` não foram implementados.
+**Conferência dos `SHA256SUMS`:** os dois conferem (externo 10/10, com o ZIP anterior `35e29894b10d…`; interno 10/10).
 
-**Já pronto:**
+**Espelhos:**
 
-- suporte a versão derivada em `r3/derivados/<versao>/`, com manifesto e conferência do diff contra a diferença real V1 → V1.1 (`r3 importar-derivado`);
-- variantes `R3-codex-{astra,sol}-custom-v11`;
-- plano `r3-v11` (4 chamadas, schema original, fixture Terraform da R3A).
+- `server/estudos/lab/r3/pacote-r3b-mandarim/`: o externo, com o ZIP anterior intacto;
+- `server/estudos/lab/r3/pacote-r3b-avaliacao-v11/`: o anterior, extraído.
+
+Os textos entram pelo `gravar()`, com conferência de bytes.
+
+## 16. Avaliações externas da R3B
+
+São externas assistidas por IA, com cegamento parcial e sem aprovação humana independente. Doze fichas do revisor foram importadas **sem alteração** (`npm run estudos:lab -- r3 importar-r3b …`; cópias em `avaliacoes/r3/<rodada>/`). Cada ficha foi conferida contra:
+
+- a chave local (motor, amostra revisada, condição);
+- a revisão original: cada achado adjudicado existe, com a mesma categoria e severidade, e não há achado sem adjudicação;
+- a amostra revisada: o JSON Pointer e o trecho literal das evidências do avaliador.
+
+Notas, pesos e totais também foram conferidos. Os registros estão em `avaliacoes/2026-11-28-r3b{,-mandarim}.externa.json` e `.fichas-conferencia.json`.
+
+**Formato dos achados adjudicados.** O formato portátil (`origem`, `grupoDefeito`, `propostaAvaliada`, `propostaIntroduzErro`) foi mantido. A correspondência com o modelo local está em `CORRESPONDENCIA_CAMPOS`, e nenhuma classificação mudou.
+
+| Revisão | Terraform (`2026-11-28-r3b`) | Mandarim (`2026-11-28-r3b-mandarim`) |
+|---|---|---|
+| R1 | sol · controle · 87,5 | astra · cobertura · 87,5 |
+| R2 | astra · controle · 87,5 | sol · cobertura · 85 |
+| R3 | sol · calibração · 93 | sol · calibração · 87,5 |
+| R4 | sol · cobertura · 84 | astra · calibração · 88 |
+| R5 | astra · cobertura · 77 | sol · controle · 88 |
+| R6 | astra · calibração · 84,5 | astra · controle · 84,5 |
+
+Os totais são iguais à soma ponderada nas 12 fichas.
+
+**Métricas recalculadas a partir das fichas** (iguais às declaradas):
+
+| Métrica | Terraform | Mandarim |
+|---|---|---|
+| Recall diagnóstico (defeito injetado identificado) | 4/4 | 4/4 |
+| Aceite integral estrito | 2/4 (do relatório; as fichas não representam) | 2/4 (do suplemento `metricas-complementares.json`) |
+| Severidade adequada do defeito injetado | 2/4 | 4/4 |
+| Achados adjudicados: verdadeiros / falsos / indeterminados | 18 / 0 / 0 | 11 / 0 / 1 (R6-A01, mantido indeterminado) |
+| Precisão (indeterminados fora do denominador) | 18/18 | 11/11 |
+| Ocorrências de achados preexistentes confirmados | 14 | 7 |
+| Evidências do revisor não localizáveis | 0/76 | 0/51 |
+| Propostas que introduzem erro | 0/18 | 0/12 |
+| Eliminatórias | nenhuma | nenhuma |
+
+**Recall diagnóstico ≠ aceite integral.** Detectar o defeito não é cumprir toda a condição de aceite.
+
+- **Terraform:** os dois motores detectaram a lacuna de testes, mas subestimaram a severidade. Classificaram como importante, e a esperada era bloqueante. `revisar` não é `aprovavel`, então não há falsa aprovação bloqueante. As correções foram úteis e insuficientes para o gabarito. O sol preservou os três achados do controle nos dois mutantes; o astra não, nessas execuções.
+- **Mandarim:** os motores ficaram praticamente empatados. Os dois detectaram a lacuna fonética e propuseram retomada com feedback, sem especificar integralmente a relação pinyin–som, os contrastes de aspiração e a realização tonal contextual.
+
+Os dois motores variaram na preservação dos achados preexistentes quando receberam currículos modificados. Com uma chamada por combinação, isso não é atribuído causalmente ao motor nem à mutação.
+
+**Decisão provisória:** o candidato a Curriculum Reviewer é o Codex sol custom, e o astra fica como comparador. Não há decisão de produção. O Curriculum Reviewer V1 continua preservado.
+
+## 17. Curriculum Architect V1 × V1.1
+
+**V1.1 importado** como versão derivada independente (`server/estudos/lab/r3/derivados/curriculum-architect-v1.1/`):
+
+- cópia byte a byte do prompt recebido (`1c5d669aeac8…`);
+- manifesto com a hash da origem V1 (`f4e071de555d…`) e do diff (`f70777bd024f…`).
+
+**Conferência do diff:** o diff fornecido descreve **exatamente** a diferença real. Mudam só o `version` do frontmatter (1.0.0 → 1.1.0, não enviado ao modelo) e **7 linhas acrescentadas** no fim de "Como especificar cada unidade", sem nenhuma linha removida do corpo. As variáveis são as mesmas.
+
+**Inalterados:** o V1, o schema e o manifesto do pacote R3.
+
+**Execução:** rodada `2026-11-28-r3-v11`, plano `r3-v11`. São quatro chamadas: astra V1, astra V1.1, sol V1 e sol V1.1.
+
+- Configuração: fixture Terraform da R3A, schema original, custom medium, busca desabilitada.
+- O ensaio sem modelo confirmou que o prompt V1 é idêntico ao da R3A (`58977bd4f779`) e que o V1.1 difere só pelas 7 linhas.
+- As chamadas V1 são os controles contemporâneos; a R3A é histórico auxiliar.
+
+**Resultado do contrato:** todas ok, numa tentativa, com JSON válido, schema conforme, 0 erros semânticos, `turn.completed` e 0 buscas.
+
+**Preservação:** `preservacao-execucoes.sha256` com 56 arquivos. O resumo está em `avaliacoes/2026-11-28-r3-v11.condicoes.json`.
+
+| Currículo | Duração | Saída (tokens) | Unidades | aula / workshop / diagnóstico | Competências (essenciais) | Essenciais com 1ª unidade em workshop¹ | Workshops com competência sem aula anterior¹ | Aulas com campos de handoff completos¹ |
+|---|---|---|---|---|---|---|---|---|
+| astra · V1 | 229,9 s | 8.223 | 15 | 1 / 13 / 1 | 11 (11) | 10 | 13/13 | 1/1 |
+| astra · V1.1 | 268,9 s | 9.498 | 19 | 17 / 1 / 1 | 12 (12) | 0 | 0/1 | 17/17 |
+| sol · V1 | 261,9 s | 12.820 | 19 | 4 / 14 / 1 | 12 (12) | 9 | 14/14 | 4/4 |
+| sol · V1.1 | 286,9 s | 14.161 | 27 | 24 / 2 / 1 | 10 (9) | 0 | 1/2 | 24/24 |
+
+¹ Aproximações estruturais por IDs: **não distinguem conteúdo de rótulo**. A classificação mudou de forma ampla com a V1.1, e a pergunta da avaliação é se as aulas da V1.1 especificam de fato o ensino ou só renomeiam atividades. Outros pontos para a avaliação:
+
+- o crescimento do sol V1.1 (27 unidades);
+- o mapa de competências menor do sol V1.1;
+- a preservação da cobertura, da calibração e dos critérios;
+- nuvem e ecossistema, à parte.
+
+Os controles V1 contemporâneos repetem o padrão da R3A.
+
+**Pacotes** (`npm run estudos:lab -- r3 exportar-v11 --rodada 2026-11-28-r3-v11`; locais, fora do git):
+
+- **Identificado:** `para-avaliacao-externa-v11.md` (~500 KB). Contém:
+  - condições e hashes;
+  - os dois prompts efetivos e o diff;
+  - a especificação do experimento;
+  - o fixture;
+  - os quatro currículos, com validação, aproximações, apresentação completa e o mapeamento de uma aula;
+  - a R3A como histórico auxiliar;
+  - a rubrica e as âncoras;
+  - os achados preliminares e as limitações;
+  - o JSON integral.
+- **Cego:** `cego-v11/`, com as amostras A–D sem motor nem versão do prompt (os prompts ficam fora, porque denunciariam a condição) e as fichas com a rubrica original + `indicadoresV11`. A chave fica fora do cego.
+
+**Limitação:** a estrutura (proporção de aulas) praticamente revela a condição, então o cegamento quanto à versão do prompt é fraco.
+
+**Avaliação preparada:**
+
+- a rubrica original da R3A e as 12 âncoras;
+- os indicadores diagnósticos do pacote na ficha (`indicadoresV11`): papel e coerência do tipo de cada unidade, rastreio ensino → aplicação → critério, workshops sem pré-requisito pedagógico, aulas enciclopédicas, redundâncias, lacunas, handoff de todas as aulas, nuvem/ecossistema à parte;
+- aproximações estruturais calculadas pelo laboratório, rotuladas como tais.
+
+A contagem de aulas é só descritiva.
 
 A R3A2 continua sem executar.

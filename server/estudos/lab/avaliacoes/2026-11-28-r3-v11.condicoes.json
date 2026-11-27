@@ -1,0 +1,269 @@
+{
+  "formato": "rickos-estudos-lab/condicoes-rodada/1",
+  "rodada": "2026-11-28-r3-v11",
+  "nota": "Experimento V1 × V1.1 do Curriculum Architect em Terraform: astra e sol custom medium, cada um com V1 (controle contemporâneo) e V1.1 (derivado recebido pronto). Mesmo fixture, schema, ambiente e busca desabilitada. Sem respostas aqui; execuções preservadas em somente leitura, fora do git.",
+  "v1": {
+    "arquivo": "prompts/curriculum-architect.v1.md",
+    "sha256": "f4e071de555d5dacb0bd2d28fc3e705ad0c56a0eb2ea5b456c1be2dc19021136"
+  },
+  "v11": {
+    "arquivo": "derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md",
+    "sha256": "1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20",
+    "diff": {
+      "arquivo": "diff-arquiteto-v1-v1.1.patch",
+      "sha256": "f70777bd024f16d875b2efc0f214edc996fb8bbae9b19a3d6c4ebe6664597837"
+    }
+  },
+  "preservacaoSha256": "d88eeff36674d6a4ddcb128d39bd7911a1d195d6b02c897a2c26943a90897ffe",
+  "execucoes": {
+    "terraform__curriculum-architect__r3-codex-astra-custom": {
+      "variante": "R3-codex-astra-custom",
+      "versaoPrompt": "V1",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "58977bd4f779",
+      "metricas": {
+        "duracaoMs": 229877,
+        "tokensEntrada": 8853,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 8223,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "contagensDescritivas": {
+        "competencias": 11,
+        "competenciasEssenciais": 11,
+        "fases": 5,
+        "unidades": 15,
+        "unidadesEssenciais": 15,
+        "aulas": 1,
+        "workshops": 13,
+        "diagnosticos": 1,
+        "preRequisitos": 26,
+        "preRequisitosExternos": 5,
+        "hipoteses": 1,
+        "decisoesEmAberto": 4,
+        "lacunasEVerificacoes": 4
+      },
+      "indicadoresEstruturais": {
+        "essenciaisPrimeiroEmWorkshop": [
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07",
+          "C08",
+          "C09",
+          "C10",
+          "C11"
+        ],
+        "workshopsComCompetenciaSemAulaAnterior": "13/13",
+        "handoff": "1/1"
+      },
+      "curriculoSha256": "9f97d4a1ba3fc32345e0dc6e70d4bb84f18e06ffd81b12a6c3404b84ca1ba581"
+    },
+    "terraform__curriculum-architect__r3-codex-astra-custom-v11": {
+      "variante": "R3-codex-astra-custom-v11",
+      "versaoPrompt": "V1.1",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "8ba4a5d4d1d2",
+      "metricas": {
+        "duracaoMs": 268852,
+        "tokensEntrada": 9175,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 9498,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "contagensDescritivas": {
+        "competencias": 12,
+        "competenciasEssenciais": 12,
+        "fases": 6,
+        "unidades": 19,
+        "unidadesEssenciais": 19,
+        "aulas": 17,
+        "workshops": 1,
+        "diagnosticos": 1,
+        "preRequisitos": 29,
+        "preRequisitosExternos": 5,
+        "hipoteses": 1,
+        "decisoesEmAberto": 3,
+        "lacunasEVerificacoes": 4
+      },
+      "indicadoresEstruturais": {
+        "essenciaisPrimeiroEmWorkshop": [],
+        "workshopsComCompetenciaSemAulaAnterior": "0/1",
+        "handoff": "17/17"
+      },
+      "curriculoSha256": "934302fbbcb896117c0d152ee85a347495a70d6b6253ee5952309ff06ae9bcd2"
+    },
+    "terraform__curriculum-architect__r3-codex-sol-custom": {
+      "variante": "R3-codex-sol-custom",
+      "versaoPrompt": "V1",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "58977bd4f779",
+      "metricas": {
+        "duracaoMs": 261880,
+        "tokensEntrada": 8853,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 12820,
+        "tokensRaciocinio": 383
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "contagensDescritivas": {
+        "competencias": 12,
+        "competenciasEssenciais": 12,
+        "fases": 5,
+        "unidades": 19,
+        "unidadesEssenciais": 19,
+        "aulas": 4,
+        "workshops": 14,
+        "diagnosticos": 1,
+        "preRequisitos": 40,
+        "preRequisitosExternos": 13,
+        "hipoteses": 2,
+        "decisoesEmAberto": 3,
+        "lacunasEVerificacoes": 3
+      },
+      "indicadoresEstruturais": {
+        "essenciaisPrimeiroEmWorkshop": [
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C08",
+          "C09",
+          "C10",
+          "C11",
+          "C12"
+        ],
+        "workshopsComCompetenciaSemAulaAnterior": "14/14",
+        "handoff": "4/4"
+      },
+      "curriculoSha256": "4857c19a3c815170433006367587d6932beeb81ba01798a409e5aaf6eb06123f"
+    },
+    "terraform__curriculum-architect__r3-codex-sol-custom-v11": {
+      "variante": "R3-codex-sol-custom-v11",
+      "versaoPrompt": "V1.1",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "8ba4a5d4d1d2",
+      "metricas": {
+        "duracaoMs": 286941,
+        "tokensEntrada": 9175,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 14161,
+        "tokensRaciocinio": 149
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "contagensDescritivas": {
+        "competencias": 10,
+        "competenciasEssenciais": 9,
+        "fases": 6,
+        "unidades": 27,
+        "unidadesEssenciais": 26,
+        "aulas": 24,
+        "workshops": 2,
+        "diagnosticos": 1,
+        "preRequisitos": 46,
+        "preRequisitosExternos": 12,
+        "hipoteses": 2,
+        "decisoesEmAberto": 4,
+        "lacunasEVerificacoes": 5
+      },
+      "indicadoresEstruturais": {
+        "essenciaisPrimeiroEmWorkshop": [],
+        "workshopsComCompetenciaSemAulaAnterior": "1/2",
+        "handoff": "24/24"
+      },
+      "curriculoSha256": "7e40fdd052acd672660c6d928972816e1050c77644aefadf9180d182d28487a5"
+    }
+  }
+}
