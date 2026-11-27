@@ -62,7 +62,7 @@ export interface CenarioCarregado extends Cenario {
 export function listarCenarios(): string[] {
   return fs
     .readdirSync(DIR_CENARIOS)
-    .filter((f) => f.endsWith('.json') && !f.includes('.curriculo-'))
+    .filter((f) => f.endsWith('.json') && !f.includes('.curriculo-') && !f.includes('.contexto-'))
     .map((f) => f.replace(/\.json$/, ''))
     .sort()
 }
