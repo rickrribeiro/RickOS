@@ -140,6 +140,14 @@ abrem prontas (zero chamadas) e o briefing continua acompanhando cada aula. Cód
 (inclusive as camadas que o próprio Codex injeta), contexto, contratos e uma execução real do caso
 Terraform com evidências em `docs/studies/evidencias/`. Diagnóstico só; nada foi alterado.
 
+## Laboratório de qualidade pedagógica
+
+`npm run estudos:lab -- <comando>` (código em `server/estudos/lab/`, resultados em
+`docs/studies/benchmark/`): compara motores, modelos, efforts, ambientes (native/custom), prompts
+de produção capturados e prompts experimentais nos quatro cenários fixos, com rubrica, avaliação
+cega, importação do ChatGPT e relatório. Sempre num banco temporário. Uso em
+`docs/studies/AI-BENCHMARK.md`; direção em `docs/studies/LEARNING-ENGINE-V2.md`.
+
 ## Pedir ao Codex uma segunda revisão editorial dos prompts
 
 Sem mexer no provedor nem no resto: edite **só** `shared/prompts/estudos/pedagogia/textos.ts`, suba

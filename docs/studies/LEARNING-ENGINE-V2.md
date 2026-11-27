@@ -1,0 +1,80 @@
+# Learning Engine V2: direção e roadmap
+
+Status: **direção, não implementação.** A fase 1, o laboratório, está pronta ([`AI-BENCHMARK.md`](AI-BENCHMARK.md)). Nada aqui mudou a produção.
+
+O diagnóstico de partida está em [`AI-QUALITY-AUDIT.md`](AI-QUALITY-AUDIT.md). O objetivo é que estudar no rickOS seja **melhor** do que estudar direto no ChatGPT.
+
+## 1. Experiência desejada
+
+Uma formação profunda e progressiva, como uma masterclass de um excelente professor especialista. Em cada módulo o estudante pode:
+
+- **ler uma aula completa e autossuficiente**, que explica até o mecanismo, com exemplos reais, alternativas, trade-offs e erros comuns, sem precisar responder nada para a explicação terminar;
+- **tirar dúvidas pontuais** e **explorar assuntos relacionados** a partir de qualquer trecho;
+- **aprofundar** um conceito sob demanda;
+- **praticar** e ser avaliado;
+- **avançar quando estiver satisfeito**. O app sugere, o estudante decide.
+
+O tutor socrático é uma ferramenta **complementar**, para verificar entendimento, provocar previsão e corrigir. Ele deixa de ser o formato obrigatório de toda aula.
+
+O que já é melhor que o ChatGPT e precisa continuar:
+
+- o currículo aprovado vira uma árvore editável;
+- as notas são autorais, com revisão aprovável;
+- os cartões usam SRS;
+- o progresso é persistente;
+- o estudante é dono do material.
+
+O que falta alcançar: a profundidade e a continuidade de uma conversa longa com um modelo de chat.
+
+## 2. Arquitetura futura
+
+São sete componentes com contratos próprios. Cada componente corresponde a uma chamada (ou mais) no catálogo de IA. Todos passam pelo gateway e recebem só o contexto de que precisam.
+
+| Componente | Entrada | Saída | Problema da auditoria que resolve |
+|---|---|---|---|
+| **1. Diagnóstico do estudante** | pedido, campo de ponto de partida, respostas a perguntas de calibração | **Perfil**: fatos *declarados* (com a citação de origem), *hipóteses* a confirmar, *evidências* observadas. Nunca instruções do app | contaminação do perfil (5.2, 6.2) |
+| **2. Arquitetura curricular** | perfil + objetivo | currículo (partes, módulos, dependências, critérios de domínio, "a verificar"). **Sem aula** | vários artefatos numa chamada; âncoras de tamanho |
+| **3. Revisão de cobertura** | currículo + objetivo (+ fontes, quando houver) | lacunas e excessos para **o estudante aprovar** | cobertura insuficiente para "especialista" |
+| **4. Aulas completas** | módulo + perfil + **estado de aprendizagem** (o que já foi visto e demonstrado) | aula em **Markdown livre** completo, sem schema JSON | profundidade; micro-turnos; falta de contexto entre módulos |
+| **5. Tutor conversacional** | aula + trecho selecionado + histórico da conversa do módulo + estado | resposta completa; pergunta ao estudante opcional | interrupções socráticas; continuidade |
+| **6. Prática e avaliação** | módulo + aula + estado | exercícios com gabarito comentado, revisão ativa, cartões **sugeridos** | material raso que repete a abertura |
+| **7. Estado de aprendizagem** | eventos: aulas lidas, dúvidas, tentativas, cartões, notas | resumo por módulo (visto, demonstrado, em dúvida, decisões); **sem IA quando possível** | cada aula começa do zero |
+
+### Princípios
+
+- **Instrução separada dos dados.** Os dados do estudante entram em blocos delimitados. O perfil registra como fato só o que foi declarado ou demonstrado.
+- **Aprovação do usuário para toda mudança no que é dele.** Notas, cartões, currículos e árvore só mudam com aprovação explícita. Essa regra já existe e continua.
+- **Contrato proporcional ao artefato.** Usar JSON só onde o app precisa de estrutura (currículo, perfil, prática). Texto de ensino vai em Markdown livre.
+- **Ambiente mínimo.** O tutor não é um agente de programação. O motor roda com instruções-base próprias e sem ferramentas desnecessárias, usando só mecanismos oficiais (ver o perfil `custom` do laboratório). A escolha final de motor e modelo sai de dados da rodada 2.
+- **Contexto entre módulos.** Ele vem do estado de aprendizagem (componente 7), não de reler conversas inteiras.
+- **Sem Memória Pessoal global.** O módulo Estudos tem a própria memória (o estado de aprendizagem) e não integra a Memória Pessoal.
+- **A tela acompanha o conteúdo.** Aula em largura de leitura, Markdown completo (listas aninhadas, Mermaid) e todos os campos gerados visíveis ou removidos.
+
+## 3. Roadmap
+
+| Fase | Entrega | Saída para a próxima fase |
+|---|---|---|
+| **1. Laboratório** (concluída) | cenários, captura de produção, ambientes native/custom, matriz A–G, rubrica, avaliação cega, importação, relatório; smoke test real (rodada R1) | infraestrutura validada; primeiros dados sobre o ambiente |
+| **2. Prompts de alta qualidade** | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
+| **3. Contratos e estado** | schemas do perfil, do currículo e da prática; modelo de dados do estado de aprendizagem; plano de migração dos tópicos existentes (sem perder notas, cartões e árvore) | especificação aprovada |
+| **4. Produção, atrás de opção** | componentes 1–7 como novas chamadas do catálogo; aula completa e tutor sob demanda; o fluxo atual continua disponível até a migração | uso real lado a lado |
+| **5. Leitura** | aula em largura total, Markdown completo, Mermaid, ações por trecho ("explique melhor", "explorar", "virar cartão") | — |
+| **6. Fontes verificáveis** | busca/documentação oficial quando o fato depende de versão ou preço, com citação | — |
+
+### Critério sugerido para sair da fase 2
+
+A decisão é do usuário; este é um ponto de partida para discussão. Uma configuração, por componente, é adotada quando:
+
+- no **aula** e no **tutor** de pelo menos 3 dos 4 cenários, a nota humana cega empata com o baseline do ChatGPT ou o supera;
+- nenhum cenário tem precisão técnica abaixo de 7/10;
+- não há contaminação de perfil.
+
+Custo e latência desempatam.
+
+## 4. Perguntas abertas
+
+1. **Ambiente.** Quanto da distância para o ChatGPT vem do ambiente e quanto vem dos prompts? A rodada R1 isola o ambiente com os prompts atuais. A rodada 2 mede os prompts novos.
+2. **Estado.** Qual granularidade é suficiente para dar continuidade sem reenviar conversas: resumo por módulo, evidências de domínio, dúvidas abertas?
+3. **Tutor.** O tutor deve ver a aula inteira ou só o trecho em discussão?
+4. **Execução.** Uma aula completa pode passar do limite prático de uma resposta. Ela deve ser gerada por seções, sob demanda ou de uma vez?
+5. **Idiomas.** Precisam de componentes próprios, como pronúncia e áudio, ou só de prompts e rubricas próprios?
