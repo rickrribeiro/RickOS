@@ -5,7 +5,7 @@ import { contarBuscasWeb } from './leitura'
 import type { Indicadores } from './indicadores'
 import { gravar, lerRegistros, pastaRodada, type RegistroExecucao } from './registro'
 import { DIR_LAB } from './cenarios'
-import { ACHADOS, APLICAVEIS, CRITERIOS, IDS_ACHADOS, NOMES, pesosNormalizados, REGRA_ELIMINATORIA, type CriterioId } from './rubrica'
+import { ACHADOS, APLICAVEIS, CRITERIOS, CRITERIOS_PRATICA, IDS_ACHADOS, NOMES, pesosNormalizados, REGRA_ELIMINATORIA, type CriterioId, type CriterioPraticaId } from './rubrica'
 
 /** Avaliação externa (ex.: ChatGPT) de uma rodada, versionada em ./avaliacoes/<rodada>.externa.json. */
 export interface AvaliacaoExterna {
@@ -17,11 +17,28 @@ export interface AvaliacaoExterna {
   /** Nota ponderada mínima esperada (quando o avaliador fixou uma). */
   meta?: number
   /** `criterios` (quando informados) seguem a ordem e os pesos da rubrica original; o total tem de bater com a soma ponderada. */
-  notas: { execucao: string; total: number; criterios?: Partial<Record<CriterioId, number>>; situacao?: string; correcao?: string }[]
+  notas: {
+    execucao: string
+    /** Letra da amostra no pacote cego, quando a avaliação foi (parcialmente) cega. */
+    amostra?: string
+    total: number
+    criterios?: Partial<Record<CriterioId, number>>
+    /** Rubrica especializada de prática: critérios na ordem de CRITERIOS_PRATICA; o total tem de bater com a soma ponderada. */
+    especializada?: { rubrica: string; total: number; criterios: Partial<Record<CriterioPraticaId, number>> }
+    situacao?: string
+    correcao?: string
+  }[]
   errosTecnicos: { id?: string; execucao: string; descricao: string; trecho: string; correcao: string; verificacao: string; material: boolean; propagacao?: string[]; classificacao?: string }[]
   /** Afirmação do avaliador de que não encontrou erro material nestas execuções. */
   semErroMaterial?: { execucoes: string[]; nota: string }
   aulaDeReferencia?: { execucao: string; registro: string }
+  /** Ex.: "externa assistida por IA". Nunca vira aprovação humana sem ação explícita do estudante. */
+  tipoAvaliacao?: string
+  aprovacaoHumanaIndependente?: boolean
+  cegamento?: string
+  /** O que o avaliador ainda não entregou (ex.: evidências por critério). */
+  pendencias?: string[]
+  decisoes?: { candidatosProvisorios?: Record<string, string>; nota?: string }
 }
 
 export function lerAvaliacaoExterna(rodada: string): AvaliacaoExterna | null {
@@ -148,16 +165,21 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
   const ext = lerAvaliacaoExterna(rodada)
   if (ext) {
     L.push('## Avaliação externa', '', `Avaliador: ${ext.avaliador}. ${ext.natureza}`, '', `> ${REGRA_ELIMINATORIA}`, '')
+    if (ext.tipoAvaliacao) L.push(`Tipo: ${ext.tipoAvaliacao}. Aprovação humana independente: ${ext.aprovacaoHumanaIndependente ? 'sim' : 'não'}.${ext.cegamento ? ` Cegamento: ${ext.cegamento}.` : ''}`, '')
     if (ext.meta != null) L.push(`Meta: ${ext.meta}.`, '')
-    L.push('| Execução | Notas por critério | Nota ponderada | Erros técnicos materiais | Situação |', '|---|---|---|---|---|')
+    const comEsp = ext.notas.some((n) => n.especializada)
+    L.push(`| Execução | Notas por critério | Nota ponderada |${comEsp ? ' Prática especializada (critérios) | Total especializado |' : ''} Erros técnicos materiais | Situação |`, `|---|---|---|${comEsp ? '---|---|' : ''}---|---|`)
     for (const n of ext.notas) {
       const mats = ext.errosTecnicos.filter((e) => e.execucao === n.execucao && e.material)
       const crit = n.criterios ? `[${CRITERIOS.map((k) => n.criterios![k] ?? '—').join(', ')}]` : '—'
       const sit = mats.length ? `**reprovada (eliminatória)**: ${mats.map((e) => e.id ?? e.descricao.slice(0, 40)).join(', ')}` : n.situacao ?? 'sem erro material registrado'
-      L.push(`| \`${n.execucao}\` | ${crit} | ${n.total}${ext.meta != null && n.total < ext.meta ? ' (abaixo da meta)' : ''} | ${mats.length || '—'} | ${sit} |`)
+      const esp = comEsp ? ` ${n.especializada ? `[${CRITERIOS_PRATICA.map((k) => n.especializada!.criterios[k] ?? '—').join(', ')}]` : '—'} | ${n.especializada?.total ?? '—'} |` : ''
+      L.push(`| ${n.amostra ? `${n.amostra} · ` : ''}\`${n.execucao}\` | ${crit} | ${n.total}${ext.meta != null && n.total < ext.meta ? ' (abaixo da meta)' : ''} |${esp} ${mats.length || '—'} | ${sit} |`)
     }
     L.push('')
     if (ext.semErroMaterial) L.push(`_${ext.semErroMaterial.nota}_`, '')
+    if (ext.pendencias?.length) L.push('Pendências da avaliação externa:', '', ...ext.pendencias.map((p) => `- ${p}`), '')
+    if (ext.decisoes?.candidatosProvisorios) L.push(`Candidatos provisórios: ${Object.entries(ext.decisoes.candidatosProvisorios).map(([k, v]) => `${k} = ${v}`).join('; ')}.${ext.decisoes.nota ? ` ${ext.decisoes.nota}` : ''}`, '')
     if (ext.aulaDeReferencia) L.push(`Aula de referência escolhida: \`${ext.aulaDeReferencia.execucao}\` (registro em \`${ext.aulaDeReferencia.registro}\`).`, '')
     for (const e of ext.errosTecnicos) {
       L.push(`- ${e.id ? `**${e.id}** · ` : ''}\`${e.execucao}\` — erro técnico ${e.material ? '**material**' : 'não material'}: ${e.descricao}`)
