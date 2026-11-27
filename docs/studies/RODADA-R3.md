@@ -677,3 +677,37 @@ Não há mais busca por diferenças marginais entre motores.
 - **Cego:** `cego-viabilidade/`, com as amostras A–C por cenário, sem motor. As fichas trazem a rubrica original, os indicadores V11 e `focoDoCenario`; a de Terraform não traz nuvem e ecossistema. A chave fica fora do cego.
 
 **Transição para integração:** a auditoria do módulo e a proposta técnica estão em [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md), para revisão antes de qualquer implementação.
+
+## 20. Encerramento da avaliação isolada do Curriculum Architect
+
+O pacote `rickos-viabilidade-integracao-prompts.zip` foi recebido com `SHA256SUMS` conferido (13/13) e espelhado em `server/estudos/lab/r3/pacote-viabilidade-integracao/`. Ele traz:
+- a avaliação da bateria de viabilidade (relatório e três fichas);
+- a revisão técnica da proposta de integração;
+- quatro prompts e três contratos novos.
+
+**Notas** (`avaliacoes/2026-11-28-r3-viabilidade.externa.json`; avaliação externa assistida por IA, sem aprovação humana independente):
+
+| Amostra | Cenário · motor | Total | Âncoras suficientes |
+|---|---|---:|---:|
+| A | mandarim · sol V1.1 | 86,5 | 7/8 |
+| B | escopo curto · astra V1.1 | 91,5 | 1/1 |
+| C | backend de jogos · sol V1.1 | 89,0 | 6/9 |
+
+As três atingem a meta preliminar, sem eliminatória confirmada.
+
+**Conferência** (`avaliacoes/2026-11-28-r3-viabilidade.fichas-conferencia.json`): 0 problemas.
+- **Totais:** os recalculados batem com o cabeçalho do relatório e com a mensagem.
+- **Evidências:** as 24 evidências das notas foram localizadas.
+- **Matriz:**
+  - os trechos foram encontrados nas unidades citadas;
+  - no escopo curto, a âncora é um parágrafo e virou uma linha da matriz. O modelo em branco passou a gerar essa linha.
+- **Indicadores V11:** unidades, rastreio e handoff conferem com o currículo.
+- **Questões de foco:** são as mesmas enviadas, na mesma ordem, todas respondidas, e as 16 evidências foram localizadas.
+- **Métricas recalculáveis:** conferem.
+- **Formato:** as divergências de representação (handoff sem campos estruturais, lacunas em texto livre, `criteriosVerificaveis` como contagem) foram registradas, não corrigidas.
+
+**Decisão:** o Curriculum Architect V1.1 está liberado como candidato para integração opt-in, e a avaliação isolada está encerrada. Não haverá novas comparações V1 × V1.1, sistemas distribuídos, V1.2 nem repetição de benchmarks do Reviewer.
+- As lacunas pontuais viram propostas, não alterações aplicadas.
+- Nuvem e ecossistema do Terraform especialista continuam pendentes.
+
+A integração segue em [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md).

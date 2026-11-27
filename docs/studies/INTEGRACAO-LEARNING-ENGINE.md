@@ -1,6 +1,6 @@
 # Learning Engine V2: auditoria do módulo Estudos e proposta de integração
 
-Status: **proposta para revisão.** Nada foi implementado, migrado ou alterado em produção. A integração só começa depois da revisão desta proposta. Os componentes adotados são escolhas experimentais (ver [RODADA-R3 §19](RODADA-R3.md)), não configurações definitivas.
+Status: **proposta aprovada condicionalmente pela revisão técnica externa** (2026-11-28), com as correções incorporadas abaixo (§2). F1–F2 autorizadas; F3–F4 autorizadas em desenvolvimento. O fluxo v1 continua o padrão. O andamento da implementação fica em §6. Os componentes adotados são escolhas experimentais ([RODADA-R3 §19–20](RODADA-R3.md)), não configurações definitivas.
 
 Fluxo-alvo:
 
@@ -10,7 +10,7 @@ Componentes já avaliados e seus candidatos provisórios:
 
 | Responsabilidade | Prompt | Motor |
 |---|---|---|
-| Curriculum Architect | V1.1 (derivado) | Codex sol custom medium (astra como alternativa, sobretudo em escopo curto) |
+| Curriculum Architect | V1.1 (derivado; liberado para integração após a bateria de viabilidade: 86,5 / 91,5 / 89) | Codex sol custom medium (astra como alternativa, sobretudo em escopo curto) |
 | Curriculum Reviewer | V1 | Codex sol custom medium |
 | Lesson Author | `aula-completa` V1 (contrato `{conteudoMarkdown}` candidato) | Codex astra custom medium |
 | Practice Designer | `material-pratica` V1 | Codex sol custom medium |
@@ -54,106 +54,153 @@ O fluxo em produção é:
 8. **Continuidade por ordem da árvore.** `getContinue` olha checkpoint → roteiro pendente → manual, sem considerar domínio, dúvidas ou erros.
 9. **Memória Pessoal:** nenhuma chamada de Estudos consome nem produz memória (`docs/memoria/inventario-ia.md`, linha "Estudos": NONE). Isso é compatível com o fluxo novo e deve continuar assim por padrão.
 
-## 2. Arquitetura proposta do fluxo completo
 
-### 2.1 Princípios
+## 2. Arquitetura do fluxo v2 (revisada)
 
-- **Lado a lado, atrás de opção.** Um tópico novo escolhe o motor pedagógico `v2` (`study_topics.engine`); os tópicos existentes continuam no fluxo atual até uma migração explícita e opcional. Nada do fluxo atual é removido nesta etapa.
-- **A árvore continua sendo a interface.** O currículo aprovado gera nós como hoje, mas cada nó guarda `curriculumVersionId` e `unitKey` (`U07`). A árvore é a projeção editável; o currículo versionado é a fonte dos contratos.
-- **Todo artefato de IA é versionado e imutável.** Regenerar cria uma versão nova; o estudante escolhe qual é a atual. Nada é sobrescrito.
-- **Toda mudança no que é do estudante é proposta** (`study_suggestions` estendida): achados da revisão, retomadas, dispensas, melhorias vindas de notas, cartões.
-- **Conclusão ≠ domínio.** "Concluída por você" (o clique) e "domínio demonstrado" (evidência contra critério) são campos distintos, exibidos lado a lado.
-- **Contexto mínimo por responsabilidade.** Cada chamada tem um recortador próprio, testado; nenhuma recebe Memória Pessoal global.
-- **Toda chamada nova entra no catálogo** (`shared/prompts/estudos/…` com `definirChamada`, `catalogo.ts`, `MANIFESTO` do guardrail, nomes nos 3 idiomas) e é executada pelo executor de `tutor.ts`.
+Esta seção incorpora a revisão técnica externa (`REVISAO-TECNICA-INTEGRACAO.md`, espelhada em `server/estudos/lab/r3/pacote-viabilidade-integracao/`). A proposta foi aprovada com a condição de aplicar essas correções; elas valem a partir de F1. Onde a primeira versão desta proposta conflitava com a revisão, vale a revisão; os pontos substituídos estão marcados.
 
-### 2.2 Etapas
+### 2.1 Decisões confirmadas
 
-| Etapa | Gatilho | Chamada | Entrada (recorte) | Saída e persistência |
-|---|---|---|---|---|
-| **1. Objetivo** | estudante cria o estudo | — | pedido, tipo de estudo, idiomas | `study_topics` (como hoje) |
-| **2. Calibração** | logo depois | — (fase 1); prompt de calibração externo depois | `startMode` / `startText`, respostas a perguntas opcionais | `perfil_estudante` com proveniência (`declarado` / `evidencia` / `hipotese`) em `study_profiles` (JSON versionado). O diagnóstico com evidência fica dentro do currículo (unidade `diagnostico`). |
-| **3. Currículo** | "gerar currículo" | Curriculum Architect V1.1 | objetivo, perfil, restrições, decisões reservadas, estado (vazio no início), fontes | `study_curricula` versão N, `status='proposto'`, JSON validado (`validarEstrutura` + `validarCurriculo`). Inválido = run `invalid`, nada é gravado como currículo. |
-| **4. Revisão curricular** | automática depois da etapa 3 (ou manual) | Curriculum Reviewer V1 | currículo proposto + o mesmo contexto do arquiteto | `study_curriculum_reviews` (veredito, achados com evidência conferida por `conferirEvidencia`). Cada achado vira uma `study_suggestions(kind='revisao-curricular')`. |
-| **5. Aprovação** | estudante | — (aceitar achados pode pedir uma revisão do currículo: prompt externo "Architect em modo revisão") | currículo + achados aceitos | O estudante pode editar, aceitar ou recusar cada achado e aprovar. Aprovar cria nós (`unitKey`, `unitType`) e marca a versão como `aprovado`. Uma versão nova aprovada depois preserva notas, aulas, cartões e eventos dos nós com o mesmo `unitKey`. |
-| **6. Aula** | estudante abre uma unidade do tipo aula (sob demanda) | Lesson Author V1 | `especificacao_aula` + `contexto_curricular` (`mapearParaLessonAuthor`), perfil, recorte do Learning State das competências da unidade e das dependências diretas, pedido do estudante, fontes | `study_lesson_versions` (Markdown, sha256, assinatura de entrada, promptVersion, runId). Workshop e diagnóstico **não** passam pelo Lesson Author V1 (ele os recusa): precisam de contrato próprio (§5). |
-| **7. Prática** | "praticar" na aula aberta | Practice Designer V1 | especificação da unidade, **versão da aula efetivamente aberta** (`aula_referencia`), notas da unidade, estado, cartões existentes (dedupe) | `study_practice_versions` (Markdown integral + itens extraídos por parser determinístico dos cabeçalhos `E-…` e `C-…`). Exercícios → `study_questions(origin='pratica', itemKey)`; cartões → `study_flashcards(status='suggested', practiceVersionId, itemKey)`. |
-| **8. Avaliação de aprendizagem** | estudante responde | sem IA para objetivas; prompt externo de correção para respostas abertas | resposta, enunciado, gabarito comentado, critério de domínio | `study_attempts` (como hoje) + `study_learning_events(tipo='resposta-exercicio', competencias, criterio, resultado)` |
-| **9. Continuidade** | ao abrir o estudo / ao terminar uma unidade | — (projeção) | eventos | "Continuar" sugere: retomar o que está `a-retomar`, praticar o que está `estudada`, avançar para a próxima unidade cujas dependências estão estudadas. Retomadas e dispensas viram propostas; recalibração com prompt externo. |
-
-### 2.3 Modelo de dados (rascunho; migrações aditivas)
-
-| Tabela / coluna | Conteúdo |
+| # | Decisão |
 |---|---|
-| `study_topics.engine` | `'v1'` (padrão, fluxo atual) ou `'v2'` |
-| `study_profiles` | `topicId`, `version`, `perfil` (JSON com proveniência), `origem` (calibração / atualização), `createdAt` |
-| `study_curricula` | `topicId`, `version`, `parentVersionId`, `status` (proposto / em-revisao / aprovado / substituido / descartado), `content` (JSON do schema do currículo), `schemaVersion`, `promptId`, `promptVersion`, `inputSignature`, `sha256`, `runId`, `editadoPeloEstudante`, `approvedAt` |
-| `study_curriculum_reviews` | `curriculumVersionId`, `runId`, `veredito`, `revisao` (JSON), `conferencia` (evidências localizadas), `createdAt` |
-| `study_nodes.curriculumVersionId`, `.unitKey`, `.unitType` | ligação nó ↔ unidade; nós manuais continuam com nulo |
-| `study_lesson_versions` | `topicId`, `nodeId`, `unitKey`, `curriculumVersionId`, `version`, `markdown`, `sha256`, `inputSignature`, `promptVersion`, `runId`, `status` (gerada / revisada / substituida), `atual` (bool), `createdAt` |
-| `study_practice_versions` | `lessonVersionId`, `version`, `markdown`, `itens` (JSON extraído), `sha256`, `inputSignature`, `promptVersion`, `runId`, `atual` |
-| `study_flashcards.practiceVersionId`, `.itemKey`; `study_questions.practiceVersionId`, `.itemKey`, `.criterio` | rastreio do item até a prática e a aula que o originaram |
-| `study_learning_events` | append-only (contrato em §4.1) |
-| `study_suggestions.kind` | novos tipos: `revisao-curricular`, `retomada`, `dispensa`, `melhoria-nota`, `correcao-tecnica` |
+| 1 | **v2 por tópico, lado a lado com v1.** `study_topics.engine = 'v2'` escolhido explicitamente na criação. **v1 continua o padrão durante o piloto.** Nenhum roteamento automático de motor por tamanho do objetivo; perfis experimentais configuráveis. |
+| 2 | **Revisão curricular automática** para cada nova proposta gerada por IA (arquiteto ou correção), ligada à versão exata. Uma edição manual deixa a revisão anterior **desatualizada**: a tela mostra isso e oferece nova revisão (nunca automática por tecla). Falha da revisão não perde o currículo: fica pendente, com nova tentativa, e o estudante pode aprovar explicitamente como **não revisado**. Bloqueantes ficam destacados. Nada é apresentado como "aprovado pela IA". |
+| 3 | **Pré-geração desligada.** Geração sob demanda com ação visível, dedupe e cancelamento. A versão atual é reaproveitada até o estudante pedir uma nova; mudar o estado de aprendizagem não regenera nada sozinho. |
+| 4 | **Memória Pessoal global: explicitamente não integrada** em nenhuma chamada de Estudos v2. O Learning State é escopo do tópico; nenhuma chamada recebe contexto de outros projetos, notas integrais ou memória global. As outras IAs do rickOS não mudam. |
+| 5 | **Áudio nativo fora do MVP.** Os requisitos de modalidade ficam no contrato; o estudante pode registrar evidência externa ou manual com proveniência e limites. Sem mídia avaliável, escuta, fala e pronúncia ficam **não verificáveis**, nunca "erradas" nem "demonstradas". Leitura e escrita não ficam bloqueadas, e um curso de idioma nunca aparece como dominado por omissão. |
+| 6 | **Migração de tópicos v1 opcional e posterior.** Nada é convertido automaticamente nem apagado; antes de habilitar: backup/exportação, prévia do mapeamento e teste de ida e volta. |
+| 7 | **Notas do estudante nunca são modificadas automaticamente.** |
 
-O estado por competência é uma **projeção** recalculada dos eventos (função pura, testável), sem tabela. Um cache pode vir depois, se a medição pedir.
+### 2.2 Fonte de verdade e identidade
 
-### 2.4 Geração sob demanda, cache, versionamento, falhas e reprocessamento
+- **O currículo é a única fonte de verdade pedagógica.** Cada versão tem conteúdo **imutável** (os bytes validados da resposta ou da edição). Status e ponteiros são metadados mutáveis.
+- **A árvore (`study_nodes`) é projeção**, não uma segunda autoridade. Aprovar uma versão cria ou atualiza os nós das unidades. Editar título, ordem, objetivos ou dependências de uma unidade curricular cria um **rascunho derivado**, que só vira versão nova depois de validado e aprovado. Notas, status pessoal (concluída por mim), nós manuais e preferências de visualização são **camadas pessoais** sobre a projeção; não mudam o contrato.
+- **IDs `U01` e `C01` são locais à versão.** Nada é vinculado entre versões por igualdade textual de ID. Cada unidade, competência e critério tem **identidade interna estável** (`uid`). Uma versão nova recebe um **mapeamento** explícito (`preservada`, `alterada`, `dividida`, `fundida`, `removida`, `nova`), proposto pela revisão e **confirmado pelo sistema**:
+  - origens existem na base e destinos existem na proposta;
+  - `preservada` exige conteúdo equivalente (fingerprint igual); se o conteúdo mudou, o sistema registra `alterada`;
+  - um ID removido nunca é reutilizado para outro assunto;
+  - unidade sem mapeamento recebe identidade nova (conservador).
+- **Referência de critério estável:** `curriculoUid + unidade (ou entrega final, ou competência) + posição + fingerprint do texto`. Critério com texto alterado é outro critério: a evidência antiga continua no histórico, mas **não é transferida**.
+- **Remoção arquiva**: o nó da unidade removida fica arquivado, com nota e cartões preservados.
+- Toda versão registra **versão base, motivo e proveniência** (arquiteto, correção, edição manual).
+- **Unicidade:** um currículo ativo por tópico; uma versão atual por (unidade estável, tipo de artefato); uma prática atual por versão de aula. São garantidas por chave primária (ponteiros numa tabela própria) e trocadas em transação. A primeira geração válida vira a atual (não substitui nada); uma regeneração **espera seleção explícita**. Selecionar uma aula antiga mostra só as práticas daquela versão.
 
-- **Sob demanda:** a aula é gerada na primeira abertura da unidade; a prática, no primeiro "praticar". Pré-geração da próxima unidade fica como opção desligada por padrão (custo).
-- **Assinatura de entrada:** `inputSignature` = hash de (`promptId`, `promptVersion`, `schemaVersion`, especificação da unidade, contexto curricular, recorte do estado, pedido). Se existe versão atual com a mesma assinatura, ela é reaproveitada (cache). Se a assinatura mudou (o estado evoluiu, o currículo mudou), a versão atual continua válida e a UI oferece "gerar nova versão com o estado atual", sem regenerar sozinha.
-- **Versionamento:** cada geração válida é uma versão imutável. "Atual" é um ponteiro que o estudante controla. Itens de prática e cartões apontam para a versão de origem.
-- **Falhas:** run `error` / `timeout` / `invalid` / `canceled` em `study_ai_runs`, sem gravar artefato parcial. A detecção de truncamento (`sinaisDeTruncamento` do lab) entra no `execute`. A versão anterior continua disponível. Botão "tentar de novo" cria outro run com a mesma `requestKey` lógica.
-- **Reprocessamento:** "regenerar" sempre cria uma versão nova (com motivo opcional do estudante, que vai em `pedido_estudante`). O parser da prática é determinístico e pode ser reaplicado sobre o Markdown guardado, sem chamar IA, quando o parser mudar.
-- **Aula longa:** o contrato `{conteudoMarkdown}` (R2B) é o candidato. Se o limite de saída for atingido, a alternativa é gerar por seções; fica como pergunta aberta até haver medição em uso real.
+### 2.3 Revisão não é aprovação
 
-### 2.5 Conclusão × conhecimento demonstrado
+- Cada achado pendente guarda `curriculumVersionId`, `reviewId`, `findingId` e o hash da base. Estados: `pendente → aceito | recusado`; `aceito → incorporado` (entrou numa proposta) `→ aplicado` (somente quando a versão nova é aprovada); `expirado` quando a base deixou de ser a proposta corrente.
+- **Aceitar um achado autoriza um rascunho, não aprova nada.** A correção (`curriculum-revision.v1`) recebe só os achados aceitos e devolve o currículo completo, as mudanças rastreadas e o mapeamento. O sistema valida o currículo com o validador original, o escopo, o grafo, os IDs, o mapeamento e a base corrente, e mostra o **diff**. A proposta nova tem a sua própria revisão. Nenhum ciclo automático (revisar → corrigir → revisar) sem pedido do estudante.
+- **Aprovar é uma transação** que compara a versão base esperada: se outra versão foi aprovada no meio, a aprovação é recusada. Currículo, notas e cartões nunca mudam em silêncio.
 
-- O clique "concluída" continua existindo e passa a significar **"terminei de estudar esta unidade"**. Ele gera `aula-lida` / `unidade-concluida-pelo-estudante` e no máximo leva as competências a `estudada`.
-- **Domínio demonstrado** só vem de evento avaliado contra um critério de domínio da unidade (exercício, diagnóstico, correção). A UI mostra os dois: "Concluída por você · domínio: 2 de 3 critérios demonstrados".
-- O progresso do estudo passa a mostrar as duas barras. A entrega final usa os critérios da `entregaFinal` do currículo.
+### 2.4 Assinatura, cache e concorrência
 
-### 2.6 Notas do estudante como fonte de melhoria
+- **Três identificadores distintos:** `requestKey` lógico (o que se quer: "aula da unidade X"), `inputHash` (hash canônico da entrada **efetivamente enviada**) e o id da tentativa (run).
+- `inputHash` cobre o prompt montado inteiro (todas as variáveis já serializadas, o template padrão ou sobrescrito), o sistema, o hash do schema, motor, modelo e effort efetivos, o ambiente de execução e a versão do contrato. Timestamps ficam de fora.
+- **Cache:** existe artefato com o mesmo `inputHash` e o mesmo alvo → é reaproveitado, sem chamada. "Gerar nova versão" ignora o cache de propósito.
+- **Dedupe:** duas chamadas simultâneas com a mesma entrada compartilham a mesma execução.
+- **Cerca (fence) por alvo:** ao terminar, a execução só materializa se ainda for a mais nova daquele `requestKey` e se a versão alvo (currículo ativo, base da proposta) não mudou. Caso contrário fica registrada como **histórica** (`descartada`), sem trocar ponteiro nem material atual. "A mais nova vence" vale por unidade e versão alvo; não cancela outras unidades.
+- **Materialização atômica:** validação, gravação do artefato, ponteiro e estado terminal da execução numa transação. Uma nova tentativa ou um crash não duplica versões, sugestões, cartões ou questões (chaves únicas: `idempotencyKey` de eventos e tentativas; `(practiceVersionId, itemKey)` na F5).
+- **Entrada grande:** nada é truncado em silêncio. Se um recorte for necessário, ele vai com metadado explícito (`recortado: true`, o que ficou de fora).
+- **Cancelamento e reinício:** execução cancelada descarta a resposta tardia; execuções `running` de um processo anterior viram erro no boot.
 
-- As notas continuam autorais e nunca são alteradas pela IA.
-- Elas entram como `notas_autorais` no Practice Designer (já previsto) e como evidência de dúvida (`duvida`) quando o estudante marca um trecho como dúvida.
-- Melhorias propostas a partir das notas (corrigir um equívoco técnico, sugerir uma retomada, sugerir um cartão) viram `study_suggestions` e passam pelo mesmo fluxo de aceitar / recusar. A revisão editorial atual (D) é o precedente.
+### 2.5 Prática, gabarito e exportação
 
-### 2.7 Engenharia e idiomas
+- **Prática vinculada à versão da aula efetivamente estudada** (F5). Parser estrito: IDs `E-…` únicos, bijeção enunciado/gabarito, IDs `C-…` únicos e campos obrigatórios. Material incompleto não é publicado. O parser é versionado; reprocessar cria uma revisão da projeção e nunca sobrescreve item já respondido. Cartões candidatos não sobrescrevem SRS.
+- **Enunciado e gabarito separados antes da tentativa.** As APIs de leitura de diagnóstico e workshop devolvem apenas a parte visível (`apresentacaoMarkdown`, `enunciadoMarkdown`, recursos, entrega). Guia do avaliador, apoios e orientações só saem depois de uma tentativa registrada daquela tarefa.
+- **Exportação e importação** levam todas as tabelas v2 com as referências remapeadas: versões, artefatos, tentativas, eventos e um registro mínimo e sanitizado de cada execução (chamada, versão do prompt, modelo, hash de entrada, status, datas), sem prompt nem entrada integral. Nenhum `runId` fica pendurado. Referências dentro de JSON usam `uid`, que sobrevive à importação.
 
-- O contrato do currículo e o Learning State são os mesmos; `tipo_estudo` e `idioma_alvo` mudam o comportamento dos prompts (os prompts V1 já têm seções por domínio).
-- **Idiomas:** os cartões já têm `reading`, `example`, `variants` e `drill`. A prática de idioma separa evidência por habilidade (escuta, fala, leitura, escrita) em `competencias` e no evento. Sem áudio, a pronúncia e a escuta ficam com limite de evidência declarado (o evento registra `semAudio: true`). Áudio (TTS e gravação) fica fora desta etapa e é uma decisão separada.
-- **Engenharia:** exercícios com execução real registram a evidência ("executado" × "simulado"), como os avaliadores pediram nas rodadas.
+### 2.6 Learning State por critério (substitui a §4.1 da primeira versão)
 
-### 2.8 Contexto por chamada
+A primeira versão promovia uma competência inteira a partir de uma resposta correta. **Isso foi rejeitado.** O desenho correto:
 
-| Chamada | Recebe | Não recebe |
-|---|---|---|
-| Curriculum Architect | objetivo, perfil com proveniência, restrições, decisões reservadas, estado resumido por competência (recalibração), fontes | notas integrais, conversas, Memória Pessoal |
-| Curriculum Reviewer | currículo proposto + o mesmo contexto do arquiteto | estado detalhado, notas |
-| Lesson Author | especificação e contexto da unidade, perfil, recorte do estado (competências da unidade + dependências diretas), pedido, fontes | outras aulas integrais, conversas antigas |
-| Practice Designer | especificação, aula atual integral, notas da unidade, recorte do estado, frentes dos cartões existentes | outras unidades |
-| Technical Reviewer | artefato, especificação, contexto curricular, fontes | estado e notas do estudante |
-| Interactive Tutor | aula (ou recorte), trecho, especificação, estado da unidade, histórico da conversa da unidade | outras unidades, Memória Pessoal |
+- **Tentativa imutável** (resposta, condição, modalidade, execução observada/simulada/declarada) separada da **avaliação versionada**. Correções e revogações são eventos novos (`supersedesEventId`), append-only.
+- **Payload discriminado por tipo** de evento, com `idempotencyKey`, origem e proveniência, versão do artefato, referência de critério, modalidade, condição (`independente`, `com-apoio`, `solucao-visivel`), execução e resultado `atende | parcial | nao-atende | nao-verificavel`, evidências localizáveis e versão do avaliador.
+- **Estado por critério:** `nao-avaliado`, `nao-verificavel`, `parcial`, `atende`, `nao-atende`, `requer-retomada`, com a autonomia da melhor evidência (`independente` / `com-apoio`).
+- **Competência demonstrada** só quando o critério de domínio dela tem evidência suficiente sob a condição de autonomia aplicável. Uma questão de reconhecimento atende um critério específico, não prova produção, transferência nem a competência inteira.
+- **Não promovem domínio:** leitura, conclusão manual, autoavaliação, SRS isolado, hipóteses, nem um diagnóstico cujo critério é "registrar dificuldades".
+- Evidência avaliada por IA fica marcada como tal. O estudante pode contestar, anexar prova ou corrigir por evento novo.
+- **Retenção:** erro posterior ou conflito de evidência leva a `requer-retomada`, com o histórico intacto. "Dois erros seguidos" é uma heurística configurável por critério, que gera sugestão deduplicada, não regra de domínio.
+- **Projeção pura por versão:** a evidência só vale para o critério com a mesma identidade e o mesmo fingerprint; mudar o escopo não transfere domínio.
+- **Progresso separado em quatro medidas:** conclusão manual, progresso de estudo (aulas abertas), domínio demonstrado (critérios `atende` sobre critérios aplicáveis, com o denominador visível) e evidência não verificável. Nada de porcentagem de "domínio" contando cliques.
+- **"Continuar"** recomenda com motivo (próximo ensino, diagnóstico pendente, retomada sugerida). Pré-requisito não demonstrado é sinalizado, mas não trava a leitura nem dispensa unidades automaticamente.
+- Eventos de ações do usuário podem ser registrados automaticamente como histórico; isso nunca autoriza alterar currículo, notas, cartões nem promover conhecimento.
 
-## 3. Backlog de implementação, por fases
+### 2.7 Etapas e contexto por chamada
 
-Cada fase termina com `tsc --noEmit` (os dois), `npm test` e uso real no desktop e na web (390 px) quando houver UI. Nada roda antes da revisão desta proposta.
-
-| Fase | Entregas | Depende de | IA nova? |
+| Etapa | Chamada (prompt · contrato) | Entrada | Saída |
 |---|---|---|---|
-| **F1. Contratos e validadores fora do lab** | Schema do currículo e da revisão em `shared/prompts/estudos/engine/` (cópia conferida por hash do pacote); `validarCurriculo`, `validarRevisao`, `conferirEvidencia`, `mapearParaLessonAuthor` e a projeção do Learning State num módulo de produção sem dependência do lab; parser da prática Markdown (`E-…`, `C-…`); testes. | — | não |
-| **F2. Dados** | Migrações aditivas (§2.3), `engine='v2'` por tópico, inclusão das tabelas novas na exportação/Git, testes de migração sobre banco legado. | F1 | não |
-| **F3. Currículo** | Chamadas `estudos.v2.arquiteto` e `estudos.v2.revisor` no catálogo; recortadores de contexto; fluxo gerar → revisar → propostas → aprovar → nós; UI do currículo (fases, unidades, competências, achados). | F2 | sim (prompts existentes) |
-| **F4. Aula** | `estudos.v2.aula` (Lesson Author V1, contrato `{conteudoMarkdown}`), geração sob demanda, versões, cache por assinatura, tela de leitura em largura total. | F3 | sim (prompt existente) |
-| **F5. Prática** | `estudos.v2.pratica` (Practice Designer V1) a partir da versão da aula; parser; exercícios → perguntas; cartões sugeridos; aposentar `estudos.flashcards` / `estudos.quiz` do front no fluxo v2 (o v1 segue igual). | F4 | sim (prompt existente) |
-| **F6. Learning State e conclusão × domínio** | Eventos, projeção, "Continuar" por estado, duas barras de progresso, propostas de retomada e dispensa. Correção de respostas abertas só depois do prompt externo. | F5 | não (correção aberta: sim, prompt externo) |
-| **F7. Workshop e diagnóstico** | Execução das unidades de workshop e diagnóstico com o contrato externo (§5). | contrato externo | sim |
-| **F8. Tutor interativo e Technical Reviewer** | Chamadas com os prompts externos; ações por trecho na aula. | prompts externos | sim |
-| **F9. Recalibração v2 e migração opcional** | Recalibração com o Learning State; conversão opcional de tópicos v1 (sem perder notas, cartões e árvore). | F6 | sim (prompt externo) |
+| Objetivo e calibração | — | pedido, ponto de partida declarado | perfil com proveniência (`declarado`, `evidencias`, `hipoteses`) |
+| Currículo | `estudos.v2.arquiteto` (Curriculum Architect V1.1 · `curriculum-architect.v1`) | pedido, perfil, objetivo, restrições e decisões reservadas, estado resumido, fontes | versão proposta |
+| Revisão | `estudos.v2.revisor` (Curriculum Reviewer V1 · `curriculum-reviewer.v1`) | o mesmo contexto + o currículo proposto | revisão + achados pendentes |
+| Correção | `estudos.v2.correcao` (curriculum-revision V1 · `curriculum-revision.v1`) | o mesmo contexto + base + achados aceitos | proposta nova, mudanças, mapeamento, pendências |
+| Diagnóstico | `estudos.v2.diagnostico` (Diagnostic Designer V1 · `unit-execution.v1`) | unidade com referências de critério geradas pelo sistema, contexto curricular, perfil, recorte do estado por critério | tarefas com parte visível e guia privado |
+| Aula | `estudos.v2.aula` (Lesson Author `aula-completa` V1 serializada em `{conteudoMarkdown}`) | `especificacao_aula` + `contexto_curricular` (mapeamento da unidade), perfil, recorte do estado, pedido | aula em Markdown, versionada |
+| Prática (F5) | Practice Designer V1 | especificação, **versão da aula estudada**, notas da unidade, estado, cartões existentes | exercícios, gabarito, cartões sugeridos |
+| Avaliação (F5) | Learning Assessor V1 · `learning-assessor.v1` | tentativa, tarefa, guia, critérios reais, artefatos da resposta, recorte da aula | um resultado por critério |
+| Workshop (F7) | Workshop Designer V1 · `unit-execution.v1` | como o diagnóstico | tarefas de aplicação |
 
-As fases F1–F2 não chamam IA e podem começar assim que a proposta for aprovada. Antes de F3, a regra do projeto pede uma decisão explícita sobre a Memória Pessoal; a proposta é **nenhuma integração**.
+Diagnóstico e workshop ficam fora do Lesson Author. Nenhuma chamada recebe Memória Pessoal, notas integrais de outras unidades ou conversas antigas.
 
-## 4. Componentes restantes: contratos, contexto, integração e validação mínima
+### 2.8 Ambiente de execução
+
+As chamadas v2 usam o **ambiente custom** validado no laboratório:
+- instruções-base neutras;
+- MCP vazio;
+- ferramentas, plugins e skills desligados;
+- busca desabilitada;
+- sandbox read-only num diretório vazio.
+
+Tudo é passado por argumento de execução; nenhuma configuração global do Codex é alterada. Os perfis (modelo e effort) são configuráveis por chamada em Configurações → IA, como as demais.
+
+### 2.9 Modelo de dados (implementado na F2)
+
+Migração aditiva 48. As tabelas novas usam prefixo `study_v2_`; nenhuma tabela v1 muda de significado.
+
+| Tabela | Conteúdo |
+|---|---|
+| `study_topics.engine` | `NULL`/`'v1'` = fluxo atual; `'v2'` = piloto |
+| `study_nodes.v2EntityUid`, `.v2CurriculumId`, `.v2Archived` | projeção da unidade na árvore |
+| `study_v2_topic_state` | um por tópico: currículo ativo e perfil vigente |
+| `study_v2_profiles` | perfis (calibração) append-only |
+| `study_v2_curricula` | versões imutáveis: uid, versão, base, status, origem, motivo, conteúdo, sha256, metadados da correção, execução |
+| `study_v2_entities` | identidades estáveis (unidade, competência, critério) |
+| `study_v2_curriculum_map` | ID local de cada versão → identidade estável, relação e fingerprint |
+| `study_v2_reviews`, `study_v2_findings` | revisão por versão e achados com estado |
+| `study_v2_artifacts`, `study_v2_current` | artefatos versionados por unidade estável (diagnóstico, aula, workshop, prática) e o ponteiro da versão atual |
+| `study_v2_attempts` | tentativas imutáveis |
+| `study_v2_events` | eventos append-only do Learning State |
+| `study_v2_runs` | execuções v2 (requestKey, inputHash, alvo, status, modelo, hashes de template/schema), sem prompt nem entrada |
+
+## 3. Backlog revisado e gates
+
+| Fase | Entrega | Situação nesta etapa |
+|---|---|---|
+| **F1** | Contratos e validadores extraídos do laboratório; prompts e contratos externos importados como versões independentes; serialização idêntica à do laboratório; referências estáveis de critério; recortadores; projeção pura do Learning State; testes com motor falso | autorizada |
+| **F2** | Migração aditiva, versionamento, identidade, eventos, referências e exportação/importação; testes em banco temporário e banco legado; **sem migrar o banco real** | autorizada |
+| **F3** | Geração, revisão automática, achados, correção por proposta nova, diff, aprovação explícita em transação; preservação de notas, cartões e histórico; concorrência, cancelamento, falhas e recuperação | autorizada (dev) |
+| **F4** | Diagnóstico (Diagnostic Designer) e aula (Lesson Author) como responsabilidades distintas, sob demanda, com versões e cache; leitura confortável no desktop e em 390 px; tentativa de diagnóstico e sugestão de retomada | autorizada (dev) |
+| **F5** | Practice Designer + parser estrito + Learning Assessor + estado por critério; cartões sugeridos | dependências preparadas |
+| **F7** | Workshop Designer na primeira fatia; nenhum currículo curto termina sem exercício final | dependências preparadas |
+| **F8** | Technical Reviewer e Interactive Tutor | prompts externos no próximo pacote |
+| **F9** | Recalibração, migração v1, áudio | depois de uso real |
+
+**Gates de cada fase:** testes existentes e os dois typechecks. Fixtures falsos com schema e semântica, falha, truncamento, cancelamento e reinício, troca de versão, cache e concorrência, rollback de aprovação, exportação/importação, notas e cartões preservados, isolamento de tópico e memória, gabarito escondido. Projeção:
+- leitura não demonstra;
+- resposta correta demonstra só o critério;
+- outro critério pendente impede a competência inteira;
+- evidência com apoio não prova autonomia;
+- ausência de áudio é não verificável;
+- tentativa corrigida mantém o histórico;
+- mudança de critério não transfere domínio;
+- resposta inválida da IA não publica evento.
+
+**Smoke real curto:**
+- o currículo congelado de escopo curto (B) para diagnóstico e uma aula de count/for_each;
+- depois, prática e avaliação de uma tentativa real (F5);
+- um teste de diagnóstico de idioma com o currículo de mandarim (A), sem inventar áudio.
+
+Sem dezenas de gerações, sem aprovação automática, sem migração do banco real.
+
+## 4. Componentes restantes (F8 e além): contratos, contexto, integração e validação mínima
 
 Nenhum prompt pedagógico novo foi escrito. Os prompts destes componentes serão elaborados externamente, como nas etapas anteriores. Aqui ficam só os contratos de dados, as necessidades de contexto, os pontos de integração e os cenários mínimos de validação. Os contratos são rascunhos para revisão: nada foi implementado nem migrado.
 
@@ -164,44 +211,9 @@ Convenções comuns a todos:
 - **IDs estáveis:** `curriculoVersaoId`, `unidadeId` (`U01`…), `competenciaId` (`C01`…), `aulaVersaoId`, `praticaVersaoId`, `itemId` (`E-…`, `C-…`).
 - **Sem Memória Pessoal global.** Cada chamada recebe só o recorte do Learning State e do currículo necessário à sua responsabilidade.
 
-### 4.1 Learning State (sem IA)
+### 4.1 Learning State
 
-Representação das evidências. É derivado de eventos e não depende de modelo para existir.
-
-```ts
-type Proveniencia = 'declarado' | 'evidencia' | 'hipotese'
-
-interface EventoAprendizagem {            // append-only
-  id: string; topicoId: string; curriculoVersaoId: string; unidadeId: string | null
-  tipo: 'aula-aberta' | 'aula-lida' | 'duvida' | 'resposta-exercicio' | 'correcao' | 'revisao-cartao'
-      | 'nota' | 'autoavaliacao' | 'diagnostico' | 'retomada-sugerida' | 'retomada-aceita'
-  competencias: string[]                  // C01…
-  payload: Record<string, unknown>        // ex.: { itemId, resposta, resultado: 'correto'|'parcial'|'incorreto', criterio }
-  origem: 'estudante' | 'sistema' | 'avaliador-ia'
-  criadoEm: string
-}
-
-interface EstadoCompetencia {             // projeção recalculável dos eventos
-  competenciaId: string
-  situacao: 'nao-vista' | 'estudada' | 'em-pratica' | 'demonstrada' | 'a-retomar'
-  evidencias: { eventoId: string; criterio: string; resultado: 'atende' | 'parcial' | 'nao-atende'; em: string }[]
-  duvidasAbertas: { eventoId: string; texto: string }[]
-  errosRecorrentes: { descricao: string; eventos: string[] }[]
-  ultimaAtividade: string | null
-}
-```
-
-Regras:
-
-- **"Aula lida" ≠ "demonstrada".** `aula-lida` leva no máximo a `estudada`. Só `resposta-exercicio`/`diagnostico` avaliados contra um `criterioDominio` da unidade levam a `demonstrada`.
-- Autoavaliação entra como `declarado` e nunca basta para `demonstrada`.
-- A projeção é determinística e testável; resumos em texto (se houver) são derivados e marcados como tal.
-
-Validação mínima:
-
-1. Ler a aula inteira não muda nenhuma competência para `demonstrada`.
-2. Uma resposta correta a um exercício vinculado a C02 (critério da unidade) marca C02 como `demonstrada` com a evidência apontando o evento.
-3. Um erro recorrente em duas tentativas gera `a-retomar` e uma `Proposta` de retomada pendente, sem mudar o currículo.
+Substituída pela §2.6 (estado por critério). O contrato de eventos implementado está em `server/estudos/v2/estado.ts`.
 
 ### 4.2 Technical Reviewer (prompt externo)
 
@@ -260,28 +272,19 @@ Não é um prompt novo por si: é o uso do Learning State nas chamadas seguintes
 
 Validação mínima: (1) depois de duas dúvidas sobre C03, a próxima aula recebe C03 em `duvidasAbertas` e o prompt efetivo mostra isso; (2) diagnóstico que demonstra U01–U03 gera proposta de dispensa, não dispensa automática; (3) nenhuma chamada recebe memória pessoal global (teste de guardrail).
 
-## 5. Prompts e contratos externos ainda necessários
+## 5. Prompts e contratos externos
 
-Lista para a elaboração externa, em ordem de necessidade no backlog. Nenhum deles foi escrito aqui.
+**Recebidos em 2026-11-28 e importados como versões independentes** (preservados byte a byte em `shared/prompts/estudos/v2/`, com hash conferida contra o pacote):
 
-| # | Prompt / contrato | Para quê | Fase | Observação |
-|---|---|---|---|---|
-| 1 | **Curriculum Architect em modo revisão** (ou instrução de incorporação no V1.1) | aplicar ao currículo os achados do Reviewer **aceitos pelo estudante**, gerando nova versão | F3 | Sem isso, aceitar um achado só fica registrado; o estudante edita à mão. |
-| 2 | **Contrato de execução de workshop e diagnóstico** | o Lesson Author V1 só gera aulas; workshop (aplicação) e diagnóstico (sondagem com evidência) precisam de especificação própria, provavelmente uma variante do Practice Designer | F7 | Decidir se é o Practice Designer com `tipo_unidade` ou um prompt novo. |
-| 3 | **Practice Designer: contrato de saída estruturado** | hoje o V1 devolve Markdown com cabeçalhos `E-…` / `C-…`; a proposta usa um parser determinístico. Se o parser se mostrar frágil, um `{conteudoMarkdown, itens[]}` mínimo (como na aula) | F5 | Medição inicial: nas 4 saídas da R2C (Terraform), um parser por cabeçalho extraiu as três seções, os mesmos IDs `E-…` no enunciado e no gabarito (25 exercícios) e frente/verso em 33/33 cartões. A amostra é pequena e só de Terraform; falta medir em idioma. |
-| 4 | **Learning Assessor (correção)** | corrigir respostas abertas contra o gabarito comentado e o critério de domínio, devolvendo resultado por critério e feedback | F6 | Saída estruturada; nunca promove hipótese a evidência. |
-| 5 | **Quiz a partir da aula** | substituir o quiz gerado da nota (front) por questões persistidas, vinculadas à versão da aula e a critérios | F5 | Pode ser parte do item 3. |
-| 6 | **Technical Reviewer** | revisão factual, técnica e pedagógica de aula e prática (contrato em §4.2) | F8 | Rubrica e conjunto de mutantes como na R3B. |
-| 7 | **Interactive Tutor** | dúvidas, exemplos alternativos, diagnóstico de dificuldade (contrato em §4.3) | F8 | Substitui o turno conversacional B no fluxo v2. |
-| 8 | **Recalibração v2** | propostas de mudança curricular a partir do Learning State e das notas | F9 | Saída no formato de achados do Reviewer. |
-| 9 | **Calibração conversacional** (opcional) | perguntas de calibração e perfil com proveniência antes do currículo | F3+ | Até lá, o ponto de partida declarado + a unidade de diagnóstico bastam. |
-| 10 | **Rubricas e cenários de validação** para os itens 2, 4, 6, 7 e 8 | avaliação externa no laboratório antes de cada integração | — | Reutilizar o laboratório R3 (fixtures, exportação cega, fichas). |
+| Prompt · contrato | Responsabilidade | Fase |
+|---|---|---|
+| `curriculum-revision.v1` · `curriculum-revision.v1.schema.json` | correção do currículo a partir dos achados aceitos (proposta completa + mudanças + mapeamento) | F3 |
+| `diagnostic-designer.v1` · `unit-execution.v1.schema.json` | execução de unidade de diagnóstico | F4 |
+| `workshop-designer.v1` · `unit-execution.v1.schema.json` | execução de unidade de workshop | F7 |
+| `learning-assessor.v1` · `learning-assessor.v1.schema.json` | avaliação por critério de uma tentativa | F5 |
 
-## 6. Decisões para a revisão
+**Ainda necessários (próximos pacotes externos):** Technical Reviewer, Interactive Tutor, recalibração v2 e, se o parser se mostrar frágil, um contrato estruturado para o Practice Designer. Um quiz estruturado só depois de um smoke em idioma e em engenharia. A calibração conversacional é opcional e não bloqueia.
 
-1. **Motor pedagógico por tópico** (`engine='v2'`), com o fluxo atual intacto, ou substituição direta? A proposta é lado a lado.
-2. **Revisão curricular automática** depois de cada currículo, ou só sob pedido? A proposta é automática (custo de uma chamada).
-3. **Pré-geração** da próxima aula: desligada por padrão?
-4. **Memória Pessoal:** a proposta é nenhuma integração (o Learning State é a memória do módulo). A regra do projeto exige confirmação explícita.
-5. **Áudio para idiomas:** fora desta etapa?
-6. **Migração dos tópicos v1:** opcional e posterior (F9)?
+## 6. Implementação
+
+_Atualizada ao fim de cada fase._
