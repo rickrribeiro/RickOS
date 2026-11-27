@@ -24,6 +24,8 @@ export interface RefCriterio {
 export type PayloadEvento =
   | { tipo: 'artefato-aberto'; artefatoUid: string; unidadeUid: string; tipoArtefato: string }
   | { tipo: 'conclusao-manual'; unidadeUid: string; concluida: boolean }
+  /** Pular uma unidade (ex.: diagnóstico opcional): não é conclusão, domínio nem falha; o último evento vale. */
+  | { tipo: 'unidade-pulada'; unidadeUid: string; pulada: boolean }
   | { tipo: 'tentativa'; tentativaUid: string; artefatoUid: string; tarefaId: string; unidadeUid: string; criterios: RefCriterio[]; condicao: Condicao; modalidade: Modalidade; execucao: Execucao }
   | { tipo: 'avaliacao'; tentativaUid: string | null; criterio: RefCriterio; resultado: ResultadoCriterio; condicao: Condicao; avaliador: { tipo: 'ia' | 'humano'; versao: string }; evidencias: { artefatoId: string; trechoLiteral: string }[]; limites: string[]; artefatoUid?: string; tarefaId?: string; modalidade?: Modalidade }
   | { tipo: 'pista'; artefatoUid: string; tarefaId: string; origem: 'material' | 'tutor' }
@@ -253,6 +255,9 @@ export function validarEvento(e: Omit<EventoAprendizagem, 'uid' | 'criadoEm'>): 
     case 'contestacao':
     case 'revogacao':
       if (!p.alvoUid) erros.push(`${p.tipo} sem alvo`)
+      break
+    case 'unidade-pulada':
+      if (!p.unidadeUid) erros.push('unidade-pulada sem unidade')
       break
   }
   return erros

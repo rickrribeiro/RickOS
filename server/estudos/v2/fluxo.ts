@@ -1,4 +1,5 @@
 import type { Database } from 'sql.js'
+import { inicioPorEnsino } from '../../../shared/calibracaoInicial'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
 import { unidadesEmOrdem, type Curriculo, type Revisao } from './contrato'
 import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type EntradaMapa } from './identidade'
@@ -371,11 +372,13 @@ export interface UnidadePainel {
   pratica: { id: number; version: number; tentativas: number } | null
   /** Status da revisão técnica do material atual (F8). */
   revisaoTecnica: 'nao-revisado' | 'em-revisao' | 'aprovavel' | 'revisar' | 'bloqueado'
+  /** Pulada pelo estudante (sem penalidade; não é conclusão nem domínio). */
+  pulada: boolean
 }
 
 export interface Recomendacao {
   unidadeUid: string | null
-  motivo: 'diagnostico-pendente' | 'proximo-ensino' | 'retomada-sugerida' | 'pratica-pendente' | 'workshop-pendente' | 'curriculo-pendente' | 'concluido'
+  motivo: 'diagnostico-na-ordem' | 'proximo-ensino' | 'retomada-sugerida' | 'pratica-pendente' | 'workshop-pendente' | 'curriculo-pendente' | 'concluido'
   /** Próxima ação concreta na unidade recomendada. */
   acao: 'abrir-aula' | 'gerar-aula' | 'praticar' | 'fazer-diagnostico' | 'fazer-workshop' | 'nenhuma'
   texto: string
@@ -383,12 +386,17 @@ export interface Recomendacao {
 }
 
 /**
- * "Continuar" com motivo e próxima ação concreta. Regras (revisão F1–F4):
+ * "Continuar" com motivo e próxima ação concreta. Regras (revisão F1–F4 + calibração inicial C1):
  *  - diagnóstico já tentado NÃO volta como destino; a dificuldade aponta a AULA de retomada;
  *  - aula aberta sem prática respondida → praticar; depois, a próxima unidade;
+ *  - a próxima unidade segue a ORDEM do currículo: nenhum diagnóstico de fase futura é antecipado;
+ *  - diagnóstico geral inicial (antes de qualquer aula/workshop) não é recomendado quando a formação
+ *    começa pelo ensino (iniciante/básico declarado, ou calibração feita/pulada) — continua visível
+ *    e opcional; um diagnóstico localizado entra quando é o próximo na ordem, com opção de pular;
+ *  - unidade pulada não volta ao "Continuar" (pular ≠ concluir, ≠ domínio, ≠ falha);
  *  - pré-requisito não concluído é sinalizado, nunca trava a leitura nem dispensa unidades.
  */
-export function recomendar(unidades: UnidadePainel[], retomadas: { unidadeUid: string; aulas: string[] }[], temCurriculo: boolean): Recomendacao {
+export function recomendar(unidades: UnidadePainel[], retomadas: { unidadeUid: string; aulas: string[] }[], temCurriculo: boolean, opts: { inicioPorEnsino?: boolean } = {}): Recomendacao {
   const acaoDe = (u: UnidadePainel): Recomendacao['acao'] => (u.tipo === 'diagnostico' ? 'fazer-diagnostico' : u.tipo === 'workshop' ? 'fazer-workshop' : u.materialAtual ? 'abrir-aula' : 'gerar-aula')
   if (!temCurriculo) return { unidadeUid: null, motivo: 'curriculo-pendente', acao: 'nenhuma', texto: 'Gere e aprove um currículo para começar.', avisos: [] }
   for (const r of retomadas) {
@@ -397,11 +405,21 @@ export function recomendar(unidades: UnidadePainel[], retomadas: { unidadeUid: s
     const origem = unidades.find((u) => u.uid === r.unidadeUid)
     if (alvo) return { unidadeUid: alvo.uid, motivo: 'retomada-sugerida', acao: acaoDe(alvo), texto: `Estudar ${alvo.localId} · ${alvo.titulo}: retoma a dificuldade registrada em ${origem?.localId ?? 'uma tarefa'}.`, avisos: origem?.tipo === 'diagnostico' ? [`Depois da aula, você pode refazer a sondagem de ${origem.localId} com itens inéditos.`] : [] }
   }
-  const diag = unidades.find((u) => u.tipo === 'diagnostico' && !u.concluida && !u.tentado)
-  if (diag) return { unidadeUid: diag.uid, motivo: 'diagnostico-pendente', acao: 'fazer-diagnostico', texto: `Comece pelo diagnóstico (${diag.localId}): ele mostra o que retomar.`, avisos: [] }
   const praticar = unidades.find((u) => u.tipo === 'aula' && u.aberta && !u.concluida && (!u.pratica || u.pratica.tentativas === 0))
   if (praticar) return { unidadeUid: praticar.uid, motivo: 'pratica-pendente', acao: 'praticar', texto: `Praticar ${praticar.localId} · ${praticar.titulo}: a aula foi lida, falta aplicar.`, avisos: [] }
-  const prox = unidades.find((u) => !u.concluida && !(u.tipo === 'diagnostico' && u.tentado))
+  const primeiraNaoDiag = unidades.findIndex((u) => u.tipo !== 'diagnostico')
+  const inicial = (u: UnidadePainel): boolean => u.tipo === 'diagnostico' && (primeiraNaoDiag < 0 || unidades.indexOf(u) < primeiraNaoDiag)
+  const dispensavel = (u: UnidadePainel): boolean => u.concluida || u.pulada || (u.tipo === 'diagnostico' && (u.tentado || (inicial(u) && !!opts.inicioPorEnsino)))
+  const prox = unidades.find((u) => !dispensavel(u))
+  const diagInicialOpcional = opts.inicioPorEnsino ? unidades.find((u) => inicial(u) && !u.concluida && !u.pulada && !u.tentado) : undefined
+  if (prox?.tipo === 'diagnostico')
+    return {
+      unidadeUid: prox.uid,
+      motivo: 'diagnostico-na-ordem',
+      acao: 'fazer-diagnostico',
+      texto: `Sondagem ${prox.localId} · ${prox.titulo}: é a próxima etapa desta fase. É opcional: você pode pular e seguir para o ensino.`,
+      avisos: []
+    }
   if (!prox) return { unidadeUid: null, motivo: 'concluido', acao: 'nenhuma', texto: 'Todas as unidades foram marcadas como concluídas. Conclusão manual não é domínio demonstrado: veja os critérios.', avisos: [] }
   const faltando = prox.preRequisitos.filter((p) => !unidades.find((u) => u.localId === p)?.concluida)
   return {
@@ -409,7 +427,10 @@ export function recomendar(unidades: UnidadePainel[], retomadas: { unidadeUid: s
     motivo: prox.tipo === 'workshop' ? 'workshop-pendente' : 'proximo-ensino',
     acao: acaoDe(prox),
     texto: `${prox.tipo === 'workshop' ? 'Aplicar no workshop' : 'Estudar'} ${prox.localId} · ${prox.titulo}`,
-    avisos: faltando.length ? [`Pré-requisito ainda não concluído: ${faltando.join(', ')} (não impede a leitura).`] : []
+    avisos: [
+      ...(faltando.length ? [`Pré-requisito ainda não concluído: ${faltando.join(', ')} (não impede a leitura).`] : []),
+      ...(diagInicialOpcional ? [`A sondagem ${diagInicialOpcional.localId} é opcional: dá para abri-la quando quiser.`] : [])
+    ]
   }
 }
 
@@ -434,6 +455,11 @@ export async function painel(topicId: number): Promise<unknown> {
       const c = JSON.parse(ativa.content) as Curriculo
       const mapa = repo.mapaDaVersao(db, ativa.id)
       const crits = repo.criteriosVigentes(db, ativa.id)
+      const puladas = new Map<string, boolean>()
+      for (const r of all<{ payload: string }>(db, "SELECT payload FROM study_v2_events WHERE topicId = ? AND type = 'unidade-pulada' ORDER BY id", [topicId])) {
+        const p = JSON.parse(r.payload) as { unidadeUid: string; pulada: boolean }
+        puladas.set(p.unidadeUid, p.pulada)
+      }
       unidades = unidadesEmOrdem(c).map(({ u, fase }) => {
         const uid = mapa.find((e) => e.tipo === 'unidade' && e.localId === u.id)!.uid
         const kind = u.tipo === 'aula' ? 'aula' : u.tipo
@@ -458,7 +484,8 @@ export async function painel(topicId: number): Promise<unknown> {
             const p = one<{ id: number; version: number }>(db, "SELECT a.id, a.version FROM study_v2_current c JOIN study_v2_artifacts a ON a.id = c.artifactId WHERE c.unitUid = ? AND c.kind = 'pratica'", [atual.uid])
             return p ? { ...p, tentativas: one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM study_v2_attempts WHERE artifactId = ?', [p.id])!.n } : null
           })(),
-          revisaoTecnica: statusRevisaoTecnica(db, topicId, atual?.uid ?? null)
+          revisaoTecnica: statusRevisaoTecnica(db, topicId, atual?.uid ?? null),
+          pulada: puladas.get(uid) ?? false
         }
       })
     }
@@ -485,7 +512,8 @@ export async function painel(topicId: number): Promise<unknown> {
           const locais = unidadesDeRetomada(JSON.parse(ativa.content) as Curriculo, origem.localId).map((u) => u.id)
           return { unidadeUid: r.unidadeUid, aulas: unidades.filter((u) => locais.includes(u.localId)).map((u) => u.uid) }
         }),
-        !!ativa
+        !!ativa,
+        { inicioPorEnsino: inicioPorEnsino({ nivelEspecifico: perfil.perfil.perfil.declarado.nivelEspecifico, calibracao: perfil.perfil.perfil.calibracao }) }
       ),
       runs
     }
@@ -513,4 +541,13 @@ export async function versoesDaUnidade(unitUid: string, kind: repo.ArtifactRow['
 
 export async function topicosV2(): Promise<{ id: number; name: string }[]> {
   return read((db) => all<{ id: number; name: string }>(db, "SELECT id, name FROM study_topics WHERE engine = 'v2' ORDER BY id DESC"))
+}
+
+/** Pular (ou voltar a considerar) uma unidade. Só para o "Continuar": não conclui, não avalia, não muda o currículo. */
+export async function pularUnidade(topicId: number, unidadeUid: string, pulada: boolean): Promise<void> {
+  await tx((db) => {
+    const st = repo.estadoTopico(db, topicId)
+    if (!st.activeCurriculumId || !repo.mapaDaVersao(db, st.activeCurriculumId).some((e) => e.tipo === 'unidade' && e.uid === unidadeUid)) throw new StudyError('Unidade fora do currículo ativo.')
+    repo.registrarEvento(db, topicId, { idempotencyKey: `pular:${unidadeUid}:${pulada ? 1 : 0}:${Date.now()}`, origem: 'estudante', payload: { tipo: 'unidade-pulada', unidadeUid, pulada } })
+  })
 }

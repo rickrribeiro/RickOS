@@ -131,7 +131,7 @@ export function atualizarTopicoV2(db: Database, topicId: number, d: { nome: stri
   const atual = perfilVigente(db, topicId)
   const novo: PerfilV2 = {
     ...d.perfil,
-    perfil: { declarado: d.perfil.perfil.declarado, evidencias: atual.perfil.perfil.evidencias ?? [], hipoteses: atual.perfil.perfil.hipoteses ?? [] },
+    perfil: { declarado: d.perfil.perfil.declarado, evidencias: atual.perfil.perfil.evidencias ?? [], hipoteses: atual.perfil.perfil.hipoteses ?? [], ...(atual.perfil.perfil.ausencias ? { ausencias: atual.perfil.perfil.ausencias } : {}), ...(atual.perfil.perfil.calibracao ? { calibracao: atual.perfil.perfil.calibracao } : {}) },
     fontes: atual.perfil.fontes ?? []
   }
   const perfilMudou = JSON.stringify(novo) !== JSON.stringify(atual.perfil)

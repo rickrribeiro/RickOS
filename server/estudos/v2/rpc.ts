@@ -5,6 +5,7 @@ import * as fp from './fluxoPratica'
 import * as f8 from './fluxoF8'
 import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
+import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
 
 /**
  * Canais `estudos:v2*` (Learning Engine v2, piloto opt-in por tópico). Abrir, ler, decidir achados,
@@ -23,6 +24,8 @@ const id = (v: unknown): number => {
 const texto = (v: unknown, max = 4000): string => String(v ?? '').slice(0, max)
 const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => texto(x, 1000).trim()).filter(Boolean).slice(0, 50) : [])
 
+const NIVEIS: NivelEspecifico[] = ['nenhum', 'basico', 'intermediario', 'avancado']
+
 function perfilDe(input: Record<string, unknown>): PerfilV2 {
   const tipo = input.tipoEstudo === 'idioma' || input.tipoEstudo === 'outro' ? input.tipoEstudo : 'engenharia'
   return {
@@ -31,7 +34,7 @@ function perfilDe(input: Record<string, unknown>): PerfilV2 {
     idiomaAlvo: tipo === 'idioma' ? texto(input.idiomaAlvo, 60).trim() || null : null,
     pedidoOriginal: texto(input.pedidoOriginal).trim(),
     objetivoFormacao: texto(input.objetivoFormacao).trim(),
-    perfil: { declarado: { conhecimentoEspecifico: texto(input.conhecimentoEspecifico).trim(), conhecimentosAdjacentes: lista(input.conhecimentosAdjacentes) }, evidencias: [], hipoteses: [] },
+    perfil: { declarado: { conhecimentoEspecifico: texto(input.conhecimentoEspecifico).trim(), conhecimentosAdjacentes: lista(input.conhecimentosAdjacentes), nivelEspecifico: NIVEIS.includes(input.nivelEspecifico as NivelEspecifico) ? (input.nivelEspecifico as NivelEspecifico) : null }, evidencias: [], hipoteses: [] },
     restricoes: { declaradas: lista(input.restricoes), decisoesReservadas: lista(input.decisoesReservadas) },
     fontes: []
   }
@@ -50,6 +53,10 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     broadcast('estudos:updated', { kind: 'topics', topicId: id(topicId) })
     changed(id(topicId))
     return r
+  })
+  handle('estudos:v2PularUnidade', async (_e, topicId: number, unidadeUid: string, pulada: boolean) => {
+    await fluxo.pularUnidade(id(topicId), texto(unidadeUid, 80), !!pulada)
+    changed(id(topicId))
   })
   handle('estudos:v2SetArquitetoPerfil', async (_e, topicId: number, perfil: string) => {
     await tx((db) => exec(db, 'UPDATE study_v2_topic_state SET architectProfile = ?, updatedAt = ? WHERE topicId = ?', [perfil === 'astra' ? 'astra' : 'sol', nowIso(), id(topicId)]))

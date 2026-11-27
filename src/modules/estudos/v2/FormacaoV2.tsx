@@ -194,6 +194,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
                       {u.localId} · {u.titulo}
                     </span>
                     {u.concluida && <span className="mp-check" title={t('mp.concluida')}>✓</span>}
+                    {u.pulada && !u.concluida && <span className="mp-dica" title={t('mp.pulada')}>↷</span>}
                     {painel.retomadas.includes(u.uid) && <span className="mp-retomada" title={t('mp.retomada')}>↺</span>}
                   </button>
                 ))}
@@ -204,12 +205,53 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
             {unidade ? (
               <UnidadeV2 key={unidade.uid} topicId={topicId} unidade={unidade} painel={painel} acao={acao} onVoltar={() => setUnidadeUid(null)} />
             ) : (
-              <div className="empty-hint">{painel.continuar.texto}</div>
+              <AberturaV2 painel={painel} onComecar={() => painel.continuar.unidadeUid && setUnidadeUid(painel.continuar.unidadeUid)} />
             )}
           </section>
         </div>
       )}
       {editando && <NovoEstudoV2 topicId={topicId} onClose={() => setEditando(false)} onSalvo={() => { setEditando(false); recarregar() }} />}
+    </div>
+  )
+}
+
+/**
+ * Abertura simples da formação (sem IA): objetivo, ponto de partida, etapas e o primeiro passo
+ * recomendado. Não simula aula nem pede respostas sobre o que ainda será ensinado.
+ */
+function AberturaV2({ painel, onComecar }: { painel: PainelV2; onComecar: () => void }): React.ReactElement {
+  const pf = painel.perfil
+  const cal = pf.perfil.calibracao
+  const nivel = pf.perfil.declarado.nivelEspecifico
+  const fases: { fase: string; aulas: number; outras: number }[] = []
+  for (const u of painel.unidades) {
+    const f = fases.find((x) => x.fase === u.fase) ?? (fases.push({ fase: u.fase, aulas: 0, outras: 0 }), fases[fases.length - 1])
+    if (u.tipo === 'aula') f.aulas++
+    else f.outras++
+  }
+  const ponto = cal ? t(`mp.ab.cal.${cal.status}` as 'mp.ab.cal.pulada') : nivel ? t('mp.ab.nivel', { nivel: t(`mp.nivel.${nivel}` as 'mp.nivel.basico') }) : t('mp.ab.semNivel')
+  return (
+    <div className="mp-abertura">
+      <h2>{t('mp.ab.titulo')}</h2>
+      {pf.objetivoFormacao && (
+        <p>
+          <strong>{t('mp.ab.objetivo')}:</strong> {pf.objetivoFormacao}
+        </p>
+      )}
+      <p className="mp-dica">{ponto}</p>
+      <ol className="mp-ab-fases">
+        {fases.map((f) => (
+          <li key={f.fase}>
+            {f.fase} <span className="mp-dica">· {t('mp.ab.aulas', { count: f.aulas })}{f.outras ? ` · ${t('mp.ab.outras', { count: f.outras })}` : ''}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mp-dica">{t('mp.ab.comoFunciona')}</p>
+      {painel.continuar.unidadeUid && (
+        <button className="btn btn-primary" onClick={onComecar}>
+          {t('mp.ab.comecar')} · {painel.continuar.texto}
+        </button>
+      )}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
 import type { ArtefatoVisivelV2, ConversaTutorV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RevisaoTecnicaV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
@@ -150,6 +151,7 @@ export interface EstudosApi {
   v2CriarTopico(input: V2NovoTopico): Promise<number>
   v2AtualizarTopico(topicId: number, input: V2NovoTopico): Promise<{ perfilMudou: boolean }>
   v2SetArquitetoPerfil(topicId: number, perfil: 'sol' | 'astra'): Promise<void>
+  v2PularUnidade(topicId: number, unidadeUid: string, pulada: boolean): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
   v2GerarCurriculo(topicId: number, forcarNova?: boolean): Promise<InicioV2View>
   v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
@@ -194,6 +196,7 @@ export interface V2NovoTopico {
   objetivoFormacao: string
   conhecimentoEspecifico: string
   conhecimentosAdjacentes: string[]
+  nivelEspecifico: NivelEspecifico | null
   restricoes: string[]
   decisoesReservadas: string[]
   arquitetoPerfil: 'sol' | 'astra'
@@ -285,6 +288,7 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2CriarTopico',
   'v2AtualizarTopico',
   'v2SetArquitetoPerfil',
+  'v2PularUnidade',
   'v2Painel',
   'v2GerarCurriculo',
   'v2Revisar',

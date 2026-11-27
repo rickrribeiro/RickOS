@@ -219,7 +219,7 @@ describe('v2 · F3 currículo', () => {
 
 describe('v2 · continuidade', () => {
   it('retomada nunca aponta o próprio diagnóstico; diagnóstico já tentado não volta; aula lida sem prática → praticar', async () => {
-    const u = (localId: string, tipo: 'aula' | 'workshop' | 'diagnostico', extra: Partial<import('../v2/fluxo').UnidadePainel> = {}): import('../v2/fluxo').UnidadePainel => ({ uid: `un-${localId}`, localId, titulo: localId, tipo, prioridade: 'essencial', fase: 'F', perguntaCentral: '', preRequisitos: [], concluida: false, aberta: false, materialAtual: null, versoes: 0, criterios: [], tentado: false, pratica: null, revisaoTecnica: 'nao-revisado', ...extra })
+    const u = (localId: string, tipo: 'aula' | 'workshop' | 'diagnostico', extra: Partial<import('../v2/fluxo').UnidadePainel> = {}): import('../v2/fluxo').UnidadePainel => ({ uid: `un-${localId}`, localId, titulo: localId, tipo, prioridade: 'essencial', fase: 'F', perguntaCentral: '', preRequisitos: [], concluida: false, aberta: false, materialAtual: null, versoes: 0, criterios: [], tentado: false, pratica: null, revisaoTecnica: 'nao-revisado', pulada: false, ...extra })
     const us = [u('U01', 'diagnostico', { tentado: true }), u('U02', 'aula'), u('U03', 'aula')]
     const r = fluxo.recomendar(us, [{ unidadeUid: 'un-U01', aulas: ['un-U01', 'un-U02'] }], true)
     assert.equal(r.unidadeUid, 'un-U02')
@@ -228,6 +228,44 @@ describe('v2 · continuidade', () => {
     assert.equal(sem.unidadeUid, 'un-U02', 'diagnóstico já tentado não volta como destino')
     const lida = fluxo.recomendar([u('U01', 'diagnostico', { tentado: true }), u('U02', 'aula', { aberta: true, materialAtual: { id: 1, kind: 'aula', version: 1 } })], [], true)
     assert.deepEqual([lida.motivo, lida.acao], ['pratica-pendente', 'praticar'])
+  })
+
+  // C1 (calibração inicial): ordem do currículo, diagnóstico inicial opcional, pular sem penalidade
+  const un = (localId: string, tipo: 'aula' | 'workshop' | 'diagnostico', extra: Partial<import('../v2/fluxo').UnidadePainel> = {}): import('../v2/fluxo').UnidadePainel => ({ uid: `un-${localId}`, localId, titulo: localId, tipo, prioridade: 'essencial', fase: 'F', perguntaCentral: '', preRequisitos: [], concluida: false, aberta: false, materialAtual: null, versoes: 0, criterios: [], tentado: false, pratica: null, revisaoTecnica: 'nao-revisado', pulada: false, ...extra })
+  const existente = () => [un('U01', 'diagnostico'), un('U02', 'aula'), un('U03', 'aula'), un('U04', 'diagnostico'), un('U05', 'aula')]
+
+  it('iniciante/básico (ou calibrado/pulado): primeira AULA; o diagnóstico inicial fica opcional, citado no aviso', () => {
+    const r = fluxo.recomendar(existente(), [], true, { inicioPorEnsino: true })
+    assert.deepEqual([r.unidadeUid, r.acao], ['un-U02', 'gerar-aula'])
+    assert.ok(r.avisos.some((a) => /U01 é opcional/.test(a)))
+  })
+
+  it('nível intermediário/avançado sem calibração: o diagnóstico inicial é o próximo na ordem, com opção de pular', () => {
+    const r = fluxo.recomendar(existente(), [], true, { inicioPorEnsino: false })
+    assert.deepEqual([r.unidadeUid, r.motivo, r.acao], ['un-U01', 'diagnostico-na-ordem', 'fazer-diagnostico'])
+    assert.match(r.texto, /opcional/)
+  })
+
+  it('diagnóstico de fase futura nunca é antecipado; vira recomendação só quando é o próximo na ordem', () => {
+    const us = existente()
+    us[0].tentado = true
+    assert.equal(fluxo.recomendar(us, [], true).unidadeUid, 'un-U02', 'U04 (futuro) não passa à frente de U02')
+    us[1].concluida = true
+    us[2].concluida = true
+    const r = fluxo.recomendar(us, [], true, { inicioPorEnsino: true })
+    assert.deepEqual([r.unidadeUid, r.motivo], ['un-U04', 'diagnostico-na-ordem'], 'localizado e pertinente à fase: recomendado mesmo para iniciante')
+  })
+
+  it('diagnóstico pulado não volta (nem fica "concluído"); pular de novo não é preciso', () => {
+    const us = existente()
+    us[0].pulada = true
+    const r = fluxo.recomendar(us, [], true, { inicioPorEnsino: false })
+    assert.equal(r.unidadeUid, 'un-U02')
+    assert.equal(us[0].concluida, false)
+    us[1].concluida = true
+    us[2].concluida = true
+    us[3].pulada = true
+    assert.equal(fluxo.recomendar(us, [], true).unidadeUid, 'un-U05')
   })
 })
 

@@ -1,3 +1,4 @@
+import type { CalibracaoDoPerfil, EvidenciaCalibracao, NivelEspecifico } from '../../../shared/calibracaoInicial'
 import type { DadosV2 } from '../../../shared/prompts/estudos/v2/base'
 import { unidadesEmOrdem, type Curriculo, type Unidade } from './contrato'
 import type { EntradaMapa } from './identidade'
@@ -15,7 +16,16 @@ export interface PerfilV2 {
   idiomaAlvo: string | null
   pedidoOriginal: string
   objetivoFormacao: string
-  perfil: { declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[] }; evidencias: string[]; hipoteses: string[] }
+  perfil: {
+    declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[]; /** escolha estruturada opcional; ausente/null = não informado */ nivelEspecifico?: NivelEspecifico | null }
+    /** strings = legado; objetos = observações da calibração inicial (nunca domínio) */
+    evidencias: (string | EvidenciaCalibracao)[]
+    hipoteses: string[]
+    /** informação ou modalidade não verificada (não é incapacidade) */
+    ausencias?: string[]
+    /** estado factual da calibração inicial (metadado do sistema) */
+    calibracao?: CalibracaoDoPerfil | null
+  }
   restricoes: { declaradas: string[]; decisoesReservadas: string[] }
   fontes: string[]
 }

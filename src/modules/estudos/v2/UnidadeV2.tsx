@@ -159,13 +159,18 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
 
       {kind !== 'aula' && material && (
         <>
-          {kind === 'diagnostico' && <p className="mp-dica">{t('mp.diagnosticoIntro')}</p>}
+          {kind === 'diagnostico' && <p className="mp-dica">{t('mp.diagnosticoIntro')} {t('mp.diagnosticoOpcional')}</p>}
           {kind === 'workshop' && <p className="mp-dica">{t('mp.workshopEtapas')}</p>}
           <MaterialV2View material={material} onMaterial={setMaterial} onErro={setErro} />
         </>
       )}
 
       <footer className="mp-rodape">
+        {kind === 'diagnostico' && !unidade.concluida && (
+          <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2PularUnidade(topicId, unidade.uid, !unidade.pulada))}>
+            {unidade.pulada ? t('mp.desfazerPular') : t('mp.pularSondagem')}
+          </button>
+        )}
         <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2Concluir(topicId, unidade.uid, !unidade.concluida))}>
           {unidade.concluida ? `✓ ${t('mp.desmarcarConcluida')}` : t('mp.marcarConcluida')}
         </button>

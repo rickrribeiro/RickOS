@@ -170,3 +170,9 @@
   .mp-br-texto { flex-basis: 100%; order: 3; }
   .mp-br-origem { margin-left: 0; }
 }
+
+/* Abertura da formação (sem IA) */
+.mp-abertura { max-width: 720px; display: flex; flex-direction: column; gap: 8px; padding: 8px 4px; }
+.mp-abertura h2 { margin: 0; font-size: 18px; }
+.mp-ab-fases { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.mp-abertura .btn-primary { align-self: flex-start; white-space: normal; text-align: left; }

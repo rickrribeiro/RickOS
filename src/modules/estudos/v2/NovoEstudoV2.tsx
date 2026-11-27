@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { t } from '../../../i18n'
+import type { NivelEspecifico } from '../../../../shared/calibracaoInicial'
 import { aplicarBriefing } from '../../../../shared/briefingEstudo'
 import { BriefingMemoria } from './BriefingMemoria'
 
@@ -17,6 +18,7 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
   const [pedido, setPedido] = useState('')
   const [objetivo, setObjetivo] = useState('')
   const [jaSei, setJaSei] = useState('')
+  const [nivel, setNivel] = useState<NivelEspecifico | ''>('')
   const [adjacentes, setAdjacentes] = useState('')
   const [restricoes, setRestricoes] = useState('')
   const [decisoes, setDecisoes] = useState('')
@@ -39,6 +41,7 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
         setPedido(pf.pedidoOriginal)
         setObjetivo(pf.objetivoFormacao)
         setJaSei(pf.perfil.declarado.conhecimentoEspecifico)
+        setNivel(pf.perfil.declarado.nivelEspecifico ?? '')
         setAdjacentes(pf.perfil.declarado.conhecimentosAdjacentes.join('\n'))
         setRestricoes(pf.restricoes.declaradas.join('\n'))
         setDecisoes(pf.restricoes.decisoesReservadas.join('\n'))
@@ -60,6 +63,7 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
         pedidoOriginal: pedido,
         objetivoFormacao: objetivo,
         conhecimentoEspecifico: jaSei,
+        nivelEspecifico: nivel || null,
         conhecimentosAdjacentes: linhas(adjacentes),
         restricoes: linhas(restricoes),
         decisoesReservadas: linhas(decisoes),
@@ -122,6 +126,16 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
             setRestricoes(f.restricoes)
           }}
         />
+        <div className="editor-field">
+          <label>{t('mp.nivel')}</label>
+          <select value={nivel} onChange={(e) => setNivel(e.target.value as NivelEspecifico | '')}>
+            <option value="">{t('mp.nivel.naoInformar')}</option>
+            {(['nenhum', 'basico', 'intermediario', 'avancado'] as const).map((n) => (
+              <option key={n} value={n}>{t(`mp.nivel.${n}` as 'mp.nivel.nenhum')}</option>
+            ))}
+          </select>
+          <span className="mp-dica">{t('mp.nivelDica')}</span>
+        </div>
         <div className="editor-field">
           <label>{t('mp.jaSei')}</label>
           <textarea rows={2} value={jaSei} onChange={(e) => setJaSei(e.target.value)} />

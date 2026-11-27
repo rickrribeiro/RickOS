@@ -1,3 +1,4 @@
+import type { CalibracaoDoPerfil, EvidenciaCalibracao, NivelEspecifico } from './calibracaoInicial'
 /**
  * Tipos do Learning Engine v2 compartilhados entre servidor e front: contratos externos
  * curriculum-architect.v1 (Curriculo/Unidade) e curriculum-reviewer.v1 (Revisao), e as visões que
@@ -102,6 +103,8 @@ export interface UnidadePainelV2 {
   tentado: boolean
   pratica: { id: number; version: number; tentativas: number } | null
   revisaoTecnica: 'nao-revisado' | 'em-revisao' | 'aprovavel' | 'revisar' | 'bloqueado'
+  /** Pulada pelo estudante (sem penalidade; não é conclusão nem domínio). */
+  pulada: boolean
 }
 
 export interface RunV2View {
@@ -126,7 +129,16 @@ export interface PerfilV2View {
   idiomaAlvo: string | null
   pedidoOriginal: string
   objetivoFormacao: string
-  perfil: { declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[] }; evidencias: string[]; hipoteses: string[] }
+  perfil: {
+    declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[]; /** escolha estruturada opcional; ausente/null = não informado */ nivelEspecifico?: NivelEspecifico | null }
+    /** strings = legado; objetos = observações da calibração inicial (nunca domínio) */
+    evidencias: (string | EvidenciaCalibracao)[]
+    hipoteses: string[]
+    /** informação ou modalidade não verificada (não é incapacidade) */
+    ausencias?: string[]
+    /** estado factual da calibração inicial (metadado do sistema) */
+    calibracao?: CalibracaoDoPerfil | null
+  }
   restricoes: { declaradas: string[]; decisoesReservadas: string[] }
   fontes: string[]
 }
