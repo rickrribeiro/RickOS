@@ -47,6 +47,6 @@ describe('Estudos × Memória Pessoal: só o briefing, nunca as chamadas pedagó
     assert.ok(p.consume)
     assert.equal(p.consume.instructions, false)
     assert.equal(p.consume.maxSensitivity, 'NORMAL')
-    assert.ok(Array.isArray(p.consume.categories) && !p.consume.categories.some((c) => ['saude', 'financas', 'relacionamentos', 'historia'].includes(c)))
+    assert.ok(Array.isArray(p.consume.categories) && !p.consume.categories.some((c) => ['saude', 'financas', 'relacionamentos', 'historia', 'identidade'].includes(c)))
   })
 })

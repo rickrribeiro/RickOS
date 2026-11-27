@@ -211,7 +211,7 @@ export const MEMORY_POLICIES: readonly MemoryPolicy[] = deepFreeze([
     internal: false,
     approved: true,
     consume: {
-      categories: ['profissional', 'educacao', 'aprendizados', 'interesses', 'objetivos', 'perfil-cognitivo', 'preferencias', 'identidade'],
+      categories: ['profissional', 'educacao', 'aprendizados', 'interesses', 'objetivos', 'perfil-cognitivo', 'preferencias'],
       types: ['FACT', 'PREFERENCE', 'GOAL', 'CONSTRAINT', 'HABIT', 'EXPERIENCE', 'LEARNING', 'INFERENCE'],
       maxSensitivity: 'NORMAL',
       maxTokens: 1800,
