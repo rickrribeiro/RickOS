@@ -5,12 +5,41 @@
   "natureza": "Avaliação qualitativa externa das seis respostas, com a rubrica do laboratório (pesos da R1). Não é teste de execução e, com uma amostra por variante, não permite conclusão causal.",
   "regra": "Erro técnico material é eliminatório: a amostra é reprovada independentemente da nota ponderada.",
   "notas": [
-    { "execucao": "terraform__aula__r1-codex-native", "total": 70 },
-    { "execucao": "terraform__aula__r1-codex-custom", "total": 79.5 },
-    { "execucao": "terraform__aula__r1-claude-custom", "total": 71.5 },
-    { "execucao": "terraform__pratica__r1-codex-native", "total": 68.5 },
-    { "execucao": "terraform__pratica__r1-codex-custom", "total": 72 },
-    { "execucao": "terraform__pratica__r1-claude-custom", "total": 79 }
+    {
+      "execucao": "terraform__aula__r1-codex-native",
+      "total": 70
+    },
+    {
+      "execucao": "terraform__aula__r1-codex-custom",
+      "total": 79.5
+    },
+    {
+      "execucao": "terraform__aula__r1-claude-custom",
+      "total": 70.5,
+      "criterios": {
+        "profundidade": 7,
+        "abrangencia": 5,
+        "progressao": 7,
+        "precisao": 8,
+        "exemplos": 8,
+        "calibracao": 9,
+        "pratica": 5,
+        "clareza": 9
+      },
+      "correcao": "Total corrigido de 71,5 para 70,5 em 2026-11-27: a soma ponderada das notas informadas (pesos da aula) dá 70,5."
+    },
+    {
+      "execucao": "terraform__pratica__r1-codex-native",
+      "total": 68.5
+    },
+    {
+      "execucao": "terraform__pratica__r1-codex-custom",
+      "total": 72
+    },
+    {
+      "execucao": "terraform__pratica__r1-claude-custom",
+      "total": 79
+    }
   ],
   "errosTecnicos": [
     {
