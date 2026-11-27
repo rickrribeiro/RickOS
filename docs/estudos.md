@@ -36,6 +36,7 @@ Regras:
   - **Aplicar** só acrescenta ao que foi digitado, sem sobrescrever; experiência vira "Experiência: … (não indica domínio do assunto)".
   - **Para as chamadas pedagógicas**, só vai o perfil salvo pelo usuário.
 - **Prompts pedagógicos validados:** não mudam com essa separação.
+- **Ponto de partida do Estudo guiado:** antes da primeira geração, um portão sem IA recomenda ensino direto ou calibração, a partir do nível declarado (opcional). A calibração inicial (Initial Calibration V1, `server/estudos/v2/calibracao.ts`) é opcional e só vira perfil depois da confirmação. O "Continuar" segue a ordem do currículo, e sondagens são opcionais e puláveis. Detalhes: [`studies/INTEGRACAO-LEARNING-ENGINE.md`](studies/INTEGRACAO-LEARNING-ENGINE.md) §6.11.
 
 ## Onde está cada coisa
 

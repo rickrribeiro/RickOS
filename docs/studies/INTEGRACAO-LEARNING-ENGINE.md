@@ -620,3 +620,61 @@ Nenhuma geração por IA é obrigatória no Estudo livre.
 
 A §1 (auditoria) e o roadmap da F9 (migração de tópicos v1) passam a ser leitura histórica: migrar tópicos livres para o modo guiado deixa de ser objetivo.
 
+
+### 6.11 Calibração inicial antes do currículo (C1–C3, 2026-11-28)
+
+**Pacote:** `rickos-initial-calibration-v1` (SHA256SUMS conferido, espelho em `server/estudos/lab/r3/pacote-calibracao/`). O `INTEGRACAO-E-GATES.md` prevalece sobre a proposta (`PROPOSTA-CALIBRACAO-INICIAL.md`). O prompt e o contrato `initial-calibration.v1` foram importados byte a byte. O contrato é estrito sem adaptação.
+
+**Commits:** `64caef3` importação · `a4ca119` C1 · `3f9fba7` C2 · `d9613d1` UI da proposta e smoke.
+
+**C1: fluxo e portão** (código, sem prompt):
+- **Nível declarado:** escolha estruturada **opcional** no formulário (`nivelEspecifico`: não conheço / básico ou enferrujado / intermediário / avançado / não informar). Nada é inferido de palavras do texto.
+- **Portão sem IA** (`shared/calibracaoInicial.ts`) decide a **recomendação**, não o acesso:
+  - nenhum ou básico → ensino direto, **mesmo com experiência adjacente forte**;
+  - intermediário ou avançado → oferecer calibrar;
+  - "não conheço" com conhecimento descrito → conflito, oferecer calibrar;
+  - não informado → informar ou começar de forma conservadora (ausência de informação ≠ não sabe).
+- **`recomendar()`**, também para estudos existentes:
+  - segue a ordem do currículo (nenhum diagnóstico de fase futura é antecipado);
+  - o diagnóstico geral inicial fica opcional e fora do "Continuar" quando a formação começa pelo ensino (nenhum ou básico, ou calibração feita ou pulada);
+  - um diagnóstico localizado entra quando é o próximo na ordem, com opção de pular;
+  - pular (`unidade-pulada`) não é conclusão, domínio nem falha, e a unidade pulada não volta.
+- **Abertura sem IA:** objetivo, ponto de partida, etapas e "Começar · primeira aula".
+
+**C2: Initial Calibration V1** (`server/estudos/v2/calibracao.ts`):
+- **Sessão só em eventos** (`calibracao-sessao/-plano/-resposta/-resultado/-confirmada/-descartada`): sem artefato curricular, critério sintético nem migração.
+- **Chamadas:** "Calibrar" chama `planejar`. `suficiente` dá 1 chamada; `sondar` dá 1–5 sondas e uma segunda chamada, `interpretar`, só se houver resposta real. Todas puladas ou indisponíveis: proposta do sistema, sem chamada.
+- **Cerca:** sessão, perfil-base, plano e snapshot das respostas. Briefing editado deixa a sessão obsoleta.
+- **Validação semântica** (`validarSaidaCalibracao`):
+  - limites (1–5 sondas, soma ≤ 10 min; avisos acima de 3 sondas ou 5 min);
+  - IDs e referências;
+  - coerência operação × status;
+  - trecho literal na resposta exata;
+  - nada de evidência para sonda pulada ou vazia;
+  - declaração rebaixada a força fraca;
+  - em idioma, amostra oral ou auditiva descartada (sem áudio);
+  - nenhuma referência curricular inventada.
+- **Guia privado** (`oQueDiscrimina`, `indicadoresInterpretacao`): nunca sai para o cliente, nem depois de responder.
+- **Proposta:** o estudante confere e escolhe "Usar" ou "Usar e gerar a formação". Isso grava uma versão do perfil (origem `calibracao`) com:
+  - `evidencias` estruturadas (sonda, trecho, natureza, força, limites; nunca domínio);
+  - `hipoteses` e `ausencias`;
+  - `calibracao` (status, ponto de partida, incertezas, limite).
+  
+  As declarações ficam intactas.
+- **"Gerar a formação" sem calibrar** registra o estado factual (`nao-necessaria` pelo portão ou `pulada`). Falha ou cancelamento nunca impedem gerar.
+- **Learning State:** intocado.
+- **Testes:** 14 (portão, sessão com motor falso, validações negativas) e 4 de recomendação. Suíte: 445/445.
+
+**C3: teste mínimo real** (base descartável, uma execução por caso, sem comparação). Saídas integrais nos anexos para revisão externa.
+
+| Caso | Resultado |
+|---|---|
+| Terraform: básico/enferrujado, adjacente forte, objetivo sênior | Portão: **ensino direto** (`nao-necessaria`). Architect V1.1 (274 s): 22 unidades, **sem diagnóstico**, começa em U01 "Configuração, provider, estado e objeto real". Reviewer V1 (83 s): `revisar`, sem exigir diagnóstico inicial. Continuar: **U01 (aula)**. Primeira aula gerada (121 s): acessível, usa Kubernetes como analogia sem presumir domínio, laboratório sem conta de nuvem. |
+| Mandarim: exposição a HSK 1, sem domínio por habilidade | Portão: ensino direto, com a calibração acionada manualmente. `planejar` (23 s): **`suficiente`, 0 sondas**. Ponto de partida separado em leitura / escrita e digitação / compreensão oral / produção oral, todos "ausente" (não verificado). Nenhuma alegação oral; versão do HSK como incerteza. Sem sondas, não houve `interpretar`, e as respostas sintéticas preparadas não foram usadas. Architect V1.1 (194 s): **manteve U01 "Sondagem de escuta, fala, leitura e mensagem"** como primeira unidade. Reviewer V1 (84 s): `revisar`, sem achado sobre diagnóstico. Continuar: **U02 (aula de pinyin e tons)**, com aviso de que U01 é opcional. Primeira aula (137 s): acessível, situacional e honesta sobre áudio. |
+| Kubernetes operators: intermediário declarado (captura da UI) | Portão: **calibrar**. `planejar` real: `suficiente` (experiência com CRDs como ponte; autoria "sem presumir autonomia"; operação "não informado"). |
+
+**Gatilho C4, encaminhado para revisão externa:** no mandarim, o Architect V1.1 abriu a formação com uma sondagem **geral** das quatro habilidades. Isso contraria a hipótese de trabalho da calibração confirmada ("retomada contextualizada… sem exigir avaliação prévia") e exige áudio e resposta oral. Ela tem roteamento para retomadas, então não é inequivocamente redundante. O C1 já impede que ela bloqueie o começo pelo ensino. No Terraform, o V1.1 com perfil básico não incluiu diagnóstico. O Reviewer V1 não exigiu diagnóstico sem justificativa em nenhum dos casos. Nenhum V1.2 foi escrito.
+
+**Limitações:**
+- Nas três chamadas `planejar` reais, o modelo escolheu `suficiente` (é o comportamento pedido). Por isso, o caminho `interpretar` só foi exercitado com motor falso.
+- Evidências anteriores de outros estudos (C5) não foram implementadas.
