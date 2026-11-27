@@ -47,11 +47,14 @@ function tituloItem(x: unknown, i: number): string {
   return `item ${i + 1}`
 }
 
-/** Texto principal para indicadores/avaliação: o campo de aula quando existe; senão a resposta inteira. */
+/**
+ * Texto principal para indicadores/avaliação: o campo `resposta` (turno de aula) quando existe; num
+ * JSON sem ele, a versão legível (Markdown sem escapes); em texto livre, a própria resposta.
+ */
 export function textoPrincipal(bruta: string, json: unknown | null): string {
   if (json && typeof json === 'object' && !Array.isArray(json)) {
     const o = json as Record<string, unknown>
     if (typeof o.resposta === 'string') return o.resposta
   }
-  return bruta
+  return json != null ? jsonParaMarkdown(json, 2) : bruta
 }

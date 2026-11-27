@@ -296,6 +296,15 @@ describe('laboratório: importação, avaliação cega e relatório', () => {
     assert.ok(revelado.includes('Importada: ChatGPT'))
   })
 
+  it('indicadores de uma resposta JSON sem `resposta` usam o Markdown legível (sem escapes)', async () => {
+    const { respostaLegivel, textoPrincipal } = await import('../lab/leitura')
+    const bruta = JSON.stringify({ explicacao: { conteudo: '## Título\n\n```hcl\nx = 1\n```', vazio: null } })
+    const { json } = respostaLegivel(bruta)
+    const i = ind.calcularIndicadores(textoPrincipal(bruta, json), json, cen.carregarCenario('terraform'), 'pratica')
+    assert.equal(i.blocosCodigo, 1)
+    assert.ok(i.titulos >= 1)
+  })
+
   it('mascarar remove nomes de motores e o cabeçalho com a variante; embaralhar é determinístico', () => {
     assert.equal(av.mascarar('<!-- terraform · aula · variante R1-codex-native -->\n\nO Codex e o Claude Code usam gpt-6.2-sol.'), 'O [oculto] e o [oculto] usam [oculto].')
     assert.deepEqual(av.embaralhar([1, 2, 3, 4, 5], 's'), av.embaralhar([1, 2, 3, 4, 5], 's'))
