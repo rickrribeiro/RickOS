@@ -39,6 +39,8 @@ export interface AvaliacaoExterna {
   /** O que o avaliador ainda não entregou (ex.: evidências por critério). */
   pendencias?: string[]
   decisoes?: { candidatosProvisorios?: Record<string, string>; nota?: string }
+  /** Conclusões registradas da rodada, por tema (ex.: serializacao, buscaNaWeb). */
+  conclusoes?: Record<string, string[]>
 }
 
 export function lerAvaliacaoExterna(rodada: string): AvaliacaoExterna | null {
@@ -179,6 +181,7 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
     L.push('')
     if (ext.semErroMaterial) L.push(`_${ext.semErroMaterial.nota}_`, '')
     if (ext.pendencias?.length) L.push('Pendências da avaliação externa:', '', ...ext.pendencias.map((p) => `- ${p}`), '')
+    for (const [tema, itens] of Object.entries(ext.conclusoes ?? {})) L.push(`Conclusões (${tema}):`, '', ...itens.map((c) => `- ${c}`), '')
     if (ext.decisoes?.candidatosProvisorios) L.push(`Candidatos provisórios: ${Object.entries(ext.decisoes.candidatosProvisorios).map(([k, v]) => `${k} = ${v}`).join('; ')}.${ext.decisoes.nota ? ` ${ext.decisoes.nota}` : ''}`, '')
     if (ext.aulaDeReferencia) L.push(`Aula de referência escolhida: \`${ext.aulaDeReferencia.execucao}\` (registro em \`${ext.aulaDeReferencia.registro}\`).`, '')
     for (const e of ext.errosTecnicos) {
