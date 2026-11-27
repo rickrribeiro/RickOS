@@ -88,3 +88,45 @@ export function inicioPorEnsino(p: { nivelEspecifico?: NivelEspecifico | null; c
   if (p.calibracao) return true
   return p.nivelEspecifico === 'nenhum' || p.nivelEspecifico === 'basico'
 }
+
+// ── Visão pública da sessão (o guia privado das sondas NUNCA aparece aqui) ─────────────────────
+
+export interface SondaPublica {
+  id: string
+  incertezaId: string
+  formato: 'pergunta' | 'tarefa-curta'
+  enunciadoMarkdown: string
+  tempoEstimadoMin: number
+}
+
+export interface SaidaCalibracaoPublica {
+  operacao: 'planejar' | 'interpretar'
+  status: 'suficiente' | 'sondar' | 'interpretado'
+  pontoDePartida: { resumo: string; porArea: AreaPontoDePartida[] }
+  incertezas: { id: string; descricao: string; impactoNoCurriculo: string }[]
+  sondas: SondaPublica[]
+  evidencias: { area: string; observacao: string; sondaId: string; trechoLiteral: string; natureza: 'declaracao' | 'amostra-textual'; forca: 'fraca' | 'moderada'; limites: string; impactoNoCurriculo: string }[]
+  hipotesesDeTrabalho: string[]
+  ausencias: string[]
+}
+
+export interface RespostaSondaV2 {
+  sondaId: string
+  status: 'respondida' | 'pulada' | 'indisponivel'
+  resposta: string | null
+}
+
+export type FaseCalibracao = 'planejando' | 'sondando' | 'interpretando' | 'proposta' | 'falhou' | 'obsoleta'
+
+export interface EstadoCalibracaoV2 {
+  portao: ResultadoPortao
+  calibracao: CalibracaoDoPerfil | null
+  sessao: null | {
+    uid: string
+    fase: FaseCalibracao
+    erro: string | null
+    plano: SaidaCalibracaoPublica | null
+    respostas: RespostaSondaV2[]
+    proposta: { origem: 'planejar' | 'interpretar' | 'sistema'; status: string; saida: SaidaCalibracaoPublica; avisos: string[] } | null
+  }
+}

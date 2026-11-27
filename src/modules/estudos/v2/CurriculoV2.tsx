@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import type { Curriculo, DiffV2, PainelV2, PropostaV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
+import { PontoDePartidaV2 } from './CalibracaoV2'
 import { rodando, StatusRun } from './FormacaoV2'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
@@ -9,11 +10,14 @@ type Acao = (fn: () => Promise<unknown>) => Promise<void>
 export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }): React.ReactElement {
   const arq = rodando(painel, 'arquiteto')
   const ultimoArq = painel.runs.find((r) => r.operation === 'arquiteto') ?? null
+  // antes da primeira geração: ponto de partida (portão sem IA + calibração opcional)
+  const primeira = !painel.ativa && !painel.propostas.length && !arq && !(ultimoArq && ultimoArq.status !== 'ok' && ultimoArq.status !== 'canceled')
   return (
     <div className="mp-curriculo">
-      {!painel.ativa && !painel.propostas.length && <p className="empty-hint">{t('mp.semCurriculo')}</p>}
+      {!painel.ativa && !painel.propostas.length && !primeira && <p className="empty-hint">{t('mp.semCurriculo')}</p>}
+      {primeira && <PontoDePartidaV2 painel={painel} acao={acao} />}
       <div className="mp-gerar">
-        {!arq && (
+        {!arq && !primeira && (
           <button className={`btn ${painel.propostas.length || painel.ativa ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, painel.propostas.length > 0 || !!painel.ativa))}>
             {painel.propostas.length || painel.ativa ? t('mp.gerarOutroCurriculo') : t('mp.gerarCurriculo')}
           </button>

@@ -38,6 +38,13 @@ export type PayloadEvento =
   | { tipo: 'autoavaliacao'; tentativaUid: string | null; criterio: RefCriterio; resultado: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei'; observacao: string }
   | { tipo: 'evidencia-externa'; criterio: RefCriterio; resultado: ResultadoCriterio; condicao: Condicao; modalidade: Modalidade; descricao: string; proveniencia: string; tarefaId?: string }
   | { tipo: 'contestacao'; alvoUid: string; motivo: string }
+  // Calibração inicial (antes do currículo): sessão só em eventos; nunca entra na projeção de critérios
+  | { tipo: 'calibracao-sessao'; sessaoUid: string; perfilVersao: number }
+  | { tipo: 'calibracao-plano'; sessaoUid: string; runId: number; planoHash: string; saida: unknown }
+  | { tipo: 'calibracao-resposta'; sessaoUid: string; planoHash: string; sondaId: string; status: 'respondida' | 'pulada' | 'indisponivel'; resposta: string | null; recursos: string[] }
+  | { tipo: 'calibracao-resultado'; sessaoUid: string; runId: number | null; origem: 'planejar' | 'interpretar' | 'sistema'; status: 'suficiente' | 'interpretado' | 'pulada' | 'indisponivel'; respostasHash: string | null; saida: unknown; avisos: string[] }
+  | { tipo: 'calibracao-confirmada'; sessaoUid: string; resultadoUid: string; perfilVersao: number }
+  | { tipo: 'calibracao-descartada'; sessaoUid: string; motivo: string }
   | { tipo: 'revogacao'; alvoUid: string; motivo: string }
 
 export interface EventoAprendizagem {
@@ -255,6 +262,14 @@ export function validarEvento(e: Omit<EventoAprendizagem, 'uid' | 'criadoEm'>): 
     case 'contestacao':
     case 'revogacao':
       if (!p.alvoUid) erros.push(`${p.tipo} sem alvo`)
+      break
+    case 'calibracao-sessao':
+    case 'calibracao-plano':
+    case 'calibracao-resposta':
+    case 'calibracao-resultado':
+    case 'calibracao-confirmada':
+    case 'calibracao-descartada':
+      if (!p.sessaoUid) erros.push(`${p.tipo} sem sessão`)
       break
     case 'unidade-pulada':
       if (!p.unidadeUid) erros.push('unidade-pulada sem unidade')

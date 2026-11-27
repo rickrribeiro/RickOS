@@ -1,3 +1,4 @@
+import type { AreaPontoDePartida } from '../../../shared/calibracaoInicial'
 import { contratoExterno } from '../../../shared/prompts/estudos/v2/base'
 import { resolverPonteiro, validarCurriculo, validarEstrutura, validarRevisao, type Curriculo, type Revisao, type SchemaJson } from './contrato'
 import { identidadeDerivada, type EntradaMapa, type MapeamentoProposto, type ResultadoIdentidade } from './identidade'
@@ -305,4 +306,133 @@ export function sanearSaidaTutor(saida: unknown, ctx: { pergunta: string; histor
     return g
   })
   return { ...fim([], avisos), saida: { ...s, diagnostico, sugestoes } }
+}
+
+// ── Initial Calibration V1 (calibração inicial, antes do currículo) ───────────────────────────
+
+
+export interface SondaCalibracao {
+  id: string
+  incertezaId: string
+  formato: 'pergunta' | 'tarefa-curta'
+  enunciadoMarkdown: string
+  tempoEstimadoMin: number
+  /** Guia PRIVADO: nunca sai para o cliente. */
+  oQueDiscrimina: string
+  /** Guia PRIVADO: nunca sai para o cliente. */
+  indicadoresInterpretacao: string[]
+}
+
+export interface SaidaCalibracao {
+  operacao: 'planejar' | 'interpretar'
+  status: 'suficiente' | 'sondar' | 'interpretado'
+  pontoDePartida: { resumo: string; porArea: AreaPontoDePartida[] }
+  incertezas: { id: string; descricao: string; impactoNoCurriculo: string }[]
+  sondas: SondaCalibracao[]
+  evidencias: { area: string; observacao: string; sondaId: string; trechoLiteral: string; natureza: 'declaracao' | 'amostra-textual'; forca: 'fraca' | 'moderada'; limites: string; impactoNoCurriculo: string }[]
+  hipotesesDeTrabalho: string[]
+  ausencias: string[]
+}
+
+export interface RespostaSonda {
+  sondaId: string
+  status: 'respondida' | 'pulada' | 'indisponivel'
+  resposta: string | null
+}
+
+const SITUACOES = ['declarado', 'experiencia', 'hipotese', 'ausente', 'amostra-textual', 'evidencia-anterior']
+/** Desempenho oral/auditivo: resposta em texto não o demonstra (sem áudio nesta versão). */
+const ORAL = /\b(fala|falar|oral|pron[uú]ncia|escuta|escutar|audi[cç][aã]o|ouvir|ouvido|compreens[aã]o oral|produ[cç][aã]o oral|tons?|listening|speaking|pronunciation)\b/i
+/** IDs curriculares que ainda não existem antes do currículo. */
+const ID_CURRICULAR = /\bU\d{2}\b|\bcr-[0-9a-f]{6,}\b|\bun-[0-9a-f]{6,}\b/
+const naoVazio = (s: unknown): boolean => typeof s === 'string' && s.trim().length > 0
+const normEsp = (s: string): string => s.replace(/\s+/g, ' ').trim()
+
+/**
+ * Validação semântica do Initial Calibration V1 (INTEGRACAO-E-GATES.md §C2). Erros invalidam a
+ * execução (nada muda); saneamentos seguros (força rebaixada, evidência oral descartada) viram avisos.
+ */
+export function validarSaidaCalibracao(
+  bruta: unknown,
+  ctx: { operacao: 'planejar' | 'interpretar'; tipoEstudo: string; plano?: SaidaCalibracao | null; respostas?: RespostaSonda[] }
+): { saida: SaidaCalibracao | null; erros: string[]; avisos: string[] } {
+  const erros: string[] = []
+  const avisos: string[] = []
+  const s = bruta as SaidaCalibracao
+  if (!s || typeof s !== 'object') return { saida: null, erros: ['saída não é um objeto'], avisos }
+  for (const k of ['pontoDePartida', 'incertezas', 'sondas', 'evidencias', 'hipotesesDeTrabalho', 'ausencias'] as const) if (s[k] === undefined) erros.push(`campo ausente: ${k}`)
+  if (erros.length) return { saida: null, erros, avisos }
+  if (s.operacao !== ctx.operacao) erros.push(`operacao ${s.operacao} ≠ ${ctx.operacao}`)
+  if (ctx.operacao === 'planejar' && !['suficiente', 'sondar'].includes(s.status)) erros.push(`planejar: status ${s.status} inválido`)
+  if (ctx.operacao === 'interpretar' && s.status !== 'interpretado') erros.push(`interpretar: status ${s.status} inválido`)
+  if (!naoVazio(s.pontoDePartida?.resumo)) erros.push('pontoDePartida.resumo vazio')
+  for (const [i, a] of (s.pontoDePartida?.porArea ?? []).entries()) {
+    if (!naoVazio(a.area) || !naoVazio(a.base) || !naoVazio(a.consequenciaPedagogica)) erros.push(`porArea[${i}]: campo vazio`)
+    if (!SITUACOES.includes(a.situacao)) erros.push(`porArea[${i}]: situação ${a.situacao} inválida`)
+  }
+  const idsInc = s.incertezas.map((x) => x.id)
+  if (new Set(idsInc).size !== idsInc.length) erros.push('incertezas com IDs repetidos')
+  for (const x of s.incertezas) if (!naoVazio(x.id) || !naoVazio(x.descricao) || !naoVazio(x.impactoNoCurriculo)) erros.push(`incerteza ${x.id || '?'}: campo vazio`)
+  if (ID_CURRICULAR.test(JSON.stringify(s))) erros.push('referência curricular (unidade/critério) antes de existir currículo')
+
+  if (ctx.operacao === 'planejar') {
+    if (s.evidencias.length) erros.push('planejar: evidencias deve ser [] (não houve resposta nova)')
+    if (s.status === 'suficiente' && s.sondas.length) erros.push('suficiente com sondas')
+    if (s.status === 'sondar' && (s.sondas.length < 1 || s.sondas.length > 5)) erros.push(`sondar com ${s.sondas.length} sondas (1–5)`)
+    const idsS = s.sondas.map((x) => x.id)
+    if (new Set(idsS).size !== idsS.length) erros.push('sondas com IDs repetidos')
+    let total = 0
+    for (const x of s.sondas) {
+      if (!naoVazio(x.id) || !naoVazio(x.enunciadoMarkdown) || !naoVazio(x.oQueDiscrimina)) erros.push(`sonda ${x.id || '?'}: campo vazio`)
+      if (!idsInc.includes(x.incertezaId)) erros.push(`sonda ${x.id}: incertezaId ${x.incertezaId} inexistente`)
+      if (!Number.isInteger(x.tempoEstimadoMin) || x.tempoEstimadoMin < 1) erros.push(`sonda ${x.id}: tempo deve ser inteiro positivo`)
+      if (!Array.isArray(x.indicadoresInterpretacao) || !x.indicadoresInterpretacao.some(naoVazio)) erros.push(`sonda ${x.id}: indicadores vazios`)
+      total += Number.isFinite(x.tempoEstimadoMin) ? x.tempoEstimadoMin : 0
+    }
+    if (total > 10) erros.push(`tempo estimado total ${total} min (máx. 10)`)
+    if (s.sondas.length > 3) avisos.push(`${s.sondas.length} sondas (preferência: 1–3)`)
+    if (total > 5) avisos.push(`tempo estimado ${total} min (preferência: 2–5)`)
+    return { saida: erros.length ? null : s, erros, avisos }
+  }
+
+  // interpretar
+  if (s.sondas.length) erros.push('interpretar: sondas deve ser []')
+  const plano = ctx.plano
+  if (!plano) return { saida: null, erros: [...erros, 'interpretar sem plano da sessão'], avisos }
+  const idsIncPlano = plano.incertezas.map((x) => x.id)
+  for (const id of idsInc) if (!idsIncPlano.includes(id)) erros.push(`incerteza residual ${id} não existe no plano`)
+  const resp = new Map((ctx.respostas ?? []).map((r) => [r.sondaId, r]))
+  const evid: SaidaCalibracao['evidencias'] = []
+  for (const e of s.evidencias) {
+    if (!plano.sondas.some((x) => x.id === e.sondaId)) {
+      erros.push(`evidência de sonda inexistente: ${e.sondaId}`)
+      continue
+    }
+    const r = resp.get(e.sondaId)
+    if (!r || r.status !== 'respondida' || !naoVazio(r.resposta)) {
+      erros.push(`evidência para sonda ${e.sondaId} sem resposta (pulada/indisponível/vazia)`)
+      continue
+    }
+    if (!naoVazio(e.trechoLiteral) || !(r.resposta!.includes(e.trechoLiteral) || normEsp(r.resposta!).includes(normEsp(e.trechoLiteral)))) {
+      erros.push(`sonda ${e.sondaId}: trechoLiteral ausente da resposta exata`)
+      continue
+    }
+    if (!naoVazio(e.area) || !naoVazio(e.observacao) || !naoVazio(e.limites)) erros.push(`sonda ${e.sondaId}: evidência com campo vazio`)
+    const x = { ...e }
+    if (x.natureza === 'amostra-textual' && ctx.tipoEstudo === 'idioma' && ORAL.test(`${x.area} ${x.observacao}`)) {
+      avisos.push(`sonda ${e.sondaId}: amostra oral/auditiva descartada (resposta em texto, sem áudio)`)
+      continue
+    }
+    if (x.natureza === 'declaracao' && x.forca !== 'fraca') {
+      x.forca = 'fraca'
+      avisos.push(`sonda ${e.sondaId}: declaração rebaixada para força fraca`)
+    }
+    evid.push(x)
+  }
+  return { saida: erros.length ? null : { ...s, evidencias: evid }, erros, avisos }
+}
+
+/** Visão do plano para o CLIENTE: sem o guia privado (`oQueDiscrimina`, `indicadoresInterpretacao`). */
+export function planoPublico(p: SaidaCalibracao): Omit<SaidaCalibracao, 'sondas'> & { sondas: Omit<SondaCalibracao, 'oQueDiscrimina' | 'indicadoresInterpretacao'>[] } {
+  return { ...p, sondas: p.sondas.map(({ oQueDiscrimina: _o, indicadoresInterpretacao: _i, ...pub }) => pub) }
 }

@@ -30,7 +30,8 @@ export const CHAMADAS_V2 = {
   avaliacao: 'estudos.v2.avaliacao',
   workshop: 'estudos.v2.workshop',
   revisaoTecnica: 'estudos.v2.revisaoTecnica',
-  tutor: 'estudos.v2.tutor'
+  tutor: 'estudos.v2.tutor',
+  calibracao: 'estudos.v2.calibracao'
 } as const
 export type OperacaoV2 = keyof typeof CHAMADAS_V2
 

@@ -32,6 +32,7 @@ import { estudosV2Avaliacao } from './estudos/v2/avaliacao'
 import { estudosV2Workshop } from './estudos/v2/workshop'
 import { estudosV2RevisaoTecnica } from './estudos/v2/revisaoTecnica'
 import { estudosV2Tutor } from './estudos/v2/tutor'
+import { estudosV2Calibracao } from './estudos/v2/calibracao'
 import { githubCriarIssue } from './github/criarIssue'
 import { homeBriefing } from './home/briefingMatinal'
 import { homeRevisaoSemanal } from './home/revisaoSemanal'
@@ -104,6 +105,7 @@ export const DEFINICOES = {
   'estudos.v2.workshop': estudosV2Workshop,
   'estudos.v2.revisaoTecnica': estudosV2RevisaoTecnica,
   'estudos.v2.tutor': estudosV2Tutor,
+  'estudos.v2.calibracao': estudosV2Calibracao,
   'projetos.plano': projetosPlano,
   'projetos.proximaAcao': projetosProximaAcao,
   'projetos.ondePareiProjeto': projetosOndePareiProjeto,

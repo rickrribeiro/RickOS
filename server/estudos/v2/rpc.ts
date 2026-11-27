@@ -5,6 +5,7 @@ import * as fp from './fluxoPratica'
 import * as f8 from './fluxoF8'
 import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
+import * as cal from './calibracao'
 import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
 
 /**
@@ -53,6 +54,34 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     broadcast('estudos:updated', { kind: 'topics', topicId: id(topicId) })
     changed(id(topicId))
     return r
+  })
+  // calibração inicial (antes do currículo): ações explícitas; o resultado é proposta até confirmar
+  handle('estudos:v2Calibracao', (_e, topicId: number) => cal.estadoCalibracao(id(topicId)))
+  handle('estudos:v2CalibrarIniciar', async (_e, topicId: number) => {
+    await cal.iniciarCalibracao(id(topicId))
+    changed(id(topicId))
+  })
+  handle('estudos:v2CalibrarResponder', async (_e, topicId: number, sessaoUid: string, sondaId: string, status: string, resposta: string | null) => {
+    if (!['respondida', 'pulada', 'indisponivel'].includes(status)) throw new StudyError('Status de resposta inválido.')
+    await cal.responderSonda(id(topicId), texto(sessaoUid, 80), texto(sondaId, 40), status as 'respondida' | 'pulada' | 'indisponivel', resposta == null ? null : texto(resposta, 4000))
+    changed(id(topicId))
+  })
+  handle('estudos:v2CalibrarEnviar', async (_e, topicId: number, sessaoUid: string) => {
+    await cal.enviarRespostas(id(topicId), texto(sessaoUid, 80))
+    changed(id(topicId))
+  })
+  handle('estudos:v2CalibrarConfirmar', async (_e, topicId: number, sessaoUid: string) => {
+    const r = await cal.confirmarCalibracao(id(topicId), texto(sessaoUid, 80))
+    changed(id(topicId))
+    return r
+  })
+  handle('estudos:v2CalibrarDescartar', async (_e, topicId: number, sessaoUid: string) => {
+    await cal.descartarCalibracao(id(topicId), texto(sessaoUid, 80))
+    changed(id(topicId))
+  })
+  handle('estudos:v2SemCalibracao', async (_e, topicId: number, motivo: string) => {
+    await cal.semCalibracao(id(topicId), motivo === 'nao-necessaria' ? 'nao-necessaria' : 'pulada')
+    changed(id(topicId))
   })
   handle('estudos:v2PularUnidade', async (_e, topicId: number, unidadeUid: string, pulada: boolean) => {
     await fluxo.pularUnidade(id(topicId), texto(unidadeUid, 80), !!pulada)

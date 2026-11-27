@@ -373,6 +373,7 @@ export const settings = {
   'settings.iaChamada.estudos.v2.workshop': 'Estudio guiado: taller de la unidad',
   'settings.iaChamada.estudos.v2.revisaoTecnica': 'Estudio guiado: revisión técnica de clase/práctica (Technical Reviewer)',
   'settings.iaChamada.estudos.v2.tutor': 'Estudio guiado: resolver dudas (Interactive Tutor)',
+  'settings.iaChamada.estudos.v2.calibracao': 'Estudio guiado: calibrar el punto de partida (Initial Calibration)',
   'settings.iaChamada.projetos.plano': 'Sugerir plan',
   'settings.iaChamada.projetos.proximaAcao': 'Sugerir próxima acción',
   'settings.iaChamada.projetos.ondePareiProjeto': 'Dónde me quedé (página del proyecto)',

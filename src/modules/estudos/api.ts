@@ -1,4 +1,4 @@
-import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
+import type { EstadoCalibracaoV2, NivelEspecifico } from '../../../shared/calibracaoInicial'
 import type { ArtefatoVisivelV2, ConversaTutorV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RevisaoTecnicaV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
@@ -152,6 +152,13 @@ export interface EstudosApi {
   v2AtualizarTopico(topicId: number, input: V2NovoTopico): Promise<{ perfilMudou: boolean }>
   v2SetArquitetoPerfil(topicId: number, perfil: 'sol' | 'astra'): Promise<void>
   v2PularUnidade(topicId: number, unidadeUid: string, pulada: boolean): Promise<void>
+  v2Calibracao(topicId: number): Promise<EstadoCalibracaoV2>
+  v2CalibrarIniciar(topicId: number): Promise<void>
+  v2CalibrarResponder(topicId: number, sessaoUid: string, sondaId: string, status: 'respondida' | 'pulada' | 'indisponivel', resposta: string | null): Promise<void>
+  v2CalibrarEnviar(topicId: number, sessaoUid: string): Promise<void>
+  v2CalibrarConfirmar(topicId: number, sessaoUid: string): Promise<{ perfilVersao: number }>
+  v2CalibrarDescartar(topicId: number, sessaoUid: string): Promise<void>
+  v2SemCalibracao(topicId: number, motivo: 'nao-necessaria' | 'pulada'): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
   v2GerarCurriculo(topicId: number, forcarNova?: boolean): Promise<InicioV2View>
   v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
@@ -289,6 +296,13 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2AtualizarTopico',
   'v2SetArquitetoPerfil',
   'v2PularUnidade',
+  'v2Calibracao',
+  'v2CalibrarIniciar',
+  'v2CalibrarResponder',
+  'v2CalibrarEnviar',
+  'v2CalibrarConfirmar',
+  'v2CalibrarDescartar',
+  'v2SemCalibracao',
   'v2Painel',
   'v2GerarCurriculo',
   'v2Revisar',
