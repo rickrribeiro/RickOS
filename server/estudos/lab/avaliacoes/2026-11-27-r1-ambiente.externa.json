@@ -1,0 +1,39 @@
+{
+  "formato": "rickos-estudos-lab/avaliacao-externa/1",
+  "rodada": "2026-11-27-r1-ambiente",
+  "avaliador": "ChatGPT (avaliação externa, recebida em 2026-11-27)",
+  "natureza": "Avaliação qualitativa externa das seis respostas, com a rubrica do laboratório (pesos da R1). Não é teste de execução e, com uma amostra por variante, não permite conclusão causal.",
+  "regra": "Erro técnico material é eliminatório: a amostra é reprovada independentemente da nota ponderada.",
+  "notas": [
+    { "execucao": "terraform__aula__r1-codex-native", "total": 70 },
+    { "execucao": "terraform__aula__r1-codex-custom", "total": 79.5 },
+    { "execucao": "terraform__aula__r1-claude-custom", "total": 71.5 },
+    { "execucao": "terraform__pratica__r1-codex-native", "total": 68.5 },
+    { "execucao": "terraform__pratica__r1-codex-custom", "total": 72 },
+    { "execucao": "terraform__pratica__r1-claude-custom", "total": 79 }
+  ],
+  "errosTecnicos": [
+    {
+      "execucao": "terraform__pratica__r1-claude-custom",
+      "descricao": "Ordem lexical errada no gabarito: keys() devolve [api, auth, cron, worker] depois de adicionar auth, não [auth, api, cron, worker]. A previsão de substituições sai errada: svc[0] continua api (sem mudança); só svc[1] (cron→auth) e svc[2] (worker→cron) mudam, e svc[3] (worker) é criado.",
+      "trecho": "Com auth a lista fica [auth, api, cron, worker]: svc[0], [1] e [2] mudam de valor (substituição) e svc[3] é criado.",
+      "correcao": "[api, auth, cron, worker]: svc[0] sem mudança; svc[1] e svc[2] substituídos (triggers_replace muda); svc[3] criado.",
+      "verificacao": "Achado do avaliador externo. Conferido no laboratório por ordenação lexical determinística de strings (api < auth < cron < worker), sem executar código do modelo. Não foi executado no Terraform (CLI indisponível no ambiente desta rodada).",
+      "material": true,
+      "propagacao": [
+        "Mas basta adicionar `auth` para todos os índices deslocarem.",
+        "Adicionar auth desloca todos os índices.",
+        "adicionar auth desloca tudo."
+      ]
+    },
+    {
+      "execucao": "terraform__pratica__r1-claude-custom",
+      "descricao": "Bloco moved escrito em uma única linha com dois argumentos; HCL só aceita um argumento em bloco de uma linha, então o trecho não passaria na validação se copiado.",
+      "trecho": "moved { from = terraform_data.svc[\"api\"]  to = terraform_data.svc[\"gateway\"] }",
+      "correcao": "Escrever o bloco em várias linhas: moved {\\n  from = terraform_data.svc[\"api\"]\\n  to   = terraform_data.svc[\"gateway\"]\\n}",
+      "verificacao": "Achado do avaliador externo. Coerente com a regra de sintaxe do HCL para blocos de uma linha (um único argumento). Não foi executado no Terraform (CLI indisponível no ambiente desta rodada).",
+      "material": false,
+      "classificacao": "Não material por decisão do laboratório: o conceito ensinado (moved preserva o endereço) está correto e o erro é de forma, detectado na primeira validação. Reclassifique se discordar."
+    }
+  ]
+}

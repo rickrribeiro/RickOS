@@ -123,8 +123,48 @@ export interface NotaCriterio {
   evidencias: Evidencia[]
 }
 
+/**
+ * Achados qualitativos registrados ALÉM das notas (rodada R2 em diante). Não entram na soma
+ * ponderada; um erro técnico MATERIAL é eliminatório: a amostra fica reprovada qualquer que seja a nota.
+ */
+export const ACHADOS = {
+  coberturaCompetencias: 'Cobertura efetiva das competências',
+  dependenciaTurnosFuturos: 'Dependência de turnos futuros',
+  coerenciaExemplosGabaritos: 'Coerência dos exemplos e gabaritos',
+  premissasNaoDeclaradas: 'Premissas não declaradas',
+  usoAdjacentes: 'Uso adequado dos conhecimentos adjacentes',
+  previstoVsExecutado: 'Distinção entre resultado previsto e executado'
+} as const
+export type AchadoId = keyof typeof ACHADOS
+export const IDS_ACHADOS = Object.keys(ACHADOS) as AchadoId[]
+
+export interface ErroTecnico {
+  descricao: string
+  /** Trecho LITERAL da resposta onde o erro aparece. */
+  trecho: string
+  correcao: string
+  /** Como o erro foi confirmado: execução isolada (com o registro), especificação/documentação, raciocínio verificável. */
+  verificacao: string
+  /** Material = muda o que o estudante aprenderia ou faria (previsão, gabarito, comando que quebra o caso). Eliminatório. */
+  material: boolean
+  /** Outros trechos literais contaminados pelo mesmo erro (perguntas, cartões, gabaritos). */
+  propagacao?: string[]
+}
+
+export interface Achados {
+  /** Vazio = nenhum erro técnico encontrado (afirmação de quem avaliou). */
+  errosTecnicos: ErroTecnico[]
+  observacoes: Partial<Record<AchadoId, { avaliacao: string; evidencias: Evidencia[] }>>
+}
+
+export const REGRA_ELIMINATORIA = 'Erro técnico material é eliminatório: a amostra é reprovada independentemente da nota ponderada.'
+
+export function eliminada(a: Achados | undefined | null): boolean {
+  return !!a?.errosTecnicos?.some((e) => e.material)
+}
+
 export interface Ficha {
-  formato: 'rickos-estudos-lab/ficha/1'
+  formato: 'rickos-estudos-lab/ficha/1' | 'rickos-estudos-lab/ficha/2'
   amostra: string
   cenario: string
   operacao: Operacao
@@ -134,12 +174,18 @@ export interface Ficha {
   /** Ficha de modelo só entra como sugestão; um humano pode aprová-la (vira referência, mas continua tipo modelo). */
   aprovadaPorHumano: boolean
   criterios: Partial<Record<CriterioId, NotaCriterio>>
+  /** Obrigatório a partir de ficha/2. */
+  achados?: Achados
   comentarioGeral: string
+}
+
+export function achadosEmBranco(): Achados {
+  return { errosTecnicos: [], observacoes: Object.fromEntries(IDS_ACHADOS.map((k) => [k, { avaliacao: '', evidencias: [{ tipo: 'trecho', texto: '' }] }])) }
 }
 
 export function fichaEmBranco(a: { amostra: string; cenario: string; operacao: Operacao; dominio: Dominio; tipo?: 'humano' | 'modelo' }): Ficha {
   return {
-    formato: 'rickos-estudos-lab/ficha/1',
+    formato: 'rickos-estudos-lab/ficha/2',
     amostra: a.amostra,
     cenario: a.cenario,
     operacao: a.operacao,
@@ -148,6 +194,7 @@ export function fichaEmBranco(a: { amostra: string; cenario: string; operacao: O
     tipo: a.tipo ?? 'humano',
     aprovadaPorHumano: false,
     criterios: Object.fromEntries(APLICAVEIS[a.operacao].map((k) => [k, { nota: null, justificativa: '', evidencias: [{ tipo: 'trecho', texto: '' }] }])),
+    achados: achadosEmBranco(),
     comentarioGeral: ''
   }
 }
@@ -160,6 +207,47 @@ const normTexto = (s: string): string =>
     .toLowerCase()
 
 const SO_QUANTIDADE = /\b\d+\s*(palavras|m[oó]dulos|t[oó]picos|linhas|se[cç][oõ]es|caracteres|itens|aulas|horas)\b/i
+
+function conferirEvidencia(rotulo: string, e: Evidencia, alvo: string): string | null {
+  const t = normTexto(e.texto)
+  if (e.tipo === 'trecho') {
+    if (t.length < 8) return `${rotulo}: trecho curto demais para ser evidência ("${e.texto}")`
+    if (!alvo.includes(t)) return `${rotulo}: trecho não encontrado na resposta ("${e.texto.slice(0, 80)}")`
+  } else if (e.tipo === 'ausencia') {
+    if (t.length < 3) return `${rotulo}: ausência sem termo`
+    if (alvo.includes(t)) return `${rotulo}: o termo dado como ausente aparece na resposta ("${e.texto}")`
+  } else return `${rotulo}: tipo de evidência inválido`
+  return null
+}
+
+/** Erros dos achados (vazio = válidos). Erros técnicos citam o trecho literal e dizem como foram confirmados. */
+export function validarAchados(a: Achados | undefined, amostra: string): string[] {
+  if (!a) return ['achados ausentes (ficha/2 exige errosTecnicos e observacoes)']
+  const erros: string[] = []
+  const alvo = normTexto(amostra)
+  if (!Array.isArray(a.errosTecnicos)) erros.push('achados.errosTecnicos deve ser uma lista (vazia se nenhum erro foi encontrado)')
+  for (const [i, e] of (a.errosTecnicos ?? []).entries()) {
+    const r = `erro técnico ${i + 1}`
+    if ((e.descricao ?? '').trim().length < 10) erros.push(`${r}: descrição curta demais`)
+    if (!e.trecho?.trim() || !alvo.includes(normTexto(e.trecho))) erros.push(`${r}: trecho literal não encontrado na resposta`)
+    if (!e.correcao?.trim()) erros.push(`${r}: sem correção`)
+    if (!e.verificacao?.trim()) erros.push(`${r}: diga como o erro foi confirmado (execução isolada, especificação, raciocínio verificável)`)
+    if (typeof e.material !== 'boolean') erros.push(`${r}: material deve ser true ou false`)
+    for (const p of e.propagacao ?? []) if (!alvo.includes(normTexto(p))) erros.push(`${r}: trecho de propagação não encontrado ("${p.slice(0, 60)}")`)
+  }
+  for (const k of IDS_ACHADOS) {
+    const o = a.observacoes?.[k]
+    if (!o || (o.avaliacao ?? '').trim().length < 20) {
+      erros.push(`${k}: registre a avaliação (mínimo 20 caracteres)`)
+      continue
+    }
+    for (const ev of (o.evidencias ?? []).filter((x) => x?.texto?.trim())) {
+      const err = conferirEvidencia(k, ev, alvo)
+      if (err) erros.push(err)
+    }
+  }
+  return erros
+}
 
 /** Erros da ficha (vazio = válida). `amostra` é o texto avaliado (para conferir as evidências). */
 export function validarFicha(f: Ficha, amostra: string): string[] {
@@ -183,19 +271,14 @@ export function validarFicha(f: Ficha, amostra: string): string[] {
     const ev = (c.evidencias ?? []).filter((e) => e?.texto?.trim())
     if (!ev.length) erros.push(`${k}: sem evidência concreta`)
     for (const e of ev) {
-      const t = normTexto(e.texto)
-      if (e.tipo === 'trecho') {
-        if (t.length < 8) erros.push(`${k}: trecho curto demais para ser evidência ("${e.texto}")`)
-        else if (!alvo.includes(t)) erros.push(`${k}: trecho não encontrado na resposta ("${e.texto.slice(0, 80)}")`)
-      } else if (e.tipo === 'ausencia') {
-        if (t.length < 3) erros.push(`${k}: ausência sem termo`)
-        else if (alvo.includes(t)) erros.push(`${k}: o termo dado como ausente aparece na resposta ("${e.texto}")`)
-      } else erros.push(`${k}: tipo de evidência inválido`)
+      const err = conferirEvidencia(k, e, alvo)
+      if (err) erros.push(err)
     }
     if (SO_QUANTIDADE.test(c.justificativa ?? '') && !ev.some((e) => e.tipo === 'trecho')) {
       erros.push(`${k}: a justificativa usa quantidade como argumento sem nenhum trecho da resposta (quantidade não é evidência suficiente)`)
     }
   }
+  if (f.formato === 'rickos-estudos-lab/ficha/2' || f.achados) erros.push(...validarAchados(f.achados, amostra))
   return erros
 }
 
@@ -230,6 +313,7 @@ export function rubricaEmTexto(dominio: Dominio, op: Operacao): string {
       return `- ${NOMES[k]} (peso ${pesos[k]!.toFixed(1)}): ${x.observar}\n  0 = ${x.n0}; 5 = ${x.n5}; 10 = ${x.n10}.`
     }),
     `Verificações do domínio:\n${VERIFICACOES[dominio].map((v) => `- ${v}`).join('\n')}`,
-    'Cada nota exige justificativa e ao menos uma evidência: um trecho LITERAL da resposta ou um termo/ideia que NÃO aparece nela. Quantidade de palavras, módulos ou tópicos sozinha não é evidência.'
+    'Cada nota exige justificativa e ao menos uma evidência: um trecho LITERAL da resposta ou um termo/ideia que NÃO aparece nela. Quantidade de palavras, módulos ou tópicos sozinha não é evidência.',
+    `Achados registrados além das notas (não entram na soma):\n- Erros técnicos: descrição, trecho literal, correção, como foi confirmado e se é MATERIAL. ${REGRA_ELIMINATORIA}\n${IDS_ACHADOS.map((k) => `- ${ACHADOS[k]}`).join('\n')}`
   ].join('\n')
 }

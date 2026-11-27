@@ -4,7 +4,7 @@ import path from 'path'
 import { blocoEstudante, blocoModulo, carregarCenario, type Operacao } from './cenarios'
 import { lerFrontmatter, DIR_PROMPTS } from './prompts'
 import { gravar, lerRegistros, lerResposta, pastaRodada, type RegistroExecucao } from './registro'
-import { APLICAVEIS, fichaEmBranco, pontuar, rubricaEmTexto, validarFicha, type Ficha } from './rubrica'
+import { APLICAVEIS, eliminada, fichaEmBranco, IDS_ACHADOS, pontuar, rubricaEmTexto, validarFicha, type Ficha } from './rubrica'
 
 /**
  * Avaliação CEGA: as respostas de cada cenário/operação viram amostras A, B, C… (ordem embaralhada
@@ -91,6 +91,8 @@ export interface FichaLida {
   ficha: Ficha
   erros: string[]
   total: number | null
+  /** Erro técnico material registrado: reprovada qualquer que seja o total. */
+  eliminada: boolean
 }
 
 export function lerFichas(rodada: string): FichaLida[] {
@@ -107,7 +109,7 @@ export function lerFichas(rodada: string): FichaLida[] {
         const amostra = fs.existsSync(path.join(dir, g, `amostra-${letra}.md`)) ? fs.readFileSync(path.join(dir, g, `amostra-${letra}.md`), 'utf8') : ''
         const vazia = APLICAVEIS[ficha.operacao]?.every((k) => ficha.criterios?.[k]?.nota == null)
         const erros = vazia ? ['ficha não preenchida'] : validarFicha(ficha, amostra)
-        out.push({ grupo: g, letra, arquivo: path.relative(pastaRodada(rodada), path.join(d, f)), ficha, erros, total: erros.length ? null : pontuar(ficha).total })
+        out.push({ grupo: g, letra, arquivo: path.relative(pastaRodada(rodada), path.join(d, f)), ficha, erros, total: erros.length ? null : pontuar(ficha).total, eliminada: eliminada(ficha.achados) })
       }
     }
   }
@@ -119,7 +121,7 @@ export function promptDoJuiz(rodada: string, grupo: string, letra: string): { pr
   const [cenarioId, operacao] = grupo.split('__') as [string, Operacao]
   const c = carregarCenario(cenarioId)
   const amostra = fs.readFileSync(path.join(pastaCega(rodada), grupo, `amostra-${letra}.md`), 'utf8')
-  const { corpo } = lerFrontmatter(fs.readFileSync(path.join(DIR_PROMPTS, 'avaliacao', 'juiz-v0.md'), 'utf8'))
+  const { corpo } = lerFrontmatter(fs.readFileSync(path.join(DIR_PROMPTS, 'avaliacao', 'juiz-v1.md'), 'utf8'))
   const tarefas: Record<Operacao, string> = {
     curriculo: 'Projetar o currículo para o objetivo do estudante.',
     aula: 'Ensinar o módulo de referência (abertura/aula do módulo).',
@@ -137,11 +139,24 @@ export function promptDoJuiz(rodada: string, grupo: string, letra: string): { pr
   const crit = APLICAVEIS[operacao]
   const ev = { type: 'object', additionalProperties: false, required: ['tipo', 'texto'], properties: { tipo: { type: 'string', enum: ['trecho', 'ausencia'] }, texto: { type: 'string' } } }
   const nota = { type: 'object', additionalProperties: false, required: ['nota', 'justificativa', 'evidencias'], properties: { nota: { type: 'integer', minimum: 0, maximum: 10 }, justificativa: { type: 'string' }, evidencias: { type: 'array', items: ev } } }
+  const erro = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['descricao', 'trecho', 'correcao', 'verificacao', 'material', 'propagacao'],
+    properties: { descricao: { type: 'string' }, trecho: { type: 'string' }, correcao: { type: 'string' }, verificacao: { type: 'string' }, material: { type: 'boolean' }, propagacao: { type: 'array', items: { type: 'string' } } }
+  }
+  const obs = { type: 'object', additionalProperties: false, required: ['avaliacao', 'evidencias'], properties: { avaliacao: { type: 'string' }, evidencias: { type: 'array', items: ev } } }
+  const achados = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['errosTecnicos', 'observacoes'],
+    properties: { errosTecnicos: { type: 'array', items: erro }, observacoes: { type: 'object', additionalProperties: false, required: IDS_ACHADOS, properties: Object.fromEntries(IDS_ACHADOS.map((k) => [k, obs])) } }
+  }
   const schema = {
     type: 'object',
     additionalProperties: false,
-    required: ['criterios', 'comentarioGeral'],
-    properties: { criterios: { type: 'object', additionalProperties: false, required: crit, properties: Object.fromEntries(crit.map((k) => [k, nota])) }, comentarioGeral: { type: 'string' } }
+    required: ['criterios', 'achados', 'comentarioGeral'],
+    properties: { criterios: { type: 'object', additionalProperties: false, required: crit, properties: Object.fromEntries(crit.map((k) => [k, nota])) }, achados, comentarioGeral: { type: 'string' } }
   }
   return { prompt, schema, amostra }
 }

@@ -3,7 +3,24 @@ import path from 'path'
 import { lerFichas, pastaCega, type Chave } from './avaliacao'
 import type { Indicadores } from './indicadores'
 import { gravar, lerRegistros, pastaRodada, type RegistroExecucao } from './registro'
-import { APLICAVEIS, NOMES, pesosNormalizados } from './rubrica'
+import { DIR_LAB } from './cenarios'
+import { ACHADOS, APLICAVEIS, IDS_ACHADOS, NOMES, pesosNormalizados, REGRA_ELIMINATORIA } from './rubrica'
+
+/** Avaliação externa (ex.: ChatGPT) de uma rodada, versionada em ./avaliacoes/<rodada>.externa.json. */
+export interface AvaliacaoExterna {
+  formato: 'rickos-estudos-lab/avaliacao-externa/1'
+  rodada: string
+  avaliador: string
+  natureza: string
+  regra: string
+  notas: { execucao: string; total: number }[]
+  errosTecnicos: { execucao: string; descricao: string; trecho: string; correcao: string; verificacao: string; material: boolean; propagacao?: string[]; classificacao?: string }[]
+}
+
+export function lerAvaliacaoExterna(rodada: string): AvaliacaoExterna | null {
+  const arq = path.join(DIR_LAB, 'avaliacoes', `${rodada}.externa.json`)
+  return fs.existsSync(arq) ? (JSON.parse(fs.readFileSync(arq, 'utf8')) as AvaliacaoExterna) : null
+}
 
 /**
  * Relatório comparativo de uma rodada (relatorio.md): configuração intencional × efetiva,
@@ -82,21 +99,54 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
       const op = g.split('__')[1] as keyof typeof APLICAVEIS
       const pesos = pesosNormalizados(op)
       L.push(`### ${g}`, '')
-      L.push(`| Amostra | Origem da ficha | Avaliador | ${APLICAVEIS[op].map((k) => `${NOMES[k]} (${pesos[k]!.toFixed(1)})`).join(' | ')} | Total |`)
-      L.push(`|---|---|---|${APLICAVEIS[op].map(() => '---').join('|')}|---|`)
+      L.push(`| Amostra | Origem da ficha | Avaliador | ${APLICAVEIS[op].map((k) => `${NOMES[k]} (${pesos[k]!.toFixed(1)})`).join(' | ')} | Total | Eliminatória |`)
+      L.push(`|---|---|---|${APLICAVEIS[op].map(() => '---').join('|')}|---|---|`)
       for (const f of fichas.filter((x) => x.grupo === g).sort((a, b) => a.letra.localeCompare(b.letra) || a.ficha.tipo.localeCompare(b.ficha.tipo))) {
         const quem = revelar && chave ? `${f.letra} = ${chave.grupos[g]?.[f.letra]?.rotulo ?? '?'}` : f.letra
         const origem = f.ficha.tipo === 'humano' ? 'humano' : `modelo (sugestão${f.ficha.aprovadaPorHumano ? ', aprovada por humano' : ''})`
         const notas = APLICAVEIS[op].map((k) => (f.ficha.criterios?.[k]?.nota ?? '—').toString())
-        L.push(`| ${quem} | ${origem} | ${f.ficha.avaliador || '—'} | ${notas.join(' | ')} | ${f.erros.length ? `inválida: ${f.erros.slice(0, 2).join('; ')}` : f.total} |`)
+        const elim = f.eliminada ? `**reprovada**: ${f.ficha.achados!.errosTecnicos.filter((e) => e.material).map((e) => e.descricao.slice(0, 80)).join('; ')}` : f.ficha.achados ? 'nenhum erro material' : '—'
+        L.push(`| ${quem} | ${origem} | ${f.ficha.avaliador || '—'} | ${notas.join(' | ')} | ${f.erros.length ? `inválida: ${f.erros.slice(0, 2).join('; ')}` : f.total} | ${elim} |`)
       }
       L.push('')
+      const comAchados = fichas.filter((x) => x.grupo === g && x.ficha.achados && !x.erros.length)
+      if (comAchados.length) {
+        L.push(`Achados (${g}):`, '')
+        for (const f of comAchados) {
+          const quem = revelar && chave ? `${f.letra} = ${chave.grupos[g]?.[f.letra]?.rotulo ?? '?'}` : f.letra
+          L.push(`- **${quem}** (${f.ficha.tipo})`)
+          for (const e of f.ficha.achados!.errosTecnicos) L.push(`  - Erro técnico${e.material ? ' MATERIAL' : ''}: ${e.descricao} Trecho: "${e.trecho}". Correção: ${e.correcao}. Confirmação: ${e.verificacao}`)
+          for (const k of IDS_ACHADOS) {
+            const o = f.ficha.achados!.observacoes[k]
+            if (o?.avaliacao) L.push(`  - ${ACHADOS[k]}: ${o.avaliacao}`)
+          }
+        }
+        L.push('')
+      }
     }
     if (!revelar && chave) L.push('_Variantes ocultas. Depois de avaliar, rode o relatório com `--revelar`._', '')
   }
 
+  const ext = lerAvaliacaoExterna(rodada)
+  if (ext) {
+    L.push('## Avaliação externa', '', `Avaliador: ${ext.avaliador}. ${ext.natureza}`, '', `> ${REGRA_ELIMINATORIA}`, '')
+    L.push('| Execução | Nota ponderada | Erros técnicos materiais | Situação |', '|---|---|---|---|')
+    for (const n of ext.notas) {
+      const mats = ext.errosTecnicos.filter((e) => e.execucao === n.execucao && e.material)
+      L.push(`| \`${n.execucao}\` | ${n.total} | ${mats.length || '—'} | ${mats.length ? '**reprovada (eliminatória)**' : 'sem erro material registrado'} |`)
+    }
+    L.push('')
+    for (const e of ext.errosTecnicos) {
+      L.push(`- \`${e.execucao}\` — erro técnico ${e.material ? '**material**' : 'não material'}: ${e.descricao}`)
+      L.push(`  - Trecho: "${e.trecho}"`, `  - Correção: ${e.correcao}`, `  - Confirmação: ${e.verificacao}`)
+      if (e.propagacao?.length) L.push(`  - Propagação: ${e.propagacao.map((p) => `"${p}"`).join('; ')}`)
+      if (e.classificacao) L.push(`  - Classificação: ${e.classificacao}`)
+    }
+    L.push('')
+  }
+
   L.push('## Diferenças inevitáveis entre motores', '', ...DIFERENCAS_INEVITAVEIS.map((d) => `- ${d}`), '')
-  L.push('## Arquivos', '', 'Cada execução em `execucoes/<cenário>__<operação>__<variante>/`: `execucao.json`, `prompt.md`, `argumentos.json`, `schema.json`, `instrucoes-base.md` (custom), `eventos-codex.jsonl` ou `saida-claude.json`, `entrada-visivel-ao-modelo.json` (Codex), `resposta-bruta.txt`, `resposta.md`, `indicadores.json`.', '')
+  L.push('## Arquivos', '', 'Cada execução em `execucoes/<cenário>__<operação>__<variante>/`: `execucao.json`, `prompt.md`, `argumentos.json`, `schema.json`, `instrucoes-base.md` (custom), `variaveis.json` e `aula-referencia.md` (prompts V1), `eventos-codex.jsonl` ou `saida-claude.json`, `entrada-visivel-ao-modelo.json` (Codex), `resposta-bruta.txt`, `resposta.md`, `indicadores.json`. Tudo local, fora do git.', '')
   const md = L.join('\n')
   gravar(pastaRodada(rodada), 'relatorio.md', md)
   return md

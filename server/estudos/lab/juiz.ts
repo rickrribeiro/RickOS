@@ -39,7 +39,7 @@ export async function rodarJuiz(rodada: string, o: { motor: 'codex' | 'claude-co
       }
       const [cenario, operacao] = g.split('__') as [string, Operacao]
       const base = fichaEmBranco({ amostra: letra, cenario, operacao, dominio: 'engenharia', tipo: 'modelo' })
-      let parsed: { criterios?: Ficha['criterios']; comentarioGeral?: string } = {}
+      let parsed: { criterios?: Ficha['criterios']; achados?: Ficha['achados']; comentarioGeral?: string } = {}
       try {
         parsed = JSON.parse(b.bruta)
       } catch {
@@ -47,7 +47,7 @@ export async function rodarJuiz(rodada: string, o: { motor: 'codex' | 'claude-co
         continue
       }
       const { carregarCenario } = await import('./cenarios')
-      const ficha: Ficha = { ...base, dominio: carregarCenario(cenario).dominio, avaliador: `${o.motor}/${b.efetivo.modelo ?? o.modelo}/${o.effort}`, criterios: parsed.criterios ?? {}, comentarioGeral: parsed.comentarioGeral ?? '' }
+      const ficha: Ficha = { ...base, dominio: carregarCenario(cenario).dominio, avaliador: `${o.motor}/${b.efetivo.modelo ?? o.modelo}/${o.effort}`, criterios: parsed.criterios ?? {}, achados: parsed.achados, comentarioGeral: parsed.comentarioGeral ?? '' }
       const erros = validarFicha(ficha, amostra)
       gravar(path.join(dir, g, 'juiz'), `ficha-${letra}.json`, { ...ficha, validacao: erros })
       n++
