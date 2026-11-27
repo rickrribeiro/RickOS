@@ -318,6 +318,7 @@ export const motorPedagogico: Record<K, string> = {
   'mp.cal.enviar': 'Terminar el sondeo',
   'mp.cal.descartar': 'Descartar calibración',
   'mp.cal.confirmar': 'Usar este punto de partida',
+  'mp.cal.confirmarEGerar': 'Usar este punto de partida y generar la formación',
   'mp.cal.propostaTitulo': 'Punto de partida propuesto (revísalo antes de usarlo)',
   'mp.cal.evidencias': 'Observaciones de tus respuestas',
   'mp.cal.hipoteses': 'Hipótesis de trabajo (no confirmadas)',

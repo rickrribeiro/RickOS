@@ -37,7 +37,8 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
       await window.api.estudos.v2GerarCurriculo(topicId, false)
     })
   const calibrar = (): Promise<void> => acao(() => window.api.estudos.v2CalibrarIniciar(topicId)).then(carregar)
-  const ocupado = s?.fase === 'planejando' || s?.fase === 'interpretando'
+  // com proposta pendente, a decisão é na própria proposta (usar ou descartar): nada de descartá-la sem querer
+  const ocupado = s?.fase === 'planejando' || s?.fase === 'interpretando' || s?.fase === 'proposta'
 
   return (
     <div className="mp-ponto">
@@ -99,7 +100,18 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
             <>
               <Proposta saida={s.proposta.saida} origem={s.proposta.origem} />
               <div className="mp-acoes">
-                <button className="btn btn-primary btn-sm" onClick={() => acao(() => window.api.estudos.v2CalibrarConfirmar(topicId, s.uid))}>{t('mp.cal.confirmar')}</button>
+                <button
+                  className="btn btn-primary btn-sm"
+                  onClick={() =>
+                    acao(async () => {
+                      await window.api.estudos.v2CalibrarConfirmar(topicId, s.uid)
+                      await window.api.estudos.v2GerarCurriculo(topicId, false)
+                    })
+                  }
+                >
+                  {t('mp.cal.confirmarEGerar')}
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2CalibrarConfirmar(topicId, s.uid))}>{t('mp.cal.confirmar')}</button>
                 <button className="btn btn-link btn-sm" onClick={() => acao(() => window.api.estudos.v2CalibrarDescartar(topicId, s.uid))}>{t('mp.cal.descartar')}</button>
               </div>
             </>

@@ -314,6 +314,7 @@ export const motorPedagogico = {
   'mp.cal.enviar': 'Concluir sondagem',
   'mp.cal.descartar': 'Descartar calibração',
   'mp.cal.confirmar': 'Usar este ponto de partida',
+  'mp.cal.confirmarEGerar': 'Usar este ponto de partida e gerar a formação',
   'mp.cal.propostaTitulo': 'Ponto de partida proposto (confira antes de usar)',
   'mp.cal.evidencias': 'Observações das suas respostas',
   'mp.cal.hipoteses': 'Hipóteses de trabalho (não confirmadas)',

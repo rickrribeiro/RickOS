@@ -318,6 +318,7 @@ export const motorPedagogico: Record<K, string> = {
   'mp.cal.enviar': 'Finish the check',
   'mp.cal.descartar': 'Discard calibration',
   'mp.cal.confirmar': 'Use this starting point',
+  'mp.cal.confirmarEGerar': 'Use this starting point and generate the course',
   'mp.cal.propostaTitulo': 'Proposed starting point (review before using)',
   'mp.cal.evidencias': 'Observations from your answers',
   'mp.cal.hipoteses': 'Working hypotheses (not confirmed)',
