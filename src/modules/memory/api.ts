@@ -1,3 +1,4 @@
+import type { PedidoBriefing, ResultadoBriefing } from '../../../shared/briefingEstudo'
 import type {
   ExportBundle,
   FeedbackVerdict,
@@ -214,6 +215,8 @@ export interface MemoryApi {
   ctxWeeklyReview(query?: string): Promise<ConsumerBlock>
   produceWeeklyReview(text: string): Promise<number>
   produceBraindump(text: string): Promise<number>
+  briefingEstudo(p: PedidoBriefing): Promise<ResultadoBriefing>
+  briefingEstudoIa(p: PedidoBriefing): Promise<ResultadoBriefing>
   /** Resumo de Notícias: o servidor monta a evidência (categorias + notícias abertas em "Ler mais"). */
   produceNews(): Promise<number>
   categories(includeArchived?: boolean): Promise<MemoryCategory[]>
@@ -277,6 +280,8 @@ export const MEMORY_METHODS: (keyof MemoryApi)[] = [
   'ctxWeeklyReview',
   'produceWeeklyReview',
   'produceBraindump',
+  'briefingEstudo',
+  'briefingEstudoIa',
   'produceNews',
   'categories',
   'createCategory',

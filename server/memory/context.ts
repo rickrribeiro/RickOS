@@ -185,6 +185,33 @@ export async function getMemoryContext(req: ContextRequest): Promise<MemoryConte
   }
 }
 
+/**
+ * Candidatas ESTRUTURADAS (memória inteira, não o bloco de texto) para consumers que mostram as
+ * memórias ao usuário antes de usar qualquer coisa — hoje, o briefing de um estudo guiado
+ * (`estudos.briefing`). Mesma política, mesmo trace no Inspector; `limites` só estreitam a regra.
+ */
+export async function getMemoryCandidates(
+  req: ContextRequest,
+  limites: { minRelevance?: number; maxItems?: number; maxTokens?: number } = {}
+): Promise<{ allowed: boolean; blockedReason: string | null; selected: Scored[]; candidates: number }> {
+  const started = Date.now()
+  const owner = currentOwner()
+  const access = await resolveConsume(String(req.useCase ?? ''))
+  const db = await getDb()
+  if (!access.ok) {
+    trace(db, owner, req, { blockedReason: access.reason, durationMs: Date.now() - started })
+    saveDb()
+    return { allowed: false, blockedReason: access.reason, selected: [], candidates: 0 }
+  }
+  const rule = { ...access.rule, maxItems: Math.min(access.rule.maxItems, limites.maxItems ?? Infinity), maxTokens: Math.min(access.rule.maxTokens, limites.maxTokens ?? Infinity) }
+  const result = retrieve(db, owner, { rule, query: req.query ?? '', minRelevance: limites.minRelevance })
+  const items: ContextItem[] = result.selected.map((x) => ({ id: x.memory.id, title: x.memory.title, layer: x.layer, score: Math.round(x.score * 1000) / 1000, reason: `${LAYER_TITLE[x.layer]}: ${x.reason}`, category: x.categoryName, tokens: x.tokens }))
+  if (!req.simulate && items.length) touchUsageSync(db, owner, items.map((i) => i.id))
+  trace(db, owner, req, { items, tokens: result.tokens, budget: rule.maxTokens, durationMs: Date.now() - started, vector: result.vector, discarded: result.discarded, policyFiltered: result.policyFiltered })
+  saveDb()
+  return { allowed: true, blockedReason: null, selected: result.selected, candidates: result.candidates }
+}
+
 /** Retenção dos traces do Inspector. */
 export async function pruneTraces(): Promise<number> {
   const days = Math.max(1, Number((await getSetting('memory_trace_retention_days')) || 30))

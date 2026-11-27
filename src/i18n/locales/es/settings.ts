@@ -392,6 +392,7 @@ export const settings = {
   'settings.iaChamada.memoria.extracaoAgente': 'Memory Agent (otros módulos)',
   'settings.iaChamada.memoria.analise': 'Analizar y consolidar memorias',
   'settings.iaChamada.memoria.lacunas': 'Lagunas de conocimiento',
+  'settings.iaChamada.memoria.briefingEstudo': 'Completar el briefing de un estudio guiado con la Memoria Personal',
   'settings.iaChamada.memoria.entrevista': 'Entrevista "Conóceme mejor"',
   'settings.iaChamada.passagens.criarMonitor': 'Crear monitor con IA',
   'settings.iaChamada.passagens.importarAlerta': 'Importar alerta/correo',

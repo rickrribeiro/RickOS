@@ -14,7 +14,7 @@ import { criarMotor } from '../ia/motores'
  * • limite diário de chamadas (`memory_max_llm_calls_day`) contra loops e custo;
  * • injetável (`setMemoryAi`) para testes — a suíte nunca chama LLM pago.
  */
-export type MemoryAiOp = 'agente' | 'texto' | 'migracao' | 'analise' | 'consolidacao' | 'lacunas' | 'entrevista'
+export type MemoryAiOp = 'agente' | 'texto' | 'migracao' | 'analise' | 'consolidacao' | 'lacunas' | 'entrevista' | 'briefing'
 
 export type ChamadaMemoria = Extract<IdChamadaIa, `memoria.${string}`>
 

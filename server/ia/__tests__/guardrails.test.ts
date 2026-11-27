@@ -76,6 +76,7 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'server/memory/ai.ts': ['memoria.extracaoTexto', 'memoria.extracaoAgente'],
   'server/memory/agent.ts': ['memoria.analise'],
   'server/memory/cognitive.ts': ['memoria.lacunas', 'memoria.entrevista'],
+  'server/memory/studyBriefing.ts': ['memoria.briefingEstudo'],
   'server/flights/ai.ts': ['passagens.criarMonitor', 'passagens.importarAlerta', 'passagens.analiseOfertas'],
   'server/flights/assisted.ts': ['passagens.skyscanner'],
   'src/modules/travel-stays/pages/StayFinderPage.tsx': ['viagens.hospedagem'],

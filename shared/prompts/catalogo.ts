@@ -41,6 +41,7 @@ import { memoriaAnalise } from './memoria/analise'
 import { memoriaEntrevista } from './memoria/entrevista'
 import { memoriaExtracaoAgente, memoriaExtracaoTexto } from './memoria/extracao'
 import { memoriaLacunas } from './memoria/lacunas'
+import { memoriaBriefingEstudo } from './memoria/briefingEstudo'
 import { mensagensResumo } from './mensagens/resumo'
 import { mensagensSugerir } from './mensagens/sugerirRespostas'
 import { noticiasResumo } from './noticias/resumoCategoria'
@@ -122,6 +123,7 @@ export const DEFINICOES = {
   'memoria.extracaoAgente': memoriaExtracaoAgente,
   'memoria.analise': memoriaAnalise,
   'memoria.lacunas': memoriaLacunas,
+  'memoria.briefingEstudo': memoriaBriefingEstudo,
   'memoria.entrevista': memoriaEntrevista,
   'passagens.criarMonitor': passagensCriarMonitor,
   'passagens.importarAlerta': passagensImportarAlerta,
