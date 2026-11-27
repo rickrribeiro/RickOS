@@ -1,8 +1,13 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { t } from '../../../i18n'
 
-/** Criação de um tópico no motor v2 (piloto). O v1 continua o padrão em "＋ Tópico". */
-export function NovoEstudoV2({ onClose, onCriado }: { onClose: () => void; onCriado: (topicId: number) => void }): React.ReactElement {
+/**
+ * Criação (sem `topicId`) ou edição de um tópico no motor v2 (piloto). O v1 continua o padrão em "＋ Tópico".
+ * Editar grava uma nova versão do perfil declarado; o currículo e as aulas existentes não são refeitos.
+ */
+export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?: number; onClose: () => void; onCriado?: (topicId: number) => void; onSalvo?: () => void }): React.ReactElement {
+  const editando = topicId != null
+  const [carregado, setCarregado] = useState(!editando)
   const [nome, setNome] = useState('')
   const [tipoEstudo, setTipo] = useState<'engenharia' | 'idioma' | 'outro'>('engenharia')
   const [idiomaAlvo, setIdiomaAlvo] = useState('')
@@ -18,11 +23,34 @@ export function NovoEstudoV2({ onClose, onCriado }: { onClose: () => void; onCri
   const [salvando, setSalvando] = useState(false)
   const linhas = (s: string): string[] => s.split('\n').map((x) => x.trim()).filter(Boolean)
 
+  // edição: preenche com o perfil vigente
+  useEffect(() => {
+    if (topicId == null) return
+    window.api.estudos
+      .v2Painel(topicId)
+      .then((p) => {
+        const pf = p.perfil
+        setNome(p.topico.nome)
+        setTipo(pf.tipoEstudo)
+        setIdiomaAlvo(pf.idiomaAlvo ?? '')
+        setIdiomaExplicacao(pf.idiomaExplicacao || 'pt-BR')
+        setPedido(pf.pedidoOriginal)
+        setObjetivo(pf.objetivoFormacao)
+        setJaSei(pf.perfil.declarado.conhecimentoEspecifico)
+        setAdjacentes(pf.perfil.declarado.conhecimentosAdjacentes.join('\n'))
+        setRestricoes(pf.restricoes.declaradas.join('\n'))
+        setDecisoes(pf.restricoes.decisoesReservadas.join('\n'))
+        setPerfil(p.arquitetoPerfil)
+        setCarregado(true)
+      })
+      .catch((e: unknown) => setErro(e instanceof Error ? e.message : String(e)))
+  }, [topicId])
+
   async function criar(): Promise<void> {
     if (!nome.trim() || !pedido.trim() || !objetivo.trim()) return setErro(t('mp.obrigatorios'))
     setSalvando(true)
     try {
-      const id = await window.api.estudos.v2CriarTopico({
+      const dados = {
         nome,
         tipoEstudo,
         idiomaExplicacao,
@@ -34,8 +62,11 @@ export function NovoEstudoV2({ onClose, onCriado }: { onClose: () => void; onCri
         restricoes: linhas(restricoes),
         decisoesReservadas: linhas(decisoes),
         arquitetoPerfil: perfil
-      })
-      onCriado(id)
+      }
+      if (topicId != null) {
+        await window.api.estudos.v2AtualizarTopico(topicId, dados)
+        onSalvo?.()
+      } else onCriado?.(await window.api.estudos.v2CriarTopico(dados))
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e))
       setSalvando(false)
@@ -45,8 +76,8 @@ export function NovoEstudoV2({ onClose, onCriado }: { onClose: () => void; onCri
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal study-modal mp-novo" onClick={(e) => e.stopPropagation()}>
-        <h2>{t('mp.novoTitulo')}</h2>
-        <p className="mp-dica">{t('mp.novoDica')}</p>
+        <h2>{editando ? t('mp.editarTopicoTitulo') : t('mp.novoTitulo')}</h2>
+        <p className="mp-dica">{editando ? t('mp.editarTopicoDica') : t('mp.novoDica')}</p>
         <div className="editor-field">
           <label>{t('mp.nome')}</label>
           <input value={nome} onChange={(e) => setNome(e.target.value)} autoFocus />
@@ -105,7 +136,7 @@ export function NovoEstudoV2({ onClose, onCriado }: { onClose: () => void; onCri
         {erro && <p className="mp-erro">{erro}</p>}
         <div className="modal-actions">
           <button className="btn btn-secondary" onClick={onClose}>{t('mp.cancelar')}</button>
-          <button className="btn btn-primary" onClick={criar} disabled={salvando}>{t('mp.criar')}</button>
+          <button className="btn btn-primary" onClick={criar} disabled={salvando || !carregado}>{editando ? t('mp.salvar') : t('mp.criar')}</button>
         </div>
       </div>
     </div>

@@ -117,6 +117,31 @@ export function criarTopicoV2(db: Database, d: { nome: string; perfil: PerfilV2;
   return id
 }
 
+/**
+ * Edita um tópico v2: nome e metadados do tópico, perfil do Architect e, se os campos DECLARADOS mudaram,
+ * uma nova versão do perfil (origem `atualizacao`) que preserva evidências e hipóteses. Nada é gerado de novo:
+ * a nova versão só vale para as próximas gerações.
+ */
+export function atualizarTopicoV2(db: Database, topicId: number, d: { nome: string; perfil: PerfilV2; arquitetoPerfil: 'sol' | 'astra' }): { perfilMudou: boolean } {
+  exigirTopicoV2(db, topicId)
+  const nome = d.nome.trim()
+  if (!nome) throw new StudyError('Dê um nome ao estudo.')
+  if (!d.perfil.pedidoOriginal.trim() || !d.perfil.objetivoFormacao.trim()) throw new StudyError('Informe o pedido e o objetivo.')
+  const agora = nowIso()
+  const atual = perfilVigente(db, topicId)
+  const novo: PerfilV2 = {
+    ...d.perfil,
+    perfil: { declarado: d.perfil.perfil.declarado, evidencias: atual.perfil.perfil.evidencias ?? [], hipoteses: atual.perfil.perfil.hipoteses ?? [] },
+    fontes: atual.perfil.fontes ?? []
+  }
+  const perfilMudou = JSON.stringify(novo) !== JSON.stringify(atual.perfil)
+  if (perfilMudou) exec(db, 'INSERT INTO study_v2_profiles (topicId, version, content, origin, createdAt) VALUES (?, ?, ?, ?, ?)', [topicId, atual.version + 1, JSON.stringify(novo), 'atualizacao', agora])
+  const decl = novo.perfil.declarado.conhecimentoEspecifico.trim()
+  exec(db, 'UPDATE study_topics SET name = ?, kind = ?, targetLanguage = ?, explanationLanguage = ?, goal = ?, startMode = ?, startText = ? WHERE id = ?', [nome, novo.tipoEstudo === 'idioma' ? 'language' : 'general', novo.idiomaAlvo, novo.idiomaExplicacao, novo.objetivoFormacao, decl ? 'text' : null, decl || null, topicId])
+  exec(db, 'UPDATE study_v2_topic_state SET architectProfile = ?, updatedAt = ? WHERE topicId = ?', [d.arquitetoPerfil === 'astra' ? 'astra' : 'sol', agora, topicId])
+  return { perfilMudou }
+}
+
 export function estadoTopico(db: Database, topicId: number): TopicStateRow {
   const s = one<TopicStateRow>(db, 'SELECT * FROM study_v2_topic_state WHERE topicId = ?', [topicId])
   if (!s) throw new StudyError('Estado do tópico v2 ausente.')

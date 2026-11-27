@@ -37,6 +37,10 @@ export async function criarTopico(d: { nome: string; perfil: PerfilV2; arquiteto
   return tx((db) => repo.criarTopicoV2(db, d))
 }
 
+export async function atualizarTopico(topicId: number, d: { nome: string; perfil: PerfilV2; arquitetoPerfil: 'sol' | 'astra' }): Promise<{ perfilMudou: boolean }> {
+  return tx((db) => repo.atualizarTopicoV2(db, topicId, d))
+}
+
 // ── F3: currículo ────────────────────────────────────────────────────────────
 
 /** Gera uma PROPOSTA de currículo (Architect V1.1). A revisão automática roda em seguida. */

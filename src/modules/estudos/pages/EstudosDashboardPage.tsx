@@ -380,7 +380,18 @@ export function EstudosDashboardPage(): React.ReactElement {
           }}
         />
       )}
-      {(creating || editing) && (
+      {editing && editing.engine === 'v2' && (
+        <NovoEstudoV2
+          topicId={editing.id}
+          onClose={() => setEditing(null)}
+          onSalvo={async () => {
+            setEditing(null)
+            await load()
+            await useStudyStore.getState().refreshTopics()
+          }}
+        />
+      )}
+      {(creating || (editing && editing.engine !== 'v2')) && (
         <TopicEditor
           topic={editing}
           onClose={() => {

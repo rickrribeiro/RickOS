@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PainelV2, RunV2View } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
 import { CurriculoV2 } from './CurriculoV2'
+import { NovoEstudoV2 } from './NovoEstudoV2'
 import { UnidadeV2 } from './UnidadeV2'
 import './v2.css'
 
@@ -50,7 +51,7 @@ function Decorrido({ desde }: { desde: string }): React.ReactElement {
   return <span className="mp-dica">({t('mp.decorrido', { tempo })})</span>
 }
 
-export function StatusRun({ run, onCancelar, onTentar }: { run: RunV2View | null | undefined; onCancelar?: () => void; onTentar?: () => void }): React.ReactElement | null {
+export function StatusRun({ run, onCancelar, onTentar, nota }: { run: RunV2View | null | undefined; onCancelar?: () => void; onTentar?: () => void; nota?: string }): React.ReactElement | null {
   if (!run) return null
   if (run.status === 'running')
     return (
@@ -61,7 +62,7 @@ export function StatusRun({ run, onCancelar, onTentar }: { run: RunV2View | null
             {t('mp.cancelarGeracao')}
           </button>
         )}
-        <span className="mp-dica mp-status-nota">{t('mp.segundoPlano')}</span>
+        <span className="mp-dica mp-status-nota">{nota ?? t('mp.segundoPlano')}</span>
       </div>
     )
   if (run.status === 'ok' || run.status === 'canceled') return null
@@ -82,6 +83,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
   const [abaEscolhida, setAba] = useState<'estudar' | 'curriculo'>('estudar')
   const [unidadeUid, setUnidadeUid] = useState<string | null>(null)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
+  const [editando, setEditando] = useState(false)
   // modo foco: recolhe a trilha e o painel de continuidade; a leitura ocupa a largura
   const [foco, setFoco] = useState<boolean>(() => {
     try {
@@ -134,6 +136,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
           <button className="btn btn-secondary btn-sm" onClick={onVoltar}>←</button>
           <h1>{painel.topico.nome}</h1>
           <span className="project-chip">{t('mp.piloto')}</span>
+          <button className="btn btn-secondary btn-sm" onClick={() => setEditando(true)}>{t('mp.editarTopico')}</button>
           {painel.ativa && aba === 'estudar' && (
             <button className="btn btn-secondary btn-sm mp-foco-btn" onClick={() => setFoco(!foco)} aria-pressed={foco}>
               {foco ? t('mp.sairFoco') : t('mp.modoFoco')}
@@ -206,6 +209,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
           </section>
         </div>
       )}
+      {editando && <NovoEstudoV2 topicId={topicId} onClose={() => setEditando(false)} onSalvo={() => { setEditando(false); recarregar() }} />}
     </div>
   )
 }

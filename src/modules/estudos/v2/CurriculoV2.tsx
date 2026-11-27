@@ -23,7 +23,7 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
           <option value="astra">{t('mp.perfilAstra')}</option>
         </select>
       </div>
-      <StatusRun run={arq ?? (ultimoArq && ultimoArq.status !== 'ok' ? ultimoArq : null)} onCancelar={arq ? () => acao(() => window.api.estudos.v2Cancelar(arq.id)) : undefined} onTentar={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, true))} />
+      <StatusRun run={arq ?? (ultimoArq && ultimoArq.status !== 'ok' ? ultimoArq : null)} onCancelar={arq ? () => acao(() => window.api.estudos.v2Cancelar(arq.id)) : undefined} onTentar={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, true))} nota={t('mp.segundoPlanoCurriculo')} />
 
       {painel.propostas.map((p) => (
         <Proposta key={p.id} painel={painel} p={p} acao={acao} />

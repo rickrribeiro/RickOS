@@ -45,6 +45,12 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     broadcast('estudos:updated', { kind: 'topics', topicId })
     return topicId
   })
+  handle('estudos:v2AtualizarTopico', async (_e, topicId: number, input: Record<string, unknown>) => {
+    const r = await fluxo.atualizarTopico(id(topicId), { nome: texto(input?.nome, 200), perfil: perfilDe(input ?? {}), arquitetoPerfil: input?.arquitetoPerfil === 'astra' ? 'astra' : 'sol' })
+    broadcast('estudos:updated', { kind: 'topics', topicId: id(topicId) })
+    changed(id(topicId))
+    return r
+  })
   handle('estudos:v2SetArquitetoPerfil', async (_e, topicId: number, perfil: string) => {
     await tx((db) => exec(db, 'UPDATE study_v2_topic_state SET architectProfile = ?, updatedAt = ? WHERE topicId = ?', [perfil === 'astra' ? 'astra' : 'sol', nowIso(), id(topicId)]))
     changed(id(topicId))
