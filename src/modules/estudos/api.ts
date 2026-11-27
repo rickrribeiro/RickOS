@@ -1,4 +1,4 @@
-import type { ArtefatoVisivelV2, DiffV2, InicioV2View, PainelV2, RunV2View } from '../../../shared/estudosV2'
+import type { ArtefatoVisivelV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
   DiagnosticoCodex,
@@ -163,7 +163,18 @@ export interface EstudosApi {
   v2Abrir(artifactId: number): Promise<ArtefatoVisivelV2>
   v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]>
   v2Selecionar(artifactId: number): Promise<void>
-  v2Tentativa(input: { artifactId: number; taskId: string; answer: string; condicao: 'independente' | 'com-apoio' | 'solucao-visivel'; autoavaliacao: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei' | null; idempotencyKey: string }): Promise<ArtefatoVisivelV2>
+  v2Material(artifactId: number): Promise<MaterialV2>
+  v2GerarPratica(topicId: number, aulaArtifactId: number, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
+  v2GerarWorkshop(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
+  v2VersoesPratica(aulaUid: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]>
+  v2Responder(input: { artifactId: number; itemId: string; answer: string; idempotencyKey: string; autoavaliacao?: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei' | null }): Promise<{ material: MaterialV2; tentativaUid: string }>
+  v2Pista(artifactId: number, itemId: string): Promise<MaterialV2>
+  v2Revelar(artifactId: number, itemId: string): Promise<MaterialV2>
+  v2Indisponivel(artifactId: number, itemId: string, motivo: 'recurso' | 'desistencia'): Promise<MaterialV2>
+  v2Associar(artifactId: number, itemId: string, criterioUid: string, ativa: boolean): Promise<MaterialV2>
+  v2Avaliar(tentativaUid: string, forcarNova?: boolean): Promise<InicioV2View>
+  v2AprovarCartoes(ids: number[]): Promise<void>
+  v2RecusarCartoes(ids: number[]): Promise<void>
   v2Concluir(topicId: number, unitUid: string, concluida: boolean): Promise<void>
   v2Cancelar(runId: number): Promise<void>
   v2Run(runId: number): Promise<RunV2View>
@@ -282,7 +293,18 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2Abrir',
   'v2Versoes',
   'v2Selecionar',
-  'v2Tentativa',
+  'v2Material',
+  'v2GerarPratica',
+  'v2GerarWorkshop',
+  'v2VersoesPratica',
+  'v2Responder',
+  'v2Pista',
+  'v2Revelar',
+  'v2Indisponivel',
+  'v2Associar',
+  'v2Avaliar',
+  'v2AprovarCartoes',
+  'v2RecusarCartoes',
   'v2Concluir',
   'v2Cancelar',
   'v2Run'

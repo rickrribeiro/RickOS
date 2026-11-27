@@ -1,41 +1,75 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { ArtefatoVisivelV2, PainelV2, TarefaVisivelV2, UnidadePainelV2 } from '../../../../shared/estudosV2'
+import type { MaterialV2, PainelV2, UnidadePainelV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
 import { renderMarkdown } from '../markdown'
 import { StatusRun } from './FormacaoV2'
+import { MaterialV2View } from './MaterialV2'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
-/** Unidade: aula (leitura), diagnóstico (tarefas com parte reservada só depois da tentativa) ou workshop (F7). */
-export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar }: { topicId: number; unidade: UnidadePainelV2; painel: PainelV2; acao: Acao; onVoltar: () => void }): React.ReactElement {
-  const [artefato, setArtefato] = useState<ArtefatoVisivelV2 | null>(null)
+/** Primeira linha "# título" igual ao título da unidade não se repete na leitura. */
+function semTituloDuplicado(md: string, titulo: string): string {
+  const m = md.match(/^\s*#\s+(.+)\n/)
+  const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return m && norm(m[1]) === norm(titulo) ? md.slice(m[0].length) : md
+}
+
+const STATUS_RT: Record<UnidadePainelV2['revisaoTecnica'], 'mp.rt.naoRevisado' | 'mp.rt.emRevisao' | 'mp.rt.aprovavel' | 'mp.rt.revisar' | 'mp.rt.bloqueado'> = {
+  'nao-revisado': 'mp.rt.naoRevisado',
+  'em-revisao': 'mp.rt.emRevisao',
+  aprovavel: 'mp.rt.aprovavel',
+  revisar: 'mp.rt.revisar',
+  bloqueado: 'mp.rt.bloqueado'
+}
+
+/** Unidade: aula (leitura + prática), diagnóstico ou workshop (itens protegidos). */
+export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor }: { topicId: number; unidade: UnidadePainelV2; painel: PainelV2; acao: Acao; onVoltar: () => void; slotTutor?: (ctx: { aulaArtifactId: number | null; markdown: string | null }) => React.ReactNode }): React.ReactElement {
   const [versoes, setVersoes] = useState<{ id: number; version: number; createdAt: string; atual: boolean }[]>([])
   const [verId, setVerId] = useState<number | null>(null)
+  const [markdown, setMarkdown] = useState<string | null>(null)
+  const [material, setMaterial] = useState<MaterialV2 | null>(null)
+  const [pratica, setPratica] = useState<MaterialV2 | null>(null)
   const [pedido, setPedido] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
   const topo = useRef<HTMLElement>(null)
-  // celular: a unidade substitui a lista; começa a leitura no topo da unidade
+  const kind = unidade.tipo
+  const artId = verId ?? unidade.materialAtual?.id ?? null
+  const op = unidade.tipo === 'aula' ? 'aula' : unidade.tipo
+  const ultimo = painel.runs.find((r) => r.requestKey === `${op}:${unidade.uid}`) ?? null
+  const emCurso = ultimo?.status === 'running' ? ultimo : null
+  const runPratica = markdown != null && artId ? painel.runs.find((r) => r.requestKey.startsWith('pratica:') && r.status === 'running') ?? null : null
+
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 900) topo.current?.scrollIntoView({ block: 'start' })
   }, [unidade.uid])
-  const kind = unidade.tipo === 'aula' ? 'aula' : unidade.tipo
-  const spec = painel.ativa?.conteudo.fases.flatMap((f) => f.unidades).find((u) => u.id === unidade.localId)
-  // runs desta unidade (a chave lógica leva o uid estável): o mais recente decide o aviso
-  const chave = `${unidade.tipo === 'aula' ? 'aula' : 'diagnostico'}:${unidade.uid}`
-  const ultimo = painel.runs.find((r) => r.requestKey === chave) ?? null
-  const emCurso = ultimo?.status === 'running' ? ultimo : null
-  const run = ultimo && ultimo.status !== 'ok' ? ultimo : null
 
   useEffect(() => {
-    window.api.estudos.v2Versoes(unidade.uid, kind).then((v) => {
-      setVersoes(v)
-      const alvo = verId ?? unidade.materialAtual?.id ?? null
-      if (alvo) window.api.estudos.v2Abrir(alvo).then(setArtefato)
-      else setArtefato(null)
-    })
-  }, [unidade.uid, unidade.materialAtual?.id, unidade.versoes, verId]) // eslint-disable-line react-hooks/exhaustive-deps
+    window.api.estudos.v2Versoes(unidade.uid, kind).then(setVersoes)
+    if (!artId) {
+      setMarkdown(null)
+      setMaterial(null)
+      setPratica(null)
+      return
+    }
+    if (kind === 'aula') {
+      window.api.estudos.v2Abrir(artId).then(async (a) => {
+        setMarkdown(a.markdown)
+        const ps = await window.api.estudos.v2VersoesPratica(a.uid)
+        const atual = ps.find((p) => p.atual) ?? ps[0]
+        setPratica(atual ? await window.api.estudos.v2Material(atual.id) : null)
+      })
+    } else window.api.estudos.v2Material(artId).then(setMaterial)
+  }, [unidade.uid, unidade.materialAtual?.id, unidade.versoes, unidade.pratica?.id, artId, kind, painel.runs.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const gerar = (forcarNova: boolean): Promise<void> =>
-    acao(() => (unidade.tipo === 'aula' ? window.api.estudos.v2GerarAula(topicId, unidade.uid, { forcarNova, pedido: pedido || null }) : window.api.estudos.v2GerarDiagnostico(topicId, unidade.uid, { forcarNova, pedido: pedido || null })))
+    acao(() =>
+      kind === 'aula'
+        ? window.api.estudos.v2GerarAula(topicId, unidade.uid, { forcarNova, pedido: pedido || null })
+        : kind === 'workshop'
+          ? window.api.estudos.v2GerarWorkshop(topicId, unidade.uid, { forcarNova, pedido: pedido || null })
+          : window.api.estudos.v2GerarDiagnostico(topicId, unidade.uid, { forcarNova, pedido: pedido || null })
+    )
+  const rotuloGerar = kind === 'aula' ? t('mp.gerarAula') : kind === 'workshop' ? t('mp.gerarWorkshop') : t('mp.gerarDiagnostico')
   const novaPendente = versoes.length > 1 && versoes[0] && !versoes[0].atual
 
   return (
@@ -47,63 +81,74 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar }: { topicI
           {unidade.localId} · {unidade.titulo}
         </h2>
         <p className="mp-pergunta">{unidade.perguntaCentral}</p>
-        {unidade.preRequisitos.length > 0 && <p className="mp-aviso">{t('mp.preRequisito', { ids: unidade.preRequisitos.join(', ') })}</p>}
+        {unidade.preRequisitos.length > 0 && <p className="mp-dica">{t('mp.preRequisito', { ids: unidade.preRequisitos.join(', ') })}</p>}
       </header>
 
-      {unidade.tipo === 'workshop' && (
-        <div className="mp-bloco">
-          <p className="mp-aviso">{t('mp.workshopPendente')}</p>
-          {spec && (
-            <>
-              <h3>{t('mp.objetivos')}</h3>
-              <ul>{spec.objetivos.map((o) => <li key={o}>{o}</li>)}</ul>
-              <h3>{t('mp.atividade')}</h3>
-              <p>{spec.atividade}</p>
-            </>
-          )}
+      {erro && <p className="mp-erro">{erro}</p>}
+      <StatusRun run={emCurso ?? (ultimo && ultimo.status !== 'ok' ? ultimo : null)} onCancelar={emCurso ? () => acao(() => window.api.estudos.v2Cancelar(emCurso.id)) : undefined} onTentar={() => gerar(true)} />
+
+      {!artId && !emCurso && (
+        <div className="mp-gerar">
+          <button className="btn btn-primary" onClick={() => gerar(false)}>{rotuloGerar}</button>
+          {kind === 'workshop' && <span className="mp-dica">{t('mp.workshopDica')}</span>}
         </div>
       )}
 
-      {unidade.tipo !== 'workshop' && (
-        <>
-          {versoes.length > 0 && (
-            <div className="mp-versoes">
-              <select value={artefato?.id ?? ''} onChange={(e) => setVerId(Number(e.target.value))}>
-                {versoes.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {t('mp.versao', { versao: v.version })}
-                    {v.atual ? ` (${t('mp.versaoAtual')})` : ''}
-                  </option>
-                ))}
-              </select>
-              {artefato && !artefato.atual && (
-                <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2Selecionar(artefato.id))}>
-                  {t('mp.usarEstaVersao')}
-                </button>
-              )}
-              {novaPendente && <span className="mp-aviso">{t('mp.novaVersaoPronta')}</span>}
-            </div>
-          )}
-          <StatusRun run={emCurso ?? run} onCancelar={emCurso ? () => acao(() => window.api.estudos.v2Cancelar(emCurso.id)) : undefined} onTentar={() => gerar(true)} />
+      {artId != null && (
+        <details className="mp-mais">
+          <summary>{novaPendente ? `⋯ ${t('mp.versoesERegenerar')} · ${t('mp.novaVersaoPronta')}` : `⋯ ${t('mp.versoesERegenerar')}`}</summary>
+          <div className="mp-versoes">
+            <select value={artId} onChange={(e) => setVerId(Number(e.target.value))}>
+              {versoes.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {t('mp.versao', { versao: v.version })}
+                  {v.atual ? ` (${t('mp.versaoAtual')})` : ''}
+                </option>
+              ))}
+            </select>
+            {versoes.find((v) => v.id === artId && !v.atual) && (
+              <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2Selecionar(artId))}>{t('mp.usarEstaVersao')}</button>
+            )}
+          </div>
           {!emCurso && (
             <div className="mp-gerar">
-              <input placeholder={unidade.tipo === 'aula' ? t('mp.pedidoAula') : t('mp.pedidoDiagnostico')} value={pedido} onChange={(e) => setPedido(e.target.value)} />
-              <button className={`btn ${versoes.length ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={() => gerar(versoes.length > 0)}>
-                {versoes.length ? t('mp.gerarNovaVersao') : unidade.tipo === 'aula' ? t('mp.gerarAula') : t('mp.gerarDiagnostico')}
-              </button>
+              <input placeholder={kind === 'aula' ? t('mp.pedidoAula') : t('mp.pedidoDiagnostico')} value={pedido} onChange={(e) => setPedido(e.target.value)} />
+              <button className="btn btn-secondary btn-sm" onClick={() => gerar(true)}>{t('mp.gerarNovaVersao')}</button>
             </div>
           )}
+          <p className="mp-dica">{t('mp.revisaoTecnicaStatus', { status: t(STATUS_RT[unidade.revisaoTecnica]) })}</p>
+        </details>
+      )}
+
+      {kind === 'aula' && markdown != null && (
+        <>
+          {unidade.revisaoTecnica === 'nao-revisado' && <p className="mp-dica">{t('mp.semRevisaoTecnica')}</p>}
+          {unidade.revisaoTecnica === 'bloqueado' && <p className="mp-aviso mp-aviso-forte">{t('mp.rt.bloqueadoAviso')}</p>}
+          {slotTutor?.({ aulaArtifactId: artId, markdown })}
+          <div className="mp-md mp-aula">{renderMarkdown(semTituloDuplicado(markdown, unidade.titulo))}</div>
+          <section className="mp-pratica">
+            <h2>{t('mp.praticar')}</h2>
+            {pratica ? (
+              <MaterialV2View material={pratica} onMaterial={setPratica} onErro={setErro} />
+            ) : runPratica ? (
+              <div className="mp-status"><span className="mp-spin" aria-hidden /> {t('mp.gerando')}</div>
+            ) : (
+              <>
+                <p className="mp-dica">{t('mp.praticaDica')}</p>
+                <button className="btn btn-primary" onClick={() => acao(() => window.api.estudos.v2GerarPratica(topicId, artId!))}>{t('mp.gerarPratica')}</button>
+              </>
+            )}
+          </section>
         </>
       )}
 
-      {artefato?.markdown != null && (
-        <div className="mp-aula">
-          <p className="mp-aviso">{t('mp.semRevisaoTecnica')}</p>
-          <div className="md-preview-pane mp-md">{renderMarkdown(artefato.markdown)}</div>
-        </div>
+      {kind !== 'aula' && material && (
+        <>
+          {kind === 'diagnostico' && <p className="mp-dica">{t('mp.diagnosticoIntro')}</p>}
+          {kind === 'workshop' && <p className="mp-dica">{t('mp.workshopEtapas')}</p>}
+          <MaterialV2View material={material} onMaterial={setMaterial} onErro={setErro} />
+        </>
       )}
-
-      {artefato?.execucao && <Diagnostico artefato={artefato} onAtualizado={setArtefato} />}
 
       <footer className="mp-rodape">
         <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2Concluir(topicId, unidade.uid, !unidade.concluida))}>
@@ -118,115 +163,13 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar }: { topicI
           <ul>
             {unidade.criterios.map((c) => (
               <li key={c.uid}>
-                <span className={`mp-sit mp-sit-${c.situacao}`}>{t(`mp.sit.${c.situacao}` as 'mp.sit.atende')}</span> {c.texto}
+                <span className={`mp-sit mp-sit-${c.situacao}`}>{t(`mp.sit.${c.situacao}` as 'mp.sit.atende')}</span>
+                {c.autonomia === 'com-apoio' ? <span className="mp-dica"> ({t('mp.cond.comApoio')})</span> : null} {c.texto}
               </li>
             ))}
           </ul>
         </details>
       )}
     </article>
-  )
-}
-
-function Diagnostico({ artefato, onAtualizado }: { artefato: ArtefatoVisivelV2; onAtualizado: (a: ArtefatoVisivelV2) => void }): React.ReactElement {
-  const ex = artefato.execucao!
-  return (
-    <div className="mp-diag">
-      <p className="mp-dica">{t('mp.diagnosticoIntro')}</p>
-      <div className="md-preview-pane mp-md">{renderMarkdown(ex.apresentacaoMarkdown)}</div>
-      {ex.tarefas.map((tf) => (
-        <Tarefa key={tf.id} artefatoId={artefato.id} tarefa={tf} onAtualizado={onAtualizado} />
-      ))}
-      <div className="md-preview-pane mp-md">{renderMarkdown(ex.entregaMarkdown)}</div>
-      {ex.orientacoesAposTentativaMarkdown && (
-        <div className="mp-liberado">
-          <h3>{t('mp.orientacoes')}</h3>
-          <div className="md-preview-pane mp-md">{renderMarkdown(ex.orientacoesAposTentativaMarkdown)}</div>
-        </div>
-      )}
-      {ex.pendencias.length > 0 && (
-        <div className="mp-aviso">
-          <strong>{t('mp.pendencias')}:</strong> {ex.pendencias.join(' · ')}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Tarefa({ artefatoId, tarefa, onAtualizado }: { artefatoId: number; tarefa: TarefaVisivelV2; onAtualizado: (a: ArtefatoVisivelV2) => void }): React.ReactElement {
-  const [resposta, setResposta] = useState('')
-  const [condicao, setCondicao] = useState<'independente' | 'com-apoio' | 'solucao-visivel'>('independente')
-  const [auto, setAuto] = useState<'consegui' | 'parcial' | 'nao-consegui' | 'pulei' | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-  const [chave] = useState(() => `${artefatoId}:${tarefa.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`)
-  const feita = tarefa.tentativas.length > 0
-
-  async function registrar(): Promise<void> {
-    setErro(null)
-    try {
-      onAtualizado(await window.api.estudos.v2Tentativa({ artifactId: artefatoId, taskId: tarefa.id, answer: resposta, condicao, autoavaliacao: auto, idempotencyKey: chave }))
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e))
-    }
-  }
-
-  return (
-    <section className="mp-tarefa">
-      <h3>{t('mp.tarefa', { id: tarefa.id })}</h3>
-      <div className="md-preview-pane mp-md">{renderMarkdown(tarefa.enunciadoMarkdown)}</div>
-      {tarefa.recursos.length > 0 && (
-        <p className="mp-dica">
-          {t('mp.recursos')}: {tarefa.recursos.join(' · ')}
-        </p>
-      )}
-      {tarefa.requisitosExternos.length > 0 && (
-        <p className="mp-aviso">
-          {t('mp.requisitosExternos')}: {tarefa.requisitosExternos.join(' · ')}
-        </p>
-      )}
-      {!feita ? (
-        <div className="mp-resposta">
-          <label>{t('mp.suaResposta')}</label>
-          <textarea rows={4} value={resposta} onChange={(e) => setResposta(e.target.value)} />
-          <div className="mp-opcoes">
-            <label>{t('mp.condicao')}</label>
-            <select value={condicao} onChange={(e) => setCondicao(e.target.value as typeof condicao)}>
-              <option value="independente">{t('mp.cond.independente')}</option>
-              <option value="com-apoio">{t('mp.cond.comApoio')}</option>
-              <option value="solucao-visivel">{t('mp.cond.solucaoVisivel')}</option>
-            </select>
-            <label>{t('mp.autoavaliacao')}</label>
-            <select value={auto ?? ''} onChange={(e) => setAuto((e.target.value || null) as typeof auto)}>
-              <option value="">—</option>
-              <option value="consegui">{t('mp.auto.consegui')}</option>
-              <option value="parcial">{t('mp.auto.parcial')}</option>
-              <option value="nao-consegui">{t('mp.auto.naoConsegui')}</option>
-              <option value="pulei">{t('mp.auto.pulei')}</option>
-            </select>
-          </div>
-          {erro && <p className="mp-erro">{erro}</p>}
-          <button className="btn btn-primary btn-sm" onClick={registrar} disabled={!resposta.trim()}>
-            {t('mp.registrar')}
-          </button>
-        </div>
-      ) : (
-        <div className="mp-liberado">
-          <p className="mp-dica">✓ {t('mp.respostaRegistrada')}</p>
-          <blockquote>{tarefa.tentativas[tarefa.tentativas.length - 1].answer}</blockquote>
-          {tarefa.liberado && (
-            <>
-              {tarefa.liberado.apoios.length > 0 && (
-                <>
-                  <h4>{t('mp.apoios')}</h4>
-                  <ul>{tarefa.liberado.apoios.map((a) => <li key={a}>{a}</li>)}</ul>
-                </>
-              )}
-              <h4>{t('mp.guia')}</h4>
-              <div className="md-preview-pane mp-md">{renderMarkdown(tarefa.liberado.guiaAvaliadorMarkdown)}</div>
-            </>
-          )}
-        </div>
-      )}
-    </section>
   )
 }

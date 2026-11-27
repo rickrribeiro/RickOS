@@ -81,3 +81,48 @@
   .mp-continuar { padding: 10px; }
   .mp-continuar .btn { width: 100%; }
 }
+
+/* ── F5/F7: leitura confortável, foco, itens, cartões ───────────────────── */
+.mp-unidade { max-width: 780px; gap: 14px; }
+.mp-md { font-size: 16.5px; line-height: 1.75; color: var(--text-primary); }
+.mp-md p, .mp-md li { color: var(--text-primary); }
+.mp-dica { color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+.mp-aula { margin-top: 4px; }
+.mp-aula h2, .mp-aula .md-h { margin-top: 1.4em; }
+/* tabelas e código com rolagem interna (sem rolar a página na horizontal) */
+.mp-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.mp-md pre, .mp-md code { max-width: 100%; }
+.mp-md pre { overflow-x: auto; }
+.mp-intro { margin-bottom: 4px; }
+.mp-mais { border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; }
+.mp-mais > summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+.mp-mais[open] { display: flex; flex-direction: column; gap: 8px; }
+.mp-aviso-forte { border-left-color: var(--danger, #d14343); color: var(--text-primary); }
+.mp-pratica { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.mp-pratica > h2 { margin: 0; font-size: 18px; }
+.mp-material { display: flex; flex-direction: column; gap: 12px; }
+.mp-bloqueada { opacity: 0.6; border-style: dashed; }
+.mp-mede { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--bg-secondary); }
+.mp-check-criterio { font-size: 13px; display: flex; gap: 6px; align-items: flex-start; }
+.mp-pista { border-left: 3px solid var(--accent); padding: 4px 10px; }
+.mp-tentativa { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mp-feedback { background: var(--bg-secondary); border-radius: 8px; padding: 8px 10px; }
+.mp-resultados { padding-left: 16px; margin: 6px 0; font-size: 13px; }
+.mp-reservado { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.mp-reservado > summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.mp-revelar { align-self: flex-start; background: none; border: none; color: var(--text-secondary); text-decoration: underline; cursor: pointer; padding: 0; font-size: 12.5px; }
+.mp-cartoes { display: flex; flex-direction: column; gap: 8px; }
+.mp-cartoes h3 { margin: 6px 0 0; font-size: 15px; }
+.mp-cartao { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.mp-cartao.suggested { border-style: dashed; }
+.mp-cartao-cab { display: flex; gap: 8px; align-items: center; }
+.mp-verso { color: var(--text-secondary); }
+.mp-bloco-leve h3 { margin: 4px 0; font-size: 15px; }
+/* modo foco: sem a trilha; a leitura usa a largura */
+.mp-estudo.foco { grid-template-columns: 1fr; }
+.mp-estudo.foco .mp-lista { display: none; }
+.mp-estudo.foco .mp-voltar { display: inline-flex; }
+@media (max-width: 899px) {
+  .mp-foco-btn { display: none; }
+  .mp-md { font-size: 16px; }
+}

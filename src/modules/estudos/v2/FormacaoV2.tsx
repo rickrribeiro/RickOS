@@ -69,6 +69,19 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
   const [aba, setAba] = useState<'estudar' | 'curriculo'>('estudar')
   const [unidadeUid, setUnidadeUid] = useState<string | null>(null)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
+  // modo foco: recolhe a trilha e o painel de continuidade; a leitura ocupa a largura
+  const [foco, setFoco] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('rickos:v2foco') === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem('rickos:v2foco', foco ? '1' : '0')
+    } catch { /* sem storage */ }
+  }, [foco])
 
   // sem currículo aprovado, a aba útil é a do currículo
   useEffect(() => {
@@ -109,10 +122,15 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
           <button className="btn btn-secondary btn-sm" onClick={onVoltar}>←</button>
           <h1>{painel.topico.nome}</h1>
           <span className="project-chip">{t('mp.piloto')}</span>
+          {painel.ativa && aba === 'estudar' && (
+            <button className="btn btn-secondary btn-sm mp-foco-btn" onClick={() => setFoco(!foco)} aria-pressed={foco}>
+              {foco ? t('mp.sairFoco') : t('mp.modoFoco')}
+            </button>
+          )}
         </div>
       </div>
 
-      {painel.ativa && (
+      {painel.ativa && !(foco && unidade) && (
         <div className="mp-continuar">
           <div>
             <strong>{painel.continuar.texto}</strong>
@@ -129,7 +147,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
                 setUnidadeUid(painel.continuar.unidadeUid)
               }}
             >
-              {t('mp.continuar')}
+              {t('mp.continuar')} · {t(`mp.acao.${painel.continuar.acao}` as 'mp.acao.abrir-aula')}
             </button>
           )}
         </div>
@@ -149,7 +167,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
       {aba === 'curriculo' && <CurriculoV2 painel={painel} acao={acao} />}
 
       {aba === 'estudar' && painel.ativa && (
-        <div className={`mp-estudo ${unidade ? 'com-unidade' : ''}`}>
+        <div className={`mp-estudo ${unidade ? 'com-unidade' : ''} ${foco ? 'foco' : ''}`}>
           <nav className="mp-lista" aria-label={t('mp.unidades')}>
             {fases.map((f) => (
               <div key={f.fase} className="mp-fase">
