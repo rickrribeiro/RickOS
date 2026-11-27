@@ -1,10 +1,9 @@
 /** Formação guiada (Learning Engine v2, piloto opt-in por tópico). */
 export const motorPedagogico = {
-  'mp.piloto': 'Formação guiada · piloto',
-  'mp.novoBotao': '＋ Formação guiada (piloto)',
-  'mp.novoDica': 'Piloto do novo motor pedagógico: currículo revisado, diagnóstico e aulas completas sob demanda. O fluxo atual continua o padrão.',
-  'mp.novoTitulo': 'Nova formação guiada (piloto)',
-  'mp.editarTopicoTitulo': 'Editar formação guiada',
+  'mp.piloto': 'Estudo guiado',
+  'mp.novoDica': 'O rickOS monta a formação: currículo revisado, diagnóstico, aulas completas, prática e tutor. Nada é gerado antes de você pedir.',
+  'mp.novoTitulo': 'Novo estudo guiado',
+  'mp.editarTopicoTitulo': 'Editar estudo guiado',
   'mp.editarTopico': 'Editar',
   'mp.editarTopicoDica': 'As mudanças valem para as próximas gerações (currículo, aulas, prática). O que já foi gerado não é refeito; gere uma nova versão quando quiser.',
   'mp.salvar': 'Salvar',

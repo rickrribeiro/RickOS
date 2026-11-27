@@ -5,6 +5,7 @@ import type { StudyTopicHours } from '../../../types'
 import { useStudyStore } from '../store/studyStore'
 import { TopicEditor, TOPIC_STATUS_LABEL } from '../components/TopicEditor'
 import { NovoEstudoV2 } from '../v2/NovoEstudoV2'
+import { EscolhaModoEstudo } from '../components/EscolhaModoEstudo'
 import { StudySearch } from '../components/StudySearch'
 import { RepoPanel, SyncButton } from '../components/RepoPanel'
 import { IaSettings } from '../components/IaSettings'
@@ -59,6 +60,7 @@ export function EstudosDashboardPage(): React.ReactElement {
   const [editing, setEditing] = useState<TopicRow | null>(null)
   const [creating, setCreating] = useState(false)
   const [novoV2, setNovoV2] = useState(false)
+  const [escolhendoModo, setEscolhendoModo] = useState(false)
   const [futureName, setFutureName] = useState('')
   const [showSearch, setShowSearch] = useState(false)
   const [repoOpen, setRepoOpen] = useState(false)
@@ -108,7 +110,7 @@ export function EstudosDashboardPage(): React.ReactElement {
   }
 
   async function runContinue(): Promise<void> {
-    if (!cont || cont.topicId == null) return setCreating(true)
+    if (!cont || cont.topicId == null) return setEscolhendoModo(true)
     await openAt(cont.topicId, cont.nodeId, cont.target, cont.refId)
     setPage('estudos-topic')
   }
@@ -172,8 +174,7 @@ export function EstudosDashboardPage(): React.ReactElement {
           <button className="btn btn-secondary btn-sm" onClick={() => setPage('estudos-review')}>{tr('estudos.revisoes2', { count: due })}</button>
           <button className="btn btn-secondary btn-sm" onClick={() => setPage('estudos-test')}>{tr('est.testarContagem', { count: questions })}</button>
           <SyncButton onOpen={() => setRepoOpen(true)} />
-          <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>{tr('estudos.topico')}</button>
-          <button className="btn btn-secondary btn-sm" onClick={() => setNovoV2(true)} title={tr('mp.novoDica')}>{tr('mp.novoBotao')}</button>
+          <button className="btn btn-primary btn-sm" onClick={() => setEscolhendoModo(true)}>{tr('est.novoEstudo')}</button>
         </div>
       </div>
 
@@ -289,6 +290,7 @@ export function EstudosDashboardPage(): React.ReactElement {
                 {tp.name}
                 {tp.whereStopped && <span className="study-where">{tr('est.ondeParei', { frase: tp.whereStopped })}</span>}
               </button>
+              {tp.engine === 'v2' && <span className="project-chip">🧭 {tr('est.modo.chipGuiado')}</span>}
               {q && <span className="project-chip">{tr(`est.grupo.${tp.group}`)}</span>}
               {tp.kind === 'language' && tp.targetLanguage && <span className="project-chip">🗣 {tp.targetLanguage}</span>}
               {tp.category && <span className="project-chip">{tp.category}</span>}
@@ -368,6 +370,16 @@ export function EstudosDashboardPage(): React.ReactElement {
 
       {iaOpen && <IaSettings onClose={() => setIaOpen(false)} />}
       {repoOpen && <RepoPanel onClose={() => { setRepoOpen(false); load() }} />}
+      {escolhendoModo && (
+        <EscolhaModoEstudo
+          onClose={() => setEscolhendoModo(false)}
+          onEscolher={(m) => {
+            setEscolhendoModo(false)
+            if (m === 'guiado') setNovoV2(true)
+            else setCreating(true)
+          }}
+        />
+      )}
       {novoV2 && (
         <NovoEstudoV2
           onClose={() => setNovoV2(false)}

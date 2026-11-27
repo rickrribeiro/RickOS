@@ -4,11 +4,10 @@ type K = Extract<keyof Messages, `mp.${string}`>
 
 /** Formação guiada (Learning Engine v2, piloto). */
 export const motorPedagogico: Record<K, string> = {
-  'mp.piloto': 'Guided program · pilot',
-  'mp.novoBotao': '＋ Guided program (pilot)',
-  'mp.novoDica': 'Pilot of the new teaching engine: reviewed curriculum, diagnostic and full lessons on demand. The current flow stays the default.',
-  'mp.novoTitulo': 'New guided program (pilot)',
-  'mp.editarTopicoTitulo': 'Edit guided course',
+  'mp.piloto': 'Guided study',
+  'mp.novoDica': 'rickOS builds the course: reviewed curriculum, diagnostic, full lessons, practice and tutor. Nothing is generated before you ask.',
+  'mp.novoTitulo': 'New guided study',
+  'mp.editarTopicoTitulo': 'Edit guided study',
   'mp.editarTopico': 'Edit',
   'mp.editarTopicoDica': 'Changes apply to the next generations (curriculum, lessons, practice). What has already been generated is not redone; generate a new version when you want.',
   'mp.salvar': 'Save',

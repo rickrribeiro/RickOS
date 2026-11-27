@@ -2,7 +2,7 @@
 export const estudosV2 = {
   'est.subtituloHome': 'Comece ou retome em segundos. Nada nesta tela chama IA.',
   'est.continuar': '▶ Continuar',
-  'est.criarPrimeiro': '＋ Criar meu primeiro tópico',
+  'est.criarPrimeiro': '＋ Criar meu primeiro estudo',
   'est.motivoFixado': 'Ação que você fixou.',
   'est.motivoCheckpoint': 'Onde você parou por último num tópico ativo.',
   'est.motivoCheckpointFrase': 'Você parou em: “{frase}”.',
@@ -456,5 +456,23 @@ export const estudosV2 = {
   'est.revisando': 'Revisando…',
   'est.revisaoAnterior': 'Última revisão é anterior à edição atual.',
   'est.sugerirSubtopicos': '🌱 Sugerir subtópicos',
-  'est.sugerirSubtopicosDica': '1 chamada (perfil editorial): lacunas reais no roteiro, com o pai certo; lista vazia é válida'
+  'est.sugerirSubtopicosDica': '1 chamada (perfil editorial): lacunas reais no roteiro, com o pai certo; lista vazia é válida',
+  'est.novoEstudo': '＋ Novo estudo',
+  'est.modo.titulo': 'Novo estudo',
+  'est.modo.subtitulo': 'São duas formas de usar o rickOS para estudar. Escolha pela finalidade; dá para ter estudos dos dois tipos ao mesmo tempo.',
+  'est.modo.guiado.nome': 'Estudo guiado',
+  'est.modo.guiado.para': 'Aprender pelo rickOS: a IA monta e conduz a formação.',
+  'est.modo.guiado.i1': 'Currículo gerado e revisado pela IA, que você aprova',
+  'est.modo.guiado.i2': 'Diagnóstico, aulas completas, exercícios e workshops',
+  'est.modo.guiado.i3': 'Tutor para tirar dúvidas e flashcards sugeridos',
+  'est.modo.guiado.i4': 'Avaliação por critérios de domínio e próximo passo com motivo',
+  'est.modo.guiado.nota': 'Bom para aprender algo do zero ou aprofundar com um plano.',
+  'est.modo.livre.nome': 'Estudo livre',
+  'est.modo.livre.para': 'Acompanhar o que você estuda em cursos, livros, documentação, vídeos e outras plataformas.',
+  'est.modo.livre.i1': 'Tópicos e subtópicos criados e organizados por você',
+  'est.modo.livre.i2': 'Anotações pessoais e registro de fontes e materiais',
+  'est.modo.livre.i3': 'Flashcards com revisão espaçada; quizzes e exercícios quando pedir',
+  'est.modo.livre.i4': 'Progresso marcado por você; sugestões nas notas só com sua aprovação',
+  'est.modo.livre.nota': 'Nada é gerado pela IA sem você pedir.',
+  'est.modo.chipGuiado': 'Estudo guiado'
 }

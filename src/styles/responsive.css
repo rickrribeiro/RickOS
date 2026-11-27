@@ -401,3 +401,7 @@
     display: none !important;
   }
 }
+
+@media (max-width: 899px) {
+  .study-modo-opcoes { grid-template-columns: 1fr; }
+}

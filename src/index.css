@@ -3574,3 +3574,14 @@ details.plan-module[open] > summary::before { content: '▾'; }
 .ed-question { font-size: 13px; }
 .ed-reconcile { display: flex; flex-direction: column; gap: 4px; }
 .ed-erro-factual { color: var(--danger); }
+
+/* Novo estudo: escolha entre Estudo guiado e Estudo livre */
+.study-modo-modal { max-width: 720px; }
+.study-modo-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.study-modo-opcao { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-tertiary); color: var(--text-primary); cursor: pointer; font: inherit; }
+.study-modo-opcao:hover, .study-modo-opcao:focus-visible { border-color: var(--accent); background: var(--bg-hover); }
+.study-modo-cab { font-size: 15px; }
+.study-modo-para { font-size: 13px; color: var(--text-primary); }
+.study-modo-opcao ul { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-secondary); }
+.study-modo-opcao li { margin: 2px 0; }
+.study-modo-nota { font-size: 12px; color: var(--text-muted); }

@@ -5,7 +5,7 @@ type K = Extract<keyof Messages, `est.${string}`>
 export const estudosV2: Record<K, string> = {
   'est.subtituloHome': 'Empieza o retoma en segundos. Nada en esta pantalla llama a la IA.',
   'est.continuar': '▶ Continuar',
-  'est.criarPrimeiro': '＋ Crear mi primer tema',
+  'est.criarPrimeiro': '＋ Crear mi primer estudio',
   'est.motivoFixado': 'Acción que fijaste.',
   'est.motivoCheckpoint': 'Donde paraste por última vez en un tema activo.',
   'est.motivoCheckpointFrase': 'Paraste en: “{frase}”.',
@@ -452,5 +452,23 @@ export const estudosV2: Record<K, string> = {
   'est.revisando': 'Revisando…',
   'est.revisaoAnterior': 'La última revisión es anterior a la edición actual.',
   'est.sugerirSubtopicos': '🌱 Sugerir subtemas',
-  'est.sugerirSubtopicosDica': '1 llamada (perfil editorial): huecos reales en el plan, con el padre correcto; una lista vacía es válida'
+  'est.sugerirSubtopicosDica': '1 llamada (perfil editorial): huecos reales en el plan, con el padre correcto; una lista vacía es válida',
+  'est.novoEstudo': '＋ Nuevo estudio',
+  'est.modo.titulo': 'Nuevo estudio',
+  'est.modo.subtitulo': 'Hay dos formas de usar rickOS para estudiar. Elige según la finalidad; puedes tener estudios de los dos tipos al mismo tiempo.',
+  'est.modo.guiado.nome': 'Estudio guiado',
+  'est.modo.guiado.para': 'Aprender con rickOS: la IA arma y conduce la formación.',
+  'est.modo.guiado.i1': 'Currículo generado y revisado por la IA, que tú apruebas',
+  'est.modo.guiado.i2': 'Diagnóstico, clases completas, ejercicios y talleres',
+  'est.modo.guiado.i3': 'Tutor para resolver dudas y flashcards sugeridas',
+  'est.modo.guiado.i4': 'Evaluación por criterios de dominio y siguiente paso con motivo',
+  'est.modo.guiado.nota': 'Bueno para aprender algo desde cero o profundizar con un plan.',
+  'est.modo.livre.nome': 'Estudio libre',
+  'est.modo.livre.para': 'Acompañar lo que estudias en cursos, libros, documentación, videos y otras plataformas.',
+  'est.modo.livre.i1': 'Temas y subtemas creados y organizados por ti',
+  'est.modo.livre.i2': 'Notas personales y registro de fuentes y materiales',
+  'est.modo.livre.i3': 'Flashcards con repaso espaciado; quizzes y ejercicios cuando los pidas',
+  'est.modo.livre.i4': 'Progreso marcado por ti; sugerencias en las notas solo con tu aprobación',
+  'est.modo.livre.nota': 'La IA no genera nada si no lo pides.',
+  'est.modo.chipGuiado': 'Estudio guiado'
 }
