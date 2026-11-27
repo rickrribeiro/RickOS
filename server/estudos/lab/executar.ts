@@ -5,7 +5,7 @@ import { argsClaude, argsCodexCustom, argsDeConfig, binarioReal, camadasCodex, p
 import { DIR_LAB, type CenarioCarregado, type Operacao } from './cenarios'
 import { conferirOperacao, type Variante } from './experimentos'
 import { calcularIndicadores } from './indicadores'
-import { respostaLegivel, textoPrincipal } from './leitura'
+import { contarBuscasWeb, respostaLegivel, textoPrincipal } from './leitura'
 import { capturarPromptDeProducao } from './producao'
 import { carregarContexto } from './contexto'
 import { carregarInstrucoesBase, hash, montarPromptExperimental, sha256 } from './prompts'
@@ -48,6 +48,8 @@ export interface PedidoBruto {
   schema: Record<string, unknown> | null
   timeoutMs: number
   seco?: boolean
+  /** Padrão: 'desabilitada'. 'padrao' só para reproduzir rodadas antigas. */
+  buscaWeb?: 'desabilitada' | 'padrao'
 }
 
 /** Execução de baixo nível (também usada pelo juiz). Grava os arquivos na `pasta`. */
@@ -73,8 +75,11 @@ export async function executarPrompt(p: PedidoBruto): Promise<Bruto> {
 
   let codexArgs: string[] = []
   let claudeArgs: string[] = []
+  const buscaDesabilitada = (p.buscaWeb ?? 'desabilitada') === 'desabilitada'
   if (p.motor === 'codex') {
     if (p.ambiente === 'custom') codexArgs = argsCodexCustom(ib!.arquivo, await skillsDoCodex(real, cwd))
+    // Mecanismo oficial, por execução (não toca o config.toml): `web_search` aceita disabled|cached|indexed|live
+    if (buscaDesabilitada) codexArgs = [...codexArgs, '-c', 'web_search="disabled"']
   } else claudeArgs = argsClaude(p.ambiente, ib?.arquivo ?? null, p.schema)
 
   const efetivo: RegistroExecucao['efetivo'] = {
@@ -87,6 +92,8 @@ export async function executarPrompt(p: PedidoBruto): Promise<Bruto> {
     schema: !!p.schema,
     promptHash: hash(p.entrada),
     promptCaracteres: p.entrada.length,
+    // O motor Claude Code do gateway roda sempre com --tools "" (ferramentas: 'nenhuma'): sem WebSearch/WebFetch
+    buscaWeb: p.motor === 'claude-code' ? 'sem-ferramentas' : buscaDesabilitada ? 'desabilitada' : 'padrao-do-cli',
     camadasVisiveis: null
   }
   const metricas: RegistroExecucao['metricas'] = { duracaoMs: null, tokensEntrada: null, tokensEntradaCache: null, tokensSaida: null, tokensRaciocinio: null, custoInformadoUsd: null, observacao: '' }
@@ -152,6 +159,8 @@ export async function executarPrompt(p: PedidoBruto): Promise<Bruto> {
   let bruta = out
   if (p.motor === 'codex') {
     salvar('eventos-codex.jsonl', stdout)
+    metricas.buscasWeb = contarBuscasWeb(stdout)
+    if (metricas.buscasWeb) metricas.observacao += `Codex fez ${metricas.buscasWeb} busca(s) na web (itens web_search nos eventos). `
     const tc = tokensCodex as { input: number; output: number; cached: number; reasoning: number } | null
     if (tc) {
       metricas.tokensEntrada = tc.input
@@ -210,11 +219,20 @@ export interface AulaReferencia {
   texto: string
 }
 
-export async function executarVariante(o: { rodada: string; cenario: CenarioCarregado; operacao: Operacao; variante: Variante; seco?: boolean; aulaReferencia?: AulaReferencia | null }): Promise<{ pasta: string; reg: RegistroExecucao }> {
+/** Uma execução já concluída (ok/importada) nunca é apagada sem pedido explícito (--sobrescrever). */
+export function exigirNaoSobrescrever(pasta: string, sobrescrever?: boolean): void {
+  const arq = path.join(pasta, 'execucao.json')
+  if (!fs.existsSync(arq) || sobrescrever) return
+  const st = (JSON.parse(fs.readFileSync(arq, 'utf8')) as { status?: string }).status
+  if (st === 'ok' || st === 'importada') throw new Error(`Já existe uma execução concluída em ${path.basename(pasta)} (${st}). Use outra --rodada ou, para substituí-la de propósito, --sobrescrever.`)
+}
+
+export async function executarVariante(o: { rodada: string; cenario: CenarioCarregado; operacao: Operacao; variante: Variante; seco?: boolean; aulaReferencia?: AulaReferencia | null; sobrescrever?: boolean }): Promise<{ pasta: string; reg: RegistroExecucao }> {
   const v = o.variante
   conferirOperacao(v, o.operacao)
   if (v.exigeAulaReferencia && !o.aulaReferencia?.texto.trim()) throw new Error(`A variante ${v.id} exige --aula-referencia <arquivo.md> (a MESMA aula congelada para todos os motores).`)
   const pasta = pastaExecucao(o.rodada, o.cenario.id, o.operacao, v.id)
+  exigirNaoSobrescrever(pasta, o.sobrescrever)
   fs.rmSync(pasta, { recursive: true, force: true })
   fs.mkdirSync(pasta, { recursive: true })
 
@@ -256,7 +274,7 @@ export async function executarVariante(o: { rodada: string; cenario: CenarioCarr
     }
   }
 
-  const b = await executarPrompt({ pasta, motor: v.motor, modelo, effort, ambiente: v.ambiente, instrucoesBase: v.instrucoesBase, entrada, schema, timeoutMs, seco: o.seco })
+  const b = await executarPrompt({ pasta, motor: v.motor, modelo, effort, ambiente: v.ambiente, instrucoesBase: v.instrucoesBase, entrada, schema, timeoutMs, seco: o.seco, buscaWeb: v.buscaWeb ?? 'desabilitada' })
   const arquivos = [...b.arquivos]
   if (experimental) arquivos.push('variaveis.json', ...(experimental.aulaReferencia ? ['aula-referencia.md'] : []))
   if (b.status !== 'seco') {

@@ -27,6 +27,12 @@ export interface Variante {
   operacoes?: Operacao[]
   /** A variante exige a aula de referência congelada (--aula-referencia), igual para todos os motores. */
   exigeAulaReferencia?: boolean
+  /**
+   * Busca na web do motor. 'desabilitada' (padrão dos benchmarks controlados) usa o mecanismo oficial
+   * por execução: Codex `-c web_search="disabled"`; Claude Code já roda com `--tools ""`. 'padrao' =
+   * como o CLI vem (Codex: busca hospedada disponível), usado só para reproduzir rodadas antigas.
+   */
+  buscaWeb?: 'desabilitada' | 'padrao'
   /** Para que serve a variante (aparece no relatório). */
   investiga: string
 }
@@ -39,6 +45,8 @@ export interface VarianteIndisponivel {
 
 export const PROMPT_EXPERIMENTAL_ATUAL = 'v0-rascunho'
 export const PROMPT_V1 = 'v1-externo'
+/** Derivada do V1: só a instrução de serialização muda (aula em Markdown dentro de {conteudoMarkdown}). */
+export const PROMPT_V1_JSON = 'v1-externo-json'
 export const INSTRUCOES_BASE_PADRAO = 'neutra-v1'
 
 const V = (v: Variante): Variante => v
@@ -59,10 +67,14 @@ function variantesR2(): Record<string, Variante> {
   const out: Record<string, Variante> = {}
   for (const a of AMBIENTES_R2) {
     const base = { motor: a.motor, modelo: a.modelo, effort: a.effort, ambiente: a.ambiente, instrucoesBase: a.ambiente === 'custom' ? INSTRUCOES_BASE_PADRAO : null, prompt: PROMPT_V1, contexto: 'r2' }
-    out[`R2A-${a.sufixo}`] = V({ ...base, id: `R2A-${a.sufixo}`, rotulo: `${a.rotulo} · aula-completa V1 · Markdown livre`, contrato: 'markdown-livre', operacoes: ['aula'], investiga: 'capacidade do prompt aula-completa V1 por ambiente/motor (mesmo prompt, contexto e escopo)' })
-    out[`R2B-${a.sufixo}`] = V({ ...base, id: `R2B-${a.sufixo}`, rotulo: `${a.rotulo} · aula-completa V1 · JSON mínimo {markdown}`, contrato: 'json-markdown', operacoes: ['aula'], investiga: 'efeito do envelope JSON mínimo sobre a mesma aula (R2A × R2B, mesma variante de ambiente)' })
-    out[`R2C-${a.sufixo}`] = V({ ...base, id: `R2C-${a.sufixo}`, rotulo: `${a.rotulo} · material-pratica V1 · Markdown livre · aula de referência congelada`, contrato: 'markdown-livre', operacoes: ['pratica'], exigeAulaReferencia: true, investiga: 'capacidade do prompt material-pratica V1 por motor, todos com a MESMA aula de referência' })
+    // R2A como EXECUTADA em 2026-11-27: busca do Codex no padrão do CLI (não controlada)
+    out[`R2A-${a.sufixo}`] = V({ ...base, id: `R2A-${a.sufixo}`, rotulo: `${a.rotulo} · aula-completa V1 · Markdown livre`, contrato: 'markdown-livre', operacoes: ['aula'], buscaWeb: 'padrao', investiga: 'capacidade do prompt aula-completa V1 por ambiente/motor (mesmo prompt, contexto e escopo)' })
+    out[`R2B-${a.sufixo}`] = V({ ...base, id: `R2B-${a.sufixo}`, rotulo: `${a.rotulo} · aula-completa V1 serializada em JSON {conteudoMarkdown} · sem busca`, prompt: PROMPT_V1_JSON, contrato: 'json-markdown', operacoes: ['aula'], buscaWeb: 'desabilitada', investiga: 'efeito da serialização em JSON mínimo sobre a mesma aula (R2A × R2B, mesma variante de ambiente; única diferença pedagógica: a instrução de serialização)' })
+    out[`R2C-${a.sufixo}`] = V({ ...base, id: `R2C-${a.sufixo}`, rotulo: `${a.rotulo} · material-pratica V1 · Markdown livre · aula de referência congelada · sem busca`, contrato: 'markdown-livre', operacoes: ['pratica'], exigeAulaReferencia: true, buscaWeb: 'desabilitada', investiga: 'capacidade do prompt material-pratica V1 por motor, todos com a MESMA aula de referência' })
   }
+  // Repetição controlada da única R2A que buscou na web (comparar com e sem busca)
+  const solCustom = out['R2A-codex-sol-custom']
+  out['R2A-codex-sol-custom-sem-busca'] = V({ ...solCustom, id: 'R2A-codex-sol-custom-sem-busca', rotulo: `${solCustom.rotulo} · sem busca`, buscaWeb: 'desabilitada', investiga: 'a mesma R2A do Codex sol custom com a busca na web desabilitada (com busca × sem busca)' })
   return out
 }
 
@@ -73,9 +85,9 @@ export const VARIANTES: Record<string, Variante> = {
   D: V({ id: 'D', rotulo: 'Codex sol/medium · prompt experimental · Markdown livre', motor: 'codex', modelo: 'gpt-6.2-sol', effort: 'medium', ambiente: 'native', instrucoesBase: null, prompt: PROMPT_EXPERIMENTAL_ATUAL, contrato: 'markdown-livre', investiga: 'modelo e reasoning effort (C × D)' }),
   E: V({ id: 'E', rotulo: 'Claude Code (modelo padrão da conta)/high · prompt experimental · Markdown livre', motor: 'claude-code', modelo: '', effort: 'high', ambiente: 'native', instrucoesBase: null, prompt: PROMPT_EXPERIMENTAL_ATUAL, contrato: 'markdown-livre', investiga: 'motor/família de modelo (C × E), com diferenças inevitáveis registradas' }),
   // Rodada 1 (complemento): só o AMBIENTE muda entre as duas variantes do Codex
-  'R1-codex-native': V({ id: 'R1-codex-native', rotulo: 'Codex · ambiente native · prompt e schema atuais (modelo/effort da produção)', motor: 'codex', modelo: '', effort: '', ambiente: 'native', instrucoesBase: null, prompt: 'producao', contrato: 'schema-producao', investiga: 'comportamento atual (linha de base do ambiente)' }),
-  'R1-codex-custom': V({ id: 'R1-codex-custom', rotulo: 'Codex · ambiente custom (instruções-base neutras) · prompt e schema atuais', motor: 'codex', modelo: '', effort: '', ambiente: 'custom', instrucoesBase: INSTRUCOES_BASE_PADRAO, prompt: 'producao', contrato: 'schema-producao', investiga: 'influência das instruções do harness do Codex (native × custom, mesmo modelo/effort)' }),
-  'R1-claude-custom': V({ id: 'R1-claude-custom', rotulo: 'Claude Code · ambiente custom (instruções-base neutras, sem ferramentas) · prompt e schema atuais', motor: 'claude-code', modelo: '', effort: 'medium', ambiente: 'custom', instrucoesBase: INSTRUCOES_BASE_PADRAO, prompt: 'producao', contrato: 'schema-producao', investiga: 'outro motor com ambiente mínimo e o mesmo prompt/contrato' }),
+  'R1-codex-native': V({ id: 'R1-codex-native', rotulo: 'Codex · ambiente native · prompt e schema atuais (modelo/effort da produção)', motor: 'codex', modelo: '', effort: '', ambiente: 'native', instrucoesBase: null, prompt: 'producao', contrato: 'schema-producao', buscaWeb: 'padrao', investiga: 'comportamento atual (linha de base do ambiente)' }),
+  'R1-codex-custom': V({ id: 'R1-codex-custom', rotulo: 'Codex · ambiente custom (instruções-base neutras) · prompt e schema atuais', motor: 'codex', modelo: '', effort: '', ambiente: 'custom', instrucoesBase: INSTRUCOES_BASE_PADRAO, prompt: 'producao', contrato: 'schema-producao', buscaWeb: 'padrao', investiga: 'influência das instruções do harness do Codex (native × custom, mesmo modelo/effort)' }),
+  'R1-claude-custom': V({ id: 'R1-claude-custom', rotulo: 'Claude Code · ambiente custom (instruções-base neutras, sem ferramentas) · prompt e schema atuais', motor: 'claude-code', modelo: '', effort: 'medium', ambiente: 'custom', instrucoesBase: INSTRUCOES_BASE_PADRAO, prompt: 'producao', contrato: 'schema-producao', buscaWeb: 'padrao', investiga: 'outro motor com ambiente mínimo e o mesmo prompt/contrato' }),
   ...variantesR2()
 }
 
@@ -110,7 +122,7 @@ export const PLANOS: Record<string, { descricao: string; cenarios: string[]; ope
     variantes: ['R2A-codex-sol-native', 'R2A-codex-sol-custom', 'R2A-codex-astra-custom', 'R2A-claude-opus-custom']
   },
   'r2b-contrato': {
-    descricao: 'Rodada 2B (PREPARADA, rodar só depois de avaliar a R2A): a mesma aula V1 com o contrato JSON mínimo {markdown}. Compare com a R2A da mesma variante de ambiente; escolha com --variante quais rodar.',
+    descricao: 'Rodada 2B (PREPARADA, rodar só depois de avaliar a R2A): a aula V1 derivada (v1-externo-json) que pede o Markdown dentro de {conteudoMarkdown}, com busca desabilitada. Compare com a R2A da mesma variante de ambiente; escolha com --variante quais rodar.',
     cenarios: ['terraform'],
     operacoes: ['aula'],
     variantes: ['R2B-codex-sol-native', 'R2B-codex-sol-custom', 'R2B-codex-astra-custom', 'R2B-claude-opus-custom']

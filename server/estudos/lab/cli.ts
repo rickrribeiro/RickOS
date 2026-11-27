@@ -17,6 +17,7 @@ const AJUDA = `Laboratório de Estudos — comandos:
         [--rodada <nome>] [--seco] [--modelo m] [--effort e] [--ambiente native|custom]
         [--instrucoes-base nome] [--prompt producao|<versao>] [--contrato schema-producao|markdown-livre|curriculo-v0|json-markdown]
         [--aula-referencia <aula.md>]     (R2C: a MESMA aula congelada para todos os motores)
+        [--sobrescrever]                  (substitui de propósito uma execução já concluída; sem isso, recusa)
   plano <r1-ambiente|r2a-aula|r2b-contrato|r2c-material|matriz-aula|matriz-curriculo> [--rodada <nome>] [--seco]
         [--cenario id] [--operacao op] [--variante v1,v2] [--aula-referencia <aula.md>]
   importar --rodada <nome> --cenario <id> --operacao <op> --arquivo <resposta.md> --fonte <ChatGPT> --modelo <como aparecia>
@@ -104,9 +105,9 @@ async function main(): Promise<void> {
         const { contexto, cenario } = ctx.carregarContexto(id)
         const opc = { contexto: { id, dados: contexto } }
         pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1, 'markdown-livre', opc)
-        pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1, 'json-markdown', opc)
+        pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1_JSON, 'json-markdown', opc)
         pr.montarPromptExperimental(cenario, 'pratica', exp.PROMPT_V1, 'markdown-livre', { ...opc, aulaReferencia: '(aula de validação)' })
-        console.log(`✅ ${id} (contexto) + ${exp.PROMPT_V1} (aula, pratica; manifesto e SHA-256 conferidos)`)
+        console.log(`✅ ${id} (contexto) + ${exp.PROMPT_V1} (aula, pratica) + ${exp.PROMPT_V1_JSON} (aula; origem e diff conferidos)`)
       } catch (e) {
         erros++
         console.log(`❌ ${id}: ${(e as Error).message}`)
@@ -144,7 +145,7 @@ async function main(): Promise<void> {
     if (!cen.OPERACOES.includes(op)) throw new Error(`Operação inválida: ${op}`)
     const rodada = s('rodada') ?? `${hoje()}-avulsa`
     console.log(`→ ${c.id} · ${op} · ${v.id}${o.seco ? ' (seco)' : ''}…`)
-    const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco, aulaReferencia: aulaRef(s('aula-referencia')) })
+    const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco, aulaReferencia: aulaRef(s('aula-referencia')), sobrescrever: !!o.sobrescrever })
     console.log(`  ${r.reg.status}${r.reg.erro ? `: ${r.reg.erro}` : ''} · ${r.reg.metricas.duracaoMs ?? '—'} ms · ${path.relative(process.cwd(), r.pasta)}`)
     return
   }
@@ -169,7 +170,7 @@ async function main(): Promise<void> {
         for (const vid of variantes) {
           const v = exp.variante(vid)
           console.log(`→ ${c.id} · ${op} · ${v.id}${o.seco ? ' (seco)' : ''}…`)
-          const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco, aulaReferencia: aula })
+          const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco, aulaReferencia: aula, sobrescrever: !!o.sobrescrever })
           console.log(`  ${r.reg.status}${r.reg.erro ? `: ${r.reg.erro}` : ''} · ${r.reg.metricas.duracaoMs ?? '—'} ms`)
         }
       }
@@ -191,7 +192,8 @@ async function main(): Promise<void> {
       modelo: exigir('modelo'),
       prompt: s('prompt') ? path.resolve(s('prompt')!) : null,
       data: s('data') ?? null,
-      observacao: s('obs') ?? null
+      observacao: s('obs') ?? null,
+      sobrescrever: !!o.sobrescrever
     })
     console.log(`importada: ${path.relative(process.cwd(), r.pasta)}`)
     return

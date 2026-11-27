@@ -21,6 +21,7 @@ export interface PedidoImportacao {
   prompt?: string | null
   data?: string | null
   observacao?: string | null
+  sobrescrever?: boolean
 }
 
 export function importarResposta(p: PedidoImportacao): { pasta: string; reg: RegistroExecucao } {
@@ -34,6 +35,8 @@ export function importarResposta(p: PedidoImportacao): { pasta: string; reg: Reg
   const prompt = p.prompt ? fs.readFileSync(p.prompt, 'utf8') : null
   const variante = `G-${slug(p.fonte)}`
   const pasta = pastaExecucao(p.rodada, c.id, p.operacao, variante)
+  const anterior = path.join(pasta, 'execucao.json')
+  if (fs.existsSync(anterior) && !p.sobrescrever) throw new Error(`Já existe uma importação em ${path.basename(pasta)}. Use outra --rodada ou --sobrescrever.`)
   fs.rmSync(pasta, { recursive: true, force: true })
   const { markdown, json } = respostaLegivel(bruta)
   gravar(pasta, 'resposta-bruta.txt', bruta)

@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { lerFichas, pastaCega, type Chave } from './avaliacao'
+import { contarBuscasWeb } from './leitura'
 import type { Indicadores } from './indicadores'
 import { gravar, lerRegistros, pastaRodada, type RegistroExecucao } from './registro'
 import { DIR_LAB } from './cenarios'
@@ -30,6 +31,16 @@ export function lerAvaliacaoExterna(rodada: string): AvaliacaoExterna | null {
  */
 const fmtMs = (ms: number | null): string => (ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`)
 const fmtN = (n: number | null | undefined): string => (n == null ? '—' : n.toLocaleString('pt-BR'))
+
+/** Condição de busca na web da execução e quantas buscas houve (dos eventos, quando o registro é anterior ao controle). */
+export function buscaWebDe(pasta: string, r: RegistroExecucao): string {
+  if (r.origem === 'externa') return 'desconhecida (importada)'
+  const pol = r.efetivo.buscaWeb ?? (r.variante.motor === 'codex' ? 'padrao-do-cli' : 'sem-ferramentas')
+  const ev = path.join(pasta, 'eventos-codex.jsonl')
+  const n = r.metricas.buscasWeb ?? (fs.existsSync(ev) ? contarBuscasWeb(fs.readFileSync(ev, 'utf8')) : null)
+  const rotulo = pol === 'desabilitada' ? 'desabilitada' : pol === 'sem-ferramentas' ? 'sem ferramentas' : 'habilitada (padrão do CLI)'
+  return `${rotulo}${n != null && pol !== 'sem-ferramentas' ? ` · ${n} busca(s)` : ''}`
+}
 
 function residuo(r: RegistroExecucao): string {
   const c = r.efetivo.camadasVisiveis
@@ -70,12 +81,12 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
   L.push('> Uma amostra por variante: nenhuma conclusão causal sai desta tabela sozinha. Indicadores automáticos não são nota.', '')
 
   L.push('## Execuções', '')
-  L.push('| Execução | Variante | Motor · modelo efetivo · effort | Ambiente | Prompt · contrato | Duração | Tokens entrada (cache) · saída | Contexto residual | Status |')
-  L.push('|---|---|---|---|---|---|---|---|---|')
-  for (const { reg: r } of regs) {
+  L.push('| Execução | Variante | Motor · modelo efetivo · effort | Ambiente | Prompt · contrato | Busca na web | Duração | Tokens entrada (cache) · saída | Contexto residual | Status |')
+  L.push('|---|---|---|---|---|---|---|---|---|---|')
+  for (const { pasta, reg: r } of regs) {
     const vis = revelar || !chave ? r.variante.id : letraDe.get(r.id) ?? r.variante.id
     L.push(
-      `| \`${r.id}\` | ${revelar || !chave ? r.variante.rotulo : `amostra ${vis}`} | ${revelar || !chave ? `${r.variante.motor} · ${r.efetivo.modelo ?? '?'} · ${r.efetivo.effort ?? '—'}` : '(oculto)'} | ${revelar || !chave ? r.variante.ambiente : '(oculto)'} | ${r.variante.prompt} · ${r.variante.contrato} | ${fmtMs(r.metricas.duracaoMs)} | ${fmtN(r.metricas.tokensEntrada)} (${fmtN(r.metricas.tokensEntradaCache)}) · ${fmtN(r.metricas.tokensSaida)} | ${revelar || !chave ? residuo(r) : '(oculto)'} | ${r.status}${r.erro ? `: ${r.erro.slice(0, 120)}` : ''} |`
+      `| \`${r.id}\` | ${revelar || !chave ? r.variante.rotulo : `amostra ${vis}`} | ${revelar || !chave ? `${r.variante.motor} · ${r.efetivo.modelo ?? '?'} · ${r.efetivo.effort ?? '—'}` : '(oculto)'} | ${revelar || !chave ? r.variante.ambiente : '(oculto)'} | ${r.variante.prompt} · ${r.variante.contrato} | ${revelar || !chave ? buscaWebDe(pasta, r) : '(oculto)'} | ${fmtMs(r.metricas.duracaoMs)} | ${fmtN(r.metricas.tokensEntrada)} (${fmtN(r.metricas.tokensEntradaCache)}) · ${fmtN(r.metricas.tokensSaida)} | ${revelar || !chave ? residuo(r) : '(oculto)'} | ${r.status}${r.erro ? `: ${r.erro.slice(0, 120)}` : ''} |`
     )
   }
   L.push('')

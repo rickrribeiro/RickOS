@@ -53,11 +53,11 @@ function tituloItem(x: unknown, i: number): string {
  * Texto principal para indicadores/avaliação: o campo `resposta` (turno de aula) quando existe; num
  * JSON sem ele, a versão legível (Markdown sem escapes); em texto livre, a própria resposta.
  */
-/** Contrato JSON mínimo (R2B): `{ "markdown": "…" }` → o próprio Markdown. */
+/** Contrato JSON mínimo (R2B): `{ "conteudoMarkdown": "…" }` → o próprio Markdown. */
 export function envelopeMarkdown(json: unknown): string | null {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return null
   const o = json as Record<string, unknown>
-  return Object.keys(o).length === 1 && typeof o.markdown === 'string' ? o.markdown : null
+  return Object.keys(o).length === 1 && typeof o.conteudoMarkdown === 'string' ? o.conteudoMarkdown : null
 }
 
 export function textoPrincipal(bruta: string, json: unknown | null): string {
@@ -68,4 +68,19 @@ export function textoPrincipal(bruta: string, json: unknown | null): string {
     if (typeof o.resposta === 'string') return o.resposta
   }
   return json != null ? jsonParaMarkdown(json, 2) : bruta
+}
+
+/** Itens `web_search` concluídos nos eventos JSONL do `codex exec --json`. */
+export function contarBuscasWeb(eventosJsonl: string): number {
+  let n = 0
+  for (const l of eventosJsonl.split('\n')) {
+    if (!l.includes('web_search')) continue
+    try {
+      const e = JSON.parse(l) as { type?: string; item?: { type?: string } }
+      if (e.type === 'item.completed' && e.item?.type === 'web_search') n++
+    } catch {
+      /* linha não-JSON */
+    }
+  }
+  return n
 }

@@ -118,6 +118,12 @@ export interface RegistroExecucao {
     schema: boolean
     promptHash: string | null
     promptCaracteres: number | null
+    /**
+     * Busca na web: 'desabilitada' (Codex com -c web_search="disabled"), 'padrao-do-cli' (Codex sem
+     * controle: a busca hospedada fica disponível) ou 'sem-ferramentas' (Claude Code com --tools "").
+     * Ausente = execução anterior ao controle (Codex: padrão do CLI).
+     */
+    buscaWeb?: 'desabilitada' | 'padrao-do-cli' | 'sem-ferramentas'
     camadasVisiveis: { tipo: string; papel: string | null; caracteres: number; inicio: string }[] | null
   }
   metricas: {
@@ -127,6 +133,8 @@ export interface RegistroExecucao {
     tokensSaida: number | null
     tokensRaciocinio: number | null
     custoInformadoUsd: number | null
+    /** Buscas na web feitas pelo motor (itens web_search nos eventos do Codex). */
+    buscasWeb?: number | null
     observacao: string
   }
   status: 'ok' | 'erro' | 'seco' | 'importada'
