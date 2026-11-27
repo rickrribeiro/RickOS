@@ -143,7 +143,7 @@ Terraform com evidências em `docs/studies/evidencias/`. Diagnóstico só; nada 
 ## Laboratório de qualidade pedagógica
 
 `npm run estudos:lab -- <comando>` (código em `server/estudos/lab/`, resultados em
-`docs/studies/benchmark/`): compara motores, modelos, efforts, ambientes (native/custom), prompts
+`docs/studies/benchmark/`, só local): compara motores, modelos, efforts, ambientes (native/custom), prompts
 de produção capturados e prompts experimentais nos quatro cenários fixos, com rubrica, avaliação
 cega, importação do ChatGPT e relatório. Sempre num banco temporário. Uso em
 `docs/studies/AI-BENCHMARK.md`; direção em `docs/studies/LEARNING-ENGINE-V2.md`.

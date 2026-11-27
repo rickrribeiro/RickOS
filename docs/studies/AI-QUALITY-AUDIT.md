@@ -427,7 +427,7 @@ Arquivos de cada chamada, em `evidencias/2026-11-27-terraform/0N-*/`:
 
 - `argumentos.txt`, `diretorio.txt`, `schema.json`;
 - `prompt-enviado-stdin.txt`: o prompt final enviado;
-- `entrada-visivel-ao-modelo.json`: as camadas do Codex + o prompt, renderizados com `codex debug prompt-input` no mesmo diretório, modelo e effort;
+- `entrada-visivel-ao-modelo.json` (só local, não versionado): as camadas do Codex + o prompt, renderizados com `codex debug prompt-input` no mesmo diretório, modelo e effort;
 - `eventos-codex.jsonl`: o stdout bruto;
 - `resposta-bruta.json`;
 - `duracao.txt`.
@@ -872,7 +872,7 @@ JSON: diagnostico, pontoDePartida ({destino, autonomiaAtual, adjacentes, fonte, 
 
 ## Apêndice B — Entrada visível ao modelo (camadas do Codex)
 
-Integral em `evidencias/2026-11-27-terraform/0N-*/entrada-visivel-ao-modelo.json` (gerado com `codex debug prompt-input`). As instruções-base do Codex diferem pouco entre `gpt-6.2-astra` e `gpt-6.2-sol`; as regras de estilo citadas na seção 1.2 são idênticas nas duas.
+Integral no arquivo local `evidencias/2026-11-27-terraform/0N-*/entrada-visivel-ao-modelo.json` (gerado com `codex debug prompt-input`; fora do git porque contém o contexto injetado pelo motor). As instruções-base do Codex diferem pouco entre `gpt-6.2-astra` e `gpt-6.2-sol`; as regras de estilo citadas na seção 1.2 são idênticas nas duas.
 
 ## Apêndice C — Argumentos efetivos de cada chamada
 

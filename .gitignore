@@ -103,3 +103,8 @@ docs/screenshots/
 demo/
 
 PERSONALMEMORY
+# -----------------------------
+# Estudos: saídas do laboratório e contexto injetado pelos motores (local, nunca versionar)
+# -----------------------------
+docs/studies/benchmark/
+docs/studies/evidencias/**/entrada-visivel-ao-modelo.json

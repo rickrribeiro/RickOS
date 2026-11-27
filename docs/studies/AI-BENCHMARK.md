@@ -3,7 +3,7 @@
 O laboratório de Estudos gera aulas, currículos, turnos de tutor e prática com diferentes motores, modelos, efforts, ambientes, prompts e contratos, e compara os resultados. As execuções acontecem fora do app e não alteram a produção.
 
 - **Código:** `server/estudos/lab/`.
-- **Resultados:** `docs/studies/benchmark/` (versionados, para leitura externa).
+- **Resultados:** `docs/studies/benchmark/`, só local (no `.gitignore`). As saídas trazem o contexto injetado pelos motores e não vão para o git.
 - **Comando:** `npm run estudos:lab -- <comando>`.
 - **Direção e roadmap:** [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
 - **Diagnóstico de origem:** [`AI-QUALITY-AUDIT.md`](AI-QUALITY-AUDIT.md).
@@ -98,7 +98,7 @@ No Claude Code (`claude -p`):
 - `--no-session-persistence`.
 - `--bare` não é usado porque exige `ANTHROPIC_API_KEY` e não usa o login da assinatura.
 
-Contexto residual medido em 2026-11-27, com `npm run estudos:lab -- residual --com-claude`. Detalhes em [`benchmark/residual/2026-11-27.md`](benchmark/residual/2026-11-27.md).
+Contexto residual medido em 2026-11-27, com `npm run estudos:lab -- residual --com-claude`. O detalhe fica no arquivo local `docs/studies/benchmark/residual/<data>.md`, que não é versionado.
 
 | Ambiente | Codex (caracteres visíveis ao modelo, sonda de 1 linha) | Claude Code (tokens de entrada, sonda de 1 linha) |
 |---|---|---|

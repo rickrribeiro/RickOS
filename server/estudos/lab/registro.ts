@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 
 /**
- * Onde as execuções ficam (docs/studies/benchmark, versionadas para leitura externa; RICKOS_LAB_SAIDA
+ * Onde as execuções ficam (docs/studies/benchmark, só local e fora do git; RICKOS_LAB_SAIDA
  * troca a pasta, ex.: nos testes) e como os textos são limpos antes de
  * gravar: caminhos pessoais viram `~`, `<lab>` (banco temporário) e `<tmp>`; padrões de credencial
  * viram [REDIGIDO].
