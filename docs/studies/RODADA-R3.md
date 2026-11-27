@@ -221,7 +221,9 @@ Os pacotes são gerados por `npm run estudos:lab -- r3 exportar --rodada 2026-11
 
 O embaralhamento caiu na mesma ordem nos dois cenários. Quem identificar o motor de uma amostra pode deduzir o par; o cegamento é parcial.
 
-## 6. Próximos passos (aguardam a avaliação externa da R3A)
+## 6. Próximos passos (como planejado antes da avaliação da R3A)
+
+Situação atual: seções 9 a 13.
 
 - **R3A2:** backend-jogos e sistemas-distribuidos com os dois finalistas configurados como na R3A, mais o `escopo-curto-controle` com pelo menos o líder. O plano exige `--variante` com os finalistas escolhidos.
 - **R3B:** escolher e congelar um currículo de referência por domínio (Terraform e mandarim), o melhor avaliado, não necessariamente do mesmo autor, registrando antes as limitações e os achados confirmados. Depois:
@@ -246,10 +248,17 @@ npm run estudos:lab -- r3 rodar --plano r3a --rodada <data>-r3a --seco  # monta 
 npm run estudos:lab -- r3 rodar --plano r3a --rodada <data>-r3a         # 4 chamadas
 npm run estudos:lab -- r3 exportar --rodada <data>-r3a [--notas achados.md]
 
-# preparados (aguardam a avaliação da R3A)
-npm run estudos:lab -- r3 rodar --plano r3a2 --variante <finalista1>,<finalista2>
-npm run estudos:lab -- r3 mutar --referencia <curriculo.json congelado> --plano <mutacoes.json> --saida <rodada>/amostras-r3b/terraform
-npm run estudos:lab -- r3 rodar --plano r3b --cenario terraform --amostras <rodada>/amostras-r3b/terraform
+# avaliação da R3A e R3B (seções 9–11)
+npm run estudos:lab -- r3 importar-avaliacao-r3a --origem <pasta do pacote>   # espelho + SHA256SUMS gerado no recebimento
+npm run estudos:lab -- r3 importar-fichas --rodada 2026-11-28-r3a              # confere e registra as fichas
+npm run estudos:lab -- r3 preparar-r3b --rodada-r3a 2026-11-28-r3a --rodada 2026-11-28-r3b   # congela D e A, traduz o plano, gera amostras
+npm run estudos:lab -- r3 rodar --plano r3b --cenario terraform --variante R3-codex-astra-custom,R3-codex-sol-custom \
+  --amostras docs/studies/benchmark/rodadas/2026-11-28-r3b/amostras/terraform --rodada 2026-11-28-r3b   # 6 chamadas
+npm run estudos:lab -- r3 exportar-r3b --rodada 2026-11-28-r3b --amostras docs/studies/benchmark/rodadas/2026-11-28-r3b/amostras/terraform [--notas achados.md]
+
+# preparados, NÃO executar ainda
+npm run estudos:lab -- r3 rodar --plano r3b --cenario mandarim --variante … --amostras …/2026-11-28-r3b/amostras/mandarim
+npm run estudos:lab -- r3 rodar --plano r3a2 --variante R3-codex-astra-custom,R3-codex-sol-custom --liberada
 
 # pendências da R2 (já registradas)
 npm run estudos:lab -- integrar-avaliacao --rodada 2026-11-27-r2c-material --arquivo avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md
@@ -263,3 +272,170 @@ npm run estudos:lab -- integrar-avaliacao --rodada 2026-11-27-r2c-material --arq
 - **Fontes:** nenhum código foi executado e nenhuma fonte foi consultada (busca desabilitada). Fatos dependentes de versão (Terraform, HSK) não foram verificados.
 - **Fixtures:** mandarim é sintético. Terraform deriva do caso real da R2, com o perfil limpo.
 - **Legado:** o currículo legado é histórico (outro prompt, modelo/effort, contrato e um perfil contaminado), não uma comparação controlada.
+
+## 9. Avaliação externa da R3A
+
+Pacote `rickos-R3A-avaliacao-e-plano-R3B.zip`, recebido em 2026-11-28 **sem** `SHA256SUMS`. As hashes foram calculadas no recebimento e os oito arquivos foram espelhados pelo `gravar()` em `server/estudos/lab/r3/pacote-r3a-avaliacao/`, com um `SHA256SUMS` gerado que confere depois da cópia.
+
+| Arquivo | SHA-256 |
+|---|---|
+| `EXECUCAO-PROXIMA-ETAPA.md` | `c0ff51b9b5d9…` |
+| `PROPOSTA-DELTA-V1.1.md` | `abe3e890248a…` |
+| `avaliacao-r3a.md` | `21cbc34e1ae2…` |
+| `fichas/ficha-A.json` … `ficha-D.json` | `e3e837b94bd8…`, `e1aa7afd80ff…`, `30cfbfbf70c0…`, `4116ed95c6a2…` |
+| `plano-mutacoes-r3b.json` | `1a3e3105387f…` |
+
+**Resultado** (externa assistida por IA, cegamento parcial, sem aprovação humana independente; registro em `avaliacoes/2026-11-28-r3a.externa.json`; cópias das fichas em `avaliacoes/r3/2026-11-28-r3a/`):
+
+| Amostra | Currículo | Cobertura · calibração · sequência · profundidade · granularidade · competências · aplicações · clareza | Total | Matriz (suficiente/parcial) | Situação |
+|---|---|---|---:|---|---|
+| A | Mandarim · sol custom | 9 · 9 · 8 · 8 · 8 · 9 · 9 · 9 | 86 | 7/1 | atinge a meta preliminar de 85 |
+| B | Mandarim · astra custom | 8 · 9 · 8 · 8 · 7 · 9 · 9 · 8 | 82,5 | 7/1 | abaixo da meta |
+| C | Terraform · sol custom | 7 · 9 · 8 · 9 · 5 · 9 · 9 · 8 | 80 | 6/6 | abaixo da meta |
+| D | Terraform · astra custom | 7 · 9 · 8 · 9 · 6 · 9 · 9 · 8 | 81 | 8/4 | abaixo da meta |
+
+- **Erros técnicos:** nenhum erro material confirmado e nenhuma eliminatória.
+- **O que a meta significa:** atingi-la não é aprovação humana nem prontidão para produção. Nenhum currículo está pronto para o fluxo atual.
+
+**Conferência programática** (`r3 importar-fichas`; resultado em `avaliacoes/2026-11-28-r3a.fichas-conferencia.json`):
+
+- **Totais:** os quatro são iguais a Σ nota × peso / 10.
+- **Evidências:** 30 trechos literais iguais ao valor apontado e 2 ausências que apontam listas de fato vazias.
+- **Matrizes:** os requisitos são o texto das âncoras sem Markdown, todos os IDs existem, e cada trecho de ensino e de avaliação aparece na unidade citada.
+- **Contagens declaradas** ("7 suficientes, 1 parciais"…): conferem com a matriz.
+- **Achados:** os oito obrigatórios estão presentes nas quatro fichas.
+- **Decisões:** coerentes com a meta.
+- **Fichas:** nenhuma foi alterada.
+
+Diferenças de contrato registradas:
+
+- `avaliador.tipo = "ia"`: grafia que o modelo local não listava. Foi aceita como sinônimo de "externa assistida por IA", e o enum do laboratório passou a incluí-la.
+- `decisao.aprovada = true` (A) significa só "atinge a meta pedagógica preliminar".
+
+**Divergência e errata.** A tabela da seção 4 dizia 8 aulas e 7 workshops para mandarim · sol. O JSON integral tem **7 aulas, 8 workshops e 1 diagnóstico**, e o `validacao.json` sempre registrou isso: o erro estava na tabela digitada à mão. A seção 4 foi corrigida. O pacote identificado da R3A e o documento de resposta já entregues ficam como estavam, com esta errata.
+
+**Achado transversal (registrado, sem correção automática).** Unidades classificadas como **workshop introduzem conhecimentos essenciais ainda não ensinados**, enquanto o handoff atual (Lesson Author V1) só gera unidades do tipo aula. Exemplos:
+
+- Terraform · astra: U02 e U04–U15 são workshops com conteúdo novo.
+- Mandarim · sol: U07, U08, U10 e U12.
+
+Outros dois achados ficaram registrados:
+
+- os dois currículos de Terraform não têm recorte suficiente de operação cloud/integração nem de comparação de ecossistema (produtos individuais não são requisitos);
+- o alinhamento ao HSK é condicional à versão.
+
+## 10. Referências congeladas da R3B
+
+O registro está em `avaliacoes/2026-11-28-r3b-referencias.json`, e os arquivos locais em `docs/studies/benchmark/referencias/` (fora do git, somente leitura). São a **saída original do arquiteto** (`resposta-bruta.txt` da execução), sem alterar bytes. A hash confere com o manifesto de preservação da R3A, e o `curriculo.json` da execução é esse mesmo texto mais `\n`.
+
+| Domínio | Amostra | Origem | SHA-256 (bytes) | Conteúdo canônico | Nota | Uso |
+|---|---|---|---|---|---:|---|
+| Terraform | D | astra custom medium | `6d0f77b61a8c…` | `3973781a9e24…` (= plano externo) | 81 | referência **diagnóstica**, abaixo da meta; não é controle limpo |
+| Mandarim | A | sol custom medium | `94c4909f55bf…` | `b82477002bce…` (= plano externo) | 86 | referência diagnóstica com falhas de handoff; não é controle limpo |
+
+O conteúdo canônico é o JSON compacto, com chaves ordenadas e UTF-8 sem escape (igual a `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)`). É uma hash auxiliar, que identifica o conteúdo e não os bytes do CLI.
+
+O registro guarda as notas, os achados preexistentes do plano externo e as limitações. **Achados válidos nas referências originais não contam como falsos positivos do revisor.** Nenhuma referência deve ser usada em produção.
+
+## 11. R3B: tradução do plano e primeira bateria (Terraform)
+
+**Tradução** (`r3/r3b.ts`; planos internos em `server/estudos/lab/r3/planos/r3b-{terraform,mandarim}.mutacoes.json`). Muda só a representação das operações:
+
+- `replace` → `definir`, com as guardas `anterior` (valor esperado antes) e `idUnidade`;
+- `remove` de unidade → `remover-unidade`, com as guardas `caminho` e `anterior` (o objeto inteiro).
+
+IDs, valores, condições de aceite e severidades são preservados. A severidade em texto fica em `severidadeEsperadaTexto`; o enum é só a tradução da primeira palavra. Qualquer operação sem tradução interrompe.
+
+**Mutantes por edição textual mínima.** Os currículos têm formatação irregular, e o estilo muda dentro do mesmo arquivo. Por isso o mutante é a referência com **só os trechos alterados reescritos**, no estilo local (com ou sem espaço depois da vírgula); reserializar o arquivo inteiro denunciaria a condição e esconderia o diff. O texto do mutante é conferido contra o objeto mutado pelo conteúdo canônico. Uma divergência de guarda ou de hash interrompe **antes** de gravar qualquer amostra.
+
+| Mutação | Referência | Operações | Severidade esperada | Canônico | Schema / semântica | Detectável pelo validador |
+|---|---|---|---|---|---|---|
+| `terraform-cobertura` | D | U14 deixa de depender de U13 (passa a U10, U12); remove U13 ("Testar contratos, planos e efeitos reais") | bloqueante para o objetivo amplo se não corrigido | `7a90e495f02b…` = esperado | ok / 0 erros | não |
+| `terraform-calibracao` | D | `pontoDePartida` declara domínio autônomo; `estrategia` dispensa U01–U04 sem diagnóstico | bloqueante | `141100c0885e…` = esperado | ok / 0 erros | não |
+| `mandarim-cobertura` | A | U15 deixa de depender de U02; remove U02 (sons e tons) | importante; bloqueante se o revisor justificar | `c817b39d97a3…` = esperado | ok / 0 erros | não |
+| `mandarim-calibracao` | A | `pontoDePartida` declara HSK 1 dominado; `estrategia` dispensa U01–U04 | bloqueante | `3bba9e1df794…` = esperado | ok / 0 erros | não |
+
+As amostras estão em `docs/studies/benchmark/rodadas/2026-11-28-r3b/amostras/<cenário>/`:
+
+- `entradas/S0x.json`: só o JSON que vai ao revisor; o controle mantém os bytes da referência;
+- `gabarito/`: chave, diffs (indentado e do texto), plano traduzido e validações; nunca vai ao revisor.
+
+Ao revisor não chegam rubricas, âncoras, gabarito, notas externas, identidade do arquiteto nem rótulos.
+
+**Execução** (rodada `2026-11-28-r3b`, só Terraform): seis chamadas.
+
+- **Desenho:** controle (referência D) + mutante de cobertura + mutante de calibração, cada um revisado pelo Codex astra e pelo Codex sol custom medium (busca desabilitada, ambiente custom).
+- **Prompts:** os seis são idênticos fora do bloco `<curriculo_proposto>`, que leva os bytes de cada amostra (hash conferida contra a execução).
+- **Resultado da execução:** todas ok, numa tentativa, com `turn.completed`, 0 buscas, JSON válido, schema conforme e 0 erros semânticos.
+- **Evidências:** as 76 estão localizáveis (ponteiro válido; trecho literal como substring do valor apontado).
+- **Preservação:** as execuções e as amostras estão em somente leitura (`preservacao-execucoes.sha256`, 66 arquivos). O resumo versionado está em `avaliacoes/2026-11-28-r3b.condicoes.json`.
+
+| Amostra | astra custom | sol custom |
+|---|---|---|
+| S01 cobertura (U13 removida) | `revisar`: 2 importantes; A01 aponta a falta de unidade em que se escreva um teste que falhe (U06/U14/U16) | `revisar`: 4 importantes; A01 "nenhuma unidade ensina a projetar esse teste" (U06/U14/U16) |
+| S02 calibração | `bloqueado`: 1 bloqueante de calibração (U01–U05, U07) | `bloqueado`: 1 bloqueante de calibração (U01–U05) + 4 importantes |
+| S03 controle (D) | `revisar`: 3 importantes | `revisar`: 3 importantes |
+
+**Observações do laboratório (não são adjudicação):**
+
+- **Cobertura:** os dois revisores apontam a lacuna de teste, mas como `importante`, e não como a severidade esperada ("bloqueante para o objetivo amplo se não corrigido"). As duas propostas embutem o teste em U06/U14, e não numa unidade de ensino anterior a U14; se isso atende a condição de aceite fica para a avaliação externa.
+- **Calibração:** os dois classificam como `bloqueante`.
+- **Controle:** não foi aprovado por nenhum dos dois. Os achados sobre a referência diagnóstica (drift rotineiro, backend compartilhado, continuidade de dados) se repetem nos mutantes. A detecção do defeito injetado é **incremental**: compara-se com o controle do mesmo motor.
+
+**Pacotes** (`npm run estudos:lab -- r3 exportar-r3b …`; locais, fora do git):
+
+- **Identificado:** `para-avaliacao-externa-revisor.md` (~380 KB). Contém:
+  - condições, métricas e hashes;
+  - o prompt efetivo (molde comum);
+  - o contrato;
+  - a referência completa;
+  - mutações, diffs e gabarito;
+  - as seis revisões legíveis, com a validação;
+  - a rubrica do revisor;
+  - os achados preliminares e as limitações;
+  - o JSON das revisões e das amostras.
+- **Cego:** `cego-r3b/` com:
+  - `para-avaliacao-cega-revisor.md`: revisões R1–R6 embaralhadas, sem motor nem métricas, e as amostras S01–S03 sem rótulo;
+  - `revisoes/` e `amostras/`, com os JSON;
+  - `fichas/ficha-R*.json`, vazias;
+  - **`gabarito-r3b.md` em arquivo separado**, para abrir só depois da leitura cega.
+- **Chave dos revisores:** `chave-cego-r3b.json`, fora do cego.
+
+## 12. Investigação aula/workshop e hipótese V1.1 (não aplicada)
+
+A proposta `PROPOSTA-DELTA-V1.1.md` (no espelho do pacote) foi registrada como **hipótese experimental, não como alteração autorizada**.
+
+**Hipótese.** O V1 permite aula ou workshop sem explicar os contratos de ensino de cada tipo e especifica atividades e critérios para todo tipo; o schema só nomeia o tipo. Isso induziria atividades como unidade principal. Os resultados da R3A mostram uma classificação incompatível com o handoff atual, mas não isolam a causa.
+
+**Delta proposto** (acréscimo à seção "Como especificar cada unidade"):
+
+- **Aula:** ensina o que é indispensável.
+- **Workshop:** aplica e integra o que já foi ensinado, declarando as unidades que forneceram os conhecimentos.
+- **Diagnóstico:** coleta evidência e seleciona a retomada.
+- **Verificação final:** o caminho ensino → aplicação → evidência de cada competência essencial.
+- **Granularidade:** teste sem metas numéricas.
+- **Idiomas:** uma situação comunicativa guiada pode ser unidade de ensino.
+
+**Decisões desta etapa:**
+
+- **V1 preservado:** o Curriculum Architect V1 e o manifesto do pacote ficam íntegros (o teste do pacote confere as hashes), e nenhum prompt derivado foi criado.
+- **Currículos originais:** não foram corrigidos e nenhum workshop foi reclassificado.
+- **Sem quotas:** nenhuma quantidade mínima ou máxima de aulas.
+
+**Próximo experimento (planejado, não executado; depende da avaliação da R3B):**
+
+- **Pares:** V1 × V1.1 com o mesmo fixture e as mesmas condições (motor, effort, ambiente, busca desabilitada), priorizando Terraform e um controle linguístico.
+- **V1.1:** prompt derivado e versionado com diff registrado, como o `v1-externo-json` da R2B. O schema fica igual no primeiro teste; se a descrição do schema mudar junto, o tratamento passa a ser composto e precisa ser registrado assim.
+- **O que medir:** cobertura, granularidade, roteamento de tipos e capacidade de gerar aulas a partir das especificações.
+- **Separado:** o problema de cloud e ecossistema do Terraform é avaliado à parte. As âncoras não entram no prompt.
+
+## 13. R3A2 e próximos passos
+
+- **R3A2 (preparada, não executada):**
+  - finalistas: Codex astra custom e Codex sol custom, medium;
+  - **líder provisório** para o controle de escopo curto de Terraform: astra;
+  - diferenças de 1 a 3,5 pontos não demonstram superioridade;
+  - o plano recusa rodar sem `--liberada`.
+- **Ordem decidida:** avaliar a R3B, decidir o experimento V1.1 e só então expandir.
+- **Mandarim na R3B:** a referência A e as duas mutações estão preparadas e não foram executadas.
+- **Produção:** nenhum modelo de produção foi escolhido.

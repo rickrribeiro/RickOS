@@ -295,6 +295,8 @@ Os componentes Curriculum Architect e Curriculum Reviewer têm um laboratório p
 - **Exportação:** o pacote identificado (`para-avaliacao-externa-curriculo.md`) e o cego (`cego-r3/`, com fichas vazias) ficam na rodada, e a chave fica fora do cego.
 - **Mutações para o revisor:** são determinísticas, e o gabarito fica fora da entrada.
 - **Registro das avaliações integrais:** `integrar-avaliacao` confere cada evidência literal contra a resposta original.
+- **Avaliação da R3A:** `r3 importar-fichas` confere as fichas externas (totais, JSON Pointers, trechos, IDs, matriz × âncoras) sem alterá-las.
+- **R3B:** `r3 preparar-r3b` congela as referências e traduz o plano externo (guardas de valor anterior, edição textual mínima, hash canônico); `r3 exportar-r3b` gera os pacotes do revisor com o gabarito em arquivo separado.
 
 Detalhes, hashes e resultados estão em [RODADA-R3.md](RODADA-R3.md).
 

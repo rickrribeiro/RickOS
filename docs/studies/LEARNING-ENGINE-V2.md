@@ -55,7 +55,7 @@ São sete componentes com contratos próprios. Cada componente corresponde a uma
 | Fase | Entrega | Saída para a próxima fase |
 |---|---|---|
 | **1. Laboratório** (concluída) | cenários, captura de produção, ambientes native/custom, matriz A–G, rubrica, avaliação cega, importação, relatório; smoke test real (rodada R1) | infraestrutura validada; primeiros dados sobre o ambiente |
-| **2. Prompts de alta qualidade** (em andamento: [rodada R2](RODADA-R2.md) encerrada, com prompts V1 de aula e prática avaliados e JSON mínimo `{conteudoMarkdown}` candidato à persistência das aulas; [rodada R3](RODADA-R3.md): Curriculum Architect e Curriculum Reviewer V1 externos, R3A executada e aguardando avaliação externa) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
+| **2. Prompts de alta qualidade** (em andamento: [rodada R2](RODADA-R2.md) encerrada, com prompts V1 de aula e prática avaliados e JSON mínimo `{conteudoMarkdown}` candidato à persistência das aulas; [rodada R3](RODADA-R3.md): Curriculum Architect e Curriculum Reviewer V1 externos; R3A avaliada (só mandarim · sol atinge a meta preliminar), R3B Terraform executada e aguardando avaliação, hipótese V1.1 de aula/workshop registrada) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
 | **3. Contratos e estado** | schemas do perfil, do currículo e da prática; modelo de dados do estado de aprendizagem; plano de migração dos tópicos existentes (sem perder notas, cartões e árvore) | especificação aprovada |
 | **4. Produção, atrás de opção** | componentes 1–7 como novas chamadas do catálogo; aula completa e tutor sob demanda; o fluxo atual continua disponível até a migração | uso real lado a lado |
 | **5. Leitura** | aula em largura total, Markdown completo, Mermaid, ações por trecho ("explique melhor", "explorar", "virar cartão") | — |
@@ -90,8 +90,10 @@ Custo e latência desempatam.
    - dizer o que cada exercício acrescenta;
    - generalizar para outros domínios.
 8. **Curriculum Engine (R3).** Os prompts externos do Curriculum Architect e do Curriculum Reviewer V1, os contratos JSON, cinco fixtures e as rubricas chegaram em 2026-11-28 e estão preservados byte a byte ([RODADA-R3](RODADA-R3.md)).
-   - **R3A:** quatro currículos (Terraform e mandarim × Codex astra e sol custom medium), aguardando avaliação externa.
-   - **R3A2 e R3B:** preparadas e não executadas; esperam a escolha dos finalistas e das referências.
+   - **R3A:** quatro currículos avaliados externamente (assistida por IA): mandarim · sol 86, mandarim · astra 82,5, Terraform · astra 81, Terraform · sol 80. Nenhum erro material; só um atinge a meta, e isso não é aprovação humana.
+   - **Achado transversal:** workshops introduzem conhecimento essencial ainda não ensinado, e o handoff só gera aulas. A hipótese V1.1 (contratos de aula, workshop e diagnóstico) está registrada e não foi aplicada; o próximo experimento compara V1 × V1.1.
+   - **R3B:** as referências diagnósticas estão congeladas (Terraform D, mandarim A). A primeira bateria de Terraform (controle + cobertura + calibração × astra e sol) rodou e aguarda avaliação; a de mandarim está preparada.
+   - **R3A2:** preparada, com astra e sol como finalistas e astra como líder no controle curto; não roda antes da avaliação da R3B e da decisão sobre a V1.1.
    - **Contratos:** experimentais; não são migração do banco.
    - **Learning Profile:** continua sendo entrada estruturada, não um agente.
    - **Fora desta etapa:** o Technical Reviewer, o Interactive Tutor e a arquitetura de produção.
