@@ -762,7 +762,11 @@ describe('laboratório R2C: avaliação externa registrada', () => {
     assert.deepEqual(ext.errosTecnicos.map((e) => e.id), ['R2C-E01', 'R2C-E02', 'R2C-E03', 'R2C-E04', 'R2C-E05'])
     assert.ok(ext.errosTecnicos.every((e) => e.execucao === 'terraform__pratica__r2c-claude-opus-custom'))
     assert.equal(ext.semErroMaterial!.execucoes.length, 4)
-    assert.ok(ext.pendencias!.some((p) => p.includes('rickos-R2C-avaliacao-externa-integral.md')))
+    assert.deepEqual(ext.pendencias, [])
+    assert.match(ext.fonteIntegral!.arquivo, /rickos-R2C-avaliacao-externa-integral\.md$/)
+    const e02 = ext.errosTecnicos.find((e) => e.id === 'R2C-E02')!
+    assert.equal(e02.trecho, 'Derivar as instâncias diretamente do catálogo e usar o código como chave:', 'o trecho registrado antes é preservado')
+    assert.match(e02.textoIntegral!.divergencia, /não mudam/)
     assert.match(ext.decisoes!.candidatosProvisorios!.lessonAuthor, /astra/)
   })
 })
@@ -870,7 +874,8 @@ describe('laboratório R2B pareada: avaliação externa registrada', () => {
     assert.equal(ext.aprovacaoHumanaIndependente, false)
     assert.ok(ext.conclusoes!.serializacao.some((c) => c.includes('não valida o schema complexo antigo')))
     assert.ok(ext.conclusoes!.buscaNaWeb.some((c) => c.includes('continua desabilitada')))
-    assert.ok(ext.pendencias!.some((p) => p.includes('rickos-R2B-avaliacao-externa-integral.md')))
+    assert.deepEqual(ext.pendencias, [])
+    assert.match(ext.fonteIntegral!.arquivo, /rickos-R2B-avaliacao-externa-integral\.md$/)
   })
 
   it('os benchmarks controlados novos seguem com a busca desabilitada', () => {

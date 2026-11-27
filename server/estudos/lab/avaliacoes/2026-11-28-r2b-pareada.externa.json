@@ -58,9 +58,14 @@
       "A busca continua desabilitada nos benchmarks controlados."
     ]
   },
-  "pendencias": [
-    "Justificativas e evidências literais por critério e os seis achados obrigatórios das quatro amostras: a mensagem de 2026-11-28 cita o arquivo rickos-R2B-avaliacao-externa-integral.md, mas ele não estava disponível ao laboratório (não encontrado no repositório nem em Downloads). Nada foi preenchido por suposição; as fichas cegas da R2B continuam em branco."
-  ],
+  "fonteIntegral": {
+    "arquivo": "server/estudos/lab/r3/pacote/avaliacoes-pendentes/rickos-R2B-avaliacao-externa-integral.md",
+    "sha256": "76807fa14454e672e13ce23c57d462f053b3c3789b1a6e2ebe935afd263b804a",
+    "registro": "server/estudos/lab/avaliacoes/2026-11-28-r2b-pareada.externa-integral.json",
+    "recebidaEm": "2026-11-28",
+    "resultado": "Justificativas e evidências dos oito critérios por amostra e os achados obrigatórios (erros técnicos, cobertura, turnos futuros, coerência, premissas, adjacentes, previsto × executado) registrados, com a conferência técnica, os pares e as decisões. Notas e pesos iguais aos registrados; 56 evidências literais, todas substrings exatas das aulas originais (nas amostras JSON, do conteudoMarkdown extraído). Nenhuma divergência. O avaliador declara que não inspecionou as respostas brutas JSON, só as aulas extraídas e o relatório do laboratório."
+  },
+  "pendencias": [],
   "decisoes": {
     "candidatosProvisorios": {
       "lessonAuthor": "Codex astra custom",

@@ -78,7 +78,12 @@
       "trecho": "Derivar as instâncias diretamente do catálogo e usar o código como chave:",
       "correcao": "No E-08, avisar que trocar count por for_each num estado existente muda os endereços e remeter ao E-12.",
       "verificacao": "Achado do avaliador externo, por leitura comparada do E-08 e do E-12. Não executado.",
-      "material": false
+      "material": false,
+      "textoIntegral": {
+        "trecho": "Com isso, o catálogo passa a ser a única fonte e `fila` gera `[\"fila\"]` com `+`.",
+        "correcao": "Distinguir modelagem nova, adição em estado já modelado por for_each e migração de count existente, que troca os endereços e exige tratamento explícito de vínculos. O exercício não afirma que apenas fila será criada e E-12 esclarece a migração.",
+        "divergencia": "O texto integral cita outro trecho do mesmo E-08 (o fechamento do gabarito) em vez do trecho registrado antes (a abertura da solução). Os dois são substrings exatas da resposta original. A classificação (não material), o exercício (E-08) e o sentido do achado (migração de count para for_each não distinguida) não mudam; o trecho registrado antes foi mantido e o do texto integral fica aqui ao lado."
+      }
     },
     {
       "id": "R2C-E03",
@@ -109,9 +114,14 @@
       "classificacao": "Não material: problema de apresentação; o gabarito correto está na mesma resposta."
     }
   ],
-  "pendencias": [
-    "Justificativas e evidências literais dos 16 critérios por amostra (rubrica original e especializada), comentários gerais, as seis observações obrigatórias e os sete pontos de atenção da prática: a mensagem de 2026-11-28 cita o arquivo rickos-R2C-avaliacao-externa-integral.md como fonte, mas ele não estava disponível ao laboratório (não encontrado no repositório nem em Downloads). Nada foi preenchido por suposição; as fichas cegas da R2C continuam em branco. As notas, os totais e os achados R2C-E01..E05 já registrados não mudam."
-  ],
+  "fonteIntegral": {
+    "arquivo": "server/estudos/lab/r3/pacote/avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md",
+    "sha256": "acf13dd6d504ceac01484c7413e2fc4fd3fdba59b1fdceca7f6ee08fdb0b8961",
+    "registro": "server/estudos/lab/avaliacoes/2026-11-27-r2c-material.externa-integral.json",
+    "recebidaEm": "2026-11-28",
+    "resultado": "Justificativas e evidências dos 16 critérios por amostra, as seis observações obrigatórias, os sete pontos da prática, erros técnicos, comentários gerais e seções finais registrados. Notas e pesos iguais aos registrados; 115 evidências literais, todas substrings exatas das respostas originais. Uma divergência: o trecho do R2C-E02 (ver textoIntegral no achado)."
+  },
+  "pendencias": [],
   "decisoes": {
     "candidatosProvisorios": {
       "lessonAuthor": "Codex astra custom",

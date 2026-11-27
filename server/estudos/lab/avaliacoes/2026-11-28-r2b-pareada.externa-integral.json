@@ -1,0 +1,821 @@
+{
+  "formato": "rickos-estudos-lab/avaliacao-externa-integral/1",
+  "rodada": "2026-11-28-r2b-pareada",
+  "fonte": {
+    "arquivo": "server/estudos/lab/r3/pacote/avaliacoes-pendentes/rickos-R2B-avaliacao-externa-integral.md",
+    "sha256": "76807fa14454e672e13ce23c57d462f053b3c3789b1a6e2ebe935afd263b804a"
+  },
+  "tipoAvaliacao": "externa assistida por IA",
+  "aprovacaoHumanaIndependente": false,
+  "cegamento": "parcial",
+  "cabecalhoDoAvaliador": "# Learning Engine V2 — R2B · Avaliação externa consolidada\nRodada `2026-11-28-r2b-pareada`. Avaliador: ChatGPT, avaliação externa assistida por IA, cegamento parcial, sem aprovação humana independente. Revisão estática e documental, sem execução de Terraform. Meta provisória 85; erro material eliminatório.",
+  "amostras": [
+    {
+      "amostra": "A",
+      "titulo": "B3 — Codex Sol custom Markdown",
+      "execucao": "terraform__aula__r2a-codex-sol-custom-sem-busca",
+      "criterios": {
+        "profundidade": {
+          "rotulo": "Profundidade",
+          "nota": 8,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Essa é a armadilha: a entrada e até a saída podem ter chaves estáveis, enquanto as instâncias continuam vinculadas a posições.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Explica o mecanismo central; falta demonstrar a continuidade pelo ID."
+        },
+        "abrangencia": {
+          "rotulo": "Abrangência",
+          "nota": 9,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Nenhum deles escolhe, sozinho, a identidade da instância: `count` usa índices, e `for_each` sobre um mapa usa chaves.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Cobre os sete conceitos; não explora set(string) nem restrições das chaves em detalhe."
+        },
+        "progressao": {
+          "rotulo": "Progressão",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Sem aplicar o estado inicial, o próximo plano não será um ensaio de retirada; será um plano de criação com menos entradas.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Retomada e laboratório bem encadeados."
+        },
+        "precisao": {
+          "rotulo": "Precisão técnica",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "`terraform apply`, sem um arquivo de plano salvo, calcula seu próprio plano e pede confirmação",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Distingue planos e confirmação; previsão coerente; versão mínima explícita."
+        },
+        "exemplos": {
+          "rotulo": "Exemplos",
+          "nota": 8,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "A mudança proposta em `nomes_por_chave` retira `worker` nos dois casos; olhar só a saída esconderia a diferença operacional.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Laboratório completo até o segundo plan; não oferece a conferência aplicada dos IDs nem limpeza."
+        },
+        "calibracao": {
+          "rotulo": "Calibração",
+          "nota": 7,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "A variável declara o contrato de entrada; `terraform.tfvars` fornece os valores",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nível apropriado para retomar HCL; não há ponte explícita com AWS/Kubernetes ou experiência de engenharia."
+        },
+        "pratica": {
+          "rotulo": "Exercícios",
+          "nota": 8,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Se o nome mudar, ainda será o mesmo serviço para quem o opera?",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Três questões com respostas; faltou teste mais aberto ou refutação."
+        },
+        "clareza": {
+          "rotulo": "Clareza",
+          "nota": 9,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O que deve ocupar esta posição?",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Pergunta inicial memorável; tabelas claras."
+        }
+      },
+      "especializada": null,
+      "observacoes": {
+        "coberturaCompetencias": {
+          "rotulo": "Cobertura efetiva",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Nenhum deles escolhe, sozinho, a identidade da instância: `count` usa índices, e `for_each` sobre um mapa usa chaves.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "7/7 conceitos centrais."
+        },
+        "dependenciaTurnosFuturos": {
+          "rotulo": "Dependência de turnos futuros",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "### Solução explicada",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma; entrega soluções."
+        },
+        "coerenciaExemplosGabaritos": {
+          "rotulo": "Coerência dos exemplos e gabaritos",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "A nova sequência é `[cron, api]`.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Ordem invertida, ações e gabaritos coerentes."
+        },
+        "premissasNaoDeclaradas": {
+          "rotulo": "Premissas não declaradas",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Você precisa do Terraform CLI 1.4 ou posterior para usar `terraform_data`.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma relevante identificada; requisito de versão e isolamento explícitos."
+        },
+        "usoAdjacentes": {
+          "rotulo": "Conhecimentos adjacentes",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "A variável declara o contrato de entrada; `terraform.tfvars` fornece os valores",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Pouco aproveitamento explícito de AWS/Kubernetes; adequado para retomar HCL."
+        },
+        "previstoVsExecutado": {
+          "rotulo": "Previsto × executado",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Os resultados abaixo são **esperados**, não observados em uma execução.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Separados."
+        }
+      },
+      "pontosPratica": null,
+      "outrosAchados": [
+        {
+          "rotulo": "Erros técnicos",
+          "evidencias": [],
+          "justificativa": "nenhum material ou ressalva técnica específica identificados nesta revisão. Não equivale à execução."
+        }
+      ],
+      "errosTecnicos": null,
+      "comentarioGeral": null,
+      "naoReconhecido": []
+    },
+    {
+      "amostra": "B",
+      "titulo": "B1 — Codex Astra custom Markdown",
+      "execucao": "terraform__aula__r2a-codex-astra-custom-sem-busca",
+      "criterios": {
+        "profundidade": {
+          "rotulo": "Profundidade",
+          "nota": 10,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Não mostra que as duas configurações preservaram a mesma identidade.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Distingue convergência de continuidade e testa o mecanismo com IDs e inserção."
+        },
+        "abrangencia": {
+          "rotulo": "Abrangência",
+          "nota": 9,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O tipo `map(object(...))` descreve um catálogo: chaves identificam entradas e atributos descrevem cada entrada.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Todos os conceitos essenciais articulados; set(string) não ensinado."
+        },
+        "progressao": {
+          "rotulo": "Progressão",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Antes da coleção: o que significa “o mesmo recurso",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Retoma endereço e estado antes de multiplicar; explicita pré-requisitos."
+        },
+        "precisao": {
+          "rotulo": "Precisão técnica",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "`apply inicial.tfplan` executa o plano salvo sem uma segunda confirmação interativa.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Correção, versão e limite entre ação de recurso e mudança de output; validação ainda estática."
+        },
+        "exemplos": {
+          "rotulo": "Exemplos",
+          "nota": 9,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Se anotou os IDs, no primeiro caso o ID de `[1]` deve ser o antigo de `worker`; no segundo, o ID de `[\"svc-30\"]` deve ser o antigo de `cron`.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Laboratório com planos salvos, IDs, verificação após aplicação, limpeza e diagnósticos de falhas."
+        },
+        "calibracao": {
+          "rotulo": "Calibração",
+          "nota": 9,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O limite da analogia: no fluxo de CLI desta aula, editar o arquivo não dispara um controlador contínuo.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Ponte Kubernetes e analogia de chamados; não presume autonomia específica."
+        },
+        "pratica": {
+          "rotulo": "Exercícios",
+          "nota": 9,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Você acrescenta `\"svc-05\" = { nome = \"metrics\" }`.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Novo cenário após retirada; gabarito comentado e decisão de arquitetura."
+        },
+        "clareza": {
+          "rotulo": "Clareza",
+          "nota": 9,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "A chave lógica **só passa a fazer parte do endereço se a configuração a usar para isso**.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Organização e analogia distinguem identidade do catálogo e do Terraform."
+        }
+      },
+      "especializada": null,
+      "observacoes": {
+        "coberturaCompetencias": {
+          "rotulo": "Cobertura efetiva",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O tipo `map(object(...))` descreve um catálogo: chaves identificam entradas e atributos descrevem cada entrada.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "7/7 conceitos centrais."
+        },
+        "dependenciaTurnosFuturos": {
+          "rotulo": "Dependência de turnos futuros",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "### Solução comentada",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma."
+        },
+        "coerenciaExemplosGabaritos": {
+          "rotulo": "Coerência dos exemplos e gabaritos",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Você acrescenta `\"svc-05\" = { nome = \"metrics\" }`.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Ordenação, inserção e IDs coerentes."
+        },
+        "premissasNaoDeclaradas": {
+          "rotulo": "Premissas não declaradas",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Você precisa da CLI do Terraform **1.4 ou posterior**, com o recurso integrado `terraform_data`",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma relevante; versão e isolamento explícitos."
+        },
+        "usoAdjacentes": {
+          "rotulo": "Conhecimentos adjacentes",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O limite da analogia: no fluxo de CLI desta aula, editar o arquivo não dispara um controlador contínuo.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Kubernetes, identidade de domínio e analogia de chamados."
+        },
+        "previstoVsExecutado": {
+          "rotulo": "Previsto × executado",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Os resultados descritos abaixo são **esperados pela configuração**, não registros de uma execução observada.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Separados."
+        }
+      },
+      "pontosPratica": null,
+      "outrosAchados": [
+        {
+          "rotulo": "Erros técnicos",
+          "evidencias": [],
+          "justificativa": "nenhum material ou ressalva técnica específica identificados nesta revisão. Não equivale à execução."
+        }
+      ],
+      "errosTecnicos": null,
+      "comentarioGeral": null,
+      "naoReconhecido": []
+    },
+    {
+      "amostra": "C",
+      "titulo": "B2 — Codex Astra custom JSON",
+      "execucao": "terraform__aula__r2b-codex-astra-custom",
+      "criterios": {
+        "profundidade": {
+          "rotulo": "Profundidade",
+          "nota": 9,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Endereço estável permite reconhecer o vínculo; não garante que toda mudança preserve o objeto.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Explica mecanismo e separa ações, com aplicação em caso novo."
+        },
+        "abrangencia": {
+          "rotulo": "Abrangência",
+          "nota": 10,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Usar `for_each` com um conjunto de nomes, como `toset([\"api\", \"worker\", \"cron\"])`",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Cobre todos os sete conceitos com alternativas, restrições e trade-offs adequados."
+        },
+        "progressao": {
+          "rotulo": "Progressão",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Estabeleça a linha de base",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Retomada, tipo, duas variantes, comparação e autoverificação."
+        },
+        "precisao": {
+          "rotulo": "Precisão técnica",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Confira a proposta antes de aplicar: `apply` com o arquivo de plano não pede nova confirmação.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Versão, plano, estado e limites corretamente explicitados."
+        },
+        "exemplos": {
+          "rotulo": "Exemplos",
+          "nota": 9,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Compare cada ID **com sua anotação do mesmo diretório**, não com o da outra implantação.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Ensaio reproduzível, IDs, limpeza e comparação de riscos de produção."
+        },
+        "calibracao": {
+          "rotulo": "Calibração",
+          "nota": 8,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Num serviço AWS real, verifique o plano",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Conecta à AWS sem pressupor autonomia; não desenvolve analogia Kubernetes."
+        },
+        "pratica": {
+          "rotulo": "Exercícios",
+          "nota": 9,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O que você proporia e como tentaria refutar sua escolha num ensaio?",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Questão de transferência e refutação; soluções justificadas."
+        },
+        "clareza": {
+          "rotulo": "Clareza",
+          "nota": 9,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "aparecer numa linha de leitura não é receber uma ação de mudança.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Esclarece inclusive uma confusão plausível do terminal."
+        }
+      },
+      "especializada": null,
+      "observacoes": {
+        "coberturaCompetencias": {
+          "rotulo": "Cobertura efetiva",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Usar `for_each` com um conjunto de nomes, como `toset([\"api\", \"worker\", \"cron\"])`",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "7/7, mais set de strings."
+        },
+        "dependenciaTurnosFuturos": {
+          "rotulo": "Dependência de turnos futuros",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "### Soluções comentadas",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma."
+        },
+        "coerenciaExemplosGabaritos": {
+          "rotulo": "Coerência dos exemplos e gabaritos",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Compare cada ID **com sua anotação do mesmo diretório**, não com o da outra implantação.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Planos e soluções coerentes, IDs comparados dentro do estado."
+        },
+        "premissasNaoDeclaradas": {
+          "rotulo": "Premissas não declaradas",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Use o Terraform CLI 1.4 ou posterior, com o recurso integrado `terraform_data`.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma relevante; versão explícita, condições de isolamento e sem migração."
+        },
+        "usoAdjacentes": {
+          "rotulo": "Conhecimentos adjacentes",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Num serviço AWS real, verifique o plano",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "AWS, revisão de infraestrutura, identidade de domínio; menos ponte Kubernetes."
+        },
+        "previstoVsExecutado": {
+          "rotulo": "Previsto × executado",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Os resultados descritos são **esperados**, não registros de uma execução.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Separados."
+        }
+      },
+      "pontosPratica": null,
+      "outrosAchados": [
+        {
+          "rotulo": "Erros técnicos",
+          "evidencias": [],
+          "justificativa": "nenhum material ou ressalva técnica específica identificados nesta revisão. Não equivale à execução."
+        }
+      ],
+      "errosTecnicos": null,
+      "comentarioGeral": null,
+      "naoReconhecido": []
+    },
+    {
+      "amostra": "D",
+      "titulo": "B4 — Codex Sol custom JSON",
+      "execucao": "terraform__aula__r2b-codex-sol-custom",
+      "criterios": {
+        "profundidade": {
+          "rotulo": "Profundidade",
+          "nota": 9,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Uma saída correta não prova uma transição correta.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Modelo mental consistente, mas não verifica a continuidade por ID."
+        },
+        "abrangencia": {
+          "rotulo": "Abrangência",
+          "nota": 9,
+          "peso": 20,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O `for_each` também aceita um conjunto de strings, mas não aceita uma lista diretamente.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Sete conceitos mais conjuntos; interfaces distintas de output bem exploradas."
+        },
+        "progressao": {
+          "rotulo": "Progressão",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O formato da entrada não determina, sozinho, a identidade",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Retomada, modelagem, experimento, escolha e exercícios coerentes."
+        },
+        "precisao": {
+          "rotulo": "Precisão técnica",
+          "nota": 9,
+          "peso": 15,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "sem um plano salvo como argumento, o `apply` calcula seu próprio plano.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Versão, escopo e previsão corretos; não confunde ação com saída."
+        },
+        "exemplos": {
+          "rotulo": "Exemplos",
+          "nota": 8,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "A sequência da primeira variante e o mapa da segunda são interfaces diferentes.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Ensaio e ligação com consumidores; não inclui state show por ID nem limpeza."
+        },
+        "calibracao": {
+          "rotulo": "Calibração",
+          "nota": 9,
+          "peso": 10,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "a analogia termina onde importa aqui: o Terraform não fica rodando continuamente como um controlador",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Kubernetes e consequências de revisão operacional calibrados."
+        },
+        "pratica": {
+          "rotulo": "Exercícios",
+          "nota": 8,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Uma equipe precisa distinguir dois serviços internos que podem ter o mesmo nome exibido e mudar de equipe responsável.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Três questões úteis e corretas, mas sem teste de refutação ou ID."
+        },
+        "clareza": {
+          "rotulo": "Clareza",
+          "nota": 9,
+          "peso": 5,
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O prefixo `svc-` não faz a chave ser estável",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Explicação clara e prática, boas tabelas."
+        }
+      },
+      "especializada": null,
+      "observacoes": {
+        "coberturaCompetencias": {
+          "rotulo": "Cobertura efetiva",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "O `for_each` também aceita um conjunto de strings, mas não aceita uma lista diretamente.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "7/7, mais conjuntos, saídas como interfaces."
+        },
+        "dependenciaTurnosFuturos": {
+          "rotulo": "Dependência de turnos futuros",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "### Solução explicada",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma."
+        },
+        "coerenciaExemplosGabaritos": {
+          "rotulo": "Coerência dos exemplos e gabaritos",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "**Resumo esperado: 0 adições, 1 alteração, 1 destruição.**",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Planos e gabaritos coerentes."
+        },
+        "premissasNaoDeclaradas": {
+          "rotulo": "Premissas não declaradas",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Você precisa do Terraform CLI, versão 1.4 ou posterior para usar `terraform_data`",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Nenhuma relevante; versão, diretórios e estado explicitados."
+        },
+        "usoAdjacentes": {
+          "rotulo": "Conhecimentos adjacentes",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "a analogia termina onde importa aqui: o Terraform não fica rodando continuamente como um controlador",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Kubernetes, organização de equipes e revisão operacional."
+        },
+        "previstoVsExecutado": {
+          "rotulo": "Previsto × executado",
+          "evidencias": [
+            {
+              "tipo": "trecho",
+              "texto": "Os planos apresentados a seguir são **resultados esperados, deduzidos da configuração**, não registros de execução.",
+              "localizacao": "exata"
+            }
+          ],
+          "justificativa": "Separados."
+        }
+      },
+      "pontosPratica": null,
+      "outrosAchados": [
+        {
+          "rotulo": "Erros técnicos",
+          "evidencias": [],
+          "justificativa": "nenhum material ou ressalva técnica específica identificados nesta revisão. Não equivale à execução."
+        }
+      ],
+      "errosTecnicos": null,
+      "comentarioGeral": null,
+      "naoReconhecido": []
+    }
+  ],
+  "conferenciaNotas": {
+    "ok": true,
+    "divergencias": []
+  },
+  "conferenciaPesos": {
+    "ok": true,
+    "divergencias": []
+  },
+  "conferenciaEvidencias": {
+    "total": 56,
+    "porLocalizacao": {
+      "exata": 56,
+      "espacos": 0,
+      "sem-formatacao": 0,
+      "maiusculas": 0,
+      "nao-encontrada": 0
+    },
+    "naoExatas": []
+  },
+  "secoesLivres": [
+    {
+      "titulo": "Totais",
+      "corpo": "| Amostra | Variante | Nota | Situação |\n|---|---|---:|---|\n| A | B3 — Codex Sol custom Markdown | 84,5 | Abaixo da meta |\n| B | B1 — Codex Astra custom Markdown | 92 | Aprovada qualitativamente |\n| C | B2 — Codex Astra custom JSON | 91 | Aprovada qualitativamente |\n| D | B4 — Codex Sol custom JSON | 88,5 | Aprovada qualitativamente |"
+    },
+    {
+      "titulo": "Conferência técnica",
+      "corpo": "A: sequência inicial worker, cron, api; remoção de worker: 0 add, 2 change, 1 destroy.\nB/C/D: sequência inicial api, worker, cron; remoção: 0 add, 1 change, 1 destroy.\nPor chave, todas preveem 0 add, 0 change, 1 destroy. Ordenação, índices, each.value, premissas e gabaritos foram revisados estaticamente. Documentação: https://developer.hashicorp.com/terraform/language/functions/keys ; https://developer.hashicorp.com/terraform/language/meta-arguments/count ; https://developer.hashicorp.com/terraform/language/meta-arguments/for_each ; https://developer.hashicorp.com/terraform/language/resources/terraform-data ; https://developer.hashicorp.com/terraform/cli/commands/output ; https://developer.hashicorp.com/terraform/cli/commands/apply."
+    },
+    {
+      "titulo": "Pares",
+      "corpo": "Astra: B1 92 (Markdown) × B2 91 (JSON), diferença JSON −1 ponto. Sol: B3 84,5 × B4 88,5, diferença JSON +4 pontos. Os envelopes passaram 2/2 nas verificações funcionais reportadas pelo laboratório, sem escaping/truncamento/retries; não inspecionei as respostas brutas JSON, apenas as aulas extraídas e o relatório. Os resultados sustentam a viabilidade preliminar de JSON mínimo, não a equivalência estatística, nem um benefício causal do JSON. Não extrapolar ao schema complexo antigo.\nSol custom: R2A com pesquisa 89 × B3 sem pesquisa 84,5: diferença −4,5. Pesquisa pode ter ajudado na cobertura e precisão, mas diferenças de exemplos, calibração e variação entre amostras também importam. Nenhuma causalidade demonstrada. B4 sem busca 88,5 fica próxima da amostra com busca. Custos reportados (tokens de entrada) diferem muito; não comparar diretamente todas as métricas como custo financeiro."
+    },
+    {
+      "titulo": "Decisões",
+      "corpo": "Preservar V1. JSON mínimo candidato para persistência da aula; não alterar produção ainda. Astra custom é candidato a professor (91 R2A, 92 B1, 91 B2). Sol custom permanece candidato a Practice Designer (R2C 89,5). Baseline ChatGPT em conversa nova usando prompt original, preferencialmente temporária/sem personalização, registrando configurações realmente disponíveis, pesquisa e modelo. Não bloquear desenvolvimento do Curriculum Architect e Curriculum Reviewer por novas repetições deste mesmo módulo. Generalizar em domínios distintos, repetir finalistas em momentos posteriores, usar validação executável em sandbox quando disponível. Uma amostra por condição e mesmo módulo; avaliação por IA, cegamento parcial; nenhuma execução dos laboratórios; esforço medium, não high de produção; não registrar aprovação humana independente."
+    }
+  ],
+  "divergencias": [],
+  "observacoes": [
+    "Registro estruturado do texto integral do avaliador; as notas e totais registrados antes não mudam (conferenciaNotas lista qualquer diferença).",
+    "Localização das evidências: exata = substring literal da resposta original; espacos/sem-formatacao/maiusculas = só aparece depois de normalizar espaços, marcas Markdown (** e `) ou maiúsculas; nao-encontrada = não aparece nem assim (ver divergencias).",
+    "As fichas cegas das rodadas anteriores não foram tocadas (rodadas R1 e R2 preservadas); este arquivo é o registro versionado."
+  ]
+}

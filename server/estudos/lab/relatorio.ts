@@ -28,7 +28,19 @@ export interface AvaliacaoExterna {
     situacao?: string
     correcao?: string
   }[]
-  errosTecnicos: { id?: string; execucao: string; descricao: string; trecho: string; correcao: string; verificacao: string; material: boolean; propagacao?: string[]; classificacao?: string }[]
+  errosTecnicos: {
+    id?: string
+    execucao: string
+    descricao: string
+    trecho: string
+    correcao: string
+    verificacao: string
+    material: boolean
+    propagacao?: string[]
+    classificacao?: string
+    /** Como o texto integral do avaliador cita o achado, quando difere do registro anterior (nada é trocado em silêncio). */
+    textoIntegral?: { trecho: string; correcao: string; divergencia: string }
+  }[]
   /** Afirmação do avaliador de que não encontrou erro material nestas execuções. */
   semErroMaterial?: { execucoes: string[]; nota: string }
   aulaDeReferencia?: { execucao: string; registro: string }
@@ -38,6 +50,8 @@ export interface AvaliacaoExterna {
   cegamento?: string
   /** O que o avaliador ainda não entregou (ex.: evidências por critério). */
   pendencias?: string[]
+  /** Texto integral do avaliador (justificativas e evidências) e o registro estruturado conferido. */
+  fonteIntegral?: { arquivo: string; sha256: string; registro: string; recebidaEm: string; resultado: string }
   decisoes?: { candidatosProvisorios?: Record<string, string>; nota?: string }
   /** Conclusões registradas da rodada, por tema (ex.: serializacao, buscaNaWeb). */
   conclusoes?: Record<string, string[]>
@@ -181,6 +195,7 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
     L.push('')
     if (ext.semErroMaterial) L.push(`_${ext.semErroMaterial.nota}_`, '')
     if (ext.pendencias?.length) L.push('Pendências da avaliação externa:', '', ...ext.pendencias.map((p) => `- ${p}`), '')
+    if (ext.fonteIntegral) L.push(`Avaliação integral: \`${ext.fonteIntegral.arquivo}\` (SHA-256 \`${ext.fonteIntegral.sha256.slice(0, 12)}…\`), registrada em \`${ext.fonteIntegral.registro}\`. ${ext.fonteIntegral.resultado}`, '')
     for (const [tema, itens] of Object.entries(ext.conclusoes ?? {})) L.push(`Conclusões (${tema}):`, '', ...itens.map((c) => `- ${c}`), '')
     if (ext.decisoes?.candidatosProvisorios) L.push(`Candidatos provisórios: ${Object.entries(ext.decisoes.candidatosProvisorios).map(([k, v]) => `${k} = ${v}`).join('; ')}.${ext.decisoes.nota ? ` ${ext.decisoes.nota}` : ''}`, '')
     if (ext.aulaDeReferencia) L.push(`Aula de referência escolhida: \`${ext.aulaDeReferencia.execucao}\` (registro em \`${ext.aulaDeReferencia.registro}\`).`, '')
@@ -189,6 +204,7 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
       L.push(`  - Trecho: "${e.trecho}"`, `  - Correção: ${e.correcao}`, `  - Confirmação: ${e.verificacao}`)
       if (e.propagacao?.length) L.push(`  - Propagação: ${e.propagacao.map((p) => `"${p}"`).join('; ')}`)
       if (e.classificacao) L.push(`  - Classificação: ${e.classificacao}`)
+      if (e.textoIntegral) L.push(`  - Texto integral: trecho "${e.textoIntegral.trecho}". ${e.textoIntegral.divergencia}`)
     }
     L.push('')
   }
