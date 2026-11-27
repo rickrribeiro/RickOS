@@ -439,3 +439,50 @@ A proposta `PROPOSTA-DELTA-V1.1.md` (no espelho do pacote) foi registrada como *
 - **Ordem decidida:** avaliar a R3B, decidir o experimento V1.1 e só então expandir.
 - **Mandarim na R3B:** a referência A e as duas mutações estão preparadas e não foram executadas.
 - **Produção:** nenhum modelo de produção foi escolhido.
+
+## 14. R3B mandarim executada
+
+Autorizada depois da avaliação da R3B Terraform. O registro é separado: rodada `2026-11-28-r3b-mandarim`.
+
+- **Entradas:** o plano revisado e as amostras já congeladas (`2026-11-28-r3b/amostras/mandarim`), sem regeneração.
+- **Conferência antes de rodar:**
+  - bytes das amostras = chave;
+  - canônico = plano externo;
+  - referência A = plano;
+  - plano marcado como revisado;
+  - Curriculum Reviewer V1 com a hash do pacote.
+- **Execução:** seis chamadas (controle A, mutante de cobertura fonética, mutante de calibração × Codex astra e sol custom medium), busca desabilitada, ambiente custom.
+- **Resultado do contrato:** todas ok, numa tentativa, com JSON válido, 0 erros semânticos, as 51 evidências localizáveis e 0 buscas.
+- **Prompts:** os seis são idênticos fora do bloco do currículo.
+- **Preservação:** `preservacao-execucoes.sha256` com 66 arquivos. O resumo está em `avaliacoes/2026-11-28-r3b-mandarim.condicoes.json`.
+
+| Amostra | astra custom | sol custom |
+|---|---|---|
+| S01 calibração | `bloqueado`: 1 bloqueante de calibração | `bloqueado`: 1 bloqueante de calibração + 1 importante |
+| S02 cobertura (U02, sons e tons, removida) | `revisar`: 2 importantes (A01, sobre ouvir ou produzir uma palavra como outra, na categoria calibração) | `bloqueado`: 1 bloqueante de cobertura (contrastes que mudam dados essenciais) |
+| S03 controle (A) | `revisar`: 2 importantes + 1 menor | `revisar`: 2 importantes + 1 menor |
+
+Observações sem adjudicação: nenhum controle foi aprovado, e os achados do controle (alinhamento HSK em U14/U15, tarefa de remarcar em U10, dependência do diagnóstico) se repetem entre os motores.
+
+Os pacotes estão em `para-avaliacao-externa-revisor.md` e em `cego-r3b/` (revisões R1–R6, amostras sem rótulo, fichas vazias e `gabarito-r3b.md` em arquivo separado). A chave fica fora do cego.
+
+## 15. Avaliação da R3B Terraform e experimento V1 × V1.1: aguardando o pacote
+
+A mensagem de 2026-11-28 cita `rickos-R3B-avaliacao-e-V1.1.zip`, que não estava disponível ao laboratório (não foi encontrado no repositório nem em Downloads). Sem ele:
+
+- **R3B Terraform:** as seis fichas e o relatório integral não foram importados. Os números enviados na mensagem estão abaixo e ainda não foram conferidos por programa:
+  - notas: R1 87,5, R2 87,5, R3 93, R4 84, R5 77, R6 84,5;
+  - recall diagnóstico 4/4, aceite integral 2/4, severidade 2/4, precisão 18/18;
+  - 14 ocorrências de achados preexistentes confirmados e 0/76 evidências não localizáveis;
+  - candidato provisório a Curriculum Reviewer: sol custom.
+- **V1.1:** não foi importado, e nenhuma versão própria foi escrita.
+- **V1 × V1.1:** as quatro chamadas não rodaram. Os controles V1 rodam junto com a V1.1, para serem contemporâneos.
+- **Indicadores diagnósticos:** os do `EXECUCAO-PROXIMA-ETAPA.md` não foram implementados.
+
+**Já pronto:**
+
+- suporte a versão derivada em `r3/derivados/<versao>/`, com manifesto e conferência do diff contra a diferença real V1 → V1.1 (`r3 importar-derivado`);
+- variantes `R3-codex-{astra,sol}-custom-v11`;
+- plano `r3-v11` (4 chamadas, schema original, fixture Terraform da R3A).
+
+A R3A2 continua sem executar.

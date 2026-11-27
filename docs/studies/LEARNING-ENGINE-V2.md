@@ -92,7 +92,7 @@ Custo e latência desempatam.
 8. **Curriculum Engine (R3).** Os prompts externos do Curriculum Architect e do Curriculum Reviewer V1, os contratos JSON, cinco fixtures e as rubricas chegaram em 2026-11-28 e estão preservados byte a byte ([RODADA-R3](RODADA-R3.md)).
    - **R3A:** quatro currículos avaliados externamente (assistida por IA): mandarim · sol 86, mandarim · astra 82,5, Terraform · astra 81, Terraform · sol 80. Nenhum erro material; só um atinge a meta, e isso não é aprovação humana.
    - **Achado transversal:** workshops introduzem conhecimento essencial ainda não ensinado, e o handoff só gera aulas. A hipótese V1.1 (contratos de aula, workshop e diagnóstico) está registrada e não foi aplicada; o próximo experimento compara V1 × V1.1.
-   - **R3B:** as referências diagnósticas estão congeladas (Terraform D, mandarim A). A primeira bateria de Terraform (controle + cobertura + calibração × astra e sol) rodou e aguarda avaliação; a de mandarim está preparada.
+   - **R3B:** as referências diagnósticas estão congeladas (Terraform D, mandarim A). As baterias de Terraform e de mandarim (controle + cobertura + calibração × astra e sol) rodaram. Terraform foi avaliada externamente (candidato provisório a revisor: sol custom), mas as fichas ainda não foram importadas; mandarim aguarda avaliação. O experimento V1 × V1.1 está preparado e aguarda o prompt V1.1 do pacote.
    - **R3A2:** preparada, com astra e sol como finalistas e astra como líder no controle curto; não roda antes da avaliação da R3B e da decisão sobre a V1.1.
    - **Contratos:** experimentais; não são migração do banco.
    - **Learning Profile:** continua sendo entrada estruturada, não um agente.

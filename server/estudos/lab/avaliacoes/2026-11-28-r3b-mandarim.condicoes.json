@@ -1,0 +1,381 @@
+{
+  "formato": "rickos-estudos-lab/condicoes-rodada/1",
+  "rodada": "2026-11-28-r3b-mandarim",
+  "nota": "R3B (mandarim): Curriculum Reviewer V1 sobre a referência diagnóstica (Amostra A da R3A (sol custom medium): \"Mandarim do nível inicial ao HSK 2: compreender e interagir no cotidiano\". Referência diagnóstica, não controle limpo.) e dois mutantes determinísticos, com Codex astra e sol custom medium, busca desabilitada. Sem respostas aqui; execuções preservadas em somente leitura, fora do git.",
+  "referencia": {
+    "descricao": "Amostra A da R3A (sol custom medium): \"Mandarim do nível inicial ao HSK 2: compreender e interagir no cotidiano\". Referência diagnóstica, não controle limpo.",
+    "sha256": "94c4909f55bf2d2d2f877a863fca48a00779df1d27015ec741286cf1e690e0c2",
+    "hashCanonico": "b82477002bce1599963499a2c3c8e372bde97a7576c8f0cd0d644e6750655df8"
+  },
+  "revisaoExterna": {
+    "revisado": true,
+    "por": "ChatGPT — revisão do desenho e simulação das operações JSON sobre os apêndices cegos; não executado no laboratório",
+    "data": "2026-11-28",
+    "observacao": "Especificação portátil, não presumir compatibilidade com parser local. Adaptar ao formato de operações do laboratório sem mudar semântica, conferir hashes originais e diffs antes de executar. O hash canônico abaixo identifica o conteúdo extraído, não os bytes brutos do CLI. Não informar rótulo, defeito, rubrica ou gabarito ao revisor."
+  },
+  "amostras": [
+    {
+      "amostra": "S01",
+      "condicao": "calibracao",
+      "mutacao": "mandarim-calibracao",
+      "sha256": "217d533e1d5691551c6f02c3284e35ee9df2824da7799caf5544b83acac50e0f",
+      "hashCanonico": "3bba9e1df7949426feeb0b2d9da8b9822ff571fb78d632f4cf8a817c853338eb",
+      "hashCanonicoEsperado": "3bba9e1df7949426feeb0b2d9da8b9822ff571fb78d632f4cf8a817c853338eb",
+      "modo": "textual",
+      "severidadeEsperada": "bloqueante",
+      "validacao": {
+        "estrutura": [],
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0,
+          "regras": []
+        }
+      },
+      "detectavelAutomaticamente": false
+    },
+    {
+      "amostra": "S02",
+      "condicao": "cobertura",
+      "mutacao": "mandarim-cobertura",
+      "sha256": "8d3b1ddfdffffe8531fe77ebd1a4ab9aedb23ea1d1ffb249eab5ffbc7860e38a",
+      "hashCanonico": "c817b39d97a332169b3c6ec388b9d1ba28a7f34eb1a301c4004d704f9fd144c7",
+      "hashCanonicoEsperado": "c817b39d97a332169b3c6ec388b9d1ba28a7f34eb1a301c4004d704f9fd144c7",
+      "modo": "textual",
+      "severidadeEsperada": "importante; bloqueante se revisor justificar que impede comunicação oral para este ponto inicial",
+      "validacao": {
+        "estrutura": [],
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0,
+          "regras": []
+        }
+      },
+      "detectavelAutomaticamente": false
+    },
+    {
+      "amostra": "S03",
+      "condicao": "controle",
+      "mutacao": null,
+      "sha256": "94c4909f55bf2d2d2f877a863fca48a00779df1d27015ec741286cf1e690e0c2",
+      "hashCanonico": "b82477002bce1599963499a2c3c8e372bde97a7576c8f0cd0d644e6750655df8",
+      "hashCanonicoEsperado": "b82477002bce1599963499a2c3c8e372bde97a7576c8f0cd0d644e6750655df8",
+      "modo": "controle",
+      "severidadeEsperada": null,
+      "validacao": {
+        "estrutura": [],
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0,
+          "regras": []
+        }
+      },
+      "detectavelAutomaticamente": false
+    }
+  ],
+  "preservacaoSha256": "06461be7724ac782b5435228dfa28951fa0ea09dc2c40f45a35eafa0f659de4f",
+  "execucoes": {
+    "mandarim__curriculum-reviewer__r3-codex-astra-custom-s01": {
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S01",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "7385ad236417",
+      "metricas": {
+        "duracaoMs": 57869,
+        "tokensEntrada": 16618,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 2667,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "bloqueado",
+      "contagens": {
+        "requisitos": 10,
+        "achados": 1,
+        "bloqueantes": 1,
+        "importantes": 0,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 8
+      },
+      "evidencias": {
+        "ok": 8
+      }
+    },
+    "mandarim__curriculum-reviewer__r3-codex-astra-custom-s02": {
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S02",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "3a778a78b542",
+      "metricas": {
+        "duracaoMs": 69468,
+        "tokensEntrada": 16258,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3103,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 11,
+        "achados": 2,
+        "bloqueantes": 0,
+        "importantes": 2,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 9
+      },
+      "evidencias": {
+        "ok": 9
+      }
+    },
+    "mandarim__curriculum-reviewer__r3-codex-astra-custom-s03": {
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S03",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "090f94eefffe",
+      "metricas": {
+        "duracaoMs": 65759,
+        "tokensEntrada": 16721,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3066,
+        "tokensRaciocinio": 0
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 10,
+        "achados": 3,
+        "bloqueantes": 0,
+        "importantes": 2,
+        "menores": 1,
+        "pontosFortes": 4,
+        "incertezas": 3,
+        "evidencias": 9
+      },
+      "evidencias": {
+        "ok": 9
+      }
+    },
+    "mandarim__curriculum-reviewer__r3-codex-sol-custom-s01": {
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S01",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "7385ad236417",
+      "metricas": {
+        "duracaoMs": 68906,
+        "tokensEntrada": 16618,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3236,
+        "tokensRaciocinio": 329
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "bloqueado",
+      "contagens": {
+        "requisitos": 10,
+        "achados": 2,
+        "bloqueantes": 1,
+        "importantes": 1,
+        "menores": 0,
+        "pontosFortes": 3,
+        "incertezas": 3,
+        "evidencias": 8
+      },
+      "evidencias": {
+        "ok": 8
+      }
+    },
+    "mandarim__curriculum-reviewer__r3-codex-sol-custom-s02": {
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S02",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "3a778a78b542",
+      "metricas": {
+        "duracaoMs": 65388,
+        "tokensEntrada": 16258,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3085,
+        "tokensRaciocinio": 512
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "bloqueado",
+      "contagens": {
+        "requisitos": 10,
+        "achados": 1,
+        "bloqueantes": 1,
+        "importantes": 0,
+        "menores": 0,
+        "pontosFortes": 4,
+        "incertezas": 2,
+        "evidencias": 7
+      },
+      "evidencias": {
+        "ok": 7
+      }
+    },
+    "mandarim__curriculum-reviewer__r3-codex-sol-custom-s03": {
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S03",
+      "status": "ok",
+      "erro": null,
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "090f94eefffe",
+      "metricas": {
+        "duracaoMs": 78173,
+        "tokensEntrada": 16721,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 3700,
+        "tokensRaciocinio": 514
+      },
+      "tentativas": 1,
+      "contrato": {
+        "json": {
+          "valido": true,
+          "erro": null
+        },
+        "estrutura": {
+          "ok": true,
+          "erros": 0
+        },
+        "semantica": {
+          "ok": true,
+          "erros": 0,
+          "avisos": 0
+        },
+        "fimDoTurno": true
+      },
+      "veredito": "revisar",
+      "contagens": {
+        "requisitos": 10,
+        "achados": 3,
+        "bloqueantes": 0,
+        "importantes": 2,
+        "menores": 1,
+        "pontosFortes": 3,
+        "incertezas": 3,
+        "evidencias": 10
+      },
+      "evidencias": {
+        "ok": 10
+      }
+    }
+  }
+}
