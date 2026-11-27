@@ -13,10 +13,12 @@ const AJUDA = `Laboratório de Estudos — comandos:
   listar                                   cenários, operações, variantes, planos, prompts
   validar                                  confere fixtures, prompts experimentais e fichas (sem IA)
   residual [--com-claude]                  mede o contexto que cada motor injeta (native × custom)
-  rodar --variante <A..E|R1-…> --cenario <id> --operacao <curriculo|aula|tutor|pratica>
+  rodar --variante <A..E|R1-…|R2A-…|R2B-…|R2C-…> --cenario <id> --operacao <curriculo|aula|tutor|pratica>
         [--rodada <nome>] [--seco] [--modelo m] [--effort e] [--ambiente native|custom]
-        [--instrucoes-base nome] [--prompt producao|<versao>] [--contrato schema-producao|markdown-livre|curriculo-v0]
-  plano <r1-ambiente|matriz-aula|matriz-curriculo> [--rodada <nome>] [--seco] [--cenario id] [--operacao op]
+        [--instrucoes-base nome] [--prompt producao|<versao>] [--contrato schema-producao|markdown-livre|curriculo-v0|json-markdown]
+        [--aula-referencia <aula.md>]     (R2C: a MESMA aula congelada para todos os motores)
+  plano <r1-ambiente|r2a-aula|r2b-contrato|r2c-material|matriz-aula|matriz-curriculo> [--rodada <nome>] [--seco]
+        [--cenario id] [--operacao op] [--variante v1,v2] [--aula-referencia <aula.md>]
   importar --rodada <nome> --cenario <id> --operacao <op> --arquivo <resposta.md> --fonte <ChatGPT> --modelo <como aparecia>
         [--prompt <prompt.md>] [--data AAAA-MM-DD] [--obs texto]
   cegar --rodada <nome> [--semente s]      pacote de avaliação cega (amostras + fichas)
@@ -42,6 +44,16 @@ function opcoes(argv: string[]): { pos: string[]; o: Record<string, string | tru
 
 const hoje = (): string => new Date().toISOString().slice(0, 10)
 
+/** Aula de referência congelada (R2C): lida uma vez e enviada igual a todos os motores. */
+function aulaRef(arquivo: string | undefined): { arquivo: string; texto: string } | null {
+  if (!arquivo) return null
+  const abs = path.resolve(arquivo)
+  if (!fs.existsSync(abs)) throw new Error(`Aula de referência não encontrada: ${arquivo}`)
+  const texto = fs.readFileSync(abs, 'utf8').replace(/^<!--[\s\S]*?-->\n*/, '')
+  if (!texto.trim()) throw new Error('Aula de referência vazia.')
+  return { arquivo: abs, texto }
+}
+
 async function main(): Promise<void> {
   const [cmd, ...resto] = process.argv.slice(2)
   const { pos, o } = opcoes(resto)
@@ -66,6 +78,7 @@ async function main(): Promise<void> {
     console.log('Planos:')
     for (const [k, p] of Object.entries(exp.PLANOS)) console.log(`  ${k.padEnd(17)} ${p.descricao}`)
     console.log('Prompts experimentais:', pr.versoesDePrompt().join(', '), '| contratos:', pr.CONTRATOS.join(', '))
+    console.log('Contextos estruturados (prompts V1):', (await import('./contexto')).listarContextos().join(', ') || '—')
     return
   }
 
@@ -76,6 +89,21 @@ async function main(): Promise<void> {
         const c = cen.carregarCenario(id)
         for (const op of cen.OPERACOES) pr.montarPromptExperimental(c, op, exp.PROMPT_EXPERIMENTAL_ATUAL, op === 'curriculo' ? 'curriculo-v0' : 'markdown-livre')
         console.log(`✅ ${id}`)
+      } catch (e) {
+        erros++
+        console.log(`❌ ${id}: ${(e as Error).message}`)
+      }
+    }
+    const ctx = await import('./contexto')
+    for (const arq of ctx.listarContextos()) {
+      const id = arq.replace('.contexto-', '-')
+      try {
+        const { contexto, cenario } = ctx.carregarContexto(id)
+        const opc = { contexto: { id, dados: contexto } }
+        pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1, 'markdown-livre', opc)
+        pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1, 'json-markdown', opc)
+        pr.montarPromptExperimental(cenario, 'pratica', exp.PROMPT_V1, 'markdown-livre', { ...opc, aulaReferencia: '(aula de validação)' })
+        console.log(`✅ ${id} (contexto) + ${exp.PROMPT_V1} (aula, pratica; manifesto e SHA-256 conferidos)`)
       } catch (e) {
         erros++
         console.log(`❌ ${id}: ${(e as Error).message}`)
@@ -113,7 +141,7 @@ async function main(): Promise<void> {
     if (!cen.OPERACOES.includes(op)) throw new Error(`Operação inválida: ${op}`)
     const rodada = s('rodada') ?? `${hoje()}-avulsa`
     console.log(`→ ${c.id} · ${op} · ${v.id}${o.seco ? ' (seco)' : ''}…`)
-    const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco })
+    const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco, aulaReferencia: aulaRef(s('aula-referencia')) })
     console.log(`  ${r.reg.status}${r.reg.erro ? `: ${r.reg.erro}` : ''} · ${r.reg.metricas.duracaoMs ?? '—'} ms · ${path.relative(process.cwd(), r.pasta)}`)
     return
   }
@@ -126,20 +154,26 @@ async function main(): Promise<void> {
     const rodada = s('rodada') ?? `${hoje()}-${nome}`
     const cenarios = s('cenario') ? [s('cenario')!] : p.cenarios
     const ops = s('operacao') ? [s('operacao') as import('./cenarios').Operacao] : p.operacoes
+    const filtro = s('variante')?.split(',').map((x) => x.trim()).filter(Boolean)
+    const variantes = filtro?.length ? p.variantes.filter((x) => filtro.includes(x)) : p.variantes
+    if (filtro?.length && variantes.length !== filtro.length) throw new Error(`Variantes fora do plano ${nome}: ${filtro.filter((x) => !p.variantes.includes(x)).join(', ')}`)
+    const aula = aulaRef(s('aula-referencia'))
+    // Falha antes de chamar qualquer modelo se uma variante exigir a aula de referência
+    for (const vid of variantes) if (exp.variante(vid).exigeAulaReferencia && !aula) throw new Error(`O plano ${nome} exige --aula-referencia <aula.md>: todos os motores recebem a MESMA aula congelada.`)
     for (const cid of cenarios) {
       const c = cen.carregarCenario(cid)
       for (const op of ops) {
-        for (const vid of p.variantes) {
+        for (const vid of variantes) {
           const v = exp.variante(vid)
           console.log(`→ ${c.id} · ${op} · ${v.id}${o.seco ? ' (seco)' : ''}…`)
-          const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco })
+          const r = await executarVariante({ rodada, cenario: c, operacao: op, variante: v, seco: !!o.seco, aulaReferencia: aula })
           console.log(`  ${r.reg.status}${r.reg.erro ? `: ${r.reg.erro}` : ''} · ${r.reg.metricas.duracaoMs ?? '—'} ms`)
         }
       }
     }
     const { gerarRelatorio } = await import('./relatorio')
     gerarRelatorio(rodada)
-    console.log(`\nrodada: docs/studies/benchmark/rodadas/${rodada}/relatorio.md`)
+    console.log(`\nrodada: ${path.relative(process.cwd(), path.join((await import('./registro')).pastaRodada(rodada), 'relatorio.md'))}`)
     return
   }
 
@@ -163,7 +197,7 @@ async function main(): Promise<void> {
   if (cmd === 'cegar') {
     const { gerarPacoteCego } = await import('./avaliacao')
     const r = gerarPacoteCego(exigir('rodada'), s('semente'))
-    console.log(`${r.amostras} amostras em ${r.grupos} grupos: docs/studies/benchmark/rodadas/${s('rodada')}/cego/`)
+    console.log(`${r.amostras} amostras em ${r.grupos} grupos: ${path.relative(process.cwd(), path.join((await import('./registro')).pastaRodada(s('rodada')!), 'cego'))}/`)
     return
   }
 
@@ -178,7 +212,7 @@ async function main(): Promise<void> {
     const { gerarRelatorio } = await import('./relatorio')
     const rodada = exigir('rodada')
     gerarRelatorio(rodada, { revelar: !!o.revelar })
-    console.log(`docs/studies/benchmark/rodadas/${rodada}/relatorio.md`)
+    console.log(path.relative(process.cwd(), path.join((await import('./registro')).pastaRodada(rodada), 'relatorio.md')))
     return
   }
 

@@ -3,11 +3,12 @@ import path from 'path'
 import { EFFORTS_DO_MOTOR } from '../../../shared/prompts/motores'
 import { argsClaude, argsCodexCustom, argsDeConfig, binarioReal, camadasCodex, promptInputCodex, skillsDoCodex, versaoCli, type Ambiente } from './ambientes'
 import { DIR_LAB, type CenarioCarregado, type Operacao } from './cenarios'
-import type { Variante } from './experimentos'
+import { conferirOperacao, type Variante } from './experimentos'
 import { calcularIndicadores } from './indicadores'
 import { respostaLegivel, textoPrincipal } from './leitura'
 import { capturarPromptDeProducao } from './producao'
-import { carregarInstrucoesBase, hash, montarPromptExperimental } from './prompts'
+import { carregarContexto } from './contexto'
+import { carregarInstrucoesBase, hash, montarPromptExperimental, sha256 } from './prompts'
 import { gravar, pastaExecucao, redigir, type RegistroExecucao } from './registro'
 
 /**
@@ -203,8 +204,16 @@ export async function executarPrompt(p: PedidoBruto): Promise<Bruto> {
 }
 
 /** Aplica uma variante a um cenário/operação e grava a execução completa. */
-export async function executarVariante(o: { rodada: string; cenario: CenarioCarregado; operacao: Operacao; variante: Variante; seco?: boolean }): Promise<{ pasta: string; reg: RegistroExecucao }> {
+export interface AulaReferencia {
+  /** Caminho de origem (redigido no registro). */
+  arquivo: string
+  texto: string
+}
+
+export async function executarVariante(o: { rodada: string; cenario: CenarioCarregado; operacao: Operacao; variante: Variante; seco?: boolean; aulaReferencia?: AulaReferencia | null }): Promise<{ pasta: string; reg: RegistroExecucao }> {
   const v = o.variante
+  conferirOperacao(v, o.operacao)
+  if (v.exigeAulaReferencia && !o.aulaReferencia?.texto.trim()) throw new Error(`A variante ${v.id} exige --aula-referencia <arquivo.md> (a MESMA aula congelada para todos os motores).`)
   const pasta = pastaExecucao(o.rodada, o.cenario.id, o.operacao, v.id)
   fs.rmSync(pasta, { recursive: true, force: true })
   fs.mkdirSync(pasta, { recursive: true })
@@ -215,6 +224,7 @@ export async function executarVariante(o: { rodada: string; cenario: CenarioCarr
   let effort = v.effort
   let timeoutMs = DEZ_MIN
   let promptDesc: string
+  let experimental: RegistroExecucao['experimental']
   if (v.prompt === 'producao') {
     const cap = await capturarPromptDeProducao(o.cenario, o.operacao)
     entrada = cap.entrada
@@ -226,14 +236,29 @@ export async function executarVariante(o: { rodada: string; cenario: CenarioCarr
     promptDesc = `produção: ${cap.chamada}`
     gravar(pasta, 'producao-captura.json', { chamada: cap.chamada, motorDaProducao: cap.motor, modeloDaProducao: cap.modelo, effortDaProducao: cap.effort, timeoutMsDaProducao: cap.timeoutMs, sistemaCaracteres: cap.sistema?.length ?? 0, promptCaracteres: cap.prompt.length, montagem: 'stdin do Codex = sistema + "\\n\\n---\\n\\n" + prompt; no laboratório o mesmo texto vai a todos os motores' })
   } else {
-    const m = montarPromptExperimental(o.cenario, o.operacao, v.prompt, v.contrato)
+    const ctx = v.contexto ? `${o.cenario.id}-${v.contexto}` : null
+    const contexto = ctx ? { id: ctx, dados: carregarContexto(ctx).contexto } : null
+    const m = montarPromptExperimental(o.cenario, o.operacao, v.prompt, v.contrato, { contexto, aulaReferencia: o.aulaReferencia?.texto ?? null })
     entrada = m.prompt
     schema = m.schema
-    promptDesc = `experimental: ${v.prompt}/${o.operacao}.md`
+    promptDesc = `experimental: ${v.prompt}/${path.basename(m.arquivo)}${ctx ? ` · contexto ${ctx}` : ''}`
+    gravar(pasta, 'variaveis.json', { template: path.relative(DIR_LAB, m.arquivo), templateSha256: m.templateSha256, contexto: ctx, escapes: m.escapes, valores: m.variaveis })
+    if (o.aulaReferencia && m.variaveis.aula_referencia) gravar(pasta, 'aula-referencia.md', o.aulaReferencia.texto)
+    experimental = {
+      formato: m.formato,
+      template: path.relative(DIR_LAB, m.arquivo),
+      templateSha256: m.templateSha256,
+      contexto: ctx,
+      escapes: m.escapes,
+      contratoNoPrompt: m.contratoNoPrompt,
+      aulaReferencia: o.aulaReferencia && m.variaveis.aula_referencia ? { arquivo: redigir(o.aulaReferencia.arquivo), sha256: sha256(o.aulaReferencia.texto), caracteres: o.aulaReferencia.texto.length } : null,
+      observacoes: m.observacoes
+    }
   }
 
   const b = await executarPrompt({ pasta, motor: v.motor, modelo, effort, ambiente: v.ambiente, instrucoesBase: v.instrucoesBase, entrada, schema, timeoutMs, seco: o.seco })
   const arquivos = [...b.arquivos]
+  if (experimental) arquivos.push('variaveis.json', ...(experimental.aulaReferencia ? ['aula-referencia.md'] : []))
   if (b.status !== 'seco') {
     const { markdown, json } = respostaLegivel(b.bruta)
     gravar(pasta, 'resposta-bruta.txt', b.bruta)
@@ -254,6 +279,7 @@ export async function executarVariante(o: { rodada: string; cenario: CenarioCarr
     metricas: b.metricas,
     status: b.status,
     erro: b.erro,
+    ...(experimental ? { experimental } : {}),
     arquivos: [...new Set([...arquivos, 'execucao.json'])].sort()
   }
   gravar(pasta, 'execucao.json', reg)
