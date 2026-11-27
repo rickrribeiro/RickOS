@@ -23,7 +23,9 @@ const AJUDA = `Laboratório de Estudos — comandos:
         [--prompt <prompt.md>] [--data AAAA-MM-DD] [--obs texto]
   cegar --rodada <nome> [--semente s]      pacote de avaliação cega (amostras + fichas)
   juiz --rodada <nome> [--motor codex|claude-code] [--modelo m] [--effort e]   sugestões de nota por modelo (não substituem as suas)
-  relatorio --rodada <nome> [--revelar]    relatório comparativo da rodada`
+  relatorio --rodada <nome> [--revelar]    relatório comparativo da rodada
+  verificar --rodada <nome> --caso <arquivo.json|nome em verificacoes/> [--terraform <binário>] [--seco]
+                                           executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)`
 
 function opcoes(argv: string[]): { pos: string[]; o: Record<string, string | true> } {
   const pos: string[] = []
@@ -213,6 +215,15 @@ async function main(): Promise<void> {
     const rodada = exigir('rodada')
     gerarRelatorio(rodada, { revelar: !!o.revelar })
     console.log(path.relative(process.cwd(), path.join((await import('./registro')).pastaRodada(rodada), 'relatorio.md')))
+    return
+  }
+
+  if (cmd === 'verificar') {
+    const v = await import('./verificacao')
+    const caso = v.carregarCaso(exigir('caso'))
+    const r = await v.verificarCaso(exigir('rodada'), caso, { terraform: s('terraform'), seco: !!o.seco })
+    console.log(`${caso.nome}: ${r.status}${r.conferido == null ? '' : r.conferido ? ' · confere com o esperado' : ' · NÃO confere com o esperado'} · ${path.relative(process.cwd(), path.join(r.pasta, 'registro.json'))}`)
+    if (r.status === 'recusado' || r.conferido === false) process.exitCode = 1
     return
   }
 
