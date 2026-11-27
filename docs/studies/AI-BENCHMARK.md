@@ -6,6 +6,7 @@ O laboratório de Estudos gera aulas, currículos, turnos de tutor e prática co
 - **Resultados:** `docs/studies/benchmark/`, só local (no `.gitignore`). As saídas trazem o contexto injetado pelos motores e não vão para o git.
 - **Comando:** `npm run estudos:lab -- <comando>`.
 - **Direção e roadmap:** [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
+- **Rodada R2 (prompts V1 externos):** [`RODADA-R2.md`](RODADA-R2.md).
 - **Diagnóstico de origem:** [`AI-QUALITY-AUDIT.md`](AI-QUALITY-AUDIT.md).
 
 ## Garantias
@@ -124,13 +125,17 @@ npm run estudos:lab -- residual [--com-claude]     # contexto injetado por ambie
 # uma execução (qualquer variante × cenário × operação)
 npm run estudos:lab -- rodar --variante C --cenario mandarim --operacao aula --rodada 2026-12-01-aula
 #   ajustes: --modelo m --effort e --ambiente native|custom --instrucoes-base neutra-v1
-#            --prompt producao|v0-rascunho --contrato schema-producao|markdown-livre|curriculo-v0
+#            --prompt producao|v0-rascunho|v1-externo --contrato schema-producao|markdown-livre|curriculo-v0|json-markdown
+#            --aula-referencia <aula.md>   (R2C: a mesma aula congelada para todos os motores)
 #   --seco: monta tudo (prompt, schema, argumentos, entrada visível do Codex) sem chamar o modelo
 
 # conjuntos prontos
 npm run estudos:lab -- plano r1-ambiente           # Codex native × Codex custom × Claude custom (Terraform, aula + material)
 npm run estudos:lab -- plano matriz-aula [--cenario terraform]
 npm run estudos:lab -- plano matriz-curriculo
+npm run estudos:lab -- plano r2a-aula              # aula-completa V1: Codex sol native/custom, astra custom, Claude opus custom
+npm run estudos:lab -- plano r2b-contrato [--variante R2B-…,R2B-…]   # preparada: JSON mínimo {markdown}
+npm run estudos:lab -- plano r2c-material --aula-referencia <aula.md> # preparada: material-pratica V1
 
 # baseline externo (ex.: ChatGPT)
 npm run estudos:lab -- importar --rodada 2026-12-01-aula --cenario backend-jogos --operacao aula \
@@ -141,6 +146,9 @@ npm run estudos:lab -- cegar --rodada 2026-12-01-aula          # amostras A, B, 
 npm run estudos:lab -- juiz --rodada 2026-12-01-aula           # opcional: sugestões de um modelo
 npm run estudos:lab -- validar --rodada 2026-12-01-aula        # confere as fichas
 npm run estudos:lab -- relatorio --rodada 2026-12-01-aula [--revelar]
+
+# exemplos Terraform em ambiente isolado (sandbox sem rede; só terraform_data; o binário não é baixado)
+npm run estudos:lab -- verificar --rodada <r> --caso <arquivo.json|nome em lab/verificacoes> --terraform <binário> [--seco]
 ```
 
 ### Matriz experimental
@@ -155,6 +163,10 @@ npm run estudos:lab -- relatorio --rodada 2026-12-01-aula [--revelar]
 | F | provedor de chat via API | — | — | **não executado**, ver Limitações |
 | G | importado (ChatGPT etc.) | o que você usou | livre | baseline externo |
 | R1-* | Codex native, Codex custom, Claude custom | produção | schema atual | influência do ambiente (complemento) |
+| R2A-* | Codex `gpt-6.2-sol` native e custom, `gpt-6.2-astra` custom, Claude `opus` custom · todos `medium` | `v1-externo` (aula-completa) + contexto r2 | Markdown livre | capacidade do prompt V1 por ambiente/motor ([RODADA-R2](RODADA-R2.md)) |
+| R2B-* | os mesmos quatro | `v1-externo` + contexto r2 | JSON mínimo `{markdown}` | o envelope JSON (R2A × R2B) |
+| R2C-* | os mesmos quatro | `v1-externo` (material-pratica) + contexto r2 + aula de referência congelada | Markdown livre | o material com a mesma aula para todos |
+| R2A-G-chatgpt | importado | o `prompt.md` da R2A | livre | baseline externo da R2A |
 
 Qualquer variante aceita `--ambiente custom`, que vira uma variante derivada com id próprio, por exemplo `C+ambiente=custom`.
 
@@ -170,6 +182,8 @@ Cada execução fica em `docs/studies/benchmark/rodadas/<rodada>/execucoes/<cen�
 | `instrucoes-base.md` | só no ambiente custom |
 | `schema.json` | o contrato JSON, quando houver |
 | `argumentos.json` | argv efetivo do CLI (o prompt é substituído por uma referência a `prompt.md`) |
+| `variaveis.json` | prompts experimentais: template, SHA-256 do template, contexto, escapes e o valor de cada variável |
+| `aula-referencia.md` | R2C: a aula congelada enviada (o SHA-256 fica em `execucao.json`) |
 | `entrada-visivel-ao-modelo.json` | Codex: reconstrução com `codex debug prompt-input`, mesma configuração e diretório, sem chamar o modelo |
 | `eventos-codex.jsonl` / `saida-claude.json` | saída bruta do CLI |
 | `resposta-bruta.txt` | a resposta final, sem nenhuma alteração |
@@ -201,6 +215,8 @@ Regras:
   - `trecho`: copiado literalmente da amostra; o validador confere que existe.
   - `ausencia`: um termo que **não** aparece; o validador confere que não aparece.
 - **Quantidade não basta.** Justificativa baseada em quantidade de palavras, módulos ou tópicos, sem nenhum trecho, é recusada.
+- **Achados (ficha/2, a partir da R2).** Além das notas, a ficha registra os erros técnicos (trecho literal, correção, como foi confirmado e se é **material**) e seis observações: cobertura efetiva das competências, dependência de turnos futuros, coerência dos exemplos e gabaritos, premissas não declaradas, uso dos conhecimentos adjacentes e distinção entre previsto e executado. Os achados não entram na soma. Fichas antigas (ficha/1) continuam válidas sem eles.
+- **Condição eliminatória.** Erro técnico material reprova a amostra, qualquer que seja a nota ponderada. O relatório mostra a coluna "Eliminatória" nas fichas e, quando existe `lab/avaliacoes/<rodada>.externa.json`, uma seção com a avaliação externa e os erros registrados.
 
 ### Fluxo cego
 
@@ -271,7 +287,8 @@ Os prompts `v0-rascunho` são **rascunhos** para validar a infraestrutura, não 
 - **O texto do system prompt do Claude Code** não é exposto; só os tokens.
 - **O custom do Codex** mantém as ferramentas de orquestração, o papel multiagente, o `environment_context` e as instruções de permissão. O CLI 0.172 não oferece mecanismo oficial para removê-los.
 - **O modelo efetivo do Codex** vem do `-m` passado ou do `config.toml`. Os eventos do `codex exec` não informam o modelo.
-- **Nenhum motor do laboratório tem busca na web.** Fatos atuais só são avaliáveis pela precisão e pelas marcas "a verificar".
+- **Busca na web.** O Codex tem a busca hospedada ativa por padrão, inclusive na produção e no perfil custom, e ela não aparece em `codex debug prompt-input`. Na R2A, o sol custom fez 3 buscas (os eventos `web_search` ficam em `eventos-codex.jsonl`). O Claude Code roda sem ferramentas e sem busca. Confira os eventos antes de comparar precisão ou fontes.
 - **Timeout mínimo de 10 min** em todas as execuções (a produção usa 6 min na aula). Isso não muda o conteúdo.
-- **O juiz automático** é rascunho (`prompts/avaliacao/juiz-v0.md`) e não foi calibrado contra avaliações humanas.
+- **O juiz automático** é rascunho (`prompts/avaliacao/juiz-v1.md`, que pede também os achados) e não foi calibrado contra avaliações humanas.
+- **Exemplos Terraform não executados nesta máquina:** o CLI não está instalado e o laboratório não baixa binários. `verificar` roda os casos assim que houver um binário (`--terraform`).
 - **Currículos fixos de `mandarim` e `sistemas-distribuidos`** foram escritos à mão só para fixar o módulo. Não são gabarito.
