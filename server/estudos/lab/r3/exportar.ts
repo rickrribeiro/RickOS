@@ -280,3 +280,57 @@ export function exportarR3(rodada: string, o: { notas?: string | null; legado?: 
   gravar(pasta, 'chave-cego-r3.json', { geradoEm: new Date().toISOString(), semente: o.semente ?? rodada, aviso: 'Não abrir antes de terminar a avaliação cega. Fica fora de cego-r3/.', amostras: chave })
   return { identificado: path.join(pasta, 'para-avaliacao-externa-curriculo.md'), cego: dirCego, chave: chaveArq, amostras: n }
 }
+
+/**
+ * Resumo versionável das condições de uma rodada R3 (avaliacoes/<rodada>.condicoes.json): hashes,
+ * configuração efetiva, métricas e resultado dos validadores. Sem respostas, sem contexto injetado
+ * pelos motores. A preservação das execuções é conferida pelo SHA-256 do manifesto local.
+ */
+export function condicoesR3(rodada: string, dirAvaliacoes = path.join(__dirname, '..', 'avaliacoes')): string {
+  const its = itens(rodada)
+  if (!its.length) throw new Error(`Nenhuma execução do Curriculum Architect na rodada ${rodada}.`)
+  const pres = path.join(pastaRodada(rodada), 'preservacao-execucoes.sha256')
+  const r0 = its[0].reg
+  const t = lerDoPacote(r0.experimental!.template)
+  const porCenario: Record<string, { fixture: { arquivo: string; sha256: string } | undefined; promptHash: string[]; identicoEntreMotores: boolean }> = {}
+  for (const c of [...new Set(its.map((i) => i.reg.cenario))]) {
+    const hs = [...new Set(its.filter((i) => i.reg.cenario === c).map((i) => i.reg.efetivo.promptHash ?? ''))]
+    porCenario[c] = { fixture: its.find((i) => i.reg.cenario === c)!.reg.r3?.fixture, promptHash: hs, identicoEntreMotores: hs.length === 1 }
+  }
+  const nome = `${rodada}.condicoes.json`
+  gravar(dirAvaliacoes, nome, {
+    formato: 'rickos-estudos-lab/condicoes-rodada/1',
+    rodada,
+    nota: 'R3A: Curriculum Architect V1 (template externo preservado) em Terraform e mandarim, Codex astra e sol custom medium, busca desabilitada, instruções-base neutras, ferramentas opcionais desligadas. Execuções preservadas em somente leitura, fora do git; aqui só configuração, métricas, hashes e o resultado dos validadores determinísticos (que não medem qualidade pedagógica).',
+    template: { arquivo: r0.experimental!.template, sha256: t.sha256 },
+    schema: r0.r3?.schema,
+    cenarios: porCenario,
+    entregaDoContrato: 'codex --output-schema (structured output) com as descrições dos campos; o texto do schema não entra no prompt; a entrada visível reconstruída não mostra o schema.',
+    preservacaoSha256: fs.existsSync(pres) ? crypto.createHash('sha256').update(fs.readFileSync(pres)).digest('hex') : null,
+    execucoes: Object.fromEntries(
+      its.map((i) => [
+        i.reg.id,
+        {
+          variante: i.reg.variante.id,
+          status: i.reg.status,
+          erro: i.reg.erro,
+          cli: i.reg.efetivo.cli,
+          modeloEfetivo: i.reg.efetivo.modelo,
+          effort: i.reg.efetivo.effort,
+          ambiente: i.reg.variante.ambiente,
+          instrucoesBase: i.reg.variante.instrucoesBase,
+          condicaoBuscaWeb: i.reg.efetivo.buscaWeb,
+          buscasWeb: i.reg.metricas.buscasWeb ?? null,
+          promptHash: i.reg.efetivo.promptHash,
+          promptCaracteres: i.reg.efetivo.promptCaracteres,
+          metricas: { duracaoMs: i.reg.metricas.duracaoMs, tokensEntrada: i.reg.metricas.tokensEntrada, tokensEntradaCache: i.reg.metricas.tokensEntradaCache, tokensSaida: i.reg.metricas.tokensSaida, tokensRaciocinio: i.reg.metricas.tokensRaciocinio },
+          tentativas: 1,
+          contrato: i.validacao ? { json: i.validacao.json.valido, schema: i.validacao.estrutura.ok, errosSchema: i.validacao.estrutura.erros.length, semantica: i.validacao.semantica ? { erros: i.validacao.semantica.erros, avisos: i.validacao.semantica.avisos, regras: [...new Set(i.validacao.semantica.problemas.map((p) => p.regra))] } : null, fimDoTurno: i.validacao.truncamento.fimDoTurno } : null,
+          contagensDescritivas: i.validacao?.semantica?.contagens ?? null,
+          curriculoSha256: i.json ? crypto.createHash('sha256').update(i.json).digest('hex') : null
+        }
+      ])
+    )
+  })
+  return path.join(dirAvaliacoes, nome)
+}

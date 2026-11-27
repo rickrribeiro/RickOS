@@ -112,6 +112,7 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     const { exportarR3 } = await import('./exportar')
     const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
     const r = exportarR3(exigir('rodada'), { notas, legado: !o['sem-legado'] })
+    console.log(`condições: ${path.relative(process.cwd(), (await import('./exportar')).condicoesR3(exigir('rodada')))}`)
     console.log(`identificado: ${path.relative(process.cwd(), r.identificado)}\ncego: ${path.relative(process.cwd(), r.cego)}\nchave (fora do cego): ${path.relative(process.cwd(), r.chave)}`)
     return
   }
