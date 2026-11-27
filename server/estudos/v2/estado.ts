@@ -30,7 +30,7 @@ export type PayloadEvento =
   | { tipo: 'solucao-revelada'; artefatoUid: string; tarefaId: string }
   | { tipo: 'tarefa-indisponivel'; artefatoUid: string; tarefaId: string; motivo: 'recurso' | 'desistencia' }
   | { tipo: 'associacao-criterio'; artefatoUid: string; tarefaId: string; criterio: RefCriterio; ativa: boolean }
-  | { tipo: 'feedback'; tentativaUid: string; runId: number; feedbackMarkdown: string; resultados: { criterio: string; resultado: ResultadoCriterio; formativo: boolean; feedbackMarkdown: string }[]; incertezas: string[] }
+  | { tipo: 'feedback'; tentativaUid: string; runId: number; feedbackMarkdown: string; resultados: { criterio: string; resultado: ResultadoCriterio; formativo: boolean; feedbackMarkdown: string }[]; incertezas: string[]; /** saída integral validada do avaliador (auditoria) */ saida?: unknown }
   | { tipo: 'cartao-sugerido'; artefatoUid: string; itemId: string; cardId: number }
   | { tipo: 'tutor-mensagem'; unidadeUid: string; artefatoUid: string; papel: 'estudante' | 'tutor'; texto: string; trecho: string | null; runId: number | null; modo: 'leitura' | 'pista' | 'feedback' | 'explicacao' | 'solucao'; tarefaId: string | null; extra: unknown }
   | { tipo: 'autoavaliacao'; tentativaUid: string | null; criterio: RefCriterio; resultado: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei'; observacao: string }

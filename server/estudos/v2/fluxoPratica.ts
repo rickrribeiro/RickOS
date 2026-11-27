@@ -521,7 +521,7 @@ export async function avaliarTentativa(tentativaUid: string, o: { forcarNova?: b
       repo.registrarEvento(db, ctx.t.topicId, {
         idempotencyKey: `feedback:${ctx.t.uid}:${run.id}`,
         origem: 'avaliador-ia',
-        payload: { tipo: 'feedback', tentativaUid: ctx.t.uid, runId: run.id, feedbackMarkdown: s.feedbackMarkdown, resultados: s.resultados.map((r) => ({ criterio: r.criterioRef, resultado: r.resultado, formativo: r.criterioRef === formativo, feedbackMarkdown: r.feedbackMarkdown })), incertezas: s.incertezas }
+        payload: { tipo: 'feedback', tentativaUid: ctx.t.uid, runId: run.id, feedbackMarkdown: s.feedbackMarkdown, resultados: s.resultados.map((r) => ({ criterio: r.criterioRef, resultado: r.resultado, formativo: r.criterioRef === formativo, feedbackMarkdown: r.feedbackMarkdown })), incertezas: s.incertezas, saida: s }
       })
       for (const sg of s.sugestoes) if (sg.tipo === 'retomada') sugerirRetomada(db, ctx.t.topicId, ctx.unitUid, { tarefa: ctx.t.taskId, criterios: sg.criterios, motivo: sg.descricao, origem: 'avaliacao' })
       return { resultUid: ctx.t.uid, avisos: v.avisos }
