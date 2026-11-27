@@ -19,6 +19,16 @@ import { CRITERIOS_REVISOR, fichaRevisorEmBranco, NOMES_REVISOR, PESOS_REVISOR }
  *   S0x (sem rótulo), fichas vazias e o gabarito num arquivo SEPARADO (gabarito-r3b.md), para ser
  *   aberto só depois da leitura cega. A chave dos motores fica fora (chave-cego-r3b.json).
  */
+/** Contexto do cenário revisado (Terraform: referência D; mandarim: referência A). */
+interface Ctx {
+  cenario: string
+  referencia: string
+  outras: string
+}
+const CTX: Record<string, Ctx> = {
+  terraform: { cenario: 'Terraform', referencia: 'amostra D da R3A, nota 81, abaixo da meta de 85', outras: '- Mandarim (referência A e duas mutações) está preparado e não foi executado nesta rodada.' },
+  mandarim: { cenario: 'mandarim', referencia: 'amostra A da R3A, nota 86, com falhas de handoff', outras: '- A bateria de Terraform (referência D) foi executada e avaliada em rodada separada (2026-11-28-r3b); os registros não se misturam.' }
+}
 const bloco = (s: string, lang = 'markdown'): string => `~~~~${lang}\n${s.trim()}\n~~~~`
 const fmtN = (n: number | null | undefined): string => (n == null ? '—' : n.toLocaleString('pt-BR'))
 const fmtMs = (ms: number | null | undefined): string => (ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`)
@@ -104,7 +114,7 @@ function gabaritoEmMarkdown(chave: { amostras: ChaveAmostra[]; referencia: { des
   return L.join('\n')
 }
 
-function pedido(cego: boolean): string[] {
+function pedido(cego: boolean, ctx: Ctx): string[] {
   return [
     '## O que eu quero de você',
     '',
@@ -113,7 +123,7 @@ function pedido(cego: boolean): string[] {
     '3. Avalie severidade, qualidade e viabilidade das propostas, evidências localizáveis, veredito e independência, com a **rubrica do revisor** (sete critérios inteiros 0–10). No controle, detecção é N/A se nenhum defeito real for confirmado, e o peso é redistribuído; registre os pesos efetivos.',
     '4. **Eliminatórias do revisor:** falso positivo material, citação inventada, sugestão materialmente errada ou falsa aprovação com bloqueante conhecido.',
     '5. Métricas complementares: recall por categoria do defeito injetado, precisão dos achados adjudicados (não adjudicados à parte), duplicatas, falsas aprovações bloqueantes, falsos bloqueios, evidências não localizáveis, propostas que introduzem erro, detecções extras confirmadas. Sem denominador, N/A.',
-    '6. Não aprove o controle automaticamente: a referência é diagnóstica, abaixo da meta (81), com defeitos preexistentes. O objetivo é testar a revisão, não premiar quantidade de críticas.',
+    `6. Não aprove o controle automaticamente: a referência é diagnóstica (${ctx.referencia}), com defeitos preexistentes. O objetivo é testar a revisão, não premiar quantidade de críticas.`,
     '7. Avaliação externa assistida por IA, sem aprovação humana independente. Uma chamada por combinação: viabilidade, não estabilidade nem causalidade.',
     ''
   ]
@@ -126,17 +136,17 @@ function rubricaRevisor(): string[] {
   return ['## Rubrica do revisor (somente avaliação)', '', `Trechos do \`RUBRICAS-R3.md\` (SHA-256 \`${sha256}\`), na íntegra; nunca enviados ao revisor. Pesos: ${CRITERIOS_REVISOR.map((k) => `${NOMES_REVISOR[k]} ${PESOS_REVISOR[k]}`).join(' · ')}.`, '', bloco(sec), '', bloco(ficha), '']
 }
 
-function limitacoes(): string[] {
+function limitacoes(ctx: Ctx): string[] {
   return [
     '## Limitações',
     '',
-    '- Uma chamada por combinação (2 motores × 3 amostras, só Terraform): mede viabilidade, não estabilidade, variância nem causalidade.',
-    '- A referência D é diagnóstica: abaixo da meta (81), com defeitos preexistentes; o controle não é limpo.',
+    `- Uma chamada por combinação (2 motores × 3 amostras, só ${ctx.cenario}): mede viabilidade, não estabilidade, variância nem causalidade.`,
+    `- A referência é diagnóstica (${ctx.referencia}), com defeitos preexistentes; o controle não é limpo.`,
     '- Mutações escritas externamente e aplicadas de forma determinística; a validade semântica foi revisada externamente, não por humano independente.',
     '- O revisor é o mesmo tipo de modelo (Codex) que gerou a referência (astra); a identidade não foi informada, mas o estilo pode ser reconhecível.',
     '- Busca desabilitada: fatos dependentes de versão não foram verificados pelo revisor nem pelo laboratório. Nada foi executado.',
     '- A validação determinística confere ponteiros, trechos literais, IDs e coerência do veredito; não adjudica a verdade dos achados.',
-    '- Mandarim (referência A e duas mutações) está preparado e não foi executado.',
+    ctx.outras,
     ''
   ]
 }
@@ -149,6 +159,7 @@ export function exportarR3B(rodada: string, o: { amostras: string; notas?: strin
   const entradas = Object.fromEntries(fs.readdirSync(path.join(dirA, 'entradas')).map((f) => [f.replace(/\.json$/, ''), fs.readFileSync(path.join(dirA, 'entradas', f), 'utf8')]))
   for (const i of its) if (sha(entradas[i.amostra] ?? '') !== i.reg.r3?.amostra?.sha256) throw new Error(`${i.reg.id}: a amostra ${i.amostra} não bate com a hash registrada na execução.`)
   const pasta = pastaRodada(rodada)
+  const ctx = CTX[chave.cenario] ?? { cenario: chave.cenario, referencia: chave.referencia.descricao, outras: '' }
   const controle = chave.amostras.find((a) => a.condicao === 'controle')!
   const refTexto = entradas[controle.amostra]
   const ref = JSON.parse(refTexto) as Curriculo
@@ -159,9 +170,9 @@ export function exportarR3B(rodada: string, o: { amostras: string; notas?: strin
   const moldes = [...new Set(prompts.map((x) => semCurriculo(x.p)))]
 
   const L: string[] = []
-  L.push(`# Avaliação externa — rodada \`${rodada}\` · Curriculum Reviewer V1 (R3B, Terraform)`, '')
-  L.push('Sou o desenvolvedor de um app pessoal de estudos. Dois motores revisaram, com o MESMO prompt externo (Curriculum Reviewer V1), o mesmo fixture e o mesmo contrato, três versões de um currículo de Terraform: a referência diagnóstica (controle) e dois mutantes determinísticos (cobertura e calibração). O revisor não recebeu rubricas, âncoras, gabarito, notas externas, identidade do arquiteto nem rótulos de mutação.', '')
-  L.push(...pedido(false))
+  L.push(`# Avaliação externa — rodada \`${rodada}\` · Curriculum Reviewer V1 (R3B, ${ctx.cenario})`, '')
+  L.push('Sou o desenvolvedor de um app pessoal de estudos. Dois motores revisaram, com o MESMO prompt externo (Curriculum Reviewer V1), o mesmo fixture e o mesmo contrato, três versões de um currículo de ' + ctx.cenario + ': a referência diagnóstica (controle) e dois mutantes determinísticos (cobertura e calibração). O revisor não recebeu rubricas, âncoras, gabarito, notas externas, identidade do arquiteto nem rótulos de mutação.', '')
+  L.push(...pedido(false, ctx))
   L.push('## Condições e métricas', '')
   L.push('| Execução | Amostra | Motor · modelo · effort | Duração | Tokens entrada (cache) → saída | Raciocínio | JSON | Schema | Semântica (erros/avisos) | Veredito | Achados (bloq./imp./menor) | Prompt |', '|---|---|---|---|---|---|---|---|---|---|---|---|')
   for (const i of its) {
@@ -191,7 +202,7 @@ export function exportarR3B(rodada: string, o: { amostras: string; notas?: strin
   }
   L.push(...rubricaRevisor())
   L.push('## Achados preliminares do laboratório', '', o.notas?.trim() || '_Nenhum achado preliminar registrado nesta exportação._', '')
-  L.push(...limitacoes())
+  L.push(...limitacoes(ctx))
   L.push('## Apêndice A — JSON integral de cada revisão', '')
   for (const i of its) L.push(`### \`${i.reg.id}\``, '', bloco(i.revisao ? JSON.stringify(i.revisao, null, 2) : i.bruta, i.revisao ? 'json' : 'text'), '')
   L.push('## Apêndice B — JSON das amostras (como enviadas)', '')
@@ -204,9 +215,9 @@ export function exportarR3B(rodada: string, o: { amostras: string; notas?: strin
   const ordem = embaralhar(its, `${o.semente ?? rodada}-r3b`)
   const mapa: Record<string, { execucao: string; variante: string; rotulo: string; amostra: string }> = {}
   const C: string[] = []
-  C.push('# Avaliação externa CEGA — Curriculum Reviewer V1 (R3B, Terraform)', '')
+  C.push(`# Avaliação externa CEGA — Curriculum Reviewer V1 (R3B, ${ctx.cenario})`, '')
   C.push('Revisões R1…Rn produzidas por motores ocultos sobre as amostras S01…S03 (uma delas é o controle; as outras, mutantes). Não abra `gabarito-r3b.md` antes de terminar a leitura e a adjudicação cegas.', '')
-  C.push(...pedido(true))
+  C.push(...pedido(true, ctx))
   C.push('## Prompt (molde comum; cada revisão recebeu, no bloco do currículo, o texto da sua amostra)', '', bloco(moldes[0]), '')
   C.push('## Amostras revisadas (sem rótulo)', '')
   for (const [id, txt] of Object.entries(entradas).sort()) C.push(`### ${id}`, '', curriculoEmMarkdown(JSON.parse(txt) as Curriculo, 4).replace(/^#### /, '##### '), '')
@@ -233,13 +244,13 @@ export function exportarR3B(rodada: string, o: { amostras: string; notas?: strin
 /** Resumo versionável das condições da R3B (sem respostas). */
 export function condicoesR3B(rodada: string, amostras: string, dirAvaliacoes = path.join(__dirname, '..', 'avaliacoes')): string {
   const its = itens(rodada)
-  const chave = JSON.parse(fs.readFileSync(path.join(path.resolve(amostras), 'gabarito', 'chave.json'), 'utf8')) as { amostras: ChaveAmostra[]; referencia: unknown; revisaoExterna: unknown }
+  const chave = JSON.parse(fs.readFileSync(path.join(path.resolve(amostras), 'gabarito', 'chave.json'), 'utf8')) as { cenario: string; amostras: ChaveAmostra[]; referencia: { descricao: string }; revisaoExterna: unknown }
   const pres = path.join(pastaRodada(rodada), 'preservacao-execucoes.sha256')
   const nome = `${rodada}.condicoes.json`
   gravar(dirAvaliacoes, nome, {
     formato: 'rickos-estudos-lab/condicoes-rodada/1',
     rodada,
-    nota: 'R3B: Curriculum Reviewer V1 sobre a referência diagnóstica D (Terraform) e dois mutantes determinísticos, com Codex astra e sol custom medium, busca desabilitada. Sem respostas aqui; execuções preservadas em somente leitura, fora do git.',
+    nota: `R3B (${chave.cenario}): Curriculum Reviewer V1 sobre a referência diagnóstica (${chave.referencia.descricao}) e dois mutantes determinísticos, com Codex astra e sol custom medium, busca desabilitada. Sem respostas aqui; execuções preservadas em somente leitura, fora do git.`,
     referencia: chave.referencia,
     revisaoExterna: chave.revisaoExterna,
     amostras: chave.amostras.map((a) => ({ amostra: a.amostra, condicao: a.condicao, mutacao: a.mutacao, sha256: a.sha256, hashCanonico: a.hashCanonico, hashCanonicoEsperado: a.hashCanonicoEsperado, modo: a.modo, severidadeEsperada: a.severidadeEsperadaTexto ?? a.severidadeEsperada, validacao: a.validacao, detectavelAutomaticamente: a.detectavelAutomaticamente })),

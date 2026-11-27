@@ -1,3 +1,6 @@
+import crypto from 'crypto'
+import fs from 'fs'
+import path from 'path'
 import { MASCARA } from '../avaliacao'
 import { blocosDelimitados, escaparDados, lerFrontmatterV1, validarTemplateV1 } from '../prompts'
 import { carregarSchema, validarEstrutura, type OperacaoR3 } from './contrato'
@@ -66,9 +69,53 @@ export interface TemplateR3 {
   corpo: string
 }
 
-export function carregarTemplateR3(op: OperacaoR3): TemplateR3 {
-  const arquivo = ARQUIVO_TEMPLATE[op]
-  const { texto, sha256 } = lerDoPacote(arquivo)
+/**
+ * Versões DERIVADAS de um template externo (ex.: Curriculum Architect V1.1) moram em
+ * r3/derivados/<versao>/ com um manifesto: o arquivo derivado (SHA-256), a origem no pacote (o V1,
+ * cuja hash é conferida) e o diff fornecido (SHA-256). A versão original e o manifesto do pacote
+ * não mudam. Sem `versao`, carrega o template original do pacote.
+ */
+export const DIR_DERIVADOS = path.join(__dirname, 'derivados')
+
+export interface ManifestoDerivado {
+  versao: string
+  operacao: OperacaoR3
+  origem: string
+  recebidoEm: string
+  arquivo: string
+  sha256: string
+  derivadoDe: { arquivo: string; sha256: string }
+  diff: { arquivo: string; sha256: string } | null
+  mudanca: string
+}
+
+export function lerManifestoDerivado(versao: string): ManifestoDerivado {
+  if (!/^[a-z0-9.-]+$/i.test(versao)) throw new Error(`Versão inválida: ${versao}`)
+  const arq = path.join(DIR_DERIVADOS, versao, 'manifesto.json')
+  if (!fs.existsSync(arq)) throw new Error(`Versão derivada inexistente: ${versao} (esperado ${path.relative(process.cwd(), arq)}).`)
+  return JSON.parse(fs.readFileSync(arq, 'utf8')) as ManifestoDerivado
+}
+
+export function carregarTemplateR3(op: OperacaoR3, versao?: string): TemplateR3 {
+  let arquivo = ARQUIVO_TEMPLATE[op]
+  let texto: string
+  let sha256: string
+  if (versao) {
+    const m = lerManifestoDerivado(versao)
+    if (m.operacao !== op) throw new Error(`A versão ${versao} é da operação ${m.operacao}, não de ${op}.`)
+    const orig = lerDoPacote(m.derivadoDe.arquivo)
+    if (orig.sha256 !== m.derivadoDe.sha256) throw new Error(`${versao}: a origem ${m.derivadoDe.arquivo} não bate com a hash registrada.`)
+    const dir = path.join(DIR_DERIVADOS, versao)
+    const b = fs.readFileSync(path.join(dir, m.arquivo))
+    sha256 = crypto.createHash('sha256').update(b).digest('hex')
+    if (sha256 !== m.sha256) throw new Error(`${versao}/${m.arquivo} foi alterado (SHA-256 ${sha256.slice(0, 12)}…, manifesto ${m.sha256.slice(0, 12)}…).`)
+    if (m.diff) {
+      const d = path.join(dir, m.diff.arquivo)
+      if (!fs.existsSync(d) || crypto.createHash('sha256').update(fs.readFileSync(d)).digest('hex') !== m.diff.sha256) throw new Error(`${versao}: diff ausente ou alterado.`)
+    }
+    texto = b.toString('utf8')
+    arquivo = `derivados/${versao}/${m.arquivo}`
+  } else ({ texto, sha256 } = lerDoPacote(arquivo))
   const { meta, variaveis, corpo } = lerFrontmatterV1(texto)
   const erros = validarTemplateV1(meta, variaveis, corpo)
   if (erros.length) throw new Error(`${arquivo}:\n- ${erros.join('\n- ')}`)
@@ -111,8 +158,8 @@ export interface PromptR3 {
   observacoes: string[]
 }
 
-export function montarPromptR3(op: OperacaoR3, cenario: string, extras: { curriculoProposto?: string } = {}): PromptR3 {
-  const t = carregarTemplateR3(op)
+export function montarPromptR3(op: OperacaoR3, cenario: string, extras: { curriculoProposto?: string; versao?: string } = {}): PromptR3 {
+  const t = carregarTemplateR3(op, extras.versao)
   const f = carregarFixture(cenario)
   const k = carregarSchema(op)
   const esperadas = t.variaveis.filter((v) => v !== 'curriculo_proposto')

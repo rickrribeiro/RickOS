@@ -28,6 +28,8 @@ export interface VarianteR3 {
   investiga: string
   /** Comparador posterior: só roda com pedido explícito (--variante). */
   comparadorPosterior?: boolean
+  /** Versão derivada do template (r3/derivados/<versao>); ausente = o template original do pacote. */
+  promptVersao?: string
 }
 
 const custom = (id: string, rotulo: string, modelo: string, effort: string, investiga: string, extra: Partial<VarianteR3> = {}): VarianteR3 => ({
@@ -43,9 +45,14 @@ const custom = (id: string, rotulo: string, modelo: string, effort: string, inve
   ...extra
 })
 
+/** Curriculum Architect V1.1: versão derivada recebida do avaliador externo (r3/derivados/<VERSAO_V11>). */
+export const VERSAO_V11 = 'curriculum-architect-v1.1'
+
 export const VARIANTES_R3: Record<string, VarianteR3> = {
   'R3-codex-astra-custom': custom('R3-codex-astra-custom', 'Codex gpt-6.2-astra/medium · ambiente custom · sem busca', 'gpt-6.2-astra', 'medium', 'Curriculum Architect/Reviewer V1 com o candidato a Lesson Author'),
   'R3-codex-sol-custom': custom('R3-codex-sol-custom', 'Codex gpt-6.2-sol/medium · ambiente custom · sem busca', 'gpt-6.2-sol', 'medium', 'Curriculum Architect/Reviewer V1 com o candidato a Practice Designer'),
+  'R3-codex-astra-custom-v11': custom('R3-codex-astra-custom-v11', 'Codex gpt-6.2-astra/medium · ambiente custom · sem busca · Curriculum Architect V1.1', 'gpt-6.2-astra', 'medium', 'V1 × V1.1: só o bloco de classificação/granularidade/rastreabilidade (e o frontmatter) muda', { promptVersao: VERSAO_V11 }),
+  'R3-codex-sol-custom-v11': custom('R3-codex-sol-custom-v11', 'Codex gpt-6.2-sol/medium · ambiente custom · sem busca · Curriculum Architect V1.1', 'gpt-6.2-sol', 'medium', 'V1 × V1.1: só o bloco de classificação/granularidade/rastreabilidade (e o frontmatter) muda', { promptVersao: VERSAO_V11 }),
   'R3-codex-astra-high-custom': custom('R3-codex-astra-high-custom', 'Codex gpt-6.2-astra/high · ambiente custom · sem busca', 'gpt-6.2-astra', 'high', 'comparador posterior: medium não reproduz high; só com dúvida específica', { comparadorPosterior: true }),
   'R3-claude-opus-custom': {
     id: 'R3-claude-opus-custom',
@@ -87,6 +94,13 @@ export const PLANOS_R3: Record<string, PlanoR3> = {
     cenarios: ['backend-jogos', 'sistemas-distribuidos', 'escopo-curto-controle'],
     variantes: [],
     aguardaSelecao: 'avaliação da R3B e decisão sobre o Curriculum Architect V1.1 (finalistas já definidos: astra e sol; líder provisório do controle curto: astra)'
+  },
+  'r3-v11': {
+    descricao: 'V1 × V1.1 do Curriculum Architect em Terraform (mesmo fixture da R3A, schema original): astra e sol custom medium, cada um com V1 (controle contemporâneo) e V1.1 derivado. 4 chamadas, busca desabilitada. Exige a versão derivada importada em r3/derivados/.',
+    operacao: 'curriculum-architect',
+    cenarios: ['terraform'],
+    variantes: ['R3-codex-astra-custom', 'R3-codex-astra-custom-v11', 'R3-codex-sol-custom', 'R3-codex-sol-custom-v11'],
+    aguardaSelecao: null
   },
   r3b: {
     descricao: 'R3B (PREPARADA): Curriculum Reviewer V1 sobre a referência congelada e mutantes determinísticos (comece por Terraform: controle, cobertura e calibração, com os dois motores custom medium = 6 chamadas). Exige --amostras <pasta gerada por r3 mutar>.',
@@ -165,7 +179,7 @@ export async function executarR3(op: OperacaoR3, o: PedidoR3): Promise<{ pasta: 
   const v = o.variante
   if (op === 'curriculum-reviewer' && !o.amostra) throw new Error('O revisor exige uma amostra congelada (--amostras).')
   if (op === 'curriculum-architect' && o.amostra) throw new Error('O arquiteto não recebe currículo.')
-  const m = montarPromptR3(op, o.cenario, op === 'curriculum-reviewer' ? { curriculoProposto: o.amostra!.texto } : {})
+  const m = montarPromptR3(op, o.cenario, op === 'curriculum-reviewer' ? { curriculoProposto: o.amostra!.texto } : { versao: v.promptVersao })
   const pasta = pastaExecucao(o.rodada, o.cenario, op, o.amostra ? `${v.id}--${o.amostra.id}` : v.id)
   exigirNaoSobrescrever(pasta, o.sobrescrever)
   fs.rmSync(pasta, { recursive: true, force: true })

@@ -657,3 +657,34 @@ describe('R3B · apresentação das revisões', () => {
     for (const x of ['`revisar`', 'justificativa x', 'A07', '**importante**', '`/fases/1`', 'impacto y', 'proposta z', 'verificar w', 'incerteza k', '| req | essencial | parcial | U01 |']) assert.ok(md.includes(x), x)
   })
 })
+
+describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
+  it('confere o diff fornecido contra a diferença real e classifica a mudança', async () => {
+    const d = await import('../lab/r3/derivado')
+    const v1 = pac.lerDoPacote('prompts/curriculum-architect.v1.md').texto
+    const v11 = v1.replace('version: "1.0.0"', 'version: "1.1.0"').replace('## Formato', '- Bloco novo de classificação.\n\n## Formato')
+    const diffOk = '--- a\n+++ b\n@@\n-version: "1.0.0"\n+version: "1.1.0"\n+- Bloco novo de classificação.\n+\n'
+    const c = d.conferirDerivado(v1, v11, diffOk)
+    assert.equal(c.diffConfere, true, c.diffDetalhe)
+    assert.deepEqual(c.frontmatter.mudou, ['version'])
+    assert.equal(c.corpo.soAcrescimos, true)
+    assert.equal(c.variaveisIguais, true)
+    assert.equal(d.conferirDerivado(v1, v11, '--- a\n+++ b\n+outra coisa\n').diffConfere, false)
+    const troca = d.conferirDerivado(v1, v1.replace('Não fixe número de fases', 'Fixe número de fases'), null)
+    assert.equal(troca.corpo.soAcrescimos, false)
+  })
+
+  it('plano V1 × V1.1: 4 chamadas Terraform, mesmos motores e effort; só a versão do prompt muda dentro do par', () => {
+    const p = ex.PLANOS_R3['r3-v11']
+    assert.deepEqual(p.cenarios, ['terraform'])
+    assert.equal(p.variantes.length, 4)
+    for (const [a, b] of [['R3-codex-astra-custom', 'R3-codex-astra-custom-v11'], ['R3-codex-sol-custom', 'R3-codex-sol-custom-v11']]) {
+      const va = ex.varianteR3(a)
+      const vb = ex.varianteR3(b)
+      assert.equal(va.promptVersao, undefined)
+      assert.equal(vb.promptVersao, ex.VERSAO_V11)
+      for (const k of ['motor', 'modelo', 'effort', 'ambiente', 'instrucoesBase', 'buscaWeb'] as const) assert.equal(va[k], vb[k], k)
+    }
+    assert.throws(() => mon.carregarTemplateR3('curriculum-architect', 'nao-existe'), /inexistente/)
+  })
+})
