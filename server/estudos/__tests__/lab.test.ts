@@ -739,3 +739,118 @@ describe('laboratório R2C: rubrica especializada de prática', () => {
     assert.match(md, /## Limitações/)
   })
 })
+
+describe('laboratório R2C: avaliação externa registrada', () => {
+  it('somas ponderadas da rubrica especializada conferem; avaliação assistida por IA, sem aprovação humana', async () => {
+    const { lerAvaliacaoExterna } = await import('../lab/relatorio')
+    const ext = lerAvaliacaoExterna('2026-11-27-r2c-material')!
+    assert.equal(ext.tipoAvaliacao, 'externa assistida por IA')
+    assert.equal(ext.aprovacaoHumanaIndependente, false)
+    assert.match(ext.cegamento!, /parcial/)
+    const por = (s: string): (typeof ext.notas)[number] => ext.notas.find((n) => n.execucao.endsWith(s))!
+    assert.deepEqual(['sol-custom', 'sol-native', 'astra-custom', 'opus-custom'].map((s) => por(s).total), [89, 86, 89, 90])
+    assert.deepEqual(['sol-custom', 'sol-native', 'astra-custom', 'opus-custom'].map((s) => por(s).especializada!.total), [89.5, 86, 85.5, 87])
+    for (const n of ext.notas) {
+      const e = n.especializada!
+      assert.equal(e.rubrica, rub.RUBRICA_PRATICA_ID)
+      assert.deepEqual(Object.keys(e.criterios), rub.CRITERIOS_PRATICA, `${n.execucao}: ordem dos critérios`)
+      const esp = rub.especializadaEmBranco()
+      for (const [k, v] of Object.entries(e.criterios)) esp.criterios[k as 'flashcards'] = { nota: v, justificativa: '', evidencias: [] }
+      assert.equal(rub.pontuarEspecializada(esp), e.total, n.execucao)
+    }
+    assert.equal(ext.errosTecnicos.filter((e) => e.material).length, 0)
+    assert.deepEqual(ext.errosTecnicos.map((e) => e.id), ['R2C-E01', 'R2C-E02', 'R2C-E03', 'R2C-E04', 'R2C-E05'])
+    assert.ok(ext.errosTecnicos.every((e) => e.execucao === 'terraform__pratica__r2c-claude-opus-custom'))
+    assert.equal(ext.semErroMaterial!.execucoes.length, 4)
+    assert.ok(ext.pendencias!.some((p) => p.includes('texto integral')))
+    assert.match(ext.decisoes!.candidatosProvisorios!.lessonAuthor, /astra/)
+  })
+})
+
+describe('laboratório R2B pareada: só a serialização muda dentro de cada par', () => {
+  it('pares B1/B2 (astra) e B3/B4 (sol): mesmo modelo, effort, ambiente, instruções-base, busca desabilitada', () => {
+    const p = exp.PLANOS['r2b-pareada']
+    assert.deepEqual(p.variantes, ['R2A-codex-astra-custom-sem-busca', 'R2B-codex-astra-custom', 'R2A-codex-sol-custom-sem-busca', 'R2B-codex-sol-custom'])
+    for (const [md, js] of [[p.variantes[0], p.variantes[1]], [p.variantes[2], p.variantes[3]]]) {
+      const a = exp.variante(md)
+      const b = exp.variante(js)
+      for (const k of ['motor', 'modelo', 'effort', 'ambiente', 'instrucoesBase', 'contexto'] as const) assert.equal(a[k], b[k], `${md}×${js}: ${k}`)
+      assert.equal(a.buscaWeb, 'desabilitada')
+      assert.equal(b.buscaWeb, 'desabilitada')
+      assert.deepEqual([a.prompt, a.contrato, b.prompt, b.contrato], [exp.PROMPT_V1, 'markdown-livre', exp.PROMPT_V1_JSON, 'json-markdown'])
+    }
+    // a R2A executada continua com a busca no padrão do CLI
+    assert.equal(exp.variante('R2A-codex-astra-custom').buscaWeb, 'padrao')
+  })
+
+  it('o texto enviado em cada par difere numa única linha: a instrução de serialização', async () => {
+    const ctx = await import('../lab/contexto')
+    const { contexto, cenario } = ctx.carregarContexto('terraform-r2')
+    const opc = { contexto: { id: 'terraform-r2', dados: contexto } }
+    const md = pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1, 'markdown-livre', opc).prompt.split('\n')
+    const js = pr.montarPromptExperimental(cenario, 'aula', exp.PROMPT_V1_JSON, 'json-markdown', opc).prompt.split('\n')
+    assert.equal(md.length, js.length)
+    const dif = md.map((l, i) => (l !== js[i] ? i : -1)).filter((i) => i >= 0)
+    assert.equal(dif.length, 1)
+    assert.match(js[dif[0]], /conteudoMarkdown/)
+    assert.match(md[dif[0]], /Markdown livre/)
+  })
+})
+
+describe('laboratório R2B: inspeção do envelope JSON', () => {
+  const schema = { type: 'object', additionalProperties: false, required: ['conteudoMarkdown'], properties: { conteudoMarkdown: { type: 'string' } } }
+  const exec = (bruta: string, legivel: string, contrato = 'json-markdown'): import('../lab/envelope').InspecaoEnvelope => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-env-'))
+    fs.writeFileSync(path.join(dir, 'resposta-bruta.txt'), bruta)
+    fs.writeFileSync(path.join(dir, 'resposta.md'), `<!-- cabeçalho -->\n\n${legivel}`)
+    fs.writeFileSync(path.join(dir, 'schema.json'), JSON.stringify(schema))
+    fs.writeFileSync(path.join(dir, 'eventos-codex.jsonl'), '{"type":"turn.started"}\n{"type":"turn.completed"}\n')
+    return envl.inspecionarExecucao(dir, { id: 'x', variante: { id: 'v', contrato }, status: 'ok', erro: null })
+  }
+  let envl: typeof import('../lab/envelope')
+  before(async () => {
+    envl = await import('../lab/envelope')
+  })
+
+  it('JSON válido e conforme: extração preservada (só aparo nas pontas), sem escapes nem truncamento', () => {
+    const md = '# Aula\n\n```hcl\nx = "a"\n```\n\nFim.'
+    const i = exec(JSON.stringify({ conteudoMarkdown: md }), md.trim() + '\n')
+    assert.deepEqual(i.json, { valido: true, erro: null, conformeSchema: true, errosSchema: [] })
+    assert.match(i.markdown.diferencaExtracao, /só espaços nas pontas/)
+    assert.deepEqual(i.escape, { barraNLiteral: 0, aspasEscapadas: 0, unicodeEscapado: 0, barraDupla: 0 })
+    assert.equal(i.truncamento.cercasBalanceadas, true)
+    assert.equal(i.truncamento.fimDoTurno, true)
+    assert.equal(i.execucaoCli.tentativas, 1)
+  })
+
+  it('detecta JSON inválido, campo extra, escape duplo e cerca aberta', () => {
+    assert.equal(exec('{"conteudoMarkdown": "# A', '').json!.valido, false)
+    const extra = exec(JSON.stringify({ conteudoMarkdown: '# A', titulo: 'x' }), '')
+    assert.equal(extra.json!.conformeSchema, false)
+    assert.ok(extra.json!.errosSchema.some((e) => e.includes('titulo')))
+    const duplo = exec(JSON.stringify({ conteudoMarkdown: '# A\\n\\nTexto com \\"aspas\\"' }), '')
+    assert.ok(duplo.escape.barraNLiteral >= 2 && duplo.escape.aspasEscapadas >= 2)
+    const aberta = exec(JSON.stringify({ conteudoMarkdown: '# A\n\n```hcl\nx = 1' }), '')
+    assert.equal(aberta.truncamento.cercasBalanceadas, false)
+    assert.deepEqual(envl.validarContraSchema('a', schema), ['$: esperado object, veio string'])
+  })
+
+  it('Markdown livre entra como linha de base, sem análise de JSON', () => {
+    const i = exec('# Aula\n\nTexto.', '# Aula\n\nTexto.\n', 'markdown-livre')
+    assert.equal(i.json, null)
+    assert.match(i.markdown.diferencaExtracao, /não se aplica/)
+  })
+})
+
+describe('laboratório: importação de chat registra as diferenças de ambiente conhecidas', () => {
+  it('não inventa modelo nem métricas', async () => {
+    const { importarResposta, DIFERENCAS_CHAT_IMPORTADO } = await import('../lab/importar')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-imp-'))
+    fs.writeFileSync(path.join(dir, 'a.md'), '# Aula')
+    const { reg } = importarResposta({ rodada: 'teste-importar-dif', cenario: 'terraform', operacao: 'aula', arquivo: path.join(dir, 'a.md'), fonte: 'ChatGPT', modelo: 'desconhecido' })
+    assert.deepEqual(reg.externa!.diferencasConhecidas, DIFERENCAS_CHAT_IMPORTADO)
+    assert.equal(reg.efetivo.modelo, 'desconhecido')
+    assert.equal(reg.metricas.tokensEntrada, null)
+    assert.equal(reg.metricas.duracaoMs, null)
+  })
+})
