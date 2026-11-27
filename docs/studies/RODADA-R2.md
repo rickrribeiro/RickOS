@@ -4,8 +4,9 @@ Status:
 
 - **R2A** executada, preservada e avaliada externamente (seção 6).
 - **R2C** executada e avaliada externamente, com assistência de IA (seção 7).
-- **R2B pareada** executada e aguardando avaliação (seção 8).
-- **Baseline do ChatGPT:** pendente de importação.
+- **R2B pareada** executada e avaliada externamente, com assistência de IA (seção 8).
+- **Rodada encerrada** (seção 9). Ficam pendentes as evidências integrais das avaliações da R2B e da R2C e a importação opcional do ChatGPT.
+- **Próxima etapa:** Curriculum Architect e Curriculum Reviewer, com prompts fornecidos externamente.
 
 Nada aqui muda a produção. O laboratório e os comandos estão descritos em [`AI-BENCHMARK.md`](AI-BENCHMARK.md), e a direção geral em [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
 
@@ -466,7 +467,70 @@ O detalhamento está em `<rodada>/analise-envelope.json`, e o resumo versionado 
 
 Dentro dos pares, o tamanho varia em direções opostas (astra: JSON menor; sol: JSON maior). Com uma amostra, isso não se atribui ao envelope.
 
-## 9. Como reproduzir
+### Avaliação externa da R2B
+
+A avaliação foi do ChatGPT, recebida em 2026-11-28, e está registrada em `server/estudos/lab/avaliacoes/2026-11-28-r2b-pareada.externa.json`.
+
+- **Tipo:** **externa assistida por IA**.
+- **Cegamento parcial:** o pacote cego foi acompanhado do identificado.
+- **Não é aprovação humana independente.**
+
+A rubrica foi a original da R2A, aplicada à aula extraída. Um teste confere as somas ponderadas e a correspondência entre as letras e as variantes.
+
+| Amostra | Par | Notas (prof., abr., prog., prec., ex., calib., prát., clar.) | Total | Situação |
+|---|---|---|---|---|
+| A | B3 · sol custom · Markdown | 8, 9, 9, 9, 8, 7, 8, 9 | 84,5 | abaixo da meta de 85 |
+| B | B1 · astra custom · Markdown | 10, 9, 9, 9, 9, 9, 9, 9 | 92 | aprovada qualitativamente |
+| C | B2 · astra custom · JSON | 9, 10, 9, 9, 9, 8, 9, 9 | 91 | aprovada qualitativamente |
+| D | B4 · sol custom · JSON | 9, 9, 9, 9, 8, 9, 8, 9 | 88,5 | aprovada qualitativamente |
+
+Não foi identificado erro técnico material. Aprovação qualitativa **não** é execução bem-sucedida dos laboratórios.
+
+**Pendente:** as justificativas, as evidências literais e os seis achados por amostra, da R2B e da R2C. A mensagem de 2026-11-28 cita os arquivos `rickos-R2B-avaliacao-externa-integral.md` e `rickos-R2C-avaliacao-externa-integral.md`, mas eles não estavam disponíveis no laboratório. Nada foi preenchido por suposição, e as fichas cegas continuam em branco.
+
+### Conclusões da R2B
+
+**Serialização:**
+
+- **Astra:** Markdown 92 × JSON 91.
+- **Sol:** Markdown 84,5 × JSON 88,5.
+- **Verificações funcionais:** os dois envelopes JSON passaram (validade, schema, extração, escapes, truncamento, uma tentativa sem erro).
+- **Qualidade:** não foi observada degradação sistemática decorrente do envelope JSON mínimo.
+- **Limite:** uma amostra por condição não permite estabelecer equivalência estatística nem causalidade.
+- **Contrato de persistência:** o **JSON mínimo `{conteudoMarkdown}` passa a ser candidato ao contrato de persistência das aulas.** Isso **não** valida o schema complexo antigo da produção.
+
+**Busca na web:**
+
+- **Notas do sol custom:**
+  - R2A com busca: 89;
+  - B3 sem busca, Markdown: 84,5;
+  - B4 sem busca, JSON: 88,5.
+- **Sem atribuição causal:** a diferença não é atribuída à pesquisa, porque há uma amostra por condição e o B4, também sem busca, ficou perto da R2A.
+- **Decisão:** a busca **continua desabilitada** nos benchmarks controlados.
+
+## 9. Encerramento da R2
+
+A rodada R2 está **encerrada**: R2A, R2B e R2C foram executadas, preservadas e avaliadas externamente.
+
+- **Pendências:** as evidências integrais da R2B e da R2C e a importação opcional do ChatGPT.
+- **Prompts V1:** `aula-completa.v1.md` e `material-pratica.v1.md`, com seus manifestos, ficam **preservados integralmente** e sem V2.
+- **Gerações:** não haverá novas gerações de Terraform nesta etapa.
+- **Produção:** não mudou.
+
+| Papel | Candidato provisório |
+|---|---|
+| Lesson Author | Codex astra custom |
+| Practice Designer | Codex sol custom |
+| Banco de desafios e aprofundamentos | Claude opus custom (hipótese não testada) |
+
+Os candidatos não alteram as configurações de produção.
+
+- **Baseline do ChatGPT:** a importação da R2A continua disponível (`R2A-G-chatgpt`), registrando só o que for informado.
+- **Próxima etapa:** desenvolvimento e avaliação experimental dos componentes **Curriculum Architect** e **Curriculum Reviewer**.
+  - Os prompts pedagógicos desses componentes serão **fornecidos externamente**. O laboratório não os escreve.
+  - O laboratório também não implementa a arquitetura de produção por conta própria.
+
+## 10. Como reproduzir
 
 ```bash
 npm run estudos:lab -- validar                                   # manifesto/SHA-256, frontmatter, variáveis, contexto r2
@@ -501,7 +565,7 @@ npm run estudos:lab -- verificar --rodada 2026-11-27-r2a-aula --caso r2a-e01-for
 
 As saídas ficam em `docs/studies/benchmark/rodadas/<rodada>/`, só local e fora do git.
 
-## 10. Limitações e variáveis não controladas
+## 11. Limitações e variáveis não controladas
 
 - **Uma amostra por variante;** nada aqui mede variância.
 - **Prompt e contexto mudaram juntos** entre R1 e R2 (seção 3). Uma melhora da R2 não isola nenhum dos dois.

@@ -55,7 +55,7 @@ São sete componentes com contratos próprios. Cada componente corresponde a uma
 | Fase | Entrega | Saída para a próxima fase |
 |---|---|---|
 | **1. Laboratório** (concluída) | cenários, captura de produção, ambientes native/custom, matriz A–G, rubrica, avaliação cega, importação, relatório; smoke test real (rodada R1) | infraestrutura validada; primeiros dados sobre o ambiente |
-| **2. Prompts de alta qualidade** (em andamento: prompts V1 de aula e prática na [rodada R2](RODADA-R2.md); R2A e R2C avaliadas, R2B pareada executada) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
+| **2. Prompts de alta qualidade** (em andamento: [rodada R2](RODADA-R2.md) encerrada, com prompts V1 de aula e prática avaliados e JSON mínimo `{conteudoMarkdown}` candidato à persistência das aulas; próxima: Curriculum Architect e Curriculum Reviewer, com prompts externos) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
 | **3. Contratos e estado** | schemas do perfil, do currículo e da prática; modelo de dados do estado de aprendizagem; plano de migração dos tópicos existentes (sem perder notas, cartões e árvore) | especificação aprovada |
 | **4. Produção, atrás de opção** | componentes 1–7 como novas chamadas do catálogo; aula completa e tutor sob demanda; o fluxo atual continua disponível até a migração | uso real lado a lado |
 | **5. Leitura** | aula em largura total, Markdown completo, Mermaid, ações por trecho ("explique melhor", "explorar", "virar cartão") | — |
@@ -89,4 +89,7 @@ Custo e latência desempatam.
    - flashcards autossuficientes, com as premissas;
    - dizer o que cada exercício acrescenta;
    - generalizar para outros domínios.
-8. **Próximos componentes.** Curriculum Architect, Curriculum Reviewer e Technical Reviewer terão prompts desenvolvidos externamente. Ainda não foram implementados.
+8. **Próximos componentes.** A próxima etapa é o desenvolvimento e a avaliação experimental do Curriculum Architect e do Curriculum Reviewer. O Technical Reviewer vem depois.
+   - Os prompts pedagógicos serão fornecidos externamente.
+   - A arquitetura de produção não começa antes disso.
+9. **Contrato de persistência da aula.** Na R2B, o JSON mínimo `{conteudoMarkdown}` não degradou a aula de forma sistemática (astra 92 × 91, sol 84,5 × 88,5, uma amostra por condição). Ele passa a ser o candidato. O schema complexo antigo continua sem validação.
