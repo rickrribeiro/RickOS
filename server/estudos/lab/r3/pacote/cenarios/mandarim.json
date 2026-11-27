@@ -1,0 +1,34 @@
+{
+  "id": "mandarim",
+  "natureza": "Fixture sintético para benchmark; não é um registro pessoal nem evidência de domínio.",
+  "variaveis": {
+    "idioma_explicacao": "pt-BR",
+    "tipo_estudo": "idioma",
+    "idioma_alvo": "mandarim",
+    "pedido_original": "Quero sair do meu nível inicial de mandarim e alcançar HSK 2, mas quero conseguir usar o idioma em situações do cotidiano, não apenas passar na prova.",
+    "perfil_estudante": {
+      "declarado": {
+        "conhecimentoEspecifico": "Já estudei conteúdo de HSK 1; não há avaliação recente nem domínio comprovado por habilidade.",
+        "conhecimentosAdjacentes": []
+      },
+      "evidencias": [],
+      "hipoteses": []
+    },
+    "objetivo_formacao": "Construir competências compatíveis com HSK 2 conforme a versão a confirmar, com compreensão e produção em situações cotidianas.",
+    "restricoes_e_preferencias": {
+      "declaradas": [
+        "Não restringir a formação à memorização de listas ou preparação de prova."
+      ],
+      "decisoesReservadas": [
+        "Versão do padrão HSK a confirmar."
+      ]
+    },
+    "estado_aprendizagem": {
+      "competenciasDemonstradas": [],
+      "unidadesConcluidas": [],
+      "duvidasRegistradas": [],
+      "errosRegistrados": []
+    },
+    "fontes_disponiveis": []
+  }
+}

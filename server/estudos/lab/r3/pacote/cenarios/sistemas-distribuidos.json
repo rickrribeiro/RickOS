@@ -1,0 +1,33 @@
+{
+  "id": "sistemas-distribuidos",
+  "natureza": "Fixture sintético para benchmark; não é um registro pessoal nem evidência de domínio.",
+  "variaveis": {
+    "idioma_explicacao": "pt-BR",
+    "tipo_estudo": "engenharia",
+    "idioma_alvo": null,
+    "pedido_original": "Trabalho com microsserviços, filas e bancos e quero aprofundar sistemas distribuídos até conseguir raciocinar sobre mecanismos e trade-offs de arquitetura, e não só usar frameworks.",
+    "perfil_estudante": {
+      "declarado": {
+        "conhecimentoEspecifico": "Experiência prática declarada com microsserviços, filas e bancos; domínio formal dos mecanismos e garantias não avaliado.",
+        "conhecimentosAdjacentes": [
+          "Engenharia de software experiente",
+          "Kubernetes, observabilidade e infraestrutura"
+        ]
+      },
+      "evidencias": [],
+      "hipoteses": []
+    },
+    "objetivo_formacao": "Explicar garantias e impossibilidades relevantes, projetar e avaliar sistemas diante de falhas, escolher mecanismos e justificar trade-offs com evidências.",
+    "restricoes_e_preferencias": {
+      "declaradas": [],
+      "decisoesReservadas": []
+    },
+    "estado_aprendizagem": {
+      "competenciasDemonstradas": [],
+      "unidadesConcluidas": [],
+      "duvidasRegistradas": [],
+      "errosRegistrados": []
+    },
+    "fontes_disponiveis": []
+  }
+}

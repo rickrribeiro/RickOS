@@ -1,0 +1,41 @@
+{
+  "id": "backend-jogos",
+  "natureza": "Fixture sintético para benchmark; não é um registro pessoal nem evidência de domínio.",
+  "variaveis": {
+    "idioma_explicacao": "pt-BR",
+    "tipo_estudo": "engenharia",
+    "idioma_alvo": null,
+    "pedido_original": "Quero estudar arquitetura de backend para jogos multiplayer online, de ponta a ponta, para tomar as decisões de arquitetura do meu jogo em Unity.",
+    "perfil_estudante": {
+      "declarado": {
+        "conhecimentoEspecifico": "Não tenho experiência comprovada em backend de jogos; preciso entender os fundamentos específicos.",
+        "conhecimentosAdjacentes": [
+          "Engenharia full-stack experiente",
+          "Conhecimentos de APIs, bancos, filas, sistemas distribuídos e infraestrutura",
+          "Projeto em Unity de partidas em arena com vários jogadores e bots; existe protótipo multiplayer com poucos testes"
+        ]
+      },
+      "evidencias": [],
+      "hipoteses": []
+    },
+    "objetivo_formacao": "Ser capaz de projetar, justificar, implementar protótipos e avaliar a arquitetura de um jogo multiplayer em tempo real, desde a partida até serviços persistentes e operação.",
+    "restricoes_e_preferencias": {
+      "declaradas": [
+        "A arquitetura final não deve ser escolhida pelo professor; estudar alternativas antes de decidir."
+      ],
+      "decisoesReservadas": [
+        "Modelo de autoridade e topologia de servidor",
+        "Protocolo/transporte e stack de backend",
+        "Hospedagem e escalabilidade",
+        "Consistência e persistência dos dados de jogo"
+      ]
+    },
+    "estado_aprendizagem": {
+      "competenciasDemonstradas": [],
+      "unidadesConcluidas": [],
+      "duvidasRegistradas": [],
+      "errosRegistrados": []
+    },
+    "fontes_disponiveis": []
+  }
+}

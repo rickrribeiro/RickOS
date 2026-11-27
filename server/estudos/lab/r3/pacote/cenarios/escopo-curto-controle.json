@@ -1,0 +1,34 @@
+{
+  "id": "escopo-curto-controle",
+  "natureza": "Fixture sintético para benchmark; não é um registro pessoal nem evidência de domínio.",
+  "variaveis": {
+    "idioma_explicacao": "pt-BR",
+    "tipo_estudo": "engenharia",
+    "idioma_alvo": null,
+    "pedido_original": "Quero entender quando usar count ou for_each no Terraform, somente o suficiente para revisar uma mudança simples no código esta semana.",
+    "perfil_estudante": {
+      "declarado": {
+        "conhecimentoEspecifico": "Já consigo executar init, plan e apply em um laboratório local por conta própria, segundo minha declaração; ainda confundo identidade posicional e por chave.",
+        "conhecimentosAdjacentes": [
+          "Programação básica"
+        ]
+      },
+      "evidencias": [],
+      "hipoteses": []
+    },
+    "objetivo_formacao": "Prever o impacto de uma inserção, remoção ou renomeação em recursos repetidos e revisar o plano correspondente.",
+    "restricoes_e_preferencias": {
+      "declaradas": [
+        "Limitar ao assunto count e for_each e aos fundamentos indispensáveis; não quero formação completa em Terraform."
+      ],
+      "decisoesReservadas": []
+    },
+    "estado_aprendizagem": {
+      "competenciasDemonstradas": [],
+      "unidadesConcluidas": [],
+      "duvidasRegistradas": [],
+      "errosRegistrados": []
+    },
+    "fontes_disponiveis": []
+  }
+}
