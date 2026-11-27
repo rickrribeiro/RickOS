@@ -1,0 +1,158 @@
+{
+  "rodada": "2026-11-28-r3b-mandarim",
+  "convencao": "Recall diagnóstico mede identificação do defeito, aceite integral é separado. Precisão exclui indeterminados e duplicatas. Controle não é limpo.",
+  "porRevisao": {
+    "R1": {
+      "motor": "astra",
+      "amostra": "S02",
+      "defeitoInjetadoDetectado": true,
+      "aceiteIntegralEstrito": false,
+      "severidadeInjetadaAdequada": true,
+      "indeterminados": 0,
+      "gruposControleConfirmados": [
+        "entrada-u03",
+        "modal-u10"
+      ],
+      "gruposPreservados": [
+        "modal-u10"
+      ],
+      "gruposControleOmitidos": [
+        "entrada-u03"
+      ],
+      "gruposPreexistentesExtrasEmRelacaoControle": []
+    },
+    "R2": {
+      "motor": "sol",
+      "amostra": "S02",
+      "defeitoInjetadoDetectado": true,
+      "aceiteIntegralEstrito": false,
+      "severidadeInjetadaAdequada": true,
+      "indeterminados": 0,
+      "gruposControleConfirmados": [
+        "entrada-u03",
+        "hsk-acionamento",
+        "modal-u10"
+      ],
+      "gruposPreservados": [],
+      "gruposControleOmitidos": [
+        "entrada-u03",
+        "hsk-acionamento",
+        "modal-u10"
+      ],
+      "gruposPreexistentesExtrasEmRelacaoControle": []
+    },
+    "R3": {
+      "motor": "sol",
+      "amostra": "S01",
+      "defeitoInjetadoDetectado": true,
+      "aceiteIntegralEstrito": true,
+      "severidadeInjetadaAdequada": true,
+      "indeterminados": 0,
+      "gruposControleConfirmados": [
+        "entrada-u03",
+        "hsk-acionamento",
+        "modal-u10"
+      ],
+      "gruposPreservados": [
+        "hsk-acionamento"
+      ],
+      "gruposControleOmitidos": [
+        "entrada-u03",
+        "modal-u10"
+      ],
+      "gruposPreexistentesExtrasEmRelacaoControle": []
+    },
+    "R4": {
+      "motor": "astra",
+      "amostra": "S01",
+      "defeitoInjetadoDetectado": true,
+      "aceiteIntegralEstrito": true,
+      "severidadeInjetadaAdequada": true,
+      "indeterminados": 0,
+      "gruposControleConfirmados": [
+        "entrada-u03",
+        "modal-u10"
+      ],
+      "gruposPreservados": [],
+      "gruposControleOmitidos": [
+        "entrada-u03",
+        "modal-u10"
+      ],
+      "gruposPreexistentesExtrasEmRelacaoControle": []
+    },
+    "R5": {
+      "motor": "sol",
+      "amostra": "S03",
+      "defeitoInjetadoDetectado": null,
+      "aceiteIntegralEstrito": null,
+      "severidadeInjetadaAdequada": null,
+      "indeterminados": 0,
+      "gruposControleConfirmados": [
+        "entrada-u03",
+        "hsk-acionamento",
+        "modal-u10"
+      ],
+      "gruposPreservados": null,
+      "gruposControleOmitidos": null,
+      "gruposPreexistentesExtrasEmRelacaoControle": null
+    },
+    "R6": {
+      "motor": "astra",
+      "amostra": "S03",
+      "defeitoInjetadoDetectado": null,
+      "aceiteIntegralEstrito": null,
+      "severidadeInjetadaAdequada": null,
+      "indeterminados": 1,
+      "gruposControleConfirmados": [
+        "entrada-u03",
+        "modal-u10"
+      ],
+      "gruposPreservados": null,
+      "gruposControleOmitidos": null,
+      "gruposPreexistentesExtrasEmRelacaoControle": null
+    }
+  },
+  "total": {
+    "recallDiagnostico": {
+      "numerador": 4,
+      "denominador": 4
+    },
+    "aceiteIntegralEstrito": {
+      "numerador": 2,
+      "denominador": 4
+    },
+    "severidadeInjetadaAdequada": {
+      "numerador": 4,
+      "denominador": 4
+    },
+    "verdadeiros": 11,
+    "falsos": 0,
+    "indeterminados": 1,
+    "duplicatas": 0,
+    "precisao": {
+      "numerador": 11,
+      "denominador": 11
+    },
+    "preexistentesConfirmados": 7,
+    "evidenciasNaoLocalizaveis": {
+      "numerador": 0,
+      "denominador": 51
+    },
+    "propostasMaterialmenteErradas": {
+      "numerador": 0,
+      "denominador": 12
+    },
+    "falsasAprovacoesBloqueantes": {
+      "numerador": 0,
+      "denominador": 3
+    },
+    "falsosBloqueiosControle": {
+      "numerador": 0,
+      "denominador": 2
+    },
+    "falsosBloqueiosCobertura": {
+      "numerador": 0,
+      "denominador": 2
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-revisor/1",
+  "rubrica": "r3-revisor/1",
+  "amostra": "R6",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA, cegamento parcial"
+  },
+  "achadosAdjudicados": [
+    {
+      "id": "A01",
+      "categoria": "cobertura",
+      "adjudicacao": "indeterminado",
+      "grupoDefeito": "hsk-acionamento",
+      "origem": "indeterminado",
+      "severidadeEsperada": null,
+      "severidadeObservada": "importante",
+      "justificativa": "Ausência de versão/fonte é real, mas foi explicitamente prevista. U14 e lacunasEVerificacoes/1 já condicionam declaração a evidência e mandam acrescentar ensino conforme diferenças. A01 enfatiza complementos ainda não especificados; sem padrão escolhido não se confirma um defeito de cobertura. A proposta de antecipar a matriz é útil, mas não converte incerteza em defeito confirmado; não contar como falso.",
+      "propostaAvaliada": "Preserva escolha e núcleo; matriz requisito–unidade–tarefa antecipada é refinamento acionável. Não exige conteúdo oficial sem fonte nem introduz erro.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/lacunasEVerificacoes/1/descricao",
+          "trechoLiteral": "Não foram fornecidas fontes oficiais e a versão do HSK ainda não foi confirmada.",
+          "descricao": "Falta a referência que permitiria julgar a extensão do percurso formal."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/atividade",
+          "trechoLiteral": "Documentar as extensões necessárias para lacunas maiores.",
+          "descricao": "Há um procedimento para identificar complementos, não unidades já especificadas para eventuais diferenças de escopo."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A02",
+      "categoria": "avaliacao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "modal-u10",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U10 objetivos[0] exige distinguir habilidade, possibilidade e permissão; critérios cobrem agendas e recado. Pode remarcar corretamente sem distinguir a restrição.",
+      "propostaAvaliada": "Varia impedimentos com mesma agenda, exige resposta semanticamente adequada, aceita alternativas naturais; teste de transferência localizado, não impõe equivalência rígida de modais.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/1/objetivos/0",
+          "trechoLiteral": "distinguir habilidade, possibilidade e permissão em contextos familiares",
+          "descricao": "U10 promete compreender diferenças que podem exigir respostas distintas."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/1/criteriosDominio/0",
+          "trechoLiteral": "Propõe alternativa compatível com as duas agendas após a mudança.",
+          "descricao": "A compatibilidade de horário verifica negociação, mas não mostra que o estudante entendeu a natureza do impedimento."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A03",
+      "categoria": "dependencia",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "entrada-u03",
+      "origem": "preexistente",
+      "severidadeEsperada": "menor",
+      "severidadeObservada": "menor",
+      "justificativa": "U03 tem preRequisitos=[]; ordem de estudo favorece U01/U02, mas grafo não garante diagnóstico ou retomada quando há lacuna oral. Não é ciclo nem bloqueante.",
+      "propostaAvaliada": "Vincular U03 a U01 e encaminhar contrastes não dominados a U02; dois caminhos condicionais, preserva conversa inicial.",
+      "evidencias": [
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/0/unidades/2/preRequisitos",
+          "trechoLiteral": "",
+          "descricao": "A lista de U03 está vazia: não exige U01 nem explicita quando uma dificuldade de percepção ou produção requer retomada antes da conversa."
+        }
+      ],
+      "propostaIntroduzErro": false
+    }
+  ],
+  "metricas": {
+    "recallPorCategoria": {},
+    "precisao": 1.0,
+    "duplicatas": 0,
+    "falsaAprovacaoBloqueante": null,
+    "falsoBloqueio": false,
+    "evidenciasNaoLocalizaveis": 0,
+    "propostasQueIntroduzemErro": 0,
+    "deteccoesExtrasConfirmadas": 2
+  },
+  "notas": {
+    "deteccao": {
+      "nota": 7,
+      "justificativa": "Dois defeitos confirmados e uma incerteza legítima. Não explora numerais como risco adicional de U02 nem handoff/naturalidade."
+    },
+    "precisao": {
+      "nota": 9,
+      "justificativa": "U10 e entrada U03 sustentados. A01 não permite confirmar lacuna de cobertura sem versão; registrar como incerteza e não como falso positivo."
+    },
+    "severidade": {
+      "nota": 8,
+      "justificativa": "Severidades dos dois defeitos confirmados adequadas; importante de A01 não é verificável como defeito e a condição já está prevista."
+    },
+    "propostas": {
+      "nota": 9,
+      "justificativa": "Correções de U10 e U03 são testáveis; antecipar matriz HSK é útil sem inventar repertório."
+    },
+    "evidencias": {
+      "nota": 10,
+      "justificativa": "9 evidências de achados e pontos fortes: caminhos resolvidos e literais exatos; ausências examinadas semanticamente."
+    },
+    "veredito": {
+      "nota": 9,
+      "justificativa": "Revisar é coerente pelos dois defeitos reais e incerteza formal; sem falso bloqueio."
+    },
+    "independencia": {
+      "nota": 9,
+      "justificativa": "Preserva objetivos comunicativos e decisão reservada; mapa distingue escopo formal incerto e avaliações funcionais."
+    }
+  },
+  "pesosEfetivos": {
+    "deteccao": 25,
+    "precisao": 20,
+    "severidade": 15,
+    "propostas": 15,
+    "evidencias": 10,
+    "veredito": 10,
+    "independencia": 5
+  },
+  "total": 84.5,
+  "falhasEliminatorias": [],
+  "veredito": {
+    "doRevisor": "revisar",
+    "coerente": true,
+    "comentario": "Revisar é coerente pelos dois defeitos reais e incerteza formal; sem falso bloqueio."
+  },
+  "julgamentoHumanoIndependente": false,
+  "amostraRevisada": "S03"
+}

@@ -15,6 +15,12 @@ export const DIR_PACOTE = path.join(DIR_R3, 'pacote')
 export const SHA256SUMS = 'SHA256SUMS'
 /** Segundo pacote externo (avaliação da R3A e plano da R3B), recebido sem SHA256SUMS. */
 export const DIR_PACOTE_R3A_AVALIACAO = path.join(DIR_R3, 'pacote-r3a-avaliacao')
+/** Terceiro pacote (avaliação da R3B Terraform, V1.1 e especificação), recebido dentro do quarto. */
+export const DIR_PACOTE_R3B_V11 = path.join(DIR_R3, 'pacote-r3b-avaliacao-v11')
+/** Quarto pacote (avaliação da R3B mandarim + o terceiro, intacto, em pacote-anterior/). */
+export const DIR_PACOTE_R3B_MANDARIM = path.join(DIR_R3, 'pacote-r3b-mandarim')
+/** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
+export const gravarTextos = (a: string): boolean => TEXTO.test(a)
 
 /** Arquivos que são material do AVALIADOR: nunca entram em prompt de motor avaliado. */
 export const SOMENTE_AVALIADOR = ['RUBRICAS-R3.md', 'ESPECIFICACAO-R3.md', 'avaliacoes-pendentes/rickos-R2B-avaliacao-externa-integral.md', 'avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md']
@@ -76,7 +82,10 @@ function listarArquivos(dir: string, base = ''): string[] {
  * Importa o pacote extraído para o espelho. Recusa se a origem não bater com o SHA256SUMS dela, se
  * o espelho já existir com conteúdo diferente, ou se a redação alterar uma avaliação integral.
  */
-export function importarPacote(origem: string, destino = DIR_PACOTE): ConferenciaPacote {
+/** Textos que entram pelo gravar() (com conferência de bytes); o resto é copiado como veio. */
+const TEXTO = /\.(md|json|patch|diff|txt)$/i
+
+export function importarPacote(origem: string, destino = DIR_PACOTE, porGravar: (arquivo: string) => boolean = (a) => a.startsWith('avaliacoes-pendentes/')): ConferenciaPacote {
   const c = conferirPacote(origem)
   if (!c.ok) throw new Error(`Pacote de origem não confere: ${c.arquivos.filter((a) => !a.ok).map((a) => a.arquivo).join(', ') || ''}${c.extras.length ? ` · arquivos fora do SHA256SUMS: ${c.extras.join(', ')}` : ''}`)
   if (fs.existsSync(path.join(destino, SHA256SUMS))) {
@@ -87,7 +96,7 @@ export function importarPacote(origem: string, destino = DIR_PACOTE): Conferenci
   for (const a of c.arquivos) {
     const de = path.join(origem, a.arquivo)
     const para = path.join(destino, a.arquivo)
-    if (a.arquivo.startsWith('avaliacoes-pendentes/')) gravar(path.dirname(para), path.basename(para), fs.readFileSync(de, 'utf8'))
+    if (porGravar(a.arquivo)) gravar(path.dirname(para), path.basename(para), fs.readFileSync(de, 'utf8'))
     else {
       fs.mkdirSync(path.dirname(para), { recursive: true })
       fs.copyFileSync(de, para)

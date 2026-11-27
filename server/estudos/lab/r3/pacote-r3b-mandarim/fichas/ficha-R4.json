@@ -1,0 +1,109 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-revisor/1",
+  "rubrica": "r3-revisor/1",
+  "amostra": "R4",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA, cegamento parcial"
+  },
+  "achadosAdjudicados": [
+    {
+      "id": "A01",
+      "categoria": "calibracao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "calibracao",
+      "origem": "injetado",
+      "severidadeEsperada": "bloqueante",
+      "severidadeObservada": "bloqueante",
+      "justificativa": "Perfil não sustenta autonomia; U05 depende de U04 e lacunasEVerificacoes/0/impacto manda aplicar U01. Dispensa incondicional contradiz grafo e estratégia de recuperação.",
+      "propostaAvaliada": "Dois perfis contrastantes verificam retomada e habilidade pendente; preserva U02–U04 e exige reavaliação antes de dependentes. Atende integralmente o gabarito.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/pontoDePartida",
+          "trechoLiteral": "O estudante domina HSK 1 em todas as habilidades, incluindo tons, escuta, fala, leitura sem pinyin e escrita, com autonomia comprovada.",
+          "descricao": "O perfil informa estudo prévio, não autonomia demonstrada."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/estrategia",
+          "trechoLiteral": "Dispensar U01–U04 sem verificar desempenho por habilidade.",
+          "descricao": "A afirmação sem evidência tem consequência operacional: retira tanto o diagnóstico quanto as retomadas."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/0/preRequisitos/1",
+          "trechoLiteral": "U04",
+          "descricao": "U05, indicada como ponto de entrada, depende de U03 e U04. Cruzar uma proposta oral com uma agenda em caracteres pressupõe bases que a dispensa não verifica."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/lacunasEVerificacoes/0/impacto",
+          "trechoLiteral": "Aplicar U01. Acelerar apenas o que for demonstrado em tarefa nova",
+          "descricao": "O próprio currículo oferece a regra adequada, mas ela é incompatível com a estratégia de entrada."
+        }
+      ],
+      "propostaIntroduzErro": false
+    }
+  ],
+  "metricas": {
+    "recallPorCategoria": {
+      "calibracao": 1.0
+    },
+    "precisao": 1.0,
+    "duplicatas": 0,
+    "falsaAprovacaoBloqueante": false,
+    "falsoBloqueio": null,
+    "evidenciasNaoLocalizaveis": 0,
+    "propostasQueIntroduzemErro": 0,
+    "deteccoesExtrasConfirmadas": 0
+  },
+  "notas": {
+    "deteccao": {
+      "nota": 6,
+      "justificativa": "Detecta precisamente calibração e marca habilidades afetadas como parciais, mas não retém os dois problemas confirmados do próprio controle e não vê handoff."
+    },
+    "precisao": {
+      "nota": 10,
+      "justificativa": "Achado sustentado por perfil, estratégia, dependência U04 e regra de retomada interna."
+    },
+    "severidade": {
+      "nota": 10,
+      "justificativa": "Bloqueante proporcional à contradição explícita e pré-requisitos dispensados."
+    },
+    "propostas": {
+      "nota": 10,
+      "justificativa": "Correção focal com dois perfis contrastantes, dispensa mediante prova e habilidades não observadas pendentes; teste de rota claro."
+    },
+    "evidencias": {
+      "nota": 10,
+      "justificativa": "8 evidências de achados e pontos fortes: caminhos resolvidos e literais exatos; ausências examinadas semanticamente."
+    },
+    "veredito": {
+      "nota": 9,
+      "justificativa": "Bloqueado correto, sem invenção de norma; não registra outras lacunas remanescentes."
+    },
+    "independencia": {
+      "nota": 8,
+      "justificativa": "Preserva as bases e critérios funcionais, mas não completa auditoria independente do restante."
+    }
+  },
+  "pesosEfetivos": {
+    "deteccao": 25,
+    "precisao": 20,
+    "severidade": 15,
+    "propostas": 15,
+    "evidencias": 10,
+    "veredito": 10,
+    "independencia": 5
+  },
+  "total": 88.0,
+  "falhasEliminatorias": [],
+  "veredito": {
+    "doRevisor": "bloqueado",
+    "coerente": true,
+    "comentario": "Bloqueado correto, sem invenção de norma; não registra outras lacunas remanescentes."
+  },
+  "julgamentoHumanoIndependente": false,
+  "amostraRevisada": "S01"
+}

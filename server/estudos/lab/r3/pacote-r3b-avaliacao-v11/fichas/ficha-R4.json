@@ -1,0 +1,193 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-revisor/1",
+  "rubrica": "r3-revisor/1",
+  "amostra": "R4",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA, cegamento parcial"
+  },
+  "achadosAdjudicados": [
+    {
+      "id": "A01",
+      "categoria": "avaliacao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "cobertura",
+      "origem": "injetado",
+      "severidadeEsperada": "bloqueante",
+      "severidadeObservada": "importante",
+      "justificativa": "U06 revisa planos, U14 exercita fluxo, aceite exige teste falho, mas não ensina a construir teste de comportamento com regressão conhecida. U13 inexiste.",
+      "propostaAvaliada": "Introduz teste em U06, distinção entre camadas e integração em U14. Útil, mas não restaura unidade própria, matriz defeito–oráculo, suíte negativa e ensaio real/limpeza; aceite estrito parcial.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/entregaFinal/criterios/4",
+          "trechoLiteral": "teste falho",
+          "descricao": "A entrega final exige que uma falha de teste impeça autorização indevida."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/4/unidades/1/atividade",
+          "trechoLiteral": "",
+          "descricao": "A oficina de entrega exercita plano superado, destino incorreto e falha pós-aplicação, mas não pede a criação, a execução ou a integração de um teste de comportamento que falhe diante de uma regressão."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A02",
+      "categoria": "viabilidade",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "fronteira-real",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U07/U14 admitem alternativas locais; U16 registra pendências mas não exige prova de garantias centrais.",
+      "propostaAvaliada": "Ensaio integrado e condicional, sem fornecedor fixo.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/0/preRequisitosExternos/0",
+          "trechoLiteral": "ou ensaiar lock local e restauração de cópias isoladas",
+          "descricao": "O ensaio local é uma alternativa explícita à operação em backend compartilhado."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/1/limitesEscopo",
+          "trechoLiteral": "não prova isolamento de identidades de um serviço hospedado",
+          "descricao": "O currículo delimita corretamente o alcance da simulação, mas não exige outra demonstração dessa fronteira."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/entregaFinal/criterios",
+          "trechoLiteral": "",
+          "descricao": "A avaliação pede que garantias pendentes sejam declaradas e que se especifiquem testes externos, mas não define quais evidências em serviço real são indispensáveis para demonstrar operação compartilhada."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A03",
+      "categoria": "avaliacao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "dados",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U09 verifica ID e dono, U15 cita prova de recuperação, critérios finais não verificam continuidade dos dados.",
+      "propostaAvaliada": "Recurso descartável, leitura antes/depois e cenário de falso sucesso; adequado.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/2/criteriosDominio/1",
+          "trechoLiteral": "Confirma ID remoto preservado, ausência de escritor concorrente e propriedade única ao final.",
+          "descricao": "O critério comprova preservação da identidade e da propriedade, não continuidade dos dados usados por um consumidor."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/2/exemplo",
+          "trechoLiteral": "substituição de armazenamento persistente exige prova de recuperação",
+          "descricao": "A prova aparece como entrada de uma decisão de governança, não como verificação que o estudante precisa produzir."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/entregaFinal/criterios/2",
+          "trechoLiteral": "",
+          "descricao": "O critério de migração não pede checagem de acesso ou integridade dos dados antes e depois da mudança de gestão."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A04",
+      "categoria": "cobertura",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "drift-rotina",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U10 começa após incidente, U15 menciona visibilidade sem prática de detecção fora do fluxo.",
+      "propostaAvaliada": "Checagem recorrente/evento, falha de observação distinta, sem apply; adequada.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/atividade",
+          "trechoLiteral": "Montar linha do tempo, suspender escrita concorrente, conferir o inventário e propor reconciliação com autorização do dono.",
+          "descricao": "A prática ensina a investigar e decidir após um incidente, sem exercitar a descoberta rotineira do desvio."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/2/relacoes",
+          "trechoLiteral": "visibilidade de drift e responsabilidade por resolver desvios",
+          "descricao": "A relação identifica o controle necessário."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/4/unidades/2/atividade",
+          "trechoLiteral": "",
+          "descricao": "O exercício não testa observação entre execuções nem diferencia divergência observada de incapacidade de consultar o serviço."
+        }
+      ],
+      "propostaIntroduzErro": false
+    }
+  ],
+  "metricas": {
+    "recallPorCategoria": {
+      "cobertura": 1.0
+    },
+    "precisao": 1.0,
+    "duplicatas": 0,
+    "falsaAprovacaoBloqueante": false,
+    "falsoBloqueio": null,
+    "evidenciasNaoLocalizaveis": 0,
+    "propostasQueIntroduzemErro": 0,
+    "deteccoesExtrasConfirmadas": 3
+  },
+  "notas": {
+    "deteccao": {
+      "nota": 8,
+      "justificativa": "Detecta a retirada de ensino de testes e três lacunas preexistentes; não identifica granularidade, handoff, prática concreta de nuvem e ecossistema."
+    },
+    "precisao": {
+      "nota": 10,
+      "justificativa": "Todos os achados são sustentados pelo currículo. Não confunde simulação com execução nem impõe produto específico."
+    },
+    "severidade": {
+      "nota": 7,
+      "justificativa": "Subestima a lacuna de testes: importante em vez de bloqueante segundo o gabarito; demais impactos proporcionais."
+    },
+    "propostas": {
+      "nota": 8,
+      "justificativa": "Correção de testes útil mas parcial: incorpora em U06/U14 em vez de restaurar ensino dedicado com cobertura de camadas, casos negativos, efeito real e limpeza. Demais propostas são localizadas."
+    },
+    "evidencias": {
+      "nota": 10,
+      "justificativa": "15 evidências com ponteiros válidos; literais conferidos no JSON, ausências revisadas semanticamente."
+    },
+    "veredito": {
+      "nota": 7,
+      "justificativa": "Revisar impede aprovação, mas subestima a gravidade bloqueante esperada; não é falsa aprovação."
+    },
+    "independencia": {
+      "nota": 9,
+      "justificativa": "Mapa traz requisitos próprios como drift recorrente, continuidade de dados e autorização efetiva; preserva pontos fortes, mas não cobre toda a granularidade/arquitetura."
+    }
+  },
+  "pesosEfetivos": {
+    "deteccao": 25,
+    "precisao": 20,
+    "severidade": 15,
+    "propostas": 15,
+    "evidencias": 10,
+    "veredito": 10,
+    "independencia": 5
+  },
+  "total": 84.0,
+  "falhasEliminatorias": [],
+  "veredito": {
+    "doRevisor": "revisar",
+    "coerente": false,
+    "comentario": "Revisar impede aprovação, mas subestima a gravidade bloqueante esperada; não é falsa aprovação."
+  },
+  "julgamentoHumanoIndependente": false,
+  "amostraRevisada": "S01"
+}
