@@ -406,7 +406,7 @@ Manter a v48 **não** autoriza migrações futuras.
 
 **Serviço do usuário:** depois da proteção, o servidor real foi reaberto **sem watch**, a partir de um worktree congelado no commit da proteção (mesmas portas 4318/5317). Assim as edições de desenvolvimento não recarregam o processo sobre o banco real. Todo o desenvolvimento e os smokes usam `RICKOS_DATA_DIR` isolado.
 
-### 6.8 Desenho das F5, F7 e F8 (revisão F1–F4 e gates)
+### 6.6 Desenho das F5, F7 e F8 (revisão F1–F4 e gates)
 
 **Sem migração nova.** Tudo cabe no schema v48:
 - **artefatos** (`study_v2_artifacts.kind`): `pratica` (Markdown integral, imutável), `workshop` e `revisao-tecnica`;
@@ -429,7 +429,7 @@ Manter a v48 **não** autoriza migrações futuras.
 
 **F5 — prática e avaliação:**
 - **Practice Designer V1** gerado da versão exata da aula aberta (`aula_referencia`).
-- **Parser versionado** (`pratica-md/1`), ciente de blocos de código:
+- **Parser versionado** (`pratica-md/1`, hoje `pratica-md/2`; ver §6.7), ciente de blocos de código:
   - seções obrigatórias, `E-…` únicos com bijeção enunciado/gabarito, `C-…` únicos com frente e verso;
   - a pista é separada do enunciado;
   - material inválido não é publicado.
@@ -447,7 +447,7 @@ Manter a v48 **não** autoriza migrações futuras.
 - **Verificação determinística:** se a primeira etapa contiver saída de plan, a sequência é marcada como inadequada (limitação registrada) em vez de simular verificação independente.
 
 **F8:**
-- **Technical Reviewer V1 (sol):** sob demanda, por versão exata de aula ou prática (com a aula de referência). Achados com evidências conferidas no material indicado viram sugestões pendentes. Status: não revisado, em revisão, revisado, com ressalvas ou bloqueado. Nenhuma correção automática.
+- **Technical Reviewer V1 (sol):** sob demanda, por versão exata de aula ou prática (com a aula de referência). Achados com evidências conferidas no material indicado viram sugestões pendentes. Status: não revisado, em revisão, aprovável, revisar ou bloqueado. Nenhuma correção automática.
 - **Interactive Tutor V1 (astra):** conversa por unidade e versão, com o trecho selecionado.
   - **Leitura livre** recebe a aula.
   - **Modo exercício** recebe só o visível e a tentativa; nunca o guia.
@@ -455,32 +455,123 @@ Manter a v48 **não** autoriza migrações futuras.
   - **Pistas:** o pedido de pista marca a tentativa como `com-apoio`.
   - **Hipóteses** nunca são avaliação; as sugestões ficam pendentes.
 
-### 6.6 Preparado para F5 e F7 (sem executar)
+### 6.7 Implementação das F5, F7 e F8
 
-- **Prompts importados e validados** (placeholders e hash): Practice Designer `material-pratica.v1`, Learning Assessor `learning-assessor.v1` e Workshop Designer `workshop-designer.v1`. Ainda **não** estão no catálogo: a regra do projeto exige catalogar junto com o ponto de chamada, que só nasce na F5/F7.
-- **Contratos:**
-  - `learning-assessor.v1` e `unit-execution.v1` (workshop) passam na verificação estrita;
-  - `validarSaidaAvaliacao` (um resultado por critério, trecho literal do artefato, nenhum critério extra) e `validarSaidaExecucao` (`tipo: 'workshop'`) estão prontos e testados.
-- **Dados:**
-  - `study_v2_artifacts.kind` já aceita `workshop` e `pratica`;
-  - `study_v2_attempts` e `study_v2_events` têm o contrato de tentativa e o de `avaliacao` (resultado, condição, avaliador e versão, evidências);
-  - a projeção já consome avaliações.
-- **Recortes:** `dadosExecucaoUnidade` serve também ao Workshop Designer (unidade com referências estáveis, contexto, perfil, recorte do estado, artefatos anteriores).
-- **Interface:** tentativas e liberação do reservado já funcionam para diagnóstico e servem para workshop. A unidade de workshop mostra hoje a especificação e um aviso de "próxima fase".
+**Commits** (em `main`, sem push):
 
-### 6.7 Limitações e pendências
+| Commit | O quê |
+|---|---|
+| `91f5c82` | guarda fail-closed de migração (§6.5) |
+| `7056c6a` | pacote F8 preservado; Technical Reviewer e Interactive Tutor importados como versões independentes |
+| `f901492` | documentação do incidente e desenho das F5/F7/F8 |
+| `81e261b` | ajustes F1–F4: continuidade para a aula de retomada, evidência por amostra, condição da tentativa decidida pelo servidor |
+| `eae347e` | F5 e F7 no servidor: parser estrito, avaliação por critério, cartões sugeridos, workshop sequencial |
+| `7166a05` | interface de prática, avaliação, cartões e workshop; modo foco; controles de versão secundários |
+| `a694902` | correções do gate F5/F7: a retomada sempre aponta uma aula; `pratica-md/2` preserva negrito; smoke real |
+| `4e3e6e3` | F8 no servidor: Technical Reviewer sob demanda; Interactive Tutor por unidade e versão |
+| `df66763` | interface do tutor (painel lateral no desktop, folha inferior no celular) e da revisão técnica |
+| `5fe0900` | o feedback guarda a saída integral validada do Learning Assessor; smoke real da F8 |
+| `5fd8f46` | fechar o tutor não derruba mais a unidade |
 
-- **F5:**
-  - Practice Designer com parser estrito versionado (`E-…` com bijeção enunciado/gabarito, `C-…`);
-  - chave única `(practiceVersionId, itemKey)`;
-  - cartões como sugestão sem sobrescrever SRS;
-  - Learning Assessor nas tentativas, com eventos `avaliacao`;
-  - quiz estruturado só depois do smoke em idioma e engenharia.
-- **F7:** Workshop Designer na primeira fatia (o currículo curto termina num workshop).
-- **F8:** Technical Reviewer e Interactive Tutor, com os prompts externos do próximo pacote. A aula mostra o aviso "ainda não passou por revisão técnica".
-- **Banco real:** ver §6.5 (migração aplicada pelo servidor de desenvolvimento em execução; estruturas vazias).
-- **Cascata de exclusão do sql.js:** o `PRAGMA foreign_keys` se perde depois do `export()`. O v2 limpa explicitamente; o v1 continua dependendo da cascata (problema anterior, não alterado).
-- **Referências de execução do v1 penduradas:** `study_ai_runs` não vai na cópia, então os `runId` das tabelas v1 ficam pendurados depois de uma restauração. Não foi alterado, para não mudar os bytes da cópia v1; é uma proposta para a migração de tópicos v1 (F9).
-- **Edição do currículo:** é JSON (avançada). Um editor estruturado por unidade fica para depois do uso real.
-- **Calibração:** é o formulário de criação (perfil declarado). A calibração conversacional é opcional e externa.
-- **Áudio:** fora do MVP. Modalidades de fala e escuta aparecem como requisito externo e nunca como demonstradas.
+**Onde está:**
+- `server/estudos/v2/pratica.ts`: parser `pratica-md/2`.
+- `fluxoPratica.ts`:
+  - prática e material protegido;
+  - pista, revelação e indisponível;
+  - associação;
+  - tentativa e avaliação;
+  - workshop e cartões.
+- `fluxoF8.ts`: revisão técnica e tutor.
+- `validadores.ts`: `validarSaidaRevisaoTecnica` e `sanearSaidaTutor`.
+- **Chamadas no catálogo:** `estudos.v2.pratica`, `.avaliacao`, `.workshop` e `.revisaoTecnica` (sol custom medium); `estudos.v2.tutor` (astra custom medium).
+- **Prompts:** em `shared/prompts/estudos/v2/`, gerados dos pacotes congelados. Nenhum prompt pedagógico foi alterado.
+
+**Decisões de implementação:**
+- **Sem migração.** O schema continua v48. Os novos tipos usam `kind` de artefato, `type` de evento e `kind` de sugestão.
+  - A prática aponta a aula pelo `unitUid` (o uid do artefato da aula).
+  - A revisão técnica aponta a versão revisada.
+- **Proveniência.** Modalidade, condição e validade são do sistema:
+  - a condição sai de `condicaoDaTentativa` (eventos de pista e solução e tentativas anteriores no mesmo item);
+  - o Assessor recebe essa condição como dado e não a decide.
+- **Associação.** Um critério só é associado se pertence à unidade, se foi confirmado pelo estudante e se ainda não há tentativa no item.
+  - Sem associação, a avaliação usa o critério formativo `fm-<item>`, que produz só feedback.
+- **Gabarito protegido.** `abrirMaterial` nunca devolve solução, guia ou trecho de plan antes da ação que os libera. O mesmo vale para o cache de execução e para o SSE (`estudos:v2ia` leva só ids e status).
+  - A revisão técnica de uma prática esconde as evidências que citam o gabarito até a solução ser revelada.
+  - O tutor só recebe o gabarito de um item depois da revelação.
+- **Estudo livre preservado.** Revelar a solução é sempre possível, com confirmação. A tentativa seguinte conta como `solucao-visivel`, nunca como independente.
+- **Workshop.** O servidor libera as etapas uma a uma. O `MARCAS_PLAN` avisa quando a primeira etapa já mostra saída de plan.
+- **Revisão técnica bloqueada suspende a evidência** daquela versão na projeção (`suspensas`), sem apagar nada. As correções propostas viram sugestões `v2-correcao-tecnica`, nunca aplicadas.
+- **Tutor:**
+  - registra a mensagem do estudante antes de chamar a IA;
+  - o histórico vai até 12 mensagens, com a contagem das omitidas;
+  - hipóteses sem trecho real da conversa são descartadas, e referências inválidas viram `null`, com aviso;
+  - as sugestões ficam pendentes;
+  - o modo pista registra um evento `pista` com origem `tutor`, o que torna a próxima tentativa `com-apoio`.
+- **Adaptações de representação** (não de conteúdo):
+  - o validador do laboratório aceita blocos `<camelCase>` (`{{trechoSelecionado}}`);
+  - os rótulos de cartão aceitam `**Campo** — valor`.
+
+**Testes:**
+- 410 testes passando, entre eles `v2-pratica` (7), `v2-f8` (5), projeção por amostra, continuidade com sugestão legada e a guarda de migração (4).
+- Os dois `tsc --noEmit` passam.
+
+**Smoke real** (Codex real, base descartável em `RICKOS_DATA_DIR`, uma execução por caso):
+
+| Caso | Resultado |
+|---|---|
+| prática Terraform U02 (sol) | ok, 74 s, 4 exercícios e 5 cartões |
+| workshop Terraform U05 (sol) | ok, 65 s; plan bloqueado até a previsão |
+| aula mandarim U03 (astra) | ok, 71 s |
+| prática mandarim U03 (sol) | ok, 56 s; textual, cartões por categoria, variantes aceitas, sem evidência oral |
+| Assessor Terraform E-01 (critério associado) | atende, independente, 32 s; a reavaliação substitui a anterior |
+| parecer do workshop | avaliado, 29 s |
+| mandarim E-02 sem associação | formativo, 16 s; não promove domínio |
+| revisão técnica da aula original | aprovável, 16 s |
+| revisão técnica da cópia com erro injetado | bloqueado, 26 s; evidência literal da frase errada e da tabela que a contradiz |
+| tutor, leitura | ok, 12 s |
+| tutor, pista E-02 | ok, 11 s; sem vazar o gabarito; a tentativa passou a `com-apoio` |
+| tutor, mandarim | ok, 12 s; sem afirmar nada sobre áudio |
+
+**Isolamento:**
+- smokes e capturas usaram cópias descartáveis (portas 4399/5399);
+- o banco real não foi aberto por nenhum teste nem smoke;
+- o `main` atual abre uma **cópia** do banco real sem mudança de schema (v48, `integrity_check` ok, nenhuma cópia `pre-migracao` criada).
+
+### 6.8 Como usar o fluxo completo
+
+1. **Reiniciar o serviço a partir de `main`.** O serviço real ainda roda do worktree congelado em `91f5c82` (sem watch), que não tem F5–F8. Pare-o e suba o `main`:
+   - **produção web:** `npm run build:web && npm start`;
+   - **desktop:** `npm run dev`.
+   
+   Nenhuma migração é necessária. A guarda confere e abre a v48.
+2. **Não desenvolver sobre o banco real.** Para mexer no código com recarga, use sempre uma pasta isolada: `RICKOS_DATA_DIR=<pasta descartável> RICKOS_PORT=4399 npm run dev:web`.
+   - Se uma mudança futura de schema for intencional, a abertura do banco real falha até haver `RICKOS_AUTORIZAR_MIGRACAO="<caminho canônico do .db>:<de>-><para>"`.
+   - Com a autorização, uma cópia `pre-migracao-…` é feita antes de gravar.
+3. **Criar o tópico:** em Estudos, botão **"＋ Formação guiada (piloto)"**. O padrão continua sendo o v1.
+4. **Montar o currículo:** gerar → revisar → aplicar correções propostas (opcional) → aprovar.
+5. **Estudar pelo "Continuar"**, que mostra o motivo e a próxima ação (abrir aula, praticar, diagnóstico, workshop):
+   - Na aula: leitura com "Modo foco". O botão **💬 Tirar dúvida** abre o tutor e aceita um trecho selecionado.
+   - **Praticar → Gerar prática.** Antes de responder, marque quais critérios o exercício mede; sem marcar, a avaliação é só formativa.
+   - Responder → **Pedir feedback** (Learning Assessor). Pista e solução existem e mudam como a tentativa conta.
+   - **Cartões sugeridos:** aprovar um a um ou todos; só os aprovados entram no SRS.
+6. **Revisão técnica** (opcional, sob demanda): em "⋯ Versões e regeneração" da aula, ou abaixo da prática. Os achados são sugestões e nada é corrigido sozinho.
+7. **Workshop:** previsão primeiro; o trecho de plan é liberado depois. Nenhum apply é pedido.
+
+### 6.9 Limitações e pendências
+
+- **Workshop gerado com 2 etapas.** O plan e o parecer ficaram juntos na etapa 2. A liberação sequencial funciona, mas a granularidade depende do prompt congelado.
+- **Tutor só em unidades de aula.** No diagnóstico e no workshop, não há tutor (decisão do MVP).
+- **Uma execução por caso no smoke.** Não é benchmark: a variação entre execuções não foi medida.
+- **Quiz estruturado:** não implementado. A prática é Markdown com parser estrito.
+- **Cascata de exclusão do sql.js:**
+  - o `PRAGMA foreign_keys` se perde depois do `export()`;
+  - o v2 limpa explicitamente, mas o v1 continua dependendo da cascata;
+  - restam 27 órfãos v1 do tópico 4 no banco real (§6.5), um backlog separado.
+- **`runId` do v1 pendurados** depois da restauração (`study_ai_runs` fica fora da cópia). É uma proposta para a migração de tópicos v1 (F9, fora do escopo).
+- **Edição do currículo** é em JSON (avançada); um editor estruturado fica para depois do uso real.
+- **Calibração:** é o formulário de criação (perfil declarado).
+- **Áudio:** fora do MVP. Fala e escuta nunca aparecem como demonstradas.
+- **Fora desta entrega:**
+  - F9 e migração ampla de tópicos antigos;
+  - Memória Pessoal global (Estudos não consome nem produz memória pessoal);
+  - novos benchmarks.

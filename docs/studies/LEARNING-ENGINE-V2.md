@@ -1,6 +1,6 @@
 # Learning Engine V2: direção e roadmap
 
-Status: **direção, não implementação.** A fase 1, o laboratório, está pronta ([`AI-BENCHMARK.md`](AI-BENCHMARK.md)). Nada aqui mudou a produção.
+Status: **direção do produto.** O fluxo completo (currículo, diagnóstico, aula, prática com avaliação por critério, cartões, workshop, revisão técnica e tutor) está implementado atrás da opção por tópico **"Formação guiada (piloto)"**; o v1 continua o padrão. Implementação, smoke real e uso: [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md) §6.7–§6.9. O laboratório está em [`AI-BENCHMARK.md`](AI-BENCHMARK.md).
 
 O diagnóstico de partida está em [`AI-QUALITY-AUDIT.md`](AI-QUALITY-AUDIT.md). O objetivo é que estudar no rickOS seja **melhor** do que estudar direto no ChatGPT.
 
@@ -102,6 +102,7 @@ Custo e latência desempatam.
    - **Última bateria isolada do Architect** (`r3-viabilidade`): mandarim · sol, escopo curto · astra e backend de jogos · sol, uma geração por cenário, para viabilidade e não para comparar motores. A R3A2 e sistemas distribuídos foram substituídos por esse plano.
    - **Contratos:** experimentais; não são migração do banco.
    - **Learning Profile:** continua sendo entrada estruturada, não um agente.
+   - **Implementação F5/F7/F8 (2026-11-28):** prática (Practice Designer V1, parser `pratica-md/2`), Learning Assessor V1 por critério associado, cartões sugeridos, workshop sequencial, Technical Reviewer V1 (sol) e Interactive Tutor V1 (astra), com smoke real. Sem migração nova; banco real protegido por guarda fail-closed. Ver [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md) §6.7.
    - **Implementação (2026-11-28):** F1–F4 implementadas atrás da opção por tópico ("Formação guiada", piloto). Inclui currículo, revisão, correção por proposta, aprovação, diagnóstico e aula, com smoke real em pasta descartável. O v1 continua o padrão. Detalhes, decisões, testes e o incidente da migração no banco real estão em [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md) §6.
    - **Transição para integração:** a auditoria do módulo e a proposta técnica do fluxo completo estão em [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md). Ela traz contratos, backlog por fases e a lista de prompts externos (Technical Reviewer, Interactive Tutor, correção, workshop/diagnóstico, recalibração). Nada foi implementado antes da revisão.
 9. **Contrato de persistência da aula.** Na R2B, o JSON mínimo `{conteudoMarkdown}` não degradou a aula de forma sistemática (astra 92 × 91, sol 84,5 × 88,5, uma amostra por condição). Ele passa a ser o candidato. O schema complexo antigo continua sem validação.
