@@ -370,23 +370,90 @@ Dois defeitos de layout, encontrados nas capturas, foram corrigidos:
 - as abas encolhiam na coluna flex de altura fixa;
 - o painel de Markdown tinha altura mínima de editor.
 
-### 6.5 Incidente: migração 48 aplicada ao banco real pelo servidor de desenvolvimento em execução
+### 6.5 Incidente: migração 48 aplicada ao banco real (resolvido: mantida)
 
-O `npm run dev:web` que já estava rodando (`tsx watch server/main.ts`) recarregou sozinho quando os arquivos do servidor mudaram (às 04:13 e 04:30) e aplicou a migração 48 ao banco real. Esta etapa pedia para **não** migrar o banco real. O laboratório e o smoke nunca tocaram o banco real; foi o recarregamento automático do servidor do usuário.
+**Causa.** O `npm run dev:web` do usuário (`tsx watch server/main.ts`, sobre o diretório de dados real) recarregou sozinho quando os arquivos do servidor mudaram (às 04:13 e 04:30 de 2026-11-28). Ao abrir, aplicou o SCHEMA e a migração 48. Nenhum teste nem smoke usou o banco real; foi o hot reload do servidor de desenvolvimento.
 
-Estado conferido **só por leitura**:
-- `user_version` 48;
-- as 12 tabelas `study_v2_*` existem e estão vazias (0 currículos, 0 execuções, 0 eventos);
-- nenhum tópico usa `engine='v2'` e nenhum nó tem `v2EntityUid`;
-- nenhum dado existente foi alterado (migração só aditiva).
+**Decisão externa:** manter a v48, condicionada à verificação do estado. Não reverter o schema nem restaurar o snapshot v46.
 
-O snapshot de 2026-11-28 já foi tirado depois da migração; o anterior é o de 2026-11-27 (v46). Nada foi feito no banco real depois disso. O botão do piloto ficou visível no app em uso; criar um tópico pelo piloto gravaria no banco real.
+**Verificação (2026-11-28, só leitura, sobre o backup):**
+- **Processos:** só o `dev:web` (concurrently → `tsx watch` → servidor 4318; Vite 5317) usava o banco real; não havia app Electron aberto. O `dev:web` foi parado antes de qualquer edição de servidor.
+- **Backup consistente:**
+  - cópia do arquivo com o servidor parado, mesmo formato do `backupDbFile`: `backup-pre-f5-incidente-v48-20261128-051620.db` no diretório de dados;
+  - SHA-256 igual ao original (`5791ad77…`), registrado em `.sha256` ao lado;
+  - restaurado numa pasta separada e aberto pelo próprio app (v48, `integrity_check` ok, mesmas contagens).
+- **Estado:**
+  - `integrity_check` ok e `user_version` 48;
+  - em relação ao snapshot de 27/11 (v46): 12 tabelas `study_v2_*` novas e **vazias**; colunas novas `study_topics.engine` e `study_nodes.v2EntityUid`/`v2CurriculumId`/`v2Archived` (além de `startMode`/`startText`, da migração 47, anterior);
+  - nenhuma tabela ou coluna removida;
+  - nenhum tópico com `engine` não nulo e nenhum nó com dado v2 (nenhuma conversão).
+- **Limite da comparação:** as contagens diferem do snapshot de 27/11 pelo uso normal entre as datas (tarefas, nós, aulas). Não há base para afirmar equivalência byte a byte dos dados.
+- **Violações de chave estrangeira** (`foreign_key_check`):
+  - 2 em `project_events`, já presentes nos snapshots de 26 e 27/11;
+  - 27 órfãos de Estudos v1 que referenciam o tópico 4, apagado depois de 27/11.
+  
+  Os órfãos vêm da cascata do sql.js (o `PRAGMA foreign_keys` se perde depois do `export()`), problema anterior ao incidente e sem relação com as tabelas v2. Fica como backlog separado: teste de `foreign_keys` depois de export/reload e correção isolada antes de migrar tópicos v1.
 
-**Opções (decisão do usuário):**
-1. **Manter.** As estruturas estão vazias e o v1 não muda, inclusive nos bytes da cópia.
-2. **Reverter.** Parar o servidor, fazer backup, apagar as tabelas `study_v2_*` e as 4 colunas e voltar `user_version` para 47. Depois, rodar o servidor a partir de um commit anterior ao F2: o código atual reaplica a migração na próxima abertura.
+**Proteção fail-closed** (`server/database/db.ts`, commit `91f5c82`):
+- abrir um banco **existente** cujo schema mudaria (`user_version` menor que o alvo ou objeto novo criado pelo SCHEMA) exige `RICKOS_AUTORIZAR_MIGRACAO="<caminho canônico>:<de>-><para>"`;
+- a autorização vale para o arquivo real (symlinks resolvidos) e o intervalo exato;
+- sem ela, a abertura falha **antes de gravar**, inclusive num hot reload;
+- autorizada, copia `pre-migracao-v<de>-v<para>-<data>.db` antes de gravar;
+- banco novo não precisa;
+- testes (pasta temporária): recusa sem autorização com o arquivo intacto; recusa com caminho via symlink e com intervalo errado; migração autorizada com cópia e dados preservados; reabrir sem mudança abre; objeto novo do SCHEMA na mesma versão é recusado.
 
-Para as próximas etapas, rodar o servidor de desenvolvimento com `RICKOS_DATA_DIR` apontando para uma cópia enquanto houver migração nova não autorizada.
+Manter a v48 **não** autoriza migrações futuras.
+
+**Serviço do usuário:** depois da proteção, o servidor real foi reaberto **sem watch**, a partir de um worktree congelado no commit da proteção (mesmas portas 4318/5317). Assim as edições de desenvolvimento não recarregam o processo sobre o banco real. Todo o desenvolvimento e os smokes usam `RICKOS_DATA_DIR` isolado.
+
+### 6.8 Desenho das F5, F7 e F8 (revisão F1–F4 e gates)
+
+**Sem migração nova.** Tudo cabe no schema v48:
+- **artefatos** (`study_v2_artifacts.kind`): `pratica` (Markdown integral, imutável), `workshop` e `revisao-tecnica`;
+- **eventos** (`study_v2_events`, payload discriminado): `pista`, `solucao-revelada`, `tarefa-indisponivel`, `associacao-criterio`, `avaliacao` (com tarefa, modalidade e artefato), `feedback`, `cartao-sugerido` e `tutor-mensagem`;
+- **tentativas** em `study_v2_attempts`;
+- **cartões** em `study_flashcards` (`suggested`);
+- **sugestões** em `study_suggestions` (`v2-*`).
+
+**Ajustes de F1–F4:**
+- **Continuidade:** o diagnóstico já tentado não volta ao "Continuar". A dificuldade aponta a aula de retomada pertinente (aulas posteriores que ensinam as competências da unidade), e uma nova sondagem com item inédito é oferecida depois.
+- **Contexto do Diagnostic Designer:** passa a listar as unidades de retomada pertinentes (dado de contexto, sem mudar o prompt).
+- **Recurso indisponível:** "pular sem penalidade", sem evidência e sem retomada.
+- **Projeção:** agrega por amostra (tarefa + modalidade). Uma evidência não verificável não anula outra válida; o último resultado não vira domínio global. Evidência de material com revisão técnica bloqueada fica **suspensa** enquanto o bloqueio estiver pendente.
+- **Condição da tentativa determinada pelo servidor:**
+  - `independente` só na primeira tentativa, sem pista e sem solução;
+  - pista vira `com-apoio`;
+  - solução revelada vira `solucao-visivel`, inclusive depois da primeira tentativa;
+  - novas tentativas no mesmo item nunca são independentes.
+- **Guia do avaliador:** separado do feedback ao estudante, numa seção identificada e recolhida.
+
+**F5 — prática e avaliação:**
+- **Practice Designer V1** gerado da versão exata da aula aberta (`aula_referencia`).
+- **Parser versionado** (`pratica-md/1`), ciente de blocos de código:
+  - seções obrigatórias, `E-…` únicos com bijeção enunciado/gabarito, `C-…` únicos com frente e verso;
+  - a pista é separada do enunciado;
+  - material inválido não é publicado.
+- **Associação exercício ↔ critério:** explícita, confirmada pelo estudante (evento), sem mapeamento por coincidência. Sem associação, a avaliação é só **formativa**: um critério de sucesso do próprio exercício, que nunca promove domínio.
+- **Learning Assessor V1:**
+  - recebe apenas a tentativa imutável, o enunciado, o gabarito do item, os critérios associados, a resposta e a condição registrados no servidor;
+  - um evento `avaliacao` por critério, com a condição do servidor;
+  - reavaliação explícita substitui (`supersedes`);
+  - erro de avaliação não perde a tentativa nem cria evento.
+- **Cartões:** viram sugestões (categoria, leitura e exemplo), deduplicadas pela frente, aprovadas individualmente ou em lote; o SRS é reaproveitado.
+- **Gabarito:** nunca está no payload inicial nem no SSE; sai só por ação de revelar (evento).
+
+**F7 — workshop:**
+- **Workshop Designer V1** com liberação **sequencial** das tarefas, decidida pelo servidor: a etapa k só é mostrada depois de tentativa, pulo ou desistência da etapa k−1. A previsão vem antes do trecho de plan; nenhum apply é exigido.
+- **Verificação determinística:** se a primeira etapa contiver saída de plan, a sequência é marcada como inadequada (limitação registrada) em vez de simular verificação independente.
+
+**F8:**
+- **Technical Reviewer V1 (sol):** sob demanda, por versão exata de aula ou prática (com a aula de referência). Achados com evidências conferidas no material indicado viram sugestões pendentes. Status: não revisado, em revisão, revisado, com ressalvas ou bloqueado. Nenhuma correção automática.
+- **Interactive Tutor V1 (astra):** conversa por unidade e versão, com o trecho selecionado.
+  - **Leitura livre** recebe a aula.
+  - **Modo exercício** recebe só o visível e a tentativa; nunca o guia.
+  - **Revelação:** `requerRevelacao` exige uma ação explícita, que registra o evento.
+  - **Pistas:** o pedido de pista marca a tentativa como `com-apoio`.
+  - **Hipóteses** nunca são avaliação; as sugestões ficam pendentes.
 
 ### 6.6 Preparado para F5 e F7 (sem executar)
 
