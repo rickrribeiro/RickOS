@@ -316,4 +316,17 @@ describe('laboratório: importação, avaliação cega e relatório', () => {
     assert.ok(s.startsWith('~/x'))
     assert.ok(!s.includes('abcdefghijklmnopqrstuvwxyz'))
   })
+
+  it('corta as regras de comando aprovadas que o Codex injeta (texto cru e JSON)', async () => {
+    const { redigir } = await import('../lab/registro')
+    const secao = '<permissions instructions>\nx\n## Approved command prefixes\nThe following prefix rules have already been approved: - ["open"]\n- ["git", "fetch", "https://github.com/fulano/outro-projeto.git"]\n- ["cp", "~/Projects/OUTRO/pr.md"]\n</permissions instructions>'
+    const json = JSON.stringify([{ content: [{ text: secao }] }], null, 2)
+    for (const s of [secao, json, JSON.stringify({ t: '## Approved command prefixes\n- ["x", "outro-projeto"]\n[Some commands were truncated]' })]) {
+      const r = redigir(s)
+      assert.ok(!r.includes('outro-projeto') && !r.includes('OUTRO'), r)
+      assert.ok(r.includes('[omitido: regras de aprovação de comandos do usuário]'))
+    }
+    assert.doesNotThrow(() => JSON.parse(redigir(json)))
+    assert.ok(redigir(secao).endsWith('</permissions instructions>'))
+  })
 })

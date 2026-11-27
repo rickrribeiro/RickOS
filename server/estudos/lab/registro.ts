@@ -21,8 +21,25 @@ const SEGREDOS: RegExp[] = [
   /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g
 ]
 
+/**
+ * O Codex injeta em `<permissions instructions>` as regras de comando que o usuário aprovou em
+ * QUALQUER projeto (~/.codex/rules): nomes de outros repositórios, caminhos, PRs. Nada disso pode
+ * ir para o git. A seção é cortada inteira, no texto cru e no JSON-escapado (JSON.stringify).
+ */
+const REGRAS_APROVADAS = '## Approved command prefixes'
+const OMITIDO = '[omitido: regras de aprovação de comandos do usuário]'
+const RE_REGRAS_JSON = /## Approved command prefixes\\n(?:[^"\\]|\\.)*?(?=<\/permissions instructions>|")/g
+const RE_REGRAS_TEXTO = /## Approved command prefixes\n[\s\S]*?(?=<\/permissions instructions>|$)/g
+
+export function semRegrasAprovadas(s: string): string {
+  if (!s.includes(REGRAS_APROVADAS)) return s
+  return s
+    .replace(RE_REGRAS_JSON, () => `${REGRAS_APROVADAS}\\n${OMITIDO}\\n`)
+    .replace(RE_REGRAS_TEXTO, () => `${REGRAS_APROVADAS}\n${OMITIDO}\n`)
+}
+
 export function redigir(s: string): string {
-  let out = s
+  let out = semRegrasAprovadas(s)
   const lab = process.env.RICKOS_DATA_DIR
   const trocas: [string, string][] = []
   if (lab) {
