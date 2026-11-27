@@ -1,6 +1,12 @@
 # Rodada R2: prompts pedagógicos V1
 
-Status: **R2A executada e preservada; R2B e R2C preparadas e não executadas.** Primeiro vem a avaliação externa das quatro aulas e a escolha da aula de referência. Nada aqui muda a produção. O laboratório e os comandos estão descritos em [`AI-BENCHMARK.md`](AI-BENCHMARK.md), e a direção geral em [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
+Status:
+
+- **R2A** executada, preservada e avaliada externamente (seção 6).
+- **R2C** executada com a aula do astra congelada e aguardando avaliação (seção 7).
+- **R2B** preparada e não executada.
+
+Nada aqui muda a produção. O laboratório e os comandos estão descritos em [`AI-BENCHMARK.md`](AI-BENCHMARK.md), e a direção geral em [`LEARNING-ENGINE-V2.md`](LEARNING-ENGINE-V2.md).
 
 O objetivo é medir **o que os prompts V1 conseguem**, não implementar a Learning Engine V2.
 
@@ -129,6 +135,33 @@ As rubricas e os pesos da R1 continuam. A ficha nova (`ficha/2`) também exige o
 
 Cada achado precisa de evidência do mesmo tipo das notas: um trecho literal da resposta ou uma ausência verificável. Quantidade de palavras não é evidência. O juiz automático (opcional) passou a usar `juiz-v1`, que pede os mesmos achados; as fichas dele continuam separadas das suas.
 
+### Rubrica especializada de prática (R2C em diante)
+
+A rubrica original continua igual, para manter a comparação histórica. A operação de prática ganha uma segunda rubrica, `pratica-especializada/1`, avaliada **além** da original e no campo `especializada` da ficha:
+
+| Critério | Peso |
+|---|---|
+| Qualidade dos exercícios e raciocínio exigido | 20 |
+| Precisão técnica e dos gabaritos | 20 |
+| Cobertura das competências da aula | 15 |
+| Progressão de dificuldade | 10 |
+| Transferência para novos cenários | 10 |
+| Qualidade dos flashcards | 10 |
+| Qualidade das explicações das soluções | 10 |
+| Calibração ao estudante | 5 |
+
+As notas são inteiras, de 0 a 10, e cada uma exige evidência literal ou uma ausência concreta. Erro técnico material continua eliminatório e fica registrado nos achados da ficha. Além das notas, a ficha registra com evidência estes pontos de atenção, que não entram na soma:
+
+- exercícios redundantes;
+- gabaritos que não explicam o raciocínio;
+- exercícios que dependem de conteúdo ainda não ensinado;
+- erros propagados da aula para exercícios ou cartões;
+- flashcards amplos demais ou com várias ideias;
+- aplicação do conhecimento em situações diferentes das da aula;
+- cartões tratados como sugestões.
+
+O pacote cego de prática (`cegar`) já traz as duas rubricas no `RUBRICA.md`, e o relatório mostra os dois totais.
+
 ### Verificação isolada de exemplos
 
 O comando `verificar` executa casos Terraform em isolamento:
@@ -206,13 +239,109 @@ O texto efetivamente enviado está disponível e é o mesmo nas quatro execuçõ
 - **Reproduzível a partir do fixture:** remontar o prompt hoje dá exatamente o mesmo texto.
 - **Para o ChatGPT:** cole esse arquivo inteiro numa conversa nova e importe a resposta como `R2A-G-chatgpt`.
 
+### Avaliação externa da R2A
+
+A avaliação foi do ChatGPT, recebida em 2026-11-27, com os oito critérios e os pesos da rubrica original. Ela está registrada em `server/estudos/lab/avaliacoes/2026-11-27-r2a-aula.externa.json`. Um teste confere que cada total é a soma ponderada das notas por critério.
+
+| Aula | Notas (prof., abr., prog., prec., ex., calib., prát., clar.) | Total | Situação |
+|---|---|---|---|
+| Codex sol native | 8, 9, 9, 8, 7, 8, 8, 9 | 83 | abaixo da meta de 85 |
+| Codex sol custom | 9, 9, 9, 9, 8, 9, 9, 9 | 89 | aprovada qualitativamente (com busca: 3 buscas) |
+| **Codex astra custom** | 10, 9, 9, 9, 9, 8, 9, 9 | **91** | aprovada qualitativamente; **aula de referência da R2C** |
+| Claude opus custom | 9, 10, 9, 6, 9, 9, 9, 8 | 87 | **reprovada por erro técnico material** (R2A-E01) |
+
+As aprovações do astra e do sol custom são qualitativas: os laboratórios das aulas não foram executados. A revisão estática não encontrou erro técnico material nas três aulas Codex.
+
+**Erros técnicos da aula do Claude opus custom**, preservada sem correção:
+
+- **R2A-E01 (material).** No contraexemplo de `for_each` com índice, a aula escreve `input = s.nome`. O símbolo `s` só existe dentro da expressão `for`, então o certo é `each.value.nome`. O erro foi identificado por revisão estática e documentação, sem execução.
+  - É material porque impede observar o comportamento que o contraexemplo quer demonstrar. A classificação externa é conservadora, já que o erro está num exemplo complementar.
+  - Caso isolado: `verificacoes/r2a-e01-for-each-simbolo-s.json`. O passo 1 é o bloco literal da aula e deve falhar no `validate`. O passo 2 é a correção e cria `["0"]`, `["1"]` e `["2"]`. O passo 3 retira o item do meio: `["1"]` é atualizado e `["2"]` destruído.
+- **R2A-E02 (não material).** A aula diz que `for` produz "lista ou mapa". Os tipos produzidos diretamente são tuple e object; pode haver conversão depois.
+- **R2A-E03 (não material).** "ID gerado pela AWS" não serve de chave? Generalização imprecisa: o que conta é o valor estar disponível no planejamento e respeitar as demais restrições.
+- **R2A-E04 (não material).** O exercício 3 usa `s.nome`, mas a aula tem duas estruturas de entrada (com `nome` e com `nome_exibicao`) e não diz qual delas é a usada.
+
 ### Próximos passos
 
-1. **Avaliar:** às cegas (`cego/` da rodada) ou por fora (`para-avaliacao-externa-aula.md`, gerado com `exportar`). As fichas já pedem os achados.
-2. **Importar o ChatGPT** (`R2A-G-chatgpt`), com o mesmo `prompt.md`, numa conversa nova.
-3. **Escolher a aula de referência.** Depois disso, rodar a R2C (`--aula-referencia`), a R2B e, se quiser, a repetição sem busca do sol custom.
+Feitos: avaliação externa e escolha da aula de referência (seção 7). Pendentes: importar o ChatGPT (`R2A-G-chatgpt`) numa conversa nova, rodar a R2B e, se fizer sentido, a repetição sem busca do sol custom.
 
-## 7. Como reproduzir
+## 7. Aula de referência e resultados da R2C
+
+### Aula de referência congelada
+
+A aula escolhida foi a resposta original do **R2A-codex-astra-custom**, congelada byte a byte, sem edição nem acréscimo. O registro está em `server/estudos/lab/avaliacoes/2026-11-27-r2c-aula-referencia.json`.
+
+| Campo | Valor |
+|---|---|
+| Origem | rodada `2026-11-27-r2a-aula`, execução `terraform__aula__r2a-codex-astra-custom`, arquivo `resposta-bruta.txt` |
+| Modelo · effort · CLI | gpt-6.2-astra · medium · codex-cli 0.172.0, ambiente custom, busca habilitada e não usada |
+| Prompt | `aula-completa.v1.md` 1.0.0 (template `694500e8…ef830e7`, prompt `58520cf2c871`), contexto `terraform-r2` |
+| Conteúdo | SHA-256 `c54c672ac8ee38502bf59c843160a286a7d7fc0106f216036f440cc59fe4069e`, 18.136 bytes, 17.615 caracteres |
+
+Motivos da escolha:
+
+- maior nota ponderada (91);
+- nenhum erro técnico material;
+- não usou busca;
+- tem um laboratório que confere a identidade das instâncias por ID antes e depois;
+- cobre os sete conceitos;
+- serve para práticas de aplicação, diagnóstico e transferência.
+
+A cópia local (`docs/studies/benchmark/referencias/`, fora do git e em somente leitura) é a que o `--aula-referencia` envia. Um teste confere o hash quando a cópia existe.
+
+### Execução
+
+Rodada `2026-11-27-r2c-material`, executada em 2026-11-27 com `plano r2c-material --aula-referencia …`. Status: 4 de 4 ok.
+
+- **Mesmo prompt nas quatro:** material-pratica V1 1.0.0 (template `ea145fc3…eaac0`), com `promptHash` `dffe4e426f9c` e 38.891 caracteres.
+- **Mesma aula:** o bloco `aula_referencia` é idêntico byte a byte ao arquivo congelado, com 0 escapes. Perfil, escopo e estado de aprendizagem também são os mesmos.
+- **Sem busca:** desabilitada em todos. O Codex rodou com `-c web_search="disabled"` e teve 0 buscas; o Claude roda sem ferramentas.
+- **Prompts V1 sem mudança:** não foram alterados para corrigir nada da R2A.
+
+| Variante | Modelo efetivo · effort | Duração | Tokens entrada (cache) → saída | Raciocínio informado |
+|---|---|---|---|---|
+| Codex sol native | gpt-6.2-sol · medium | 101,2 s | 25.645 (11.392) → 4.563 | 651 |
+| Codex sol custom | gpt-6.2-sol · medium | 92,3 s | 13.758 (0) → 4.376 | 209 |
+| Codex astra custom | gpt-6.2-astra · medium | 110,8 s | 13.758 (0) → 4.207 | 0 |
+| Claude opus custom | claude-opus-5-5 · medium | 249,5 s | 15.838 (0) → 27.532 | não informado |
+
+As condições, as métricas e os hashes de cada execução estão em `server/estudos/lab/avaliacoes/2026-11-27-r2c-material.condicoes.json`. As execuções estão preservadas em somente leitura, com SHA-256 de 42 arquivos em `preservacao-execucoes.sha256`.
+
+### Observações verificáveis (não são nota)
+
+- **Tamanho:**
+
+  | Resposta | Exercícios | Cartões | Palavras |
+  |---|---|---|---|
+  | sol native | 3 | 6 | 2.316 |
+  | sol custom | 4 | 7 | 2.506 |
+  | astra custom | 4 | 5 | 2.534 |
+  | opus custom | 14, em quatro níveis | 15 | 7.251 |
+
+- **Formato:** nenhuma resposta termina pedindo resposta do aluno, e nenhuma tem contaminação do perfil. Todas tratam os cartões como sugestões e os resultados como previsões.
+- **Leitura técnica do laboratório (não substitui execução):**
+  - Conferi as previsões de plano (endereço, ação e totais), a ordem lexical de `keys()` e o comportamento de atualização do `input` de `terraform_data`.
+  - Não encontrei erro nas quatro.
+  - A ordem lexical, que causou o erro material da R1, aparece corretamente no sol custom, no astra e no opus.
+- **Pontos para a avaliação:**
+  - **Opus:** traz conteúdo além da aula, sinalizado como "aprofundamento" e com apoio (`validation`, leitura de instâncias). Repete o cenário S1 em três exercícios.
+  - **Astra:** o E-02 repete o experimento central da aula (retirar `worker`). Os dois sol usam inserção.
+  - **Confundidor:** a aula foi gerada pelo próprio astra.
+
+### Avaliação
+
+- **Pacote externo:** `para-avaliacao-externa-pratica.md` (comando `exportar --notas`). Contém:
+  - a aula congelada;
+  - o prompt integral;
+  - métricas e configurações;
+  - as quatro respostas;
+  - as duas rubricas;
+  - indicadores;
+  - os achados preliminares;
+  - as limitações.
+- **Pacote cego:** `cego/terraform__pratica/`. Fichas `ficha/2` com o campo `especializada`, e `RUBRICA.md` com as duas rubricas.
+
+## 8. Como reproduzir
 
 ```bash
 npm run estudos:lab -- validar                                   # manifesto/SHA-256, frontmatter, variáveis, contexto r2
@@ -227,19 +356,25 @@ npm run estudos:lab -- importar --rodada 2026-11-27-r2a-aula --cenario terraform
 npm run estudos:lab -- cegar --rodada 2026-11-27-r2a-aula        # fichas ficha/2 com achados
 npm run estudos:lab -- relatorio --rodada 2026-11-27-r2a-aula [--revelar]
 
-# depois da avaliação da R2A
+# R2C: a mesma aula congelada para todos os motores
+npm run estudos:lab -- plano r2c-material --rodada 2026-11-27-r2c-material \
+  --aula-referencia docs/studies/benchmark/referencias/2026-11-27-r2c-aula-referencia.md
+npm run estudos:lab -- exportar --rodada 2026-11-27-r2c-material --operacao pratica --notas <achados-preliminares.md>
+npm run estudos:lab -- cegar --rodada 2026-11-27-r2c-material   # fichas com a rubrica especializada
+
+# pendentes
 npm run estudos:lab -- plano r2b-contrato --rodada <r2b> [--variante R2B-codex-sol-custom,R2B-claude-opus-custom]
 npm run estudos:lab -- rodar --variante R2A-codex-sol-custom-sem-busca --cenario terraform --operacao aula --rodada <r2a-sem-busca>
-npm run estudos:lab -- plano r2c-material --rodada <r2c> --aula-referencia <aula-escolhida.md>
 
 # exemplos Terraform em isolamento (exige um binário)
 npm run estudos:lab -- verificar --rodada 2026-11-27-r1-ambiente --caso r1-ordem-lexical-keys --terraform <caminho/terraform>
 npm run estudos:lab -- verificar --rodada 2026-11-27-r1-ambiente --caso r1-moved-uma-linha --terraform <caminho/terraform>
+npm run estudos:lab -- verificar --rodada 2026-11-27-r2a-aula --caso r2a-e01-for-each-simbolo-s --terraform <caminho/terraform>
 ```
 
 As saídas ficam em `docs/studies/benchmark/rodadas/<rodada>/`, só local e fora do git.
 
-## 8. Limitações e variáveis não controladas
+## 9. Limitações e variáveis não controladas
 
 - **Uma amostra por variante;** nada aqui mede variância.
 - **Prompt e contexto mudaram juntos** entre R1 e R2 (seção 3). Uma melhora da R2 não isola nenhum dos dois.
@@ -251,3 +386,6 @@ As saídas ficam em `docs/studies/benchmark/rodadas/<rodada>/`, só local e fora
 - **ChatGPT** entra só por importação: modelo, data e configuração são os que você informar; latência e tokens ficam desconhecidos.
 - **A R2B usa um prompt derivado.** A única diferença pedagógica é a instrução de serialização, mas a R2B também desliga a busca. Por isso, comparada com a R2A, a mudança de contrato só fica isolada nas variantes que não buscaram na R2A (sol native e astra custom) e no Claude.
 - **Estado de aprendizagem** vem de um único caso real (a auditoria), quase vazio. O comportamento com estado rico não foi testado.
+- **A aula de referência da R2C foi gerada pelo gpt-6.2-astra**, que também é uma das variantes. Pode haver vantagem de estilo ou de familiaridade para essa variante.
+- **A R2C mede a prática com uma aula fixa:** não diz como cada motor faria a prática a partir da própria aula.
+- **A aprovação da aula de referência é qualitativa:** os laboratórios da aula também não foram executados.

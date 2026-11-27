@@ -136,7 +136,7 @@ npm run estudos:lab -- plano matriz-aula [--cenario terraform]
 npm run estudos:lab -- plano matriz-curriculo
 npm run estudos:lab -- plano r2a-aula              # aula-completa V1: Codex sol native/custom, astra custom, Claude opus custom
 npm run estudos:lab -- plano r2b-contrato [--variante R2B-…,R2B-…]   # preparada: aula V1 serializada em {conteudoMarkdown}
-npm run estudos:lab -- plano r2c-material --aula-referencia <aula.md> # preparada: material-pratica V1
+npm run estudos:lab -- plano r2c-material --aula-referencia <aula.md> # material-pratica V1, mesma aula congelada para todos
 
 # baseline externo (ex.: ChatGPT)
 npm run estudos:lab -- importar --rodada 2026-12-01-aula --cenario backend-jogos --operacao aula \
@@ -219,6 +219,8 @@ Regras:
 - **Quantidade não basta.** Justificativa baseada em quantidade de palavras, módulos ou tópicos, sem nenhum trecho, é recusada.
 - **Achados (ficha/2, a partir da R2).** Além das notas, a ficha registra os erros técnicos (trecho literal, correção, como foi confirmado e se é **material**) e seis observações: cobertura efetiva das competências, dependência de turnos futuros, coerência dos exemplos e gabaritos, premissas não declaradas, uso dos conhecimentos adjacentes e distinção entre previsto e executado. Os achados não entram na soma. Fichas antigas (ficha/1) continuam válidas sem eles.
 - **Condição eliminatória.** Erro técnico material reprova a amostra, qualquer que seja a nota ponderada. O relatório mostra a coluna "Eliminatória" nas fichas e, quando existe `lab/avaliacoes/<rodada>.externa.json`, uma seção com a avaliação externa e os erros registrados.
+- **Rubrica especializada de prática (`pratica-especializada/1`, a partir da R2C).** A prática é avaliada também, no campo `especializada` da ficha, por exercícios e raciocínio (20), precisão dos gabaritos (20), cobertura das competências da aula (15), progressão de dificuldade (10), transferência (10), flashcards (10), explicação das soluções (10) e calibração (5). Também registra, com evidência, sete pontos de atenção (redundância, gabarito sem raciocínio, conteúdo não ensinado, erro propagado da aula, cartões amplos, aplicação em situações novas, cartões como sugestão). A rubrica original não muda; o relatório mostra os dois totais.
+- **Pacote externo (`exportar`).** Junta a aula de referência (quando houver), o prompt enviado, métricas e configurações, as respostas integrais, as duas rubricas, indicadores automáticos, achados preliminares do laboratório (`--notas <arquivo.md>`) e limitações, sem o contexto injetado pelos motores.
 
 ### Fluxo cego
 
