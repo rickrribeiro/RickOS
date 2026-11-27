@@ -4,7 +4,7 @@ import path from 'path'
 import { blocoEstudante, blocoModulo, carregarCenario, type Operacao } from './cenarios'
 import { lerFrontmatter, DIR_PROMPTS } from './prompts'
 import { gravar, lerRegistros, lerResposta, pastaRodada, type RegistroExecucao } from './registro'
-import { APLICAVEIS, eliminada, fichaEmBranco, IDS_ACHADOS, pontuar, rubricaEmTexto, validarFicha, type Ficha } from './rubrica'
+import { APLICAVEIS, eliminada, fichaEmBranco, IDS_ACHADOS, pontuar, pontuarEspecializada, rubricaEmTexto, rubricaPraticaEmTexto, validarFicha, type Ficha } from './rubrica'
 
 /**
  * Avaliação CEGA: as respostas de cada cenário/operação viram amostras A, B, C… (ordem embaralhada
@@ -74,10 +74,12 @@ export function gerarPacoteCego(rodada: string, semente = rodada): { grupos: num
       if (!r) continue
       gravar(gdir, `amostra-${letra}.md`, mascarar(lerResposta(r.pasta)))
       const ficha = path.join(gdir, `ficha-${letra}.json`)
-      if (!fs.existsSync(ficha)) gravar(gdir, `ficha-${letra}.json`, fichaEmBranco({ amostra: letra, cenario: c.id, operacao: r.reg.operacao as Operacao, dominio: c.dominio }))
+      if (!fs.existsSync(ficha)) gravar(gdir, `ficha-${letra}.json`, fichaEmBranco({ amostra: letra, cenario: c.id, operacao: r.reg.operacao as Operacao, dominio: c.dominio, especializada: r.reg.operacao === 'pratica' }))
       amostras++
     }
-    gravar(gdir, 'RUBRICA.md', `# Rubrica — ${g}\n\n${rubricaEmTexto(c.dominio, lista[0].reg.operacao as Operacao)}\n\nPreencha \`ficha-<X>.json\` (avaliador, notas 0–10, justificativa, evidências) e rode \`npm run estudos:lab -- relatorio --rodada ${rodada}\`.\n`)
+    const op = lista[0].reg.operacao as Operacao
+    const especial = op === 'pratica' ? `\n\n## Rubrica especializada de prática (campo \`especializada\` da ficha)\n\n${rubricaPraticaEmTexto()}` : ''
+    gravar(gdir, 'RUBRICA.md', `# Rubrica — ${g}\n\n## Rubrica original (campo \`criterios\`)\n\n${rubricaEmTexto(c.dominio, op)}${especial}\n\nPreencha \`ficha-<X>.json\` (avaliador, notas 0–10, justificativa, evidências, achados${especial ? ' e a rubrica especializada' : ''}) e rode \`npm run estudos:lab -- relatorio --rodada ${rodada}\`.\n`)
   }
   gravar(dir, 'chave.json', chave)
   gravar(dir, 'LEIA-ME.md', '# Pacote de avaliação cega\n\nAvalie as amostras de cada pasta SEM abrir `chave.json`. Cada `amostra-X.md` tem a resposta com nomes de motores mascarados. Preencha `ficha-X.json` seguindo `RUBRICA.md`. As fichas do juiz automático (sugestões de um modelo) ficam em `juiz/` e não substituem as suas.\n')
@@ -91,6 +93,8 @@ export interface FichaLida {
   ficha: Ficha
   erros: string[]
   total: number | null
+  /** Total da rubrica especializada de prática (null = ausente, incompleta ou ficha inválida). */
+  totalEspecializada: number | null
   /** Erro técnico material registrado: reprovada qualquer que seja o total. */
   eliminada: boolean
 }
@@ -109,7 +113,7 @@ export function lerFichas(rodada: string): FichaLida[] {
         const amostra = fs.existsSync(path.join(dir, g, `amostra-${letra}.md`)) ? fs.readFileSync(path.join(dir, g, `amostra-${letra}.md`), 'utf8') : ''
         const vazia = APLICAVEIS[ficha.operacao]?.every((k) => ficha.criterios?.[k]?.nota == null)
         const erros = vazia ? ['ficha não preenchida'] : validarFicha(ficha, amostra)
-        out.push({ grupo: g, letra, arquivo: path.relative(pastaRodada(rodada), path.join(d, f)), ficha, erros, total: erros.length ? null : pontuar(ficha).total, eliminada: eliminada(ficha.achados) })
+        out.push({ grupo: g, letra, arquivo: path.relative(pastaRodada(rodada), path.join(d, f)), ficha, erros, total: erros.length ? null : pontuar(ficha).total, totalEspecializada: !erros.length && ficha.especializada ? pontuarEspecializada(ficha.especializada) : null, eliminada: eliminada(ficha.achados) })
       }
     }
   }

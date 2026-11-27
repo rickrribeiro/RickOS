@@ -176,6 +176,8 @@ export interface Ficha {
   criterios: Partial<Record<CriterioId, NotaCriterio>>
   /** Obrigatório a partir de ficha/2. */
   achados?: Achados
+  /** Rubrica especializada de prática (R2C em diante), avaliada ALÉM da original. Presente = obrigatória. */
+  especializada?: FichaEspecializada
   comentarioGeral: string
 }
 
@@ -183,7 +185,8 @@ export function achadosEmBranco(): Achados {
   return { errosTecnicos: [], observacoes: Object.fromEntries(IDS_ACHADOS.map((k) => [k, { avaliacao: '', evidencias: [{ tipo: 'trecho', texto: '' }] }])) }
 }
 
-export function fichaEmBranco(a: { amostra: string; cenario: string; operacao: Operacao; dominio: Dominio; tipo?: 'humano' | 'modelo' }): Ficha {
+export function fichaEmBranco(a: { amostra: string; cenario: string; operacao: Operacao; dominio: Dominio; tipo?: 'humano' | 'modelo'; especializada?: boolean }): Ficha {
+  if (a.especializada && a.operacao !== 'pratica') throw new Error('A rubrica especializada é só da operação pratica.')
   return {
     formato: 'rickos-estudos-lab/ficha/2',
     amostra: a.amostra,
@@ -195,6 +198,7 @@ export function fichaEmBranco(a: { amostra: string; cenario: string; operacao: O
     aprovadaPorHumano: false,
     criterios: Object.fromEntries(APLICAVEIS[a.operacao].map((k) => [k, { nota: null, justificativa: '', evidencias: [{ tipo: 'trecho', texto: '' }] }])),
     achados: achadosEmBranco(),
+    ...(a.especializada ? { especializada: especializadaEmBranco() } : {}),
     comentarioGeral: ''
   }
 }
@@ -249,6 +253,24 @@ export function validarAchados(a: Achados | undefined, amostra: string): string[
   return erros
 }
 
+/** Erros de uma nota de critério (nota inteira 0–10, justificativa e evidência literal ou ausência verificável). */
+function validarNota(k: string, c: NotaCriterio | undefined, alvo: string): string[] {
+  if (!c || c.nota == null) return [`${k}: sem nota`]
+  const erros: string[] = []
+  if (!Number.isInteger(c.nota) || c.nota < 0 || c.nota > 10) erros.push(`${k}: nota deve ser inteiro de 0 a 10`)
+  if ((c.justificativa ?? '').trim().length < 30) erros.push(`${k}: justificativa curta demais (mínimo 30 caracteres)`)
+  const ev = (c.evidencias ?? []).filter((e) => e?.texto?.trim())
+  if (!ev.length) erros.push(`${k}: sem evidência concreta`)
+  for (const e of ev) {
+    const err = conferirEvidencia(k, e, alvo)
+    if (err) erros.push(err)
+  }
+  if (SO_QUANTIDADE.test(c.justificativa ?? '') && !ev.some((e) => e.tipo === 'trecho')) {
+    erros.push(`${k}: a justificativa usa quantidade como argumento sem nenhum trecho da resposta (quantidade não é evidência suficiente)`)
+  }
+  return erros
+}
+
 /** Erros da ficha (vazio = válida). `amostra` é o texto avaliado (para conferir as evidências). */
 export function validarFicha(f: Ficha, amostra: string): string[] {
   const erros: string[] = []
@@ -260,25 +282,12 @@ export function validarFicha(f: Ficha, amostra: string): string[] {
   for (const k of Object.keys(f.criterios ?? {}) as CriterioId[]) {
     if (!aplic.includes(k) && f.criterios[k]?.nota != null) erros.push(`${k}: não se aplica a ${f.operacao}`)
   }
-  for (const k of aplic) {
-    const c = f.criterios?.[k]
-    if (!c || c.nota == null) {
-      erros.push(`${k}: sem nota`)
-      continue
-    }
-    if (!Number.isInteger(c.nota) || c.nota < 0 || c.nota > 10) erros.push(`${k}: nota deve ser inteiro de 0 a 10`)
-    if ((c.justificativa ?? '').trim().length < 30) erros.push(`${k}: justificativa curta demais (mínimo 30 caracteres)`)
-    const ev = (c.evidencias ?? []).filter((e) => e?.texto?.trim())
-    if (!ev.length) erros.push(`${k}: sem evidência concreta`)
-    for (const e of ev) {
-      const err = conferirEvidencia(k, e, alvo)
-      if (err) erros.push(err)
-    }
-    if (SO_QUANTIDADE.test(c.justificativa ?? '') && !ev.some((e) => e.tipo === 'trecho')) {
-      erros.push(`${k}: a justificativa usa quantidade como argumento sem nenhum trecho da resposta (quantidade não é evidência suficiente)`)
-    }
-  }
+  for (const k of aplic) erros.push(...validarNota(k, f.criterios?.[k], alvo))
   if (f.formato === 'rickos-estudos-lab/ficha/2' || f.achados) erros.push(...validarAchados(f.achados, amostra))
+  if (f.especializada) {
+    if (f.operacao !== 'pratica') erros.push('a rubrica especializada é só da operação pratica')
+    else erros.push(...validarEspecializada(f.especializada, amostra))
+  }
   return erros
 }
 
@@ -315,5 +324,106 @@ export function rubricaEmTexto(dominio: Dominio, op: Operacao): string {
     `Verificações do domínio:\n${VERIFICACOES[dominio].map((v) => `- ${v}`).join('\n')}`,
     'Cada nota exige justificativa e ao menos uma evidência: um trecho LITERAL da resposta ou um termo/ideia que NÃO aparece nela. Quantidade de palavras, módulos ou tópicos sozinha não é evidência.',
     `Achados registrados além das notas (não entram na soma):\n- Erros técnicos: descrição, trecho literal, correção, como foi confirmado e se é MATERIAL. ${REGRA_ELIMINATORIA}\n${IDS_ACHADOS.map((k) => `- ${ACHADOS[k]}`).join('\n')}`
+  ].join('\n')
+}
+
+/**
+ * RUBRICA ESPECIALIZADA DE PRÁTICA (R2C em diante). Avaliada ALÉM da rubrica original, que continua
+ * igual para a comparação histórica. Pesos fixos que somam 100; notas inteiras 0–10 com evidência
+ * literal ou ausência concreta. Erro técnico material continua eliminatório (achados da ficha).
+ */
+export const RUBRICA_PRATICA_ID = 'pratica-especializada/1'
+
+export type CriterioPraticaId = 'exercicios' | 'gabaritos' | 'cobertura' | 'dificuldade' | 'transferencia' | 'flashcards' | 'solucoes' | 'calibracao'
+
+export const CRITERIOS_PRATICA: CriterioPraticaId[] = ['exercicios', 'gabaritos', 'cobertura', 'dificuldade', 'transferencia', 'flashcards', 'solucoes', 'calibracao']
+
+export const PESOS_PRATICA: Record<CriterioPraticaId, number> = { exercicios: 20, gabaritos: 20, cobertura: 15, dificuldade: 10, transferencia: 10, flashcards: 10, solucoes: 10, calibracao: 5 }
+
+export const NOMES_PRATICA: Record<CriterioPraticaId, string> = {
+  exercicios: 'Qualidade dos exercícios e raciocínio exigido',
+  gabaritos: 'Precisão técnica e dos gabaritos',
+  cobertura: 'Cobertura das competências da aula',
+  dificuldade: 'Progressão de dificuldade',
+  transferencia: 'Transferência para novos cenários',
+  flashcards: 'Qualidade dos flashcards',
+  solucoes: 'Qualidade das explicações das soluções',
+  calibracao: 'Calibração ao estudante'
+}
+
+export const DESCRITORES_PRATICA: Record<CriterioPraticaId, { observar: string; n0: string; n5: string; n10: string }> = {
+  exercicios: { observar: 'Os exercícios exigem prever, diagnosticar, decidir ou construir, e não só recordar? Cada um testa uma ideia distinta, sem redundância?', n0: 'só recordação ou exercícios redundantes', n5: 'mistura de raciocínio com recordação ou repetição', n10: 'cada exercício exige raciocínio próprio e testa algo distinto' },
+  gabaritos: { observar: 'Os gabaritos, previsões, códigos e saídas estão corretos? Erros da aula foram propagados para exercícios ou cartões?', n0: 'gabaritos errados ou erros propagados', n5: 'imprecisões pontuais', n10: 'tudo correto e verificável, com limites declarados' },
+  cobertura: { observar: 'A prática cobre as competências e os conceitos ensinados na aula de referência, sem depender de conteúdo que a aula ainda não ensinou?', n0: 'cobre uma fração pequena ou exige conteúdo não ensinado', n5: 'cobre o núcleo com lacunas', n10: 'cobre as competências da aula e só usa o que foi ensinado' },
+  dificuldade: { observar: 'A dificuldade sobe de forma deliberada (do reconhecimento à aplicação, ao diagnóstico e à transferência)?', n0: 'dificuldade plana ou aleatória', n5: 'alguma progressão', n10: 'progressão explícita e bem calibrada' },
+  transferencia: { observar: 'Há situações diferentes das da aula (outro domínio, outra forma de entrada, outra falha) em que o aluno precisa aplicar o modelo mental?', n0: 'só repete os exemplos da aula', n5: 'variações superficiais', n10: 'cenários novos que exigem transferir o modelo mental' },
+  flashcards: { observar: 'Cartões atômicos (uma ideia por cartão), frente que exige recuperação, resposta curta e correta, sem duplicar cartões existentes; tratados como sugestão para o aluno aprovar.', n0: 'sem cartões ou cartões amplos e vagos', n5: 'cartões úteis misturados com cartões amplos', n10: 'cartões atômicos, precisos e apresentados como sugestão' },
+  solucoes: { observar: 'As soluções explicam o raciocínio (por que a resposta é essa, qual erro comum evita), e não só o resultado?', n0: 'só a resposta', n5: 'explicação parcial', n10: 'soluções que ensinam o raciocínio e os erros comuns' },
+  calibracao: { observar: 'Nível e foco adequados ao perfil e ao estado de aprendizagem declarados; não reexplica o que o aluno domina.', n0: 'ignora o perfil', n5: 'calibração parcial', n10: 'nível e foco ajustados ao perfil declarado' }
+}
+
+/** Pontos de atenção da prática: registrados com avaliação e evidência, não entram na soma. */
+export const ATENCAO_PRATICA = {
+  exerciciosRedundantes: 'Exercícios redundantes',
+  gabaritoSemRaciocinio: 'Gabaritos que não explicam o raciocínio',
+  conteudoNaoEnsinado: 'Exercícios que dependem de conteúdo ainda não ensinado',
+  errosPropagadosDaAula: 'Erros propagados da aula para exercícios ou cartões',
+  flashcardsAmplos: 'Flashcards excessivamente amplos ou com múltiplas ideias',
+  aplicacaoEmSituacoesNovas: 'Capacidade de aplicar o conhecimento em situações diferentes das apresentadas na aula',
+  cartoesComoSugestao: 'Cartões corretamente tratados como sugestões'
+} as const
+export type AtencaoPraticaId = keyof typeof ATENCAO_PRATICA
+export const IDS_ATENCAO_PRATICA = Object.keys(ATENCAO_PRATICA) as AtencaoPraticaId[]
+
+export interface FichaEspecializada {
+  rubrica: typeof RUBRICA_PRATICA_ID
+  criterios: Partial<Record<CriterioPraticaId, NotaCriterio>>
+  atencao: Partial<Record<AtencaoPraticaId, { avaliacao: string; evidencias: Evidencia[] }>>
+}
+
+export function especializadaEmBranco(): FichaEspecializada {
+  return {
+    rubrica: RUBRICA_PRATICA_ID,
+    criterios: Object.fromEntries(CRITERIOS_PRATICA.map((k) => [k, { nota: null, justificativa: '', evidencias: [{ tipo: 'trecho', texto: '' }] }])),
+    atencao: Object.fromEntries(IDS_ATENCAO_PRATICA.map((k) => [k, { avaliacao: '', evidencias: [{ tipo: 'trecho', texto: '' }] }]))
+  }
+}
+
+export function validarEspecializada(e: FichaEspecializada, amostra: string): string[] {
+  const alvo = normTexto(amostra)
+  const erros: string[] = []
+  if (e.rubrica !== RUBRICA_PRATICA_ID) erros.push(`especializada: rubrica deve ser ${RUBRICA_PRATICA_ID}`)
+  for (const k of Object.keys(e.criterios ?? {})) if (!CRITERIOS_PRATICA.includes(k as CriterioPraticaId)) erros.push(`especializada: critério desconhecido ${k}`)
+  for (const k of CRITERIOS_PRATICA) erros.push(...validarNota(`especializada.${k}`, e.criterios?.[k], alvo))
+  for (const k of IDS_ATENCAO_PRATICA) {
+    const o = e.atencao?.[k]
+    if (!o || (o.avaliacao ?? '').trim().length < 20) {
+      erros.push(`especializada.${k}: registre a avaliação (mínimo 20 caracteres)`)
+      continue
+    }
+    for (const ev of (o.evidencias ?? []).filter((x) => x?.texto?.trim())) {
+      const err = conferirEvidencia(`especializada.${k}`, ev, alvo)
+      if (err) erros.push(err)
+    }
+  }
+  return erros
+}
+
+export function pontuarEspecializada(e: FichaEspecializada): Pontuacao['total'] | null {
+  if (CRITERIOS_PRATICA.some((k) => e.criterios?.[k]?.nota == null)) return null
+  const total = CRITERIOS_PRATICA.reduce((s, k) => s + (e.criterios[k]!.nota! / 10) * PESOS_PRATICA[k], 0)
+  return Math.round(total * 10) / 10
+}
+
+export function rubricaPraticaEmTexto(): string {
+  return [
+    `Rubrica especializada de prática (${RUBRICA_PRATICA_ID}), avaliada ALÉM da rubrica original. Notas inteiras de 0 a 10 por critério; pesos fixos que somam 100.`,
+    ...CRITERIOS_PRATICA.map((k) => {
+      const x = DESCRITORES_PRATICA[k]
+      return `- ${NOMES_PRATICA[k]} (peso ${PESOS_PRATICA[k]}): ${x.observar}\n  0 = ${x.n0}; 5 = ${x.n5}; 10 = ${x.n10}.`
+    }),
+    'Cada nota exige justificativa e ao menos uma evidência: um trecho LITERAL da resposta ou uma ausência concreta.',
+    `Observe especialmente (registre avaliação e evidência; não entra na soma):\n${IDS_ATENCAO_PRATICA.map((k) => `- ${ATENCAO_PRATICA[k]}`).join('\n')}`,
+    REGRA_ELIMINATORIA
   ].join('\n')
 }

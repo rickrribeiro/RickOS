@@ -25,7 +25,9 @@ const AJUDA = `Laboratório de Estudos — comandos:
   cegar --rodada <nome> [--semente s]      pacote de avaliação cega (amostras + fichas)
   juiz --rodada <nome> [--motor codex|claude-code] [--modelo m] [--effort e]   sugestões de nota por modelo (não substituem as suas)
   relatorio --rodada <nome> [--revelar]    relatório comparativo da rodada
-  exportar --rodada <nome> --operacao <op>  pacote para avaliação externa (prompt + respostas + rubrica), sem contexto dos motores
+  exportar --rodada <nome> --operacao <op> [--notas <achados.md>]
+                                           pacote para avaliação externa (aula de referência, prompt, métricas, respostas,
+                                           rubricas, indicadores, achados preliminares, limitações), sem contexto dos motores
   verificar --rodada <nome> --caso <arquivo.json|nome em verificacoes/> [--terraform <binário>] [--seco]
                                            executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)`
 
@@ -223,7 +225,8 @@ async function main(): Promise<void> {
 
   if (cmd === 'exportar') {
     const { exportarParaAvaliacao } = await import('./exportar')
-    const r = exportarParaAvaliacao(exigir('rodada'), exigir('operacao') as import('./cenarios').Operacao)
+    const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
+    const r = exportarParaAvaliacao(exigir('rodada'), exigir('operacao') as import('./cenarios').Operacao, { notas })
     console.log(`${r.respostas} respostas: ${path.relative(process.cwd(), r.arquivo)}`)
     return
   }

@@ -5,7 +5,7 @@ import { contarBuscasWeb } from './leitura'
 import type { Indicadores } from './indicadores'
 import { gravar, lerRegistros, pastaRodada, type RegistroExecucao } from './registro'
 import { DIR_LAB } from './cenarios'
-import { ACHADOS, APLICAVEIS, IDS_ACHADOS, NOMES, pesosNormalizados, REGRA_ELIMINATORIA } from './rubrica'
+import { ACHADOS, APLICAVEIS, CRITERIOS, IDS_ACHADOS, NOMES, pesosNormalizados, REGRA_ELIMINATORIA, type CriterioId } from './rubrica'
 
 /** Avaliação externa (ex.: ChatGPT) de uma rodada, versionada em ./avaliacoes/<rodada>.externa.json. */
 export interface AvaliacaoExterna {
@@ -14,8 +14,14 @@ export interface AvaliacaoExterna {
   avaliador: string
   natureza: string
   regra: string
-  notas: { execucao: string; total: number }[]
-  errosTecnicos: { execucao: string; descricao: string; trecho: string; correcao: string; verificacao: string; material: boolean; propagacao?: string[]; classificacao?: string }[]
+  /** Nota ponderada mínima esperada (quando o avaliador fixou uma). */
+  meta?: number
+  /** `criterios` (quando informados) seguem a ordem e os pesos da rubrica original; o total tem de bater com a soma ponderada. */
+  notas: { execucao: string; total: number; criterios?: Partial<Record<CriterioId, number>>; situacao?: string; correcao?: string }[]
+  errosTecnicos: { id?: string; execucao: string; descricao: string; trecho: string; correcao: string; verificacao: string; material: boolean; propagacao?: string[]; classificacao?: string }[]
+  /** Afirmação do avaliador de que não encontrou erro material nestas execuções. */
+  semErroMaterial?: { execucoes: string[]; nota: string }
+  aulaDeReferencia?: { execucao: string; registro: string }
 }
 
 export function lerAvaliacaoExterna(rodada: string): AvaliacaoExterna | null {
@@ -110,14 +116,15 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
       const op = g.split('__')[1] as keyof typeof APLICAVEIS
       const pesos = pesosNormalizados(op)
       L.push(`### ${g}`, '')
-      L.push(`| Amostra | Origem da ficha | Avaliador | ${APLICAVEIS[op].map((k) => `${NOMES[k]} (${pesos[k]!.toFixed(1)})`).join(' | ')} | Total | Eliminatória |`)
-      L.push(`|---|---|---|${APLICAVEIS[op].map(() => '---').join('|')}|---|---|`)
+      const esp = op === 'pratica'
+      L.push(`| Amostra | Origem da ficha | Avaliador | ${APLICAVEIS[op].map((k) => `${NOMES[k]} (${pesos[k]!.toFixed(1)})`).join(' | ')} | Total |${esp ? ' Prática especializada |' : ''} Eliminatória |`)
+      L.push(`|---|---|---|${APLICAVEIS[op].map(() => '---').join('|')}|---|${esp ? '---|' : ''}---|`)
       for (const f of fichas.filter((x) => x.grupo === g).sort((a, b) => a.letra.localeCompare(b.letra) || a.ficha.tipo.localeCompare(b.ficha.tipo))) {
         const quem = revelar && chave ? `${f.letra} = ${chave.grupos[g]?.[f.letra]?.rotulo ?? '?'}` : f.letra
         const origem = f.ficha.tipo === 'humano' ? 'humano' : `modelo (sugestão${f.ficha.aprovadaPorHumano ? ', aprovada por humano' : ''})`
         const notas = APLICAVEIS[op].map((k) => (f.ficha.criterios?.[k]?.nota ?? '—').toString())
         const elim = f.eliminada ? `**reprovada**: ${f.ficha.achados!.errosTecnicos.filter((e) => e.material).map((e) => e.descricao.slice(0, 80)).join('; ')}` : f.ficha.achados ? 'nenhum erro material' : '—'
-        L.push(`| ${quem} | ${origem} | ${f.ficha.avaliador || '—'} | ${notas.join(' | ')} | ${f.erros.length ? `inválida: ${f.erros.slice(0, 2).join('; ')}` : f.total} | ${elim} |`)
+        L.push(`| ${quem} | ${origem} | ${f.ficha.avaliador || '—'} | ${notas.join(' | ')} | ${f.erros.length ? `inválida: ${f.erros.slice(0, 2).join('; ')}` : f.total} |${esp ? ` ${f.totalEspecializada ?? '—'} |` : ''} ${elim} |`)
       }
       L.push('')
       const comAchados = fichas.filter((x) => x.grupo === g && x.ficha.achados && !x.erros.length)
@@ -141,14 +148,19 @@ export function gerarRelatorio(rodada: string, opts: { revelar?: boolean } = {})
   const ext = lerAvaliacaoExterna(rodada)
   if (ext) {
     L.push('## Avaliação externa', '', `Avaliador: ${ext.avaliador}. ${ext.natureza}`, '', `> ${REGRA_ELIMINATORIA}`, '')
-    L.push('| Execução | Nota ponderada | Erros técnicos materiais | Situação |', '|---|---|---|---|')
+    if (ext.meta != null) L.push(`Meta: ${ext.meta}.`, '')
+    L.push('| Execução | Notas por critério | Nota ponderada | Erros técnicos materiais | Situação |', '|---|---|---|---|---|')
     for (const n of ext.notas) {
       const mats = ext.errosTecnicos.filter((e) => e.execucao === n.execucao && e.material)
-      L.push(`| \`${n.execucao}\` | ${n.total} | ${mats.length || '—'} | ${mats.length ? '**reprovada (eliminatória)**' : 'sem erro material registrado'} |`)
+      const crit = n.criterios ? `[${CRITERIOS.map((k) => n.criterios![k] ?? '—').join(', ')}]` : '—'
+      const sit = mats.length ? `**reprovada (eliminatória)**: ${mats.map((e) => e.id ?? e.descricao.slice(0, 40)).join(', ')}` : n.situacao ?? 'sem erro material registrado'
+      L.push(`| \`${n.execucao}\` | ${crit} | ${n.total}${ext.meta != null && n.total < ext.meta ? ' (abaixo da meta)' : ''} | ${mats.length || '—'} | ${sit} |`)
     }
     L.push('')
+    if (ext.semErroMaterial) L.push(`_${ext.semErroMaterial.nota}_`, '')
+    if (ext.aulaDeReferencia) L.push(`Aula de referência escolhida: \`${ext.aulaDeReferencia.execucao}\` (registro em \`${ext.aulaDeReferencia.registro}\`).`, '')
     for (const e of ext.errosTecnicos) {
-      L.push(`- \`${e.execucao}\` — erro técnico ${e.material ? '**material**' : 'não material'}: ${e.descricao}`)
+      L.push(`- ${e.id ? `**${e.id}** · ` : ''}\`${e.execucao}\` — erro técnico ${e.material ? '**material**' : 'não material'}: ${e.descricao}`)
       L.push(`  - Trecho: "${e.trecho}"`, `  - Correção: ${e.correcao}`, `  - Confirmação: ${e.verificacao}`)
       if (e.propagacao?.length) L.push(`  - Propagação: ${e.propagacao.map((p) => `"${p}"`).join('; ')}`)
       if (e.classificacao) L.push(`  - Classificação: ${e.classificacao}`)
