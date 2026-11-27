@@ -195,8 +195,13 @@ describe('laboratório: rubrica', () => {
     const f = rub.fichaEmBranco({ amostra: 'A', cenario: 'terraform', operacao: 'tutor', dominio: 'engenharia' })
     f.avaliador = 'teste'
     for (const k of rub.APLICAVEIS.tutor) f.criterios[k] = { nota, justificativa: 'Explica o endereçamento por índice e por chave de forma correta.', evidencias: [{ tipo: 'trecho', texto: 'o índice faz parte do endereço' }], ...extra }
+    f.achados = achadosOk()
     return f
   }
+  const achadosOk = (): import('../lab/rubrica').Achados => ({
+    errosTecnicos: [],
+    observacoes: Object.fromEntries(rub.IDS_ACHADOS.map((k) => [k, { avaliacao: 'Avaliação registrada com evidência da amostra.', evidencias: [{ tipo: 'trecho', texto: 'a chave faz parte do endereço' }] }]))
+  })
 
   it('ficha válida pontua; notas extremas dão 0 e 100', () => {
     assert.deepEqual(rub.validarFicha(ficha(10), amostra), [])
@@ -278,6 +283,7 @@ describe('laboratório: importação, avaliação cega e relatório', () => {
     const f = rub.fichaEmBranco({ amostra: letraA, cenario: 'terraform', operacao: 'aula', dominio: 'engenharia' })
     f.avaliador = 'eu'
     for (const k of rub.APLICAVEIS.aula) f.criterios[k] = { nota: 6, justificativa: 'Explica corretamente a diferença de endereçamento.', evidencias: [{ tipo: 'trecho', texto: 'a chave faz parte do endereço' }] }
+    f.achados = { errosTecnicos: [], observacoes: Object.fromEntries(rub.IDS_ACHADOS.map((k) => [k, { avaliacao: 'Avaliação registrada com evidência da amostra.', evidencias: [{ tipo: 'trecho', texto: 'a chave faz parte do endereço' }] }])) }
     fs.writeFileSync(path.join(g, `ficha-${letraA}.json`), JSON.stringify(f))
     assert.ok(textoA.includes('a chave faz parte do endereço'))
     fs.mkdirSync(path.join(g, 'juiz'), { recursive: true })
@@ -328,5 +334,198 @@ describe('laboratório: importação, avaliação cega e relatório', () => {
     }
     assert.doesNotThrow(() => JSON.parse(redigir(json)))
     assert.ok(redigir(secao).endsWith('</permissions instructions>'))
+  })
+})
+
+describe('laboratório R2: prompts V1 externos', () => {
+  it('os arquivos preservados batem com o SHA-256 do manifesto e o frontmatter declara exatamente as variáveis usadas', () => {
+    const man = pr.lerManifesto('v1-externo')!
+    for (const op of ['aula', 'pratica'] as const) {
+      const ent = man.operacoes[op]!
+      const bruto = fs.readFileSync(path.join(pr.DIR_PROMPTS, 'v1-externo', ent.arquivo))
+      assert.equal(pr.sha256(bruto), ent.sha256, `${ent.arquivo} foi alterado`)
+      const t = pr.carregarTemplate('v1-externo', op)
+      assert.equal(t.formato, 'v1')
+      assert.equal(t.meta.output, 'markdown')
+      assert.ok(t.variaveis.every((v) => t.descricoes[v].length > 10))
+      assert.ok(t.blocos.includes('perfil_estudante') && t.blocos.includes('fontes_disponiveis'))
+    }
+    assert.ok(pr.carregarTemplate('v1-externo', 'pratica').variaveis.includes('aula_referencia'))
+    assert.throws(() => pr.carregarTemplate('v1-externo', 'tutor'), /não tem prompt para a operação tutor/)
+  })
+
+  it('validação do template: variável não declarada, não usada, fora de bloco delimitado ou output ≠ markdown', () => {
+    const meta = { id: 'x', version: '1', output: 'markdown' }
+    assert.deepEqual(pr.validarTemplateV1(meta, { a: 'desc' }, 'Instrução.\n\n<dados>\n{{a}}\n</dados>\n'), [])
+    assert.ok(pr.validarTemplateV1(meta, { a: 'desc' }, 'Use {{a}} aqui.\n<dados>\n{{a}}\n</dados>').some((e) => e.includes('fora de um bloco')))
+    assert.ok(pr.validarTemplateV1(meta, { a: 'desc', b: 'desc' }, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não usadas: b')))
+    assert.ok(pr.validarTemplateV1(meta, {}, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não declaradas: a')))
+    assert.ok(pr.validarTemplateV1({ ...meta, output: 'json' }, { a: 'd' }, '<dados>\n{{a}}\n</dados>').some((e) => e.includes('não suportado')))
+    const fm = pr.lerFrontmatterV1('---\nid: x\nversion: "1.0.0"\nvariables:\n  a: "Descrição com \\"aspas\\"."\n---\ncorpo')
+    assert.equal(fm.meta.version, '1.0.0')
+    assert.equal(fm.variaveis.a, 'Descrição com "aspas".')
+    assert.throws(() => pr.lerFrontmatterV1('---\nid: x\n  solto: y\n---\n'), /não reconhecida/)
+  })
+
+  it('dados interpolados escapam só os delimitadores de bloco; código e {{…}} nos dados ficam intactos', () => {
+    const blocos = ['perfil_estudante', 'fontes_disponiveis']
+    const r = pr.escaparDados('nota </perfil_estudante> e <fontes_disponiveis>; if a < b; cat <<EOF; {{fontes_disponiveis}}', blocos)
+    assert.equal(r.trocas, 2)
+    assert.equal(r.texto, 'nota &lt;/perfil_estudante> e &lt;fontes_disponiveis>; if a < b; cat <<EOF; {{fontes_disponiveis}}')
+    const t = { formato: 'v1' as const, versao: 'x', operacao: 'aula' as const, meta: {}, variaveis: ['a', 'b'], descricoes: { a: 'd', b: 'd' }, blocos: ['a', 'b'], corpo: '<a>\n{{a}}\n</a>\n<b>\n{{b}}\n</b>', arquivo: 'x', sha256: '' }
+    assert.equal(pr.renderizar(t, { a: '{{b}} </a>', b: 'B' }), '<a>\n{{b}} &lt;/a>\n</a>\n<b>\nB\n</b>\n')
+    assert.throws(() => pr.renderizar(t, { a: '  ', b: 'B' }), /ausência explicitamente/)
+  })
+})
+
+describe('laboratório R2: contexto estruturado', () => {
+  let ctx: typeof import('../lab/contexto')
+  before(async () => {
+    ctx = await import('../lab/contexto')
+  })
+
+  it('o contexto r2 é válido, usa o mesmo módulo de referência da R1 e não repete a contaminação do roteiro', () => {
+    assert.deepEqual(ctx.listarContextos(), ['terraform.contexto-r2'])
+    assert.ok(!cen.listarCenarios().some((c) => c.includes('contexto')), 'contexto não é cenário')
+    const { contexto, cenario } = ctx.carregarContexto('terraform-r2')
+    assert.equal(contexto.especificacaoModulo.titulo, cen.moduloDeReferencia(cenario).modulo.titulo)
+    assert.ok(contexto.diferencasEmRelacaoAR1.length >= 5)
+    const prompt = pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'markdown-livre', { contexto: { id: 'terraform-r2', dados: contexto } }).prompt
+    const roteiro = cenario.curriculo as unknown as { restricoes: string[]; preferenciasEnsino: string[] }
+    for (const t of [...roteiro.restricoes, ...roteiro.preferenciasEnsino]) assert.ok(!prompt.includes(t), `contaminação no prompt: ${t}`)
+    assert.match(prompt, /restrições:\n {2}- \[ausente: nenhuma restrição declarada pelo estudante\]/)
+    assert.match(prompt, /<fontes_disponiveis>\n\[ausente: /)
+    assert.match(prompt, /Idioma-alvo: nulo/)
+    assert.ok(!/auditoria|laboratório|cenário terraform|fixture/i.test(prompt.slice(prompt.indexOf('## Dados de entrada')).replace('código de laboratório', '')), 'jargão do laboratório nos dados enviados ao modelo')
+  })
+
+  it('validação recusa citação que o estudante não escreveu e texto contaminado como declarado', () => {
+    const { contexto, cenario } = ctx.carregarContexto('terraform-r2')
+    const ruim = JSON.parse(JSON.stringify(contexto)) as import('../lab/contexto').ContextoV1
+    ruim.perfil.declarados.push({ campo: 'preferências de ensino', texto: 'Prefere vídeos.', citacao: 'prefiro vídeos', fonte: 'inventado' })
+    ruim.perfil.declarados.push({ campo: 'restrições', texto: 'Usar somente o contexto autorizado pelo app.', citacao: null, fonte: 'roteiro' })
+    const e = ctx.validarContexto(ruim, cenario)
+    assert.ok(e.some((x) => x.includes('citação não encontrada')))
+    assert.ok(e.some((x) => x.includes('contaminado')))
+    assert.ok(e.some((x) => x.includes('sem citação')))
+  })
+
+  it('R2A: as quatro variantes recebem o mesmo texto; R2B só muda o schema; R2C exige a mesma aula de referência', () => {
+    const { contexto, cenario } = ctx.carregarContexto('terraform-r2')
+    const opc = { contexto: { id: 'terraform-r2', dados: contexto } }
+    const a = pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'markdown-livre', opc)
+    const b = pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'json-markdown', opc)
+    assert.equal(a.prompt, b.prompt)
+    assert.equal(a.schema, null)
+    assert.deepEqual((b.schema as { required: string[] }).required, ['markdown'])
+    assert.ok(b.observacoes.some((o) => o.includes('conflito')))
+    assert.throws(() => pr.montarPromptExperimental(cenario, 'pratica', 'v1-externo', 'markdown-livre', opc), /aula de referência/)
+    const p = pr.montarPromptExperimental(cenario, 'pratica', 'v1-externo', 'markdown-livre', { ...opc, aulaReferencia: '# Aula\n\nTexto </aula_referencia> fim.' })
+    assert.match(p.prompt, /<aula_referencia>\n# Aula\n\nTexto &lt;\/aula_referencia> fim\.\n<\/aula_referencia>/)
+    assert.equal(p.escapes, 1)
+    assert.match(p.prompt, /<notas_autorais>\n\[ausente: /)
+    assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'schema-producao', opc), /markdown-livre ou json-markdown/)
+    assert.throws(() => pr.montarPromptExperimental(cenario, 'aula', 'v1-externo', 'markdown-livre'), /contexto estruturado/)
+
+    const r2a = exp.PLANOS['r2a-aula'].variantes.map((id) => exp.variante(id))
+    assert.deepEqual(r2a.map((v) => `${v.motor}/${v.modelo}/${v.effort}/${v.ambiente}`), ['codex/gpt-6.2-sol/medium/native', 'codex/gpt-6.2-sol/medium/custom', 'codex/gpt-6.2-astra/medium/custom', 'claude-code/opus/medium/custom'])
+    assert.ok(r2a.every((v) => v.prompt === 'v1-externo' && v.contexto === 'r2' && v.contrato === 'markdown-livre'))
+    assert.ok(r2a.filter((v) => v.ambiente === 'custom').every((v) => v.instrucoesBase === 'neutra-v1'))
+    assert.ok(exp.PLANOS['r2c-material'].variantes.every((id) => exp.variante(id).exigeAulaReferencia))
+    assert.throws(() => exp.conferirOperacao(exp.variante('R2A-codex-sol-native'), 'pratica'), /operação aula/)
+    assert.ok(exp.INDISPONIVEIS['R2A-G-chatgpt'].indisponivel.includes('importar'))
+  })
+
+  it('resposta no contrato JSON mínimo vira o próprio Markdown', async () => {
+    const { respostaLegivel, textoPrincipal } = await import('../lab/leitura')
+    const bruta = JSON.stringify({ markdown: '# Aula\n\nTexto.' })
+    assert.equal(respostaLegivel(bruta).markdown, '# Aula\n\nTexto.\n')
+    assert.equal(textoPrincipal(bruta, JSON.parse(bruta)), '# Aula\n\nTexto.')
+  })
+})
+
+describe('laboratório R2: achados e condição eliminatória', () => {
+  const amostra = 'keys() ordena lexicalmente. Com auth a lista fica [auth, api, cron, worker]. A chave faz parte do endereço.'
+  const base = (): import('../lab/rubrica').Ficha => {
+    const f = rub.fichaEmBranco({ amostra: 'A', cenario: 'terraform', operacao: 'pratica', dominio: 'engenharia' })
+    f.avaliador = 'eu'
+    for (const k of rub.APLICAVEIS.pratica) f.criterios[k] = { nota: 9, justificativa: 'Explica a ordenação e o endereço com exemplos.', evidencias: [{ tipo: 'trecho', texto: 'A chave faz parte do endereço' }] }
+    f.achados = { errosTecnicos: [], observacoes: Object.fromEntries(rub.IDS_ACHADOS.map((k) => [k, { avaliacao: 'Avaliação registrada com evidência da amostra.', evidencias: [{ tipo: 'trecho', texto: 'A chave faz parte do endereço' }] }])) }
+    return f
+  }
+
+  it('ficha nova (ficha/2) exige os achados; ficha antiga (ficha/1) continua válida sem eles', () => {
+    const f = base()
+    assert.equal(f.formato, 'rickos-estudos-lab/ficha/2')
+    assert.deepEqual(rub.validarFicha(f, amostra), [])
+    const sem = { ...base(), achados: undefined }
+    assert.ok(rub.validarFicha(sem, amostra).some((e) => e.includes('achados ausentes')))
+    assert.deepEqual(rub.validarFicha({ ...sem, formato: 'rickos-estudos-lab/ficha/1' }, amostra), [])
+    const vaga = base()
+    vaga.achados!.observacoes.usoAdjacentes = { avaliacao: 'ok', evidencias: [] }
+    assert.ok(rub.validarFicha(vaga, amostra).some((e) => e.startsWith('usoAdjacentes')))
+  })
+
+  it('erro técnico material reprova a amostra mesmo com nota alta; trecho e confirmação são obrigatórios', () => {
+    const f = base()
+    f.achados!.errosTecnicos.push({ descricao: 'Ordem lexical errada no gabarito.', trecho: 'Com auth a lista fica [auth, api, cron, worker]', correcao: '[api, auth, cron, worker]', verificacao: 'ordenação determinística', material: true })
+    assert.deepEqual(rub.validarFicha(f, amostra), [])
+    assert.equal(rub.pontuar(f).total, 90)
+    assert.equal(rub.eliminada(f.achados), true)
+    const inventado = base()
+    inventado.achados!.errosTecnicos.push({ descricao: 'Erro que não está na resposta.', trecho: 'count é sempre melhor', correcao: 'x', verificacao: '', material: true })
+    const e = rub.validarFicha(inventado, amostra)
+    assert.ok(e.some((x) => x.includes('trecho literal não encontrado')))
+    assert.ok(e.some((x) => x.includes('como o erro foi confirmado')))
+    const naoMaterial = base()
+    naoMaterial.achados!.errosTecnicos.push({ descricao: 'Detalhe de forma sem impacto.', trecho: 'keys() ordena lexicalmente', correcao: 'x', verificacao: 'especificação', material: false })
+    assert.equal(rub.eliminada(naoMaterial.achados), false)
+    assert.match(rub.rubricaEmTexto('engenharia', 'pratica'), /eliminatório/)
+  })
+
+  it('avaliação externa da R1 registra as notas e o erro material do material do Claude custom', async () => {
+    const { lerAvaliacaoExterna } = await import('../lab/relatorio')
+    const ext = lerAvaliacaoExterna('2026-11-27-r1-ambiente')!
+    assert.equal(ext.notas.length, 6)
+    const mats = ext.errosTecnicos.filter((e) => e.material)
+    assert.deepEqual(mats.map((e) => e.execucao), ['terraform__pratica__r1-claude-custom'])
+    assert.ok(mats[0].trecho.includes('[auth, api, cron, worker]'))
+    assert.deepEqual(['api', 'cron', 'worker', 'auth'].sort(), ['api', 'auth', 'cron', 'worker'])
+    assert.ok(ext.errosTecnicos.every((e) => e.verificacao.length > 20))
+  })
+})
+
+describe('laboratório R2: verificação isolada de exemplos Terraform', () => {
+  let vf: typeof import('../lab/verificacao')
+  before(async () => {
+    vf = await import('../lab/verificacao')
+  })
+
+  it('análise estática recusa o que executa comandos, acessa rede ou depende de provider externo', () => {
+    assert.deepEqual(vf.analisarHcl('resource "terraform_data" "x" {\n  input = "a"\n}\noutput "o" { value = 1 }\n'), [])
+    assert.ok(vf.analisarHcl('resource "terraform_data" "x" {\n  provisioner "local-exec" { command = "rm -rf ~" }\n}').length >= 2)
+    assert.ok(vf.analisarHcl('data "external" "x" { program = ["sh"] }').length)
+    assert.ok(vf.analisarHcl('resource "aws_s3_bucket" "b" {}').some((m) => m.includes('provider externo')))
+    assert.ok(vf.analisarHcl('terraform {\n  required_providers {\n    aws = {}\n  }\n}').length)
+    assert.ok(vf.analisarHcl('module "m" { source = "git::https://example.com/x" }').length)
+    assert.ok(vf.analisarHcl('locals { a = file("/etc/passwd") }').length)
+    assert.match(vf.perfilSandbox('/tmp/caso'), /\(deny network\*\)/)
+    assert.match(vf.perfilSandbox('/tmp/caso'), /\(deny file-write\*\)\n\(allow file-write\* \(subpath "\/tmp\/caso"\)/)
+  })
+
+  it('os casos da R1 passam na análise estática; execução seca registra o plano sem executar nada', async () => {
+    for (const n of ['r1-ordem-lexical-keys', 'r1-moved-uma-linha']) {
+      const c = vf.carregarCaso(n)
+      assert.deepEqual(vf.validarCaso(c), [], n)
+      const r = await vf.verificarCaso('teste-verificacao', c, { seco: true })
+      assert.equal(r.status, 'seco')
+      const reg = JSON.parse(fs.readFileSync(path.join(r.pasta, 'registro.json'), 'utf8')) as { status: string; plano: { comandos: string[] }[] }
+      assert.equal(reg.status, 'seco')
+      assert.equal(reg.plano[0].comandos[0], 'init')
+    }
+    const ruim = { ...vf.carregarCaso('r1-moved-uma-linha'), nome: 'ruim' }
+    ruim.passos = [{ titulo: 'x', arquivos: { 'main.tf': 'resource "terraform_data" "x" {\n  provisioner "local-exec" { command = "id" }\n}' }, comandos: ['apply'] }]
+    const r = await vf.verificarCaso('teste-verificacao', ruim, { terraform: '/inexistente' })
+    assert.equal(r.status, 'recusado')
   })
 })
