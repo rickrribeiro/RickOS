@@ -1,0 +1,17 @@
+{
+  "versao": "curriculum-architect-v1.1",
+  "operacao": "curriculum-architect",
+  "origem": "Prompt derivado recebido pronto no pacote rickos-R3B-avaliacao-e-V1.1 (2026-11-28), escrito externamente; preservado byte a byte. O V1 e o manifesto do pacote R3 não mudam.",
+  "recebidoEm": "2026-11-27",
+  "arquivo": "curriculum-architect.v1.1.md",
+  "sha256": "1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20",
+  "derivadoDe": {
+    "arquivo": "prompts/curriculum-architect.v1.md",
+    "sha256": "f4e071de555d5dacb0bd2d28fc3e705ad0c56a0eb2ea5b456c1be2dc19021136"
+  },
+  "diff": {
+    "arquivo": "diff-arquiteto-v1-v1.1.patch",
+    "sha256": "f70777bd024f16d875b2efc0f214edc996fb8bbae9b19a3d6c4ebe6664597837"
+  },
+  "mudanca": "Frontmatter version 1.0.0 → 1.1.0 (não enviado ao modelo) e um bloco acrescentado ao fim da seção 'Como especificar cada unidade' (contratos de aula, workshop e diagnóstico; verificação ensino → aplicação → evidência; teste de granularidade; idiomas). Schema e descrições inalterados."
+}
