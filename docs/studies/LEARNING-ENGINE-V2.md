@@ -55,7 +55,7 @@ São sete componentes com contratos próprios. Cada componente corresponde a uma
 | Fase | Entrega | Saída para a próxima fase |
 |---|---|---|
 | **1. Laboratório** (concluída) | cenários, captura de produção, ambientes native/custom, matriz A–G, rubrica, avaliação cega, importação, relatório; smoke test real (rodada R1) | infraestrutura validada; primeiros dados sobre o ambiente |
-| **2. Prompts de alta qualidade** (em andamento: [rodada R2](RODADA-R2.md) encerrada, com prompts V1 de aula e prática avaliados e JSON mínimo `{conteudoMarkdown}` candidato à persistência das aulas; próxima: Curriculum Architect e Curriculum Reviewer, com prompts externos) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
+| **2. Prompts de alta qualidade** (em andamento: [rodada R2](RODADA-R2.md) encerrada, com prompts V1 de aula e prática avaliados e JSON mínimo `{conteudoMarkdown}` candidato à persistência das aulas; [rodada R3](RODADA-R3.md): Curriculum Architect e Curriculum Reviewer V1 externos, R3A executada e aguardando avaliação externa) | prompts de currículo, aula, tutor e prática escritos e revisados externamente; rodada 2 nos 4 cenários; baseline do ChatGPT importado; avaliação humana cega | escolha **por dados** de motor, modelo, effort, ambiente e contrato por componente |
 | **3. Contratos e estado** | schemas do perfil, do currículo e da prática; modelo de dados do estado de aprendizagem; plano de migração dos tópicos existentes (sem perder notas, cartões e árvore) | especificação aprovada |
 | **4. Produção, atrás de opção** | componentes 1–7 como novas chamadas do catálogo; aula completa e tutor sob demanda; o fluxo atual continua disponível até a migração | uso real lado a lado |
 | **5. Leitura** | aula em largura total, Markdown completo, Mermaid, ações por trecho ("explique melhor", "explorar", "virar cartão") | — |
@@ -89,7 +89,12 @@ Custo e latência desempatam.
    - flashcards autossuficientes, com as premissas;
    - dizer o que cada exercício acrescenta;
    - generalizar para outros domínios.
-8. **Próximos componentes.** A próxima etapa é o desenvolvimento e a avaliação experimental do Curriculum Architect e do Curriculum Reviewer. O Technical Reviewer vem depois.
-   - Os prompts pedagógicos serão fornecidos externamente.
-   - A arquitetura de produção não começa antes disso.
+8. **Curriculum Engine (R3).** Os prompts externos do Curriculum Architect e do Curriculum Reviewer V1, os contratos JSON, cinco fixtures e as rubricas chegaram em 2026-11-28 e estão preservados byte a byte ([RODADA-R3](RODADA-R3.md)).
+   - **R3A:** quatro currículos (Terraform e mandarim × Codex astra e sol custom medium), aguardando avaliação externa.
+   - **R3A2 e R3B:** preparadas e não executadas; esperam a escolha dos finalistas e das referências.
+   - **Contratos:** experimentais; não são migração do banco.
+   - **Learning Profile:** continua sendo entrada estruturada, não um agente.
+   - **Fora desta etapa:** o Technical Reviewer, o Interactive Tutor e a arquitetura de produção.
 9. **Contrato de persistência da aula.** Na R2B, o JSON mínimo `{conteudoMarkdown}` não degradou a aula de forma sistemática (astra 92 × 91, sol 84,5 × 88,5, uma amostra por condição). Ele passa a ser o candidato. O schema complexo antigo continua sem validação.
+10. **Currículo como JSON de domínio.** Diferente da aula (texto), o roteiro é estruturado: é preciso navegar fases e unidades, rastrear competências e dependências, aprovar propostas e alimentar o professor e a prática. A R3 usa JSON de domínio com validação determinística (IDs, referências, grafo, cobertura estrutural). A decisão é experimental, não um resultado de benchmark.
+    - Cada unidade do tipo aula mapeia para a `especificacao_aula` do Lesson Author V1; só um exemplo foi exportado, sem mudar rotas nem persistência.

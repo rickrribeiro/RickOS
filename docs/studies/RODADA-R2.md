@@ -512,7 +512,7 @@ Não foi identificado erro técnico material. Aprovação qualitativa **não** �
 
 A rodada R2 está **encerrada**: R2A, R2B e R2C foram executadas, preservadas e avaliadas externamente.
 
-- **Pendências:** as evidências integrais da R2B e da R2C e a importação opcional do ChatGPT.
+- **Pendências:** a importação opcional do ChatGPT. As evidências integrais da R2B e da R2C chegaram no pacote da R3 e foram registradas e conferidas em 2026-11-28: 171 evidências, todas substrings exatas das respostas originais; a única divergência é o trecho do R2C-E02 (ver [RODADA-R3](RODADA-R3.md#2-pendências-da-r2-resolvidas)).
 - **Prompts V1:** `aula-completa.v1.md` e `material-pratica.v1.md`, com seus manifestos, ficam **preservados integralmente** e sem V2.
 - **Gerações:** não haverá novas gerações de Terraform nesta etapa.
 - **Produção:** não mudou.

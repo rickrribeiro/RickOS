@@ -286,6 +286,18 @@ Nenhuma conclusão causal sai de uma única amostra. Cada linha da tabela abaixo
 
 Os prompts `v0-rascunho` são **rascunhos** para validar a infraestrutura, não a proposta pedagógica.
 
+## Terceira rodada (Curriculum Engine)
+
+Os componentes Curriculum Architect e Curriculum Reviewer têm um laboratório próprio em `server/estudos/lab/r3/` (`npm run estudos:lab -- r3 ajuda`). Ele reaproveita o executor, o ambiente custom, a proteção de interpolação e o `gravar()`.
+
+- **Pacote externo:** prompts, contratos, fixtures e rubricas ficam preservados byte a byte em `r3/pacote/`, com o `SHA256SUMS` original, e cada uso confere a hash.
+- **Validação:** cada execução grava o JSON extraído sem reserializar e a validação estrutural e semântica determinística (`validacao.json`), separada do julgamento pedagógico.
+- **Exportação:** o pacote identificado (`para-avaliacao-externa-curriculo.md`) e o cego (`cego-r3/`, com fichas vazias) ficam na rodada, e a chave fica fora do cego.
+- **Mutações para o revisor:** são determinísticas, e o gabarito fica fora da entrada.
+- **Registro das avaliações integrais:** `integrar-avaliacao` confere cada evidência literal contra a resposta original.
+
+Detalhes, hashes e resultados estão em [RODADA-R3.md](RODADA-R3.md).
+
 ## Limitações conhecidas
 
 - **Uma amostra por variante.** Sem repetição não há medida de variância. Para medir variância, rode a mesma variante em rodadas diferentes.
