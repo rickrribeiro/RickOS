@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -609,5 +610,132 @@ describe('laboratório R2: exportação para avaliação externa', () => {
     assert.match(md, /eliminatório/)
     assert.doesNotMatch(md, /permissions instructions|entrada-visivel/)
     assert.throws(() => exportarParaAvaliacao('teste-exportar', 'pratica'), /Nenhuma resposta/)
+  })
+})
+
+describe('laboratório R2: avaliação externa da R2A e aula de referência da R2C', () => {
+  it('as notas por critério batem com o total ponderado em TODAS as avaliações externas', async () => {
+    const { lerAvaliacaoExterna } = await import('../lab/relatorio')
+    const dir = path.join(cen.DIR_LAB, 'avaliacoes')
+    const rodadas = fs.readdirSync(dir).filter((f) => f.endsWith('.externa.json')).map((f) => f.replace(/\.externa\.json$/, ''))
+    assert.ok(rodadas.includes('2026-11-27-r2a-aula'))
+    for (const rod of rodadas) {
+      for (const n of lerAvaliacaoExterna(rod)!.notas.filter((x) => x.criterios)) {
+        const op = n.execucao.split('__')[1] as 'aula'
+        const f = rub.fichaEmBranco({ amostra: 'X', cenario: 'terraform', operacao: op, dominio: 'engenharia' })
+        assert.deepEqual(Object.keys(n.criterios!), rub.APLICAVEIS[op], `${rod}/${n.execucao}: critérios na ordem da rubrica`)
+        for (const [k, v] of Object.entries(n.criterios!)) f.criterios[k as 'precisao'] = { nota: v, justificativa: '', evidencias: [] }
+        assert.equal(rub.pontuar(f).total, n.total, `${rod}/${n.execucao}`)
+      }
+    }
+  })
+
+  it('R2A: Opus reprovado pelo R2A-E01 (material); três aulas Codex sem erro material; IDs únicos', async () => {
+    const { lerAvaliacaoExterna } = await import('../lab/relatorio')
+    const ext = lerAvaliacaoExterna('2026-11-27-r2a-aula')!
+    const total = (sufixo: string): number => ext.notas.find((n) => n.execucao.endsWith(sufixo))!.total
+    assert.deepEqual(['sol-native', 'sol-custom', 'astra-custom', 'opus-custom'].map(total), [83, 89, 91, 87])
+    assert.equal(ext.meta, 85)
+    assert.ok(total('sol-native') < ext.meta!)
+    const mats = ext.errosTecnicos.filter((e) => e.material)
+    assert.deepEqual(mats.map((e) => e.id), ['R2A-E01'])
+    assert.equal(mats[0].execucao, 'terraform__aula__r2a-claude-opus-custom')
+    assert.match(mats[0].correcao, /each\.value\.nome/)
+    assert.deepEqual(ext.errosTecnicos.map((e) => e.id), ['R2A-E01', 'R2A-E02', 'R2A-E03', 'R2A-E04'])
+    for (const e of ext.semErroMaterial!.execucoes) assert.ok(!mats.some((m) => m.execucao === e), e)
+    assert.equal(ext.semErroMaterial!.execucoes.length, 3)
+  })
+
+  it('a aula de referência registrada é a do Astra custom, sem busca, com hash, modelo e versão do prompt', () => {
+    const ref = JSON.parse(fs.readFileSync(path.join(cen.DIR_LAB, 'avaliacoes', '2026-11-27-r2c-aula-referencia.json'), 'utf8'))
+    const ext = JSON.parse(fs.readFileSync(path.join(cen.DIR_LAB, 'avaliacoes', '2026-11-27-r2a-aula.externa.json'), 'utf8'))
+    assert.equal(ref.origem.execucao, ext.aulaDeReferencia.execucao)
+    assert.equal(ref.origem.execucao, 'terraform__aula__r2a-codex-astra-custom')
+    assert.equal(ref.origem.modelo, 'gpt-6.2-astra')
+    assert.match(ref.origem.buscaWeb, /0 buscas/)
+    assert.equal(ref.origem.prompt.versao, '1.0.0')
+    const man = pr.lerManifesto('v1-externo')!
+    assert.equal(ref.origem.prompt.templateSha256, man.operacoes.aula!.sha256)
+    assert.match(ref.conteudo.sha256, /^[0-9a-f]{64}$/)
+    // a cópia local (fora do git), quando existe, é byte a byte a registrada
+    const local = path.resolve(cen.DIR_LAB, '..', '..', '..', ref.conteudo.arquivoLocal)
+    if (fs.existsSync(local)) assert.equal(crypto.createHash('sha256').update(fs.readFileSync(local)).digest('hex'), ref.conteudo.sha256)
+  })
+
+  it('caso isolado do R2A-E01: passa na análise estática e reproduz o trecho literal da aula', async () => {
+    const vf = await import('../lab/verificacao')
+    const c = vf.carregarCaso('r2a-e01-for-each-simbolo-s')
+    assert.deepEqual(vf.validarCaso(c), [])
+    assert.ok(c.passos[0].arquivos['main.tf'].includes('input    = s.nome'))
+    assert.equal(c.passos[0].esperado!.sucesso, false)
+    assert.ok(c.passos[1].arquivos['main.tf'].includes('each.value.nome'))
+    assert.deepEqual(c.passos[2].esperado!.acoes!['terraform_data.servico["2"]'], ['delete'])
+    const r = await vf.verificarCaso('teste-verificacao', c, { seco: true })
+    assert.equal(r.status, 'seco')
+  })
+})
+
+describe('laboratório R2C: rubrica especializada de prática', () => {
+  const amostra = 'Exercício 1: preveja o plano ao retirar worker. Solução: a chave faz parte do endereço. Cartão sugerido: o que identifica uma instância em for_each?'
+  const nota = (n: number): import('../lab/rubrica').NotaCriterio => ({ nota: n, justificativa: 'Justificativa com evidência literal da amostra avaliada.', evidencias: [{ tipo: 'trecho', texto: 'a chave faz parte do endereço' }] })
+  const preencher = (f: import('../lab/rubrica').Ficha, n: number): void => {
+    f.avaliador = 'eu'
+    for (const k of rub.APLICAVEIS.pratica) f.criterios[k] = nota(n)
+    f.achados = { errosTecnicos: [], observacoes: Object.fromEntries(rub.IDS_ACHADOS.map((k) => [k, { avaliacao: 'Avaliação registrada com evidência.', evidencias: [] }])) }
+    for (const k of rub.CRITERIOS_PRATICA) f.especializada!.criterios[k] = nota(n)
+    for (const k of rub.IDS_ATENCAO_PRATICA) f.especializada!.atencao[k] = { avaliacao: 'Ponto de atenção avaliado na amostra.', evidencias: [{ tipo: 'trecho', texto: 'Cartão sugerido: o que identifica' }] }
+  }
+
+  it('pesos somam 100 e seguem a especificação; a rubrica original continua igual', () => {
+    assert.equal(Object.values(rub.PESOS_PRATICA).reduce((a, b) => a + b, 0), 100)
+    assert.deepEqual(rub.PESOS_PRATICA, { exercicios: 20, gabaritos: 20, cobertura: 15, dificuldade: 10, transferencia: 10, flashcards: 10, solucoes: 10, calibracao: 5 })
+    assert.deepEqual(rub.PESOS_BASE, { profundidade: 20, abrangencia: 20, progressao: 15, precisao: 15, exemplos: 10, calibracao: 10, pratica: 5, clareza: 5 })
+    const t = rub.rubricaPraticaEmTexto()
+    for (const k of rub.CRITERIOS_PRATICA) assert.ok(t.includes(rub.NOMES_PRATICA[k]))
+    for (const k of rub.IDS_ATENCAO_PRATICA) assert.ok(t.includes(rub.ATENCAO_PRATICA[k]))
+    assert.match(t, /eliminatório/)
+  })
+
+  it('ficha de prática com a especializada exige as duas rubricas e pontua cada uma separadamente', () => {
+    const f = rub.fichaEmBranco({ amostra: 'A', cenario: 'terraform', operacao: 'pratica', dominio: 'engenharia', especializada: true })
+    assert.equal(f.especializada!.rubrica, rub.RUBRICA_PRATICA_ID)
+    preencher(f, 8)
+    assert.deepEqual(rub.validarFicha(f, amostra), [])
+    assert.equal(rub.pontuar(f).total, 80)
+    assert.equal(rub.pontuarEspecializada(f.especializada!), 80)
+    f.especializada!.criterios.flashcards = nota(0)
+    assert.equal(rub.pontuarEspecializada(f.especializada!), 72)
+    const incompleta = rub.fichaEmBranco({ amostra: 'A', cenario: 'terraform', operacao: 'pratica', dominio: 'engenharia', especializada: true })
+    preencher(incompleta, 8)
+    incompleta.especializada!.criterios.transferencia = { nota: null, justificativa: '', evidencias: [] }
+    incompleta.especializada!.atencao.cartoesComoSugestao = { avaliacao: 'ok', evidencias: [] }
+    const erros = rub.validarFicha(incompleta, amostra)
+    assert.ok(erros.includes('especializada.transferencia: sem nota'))
+    assert.ok(erros.some((e) => e.startsWith('especializada.cartoesComoSugestao')))
+    assert.equal(rub.pontuarEspecializada(incompleta.especializada!), null)
+    assert.throws(() => rub.fichaEmBranco({ amostra: 'A', cenario: 'terraform', operacao: 'aula', dominio: 'engenharia', especializada: true }), /só da operação pratica/)
+  })
+
+  it('pacote cego de prática traz a especializada; o export junta aula de referência, as duas rubricas e as notas', async () => {
+    const { importarResposta } = await import('../lab/importar')
+    const { exportarParaAvaliacao } = await import('../lab/exportar')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-r2c-'))
+    fs.writeFileSync(path.join(dir, 'r.md'), amostra)
+    fs.writeFileSync(path.join(dir, 'p.md'), 'PROMPT IGUAL')
+    const { pasta } = importarResposta({ rodada: 'teste-r2c', cenario: 'terraform', operacao: 'pratica', arquivo: path.join(dir, 'r.md'), fonte: 'ChatGPT', modelo: 'x', prompt: path.join(dir, 'p.md') })
+    fs.writeFileSync(path.join(pasta, 'aula-referencia.md'), '# Aula congelada\n\nConteúdo.')
+    av.gerarPacoteCego('teste-r2c')
+    const g = path.join(av.pastaCega('teste-r2c'), 'terraform__pratica')
+    const ficha = JSON.parse(fs.readFileSync(path.join(g, 'ficha-A.json'), 'utf8')) as import('../lab/rubrica').Ficha
+    assert.equal(ficha.especializada!.rubrica, rub.RUBRICA_PRATICA_ID)
+    assert.match(fs.readFileSync(path.join(g, 'RUBRICA.md'), 'utf8'), /Rubrica especializada de prática/)
+    const md = fs.readFileSync(exportarParaAvaliacao('teste-r2c', 'pratica', { notas: 'ACHADO PRELIMINAR X' }).arquivo, 'utf8')
+    assert.match(md, /Aula de referência \(idêntica/)
+    assert.match(md, /# Aula congelada/)
+    assert.match(md, /## Rubrica original/)
+    assert.match(md, /## Rubrica especializada de prática/)
+    assert.match(md, /## Métricas e configurações/)
+    assert.match(md, /ACHADO PRELIMINAR X/)
+    assert.match(md, /## Limitações/)
   })
 })
