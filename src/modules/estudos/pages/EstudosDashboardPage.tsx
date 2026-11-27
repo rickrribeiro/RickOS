@@ -4,6 +4,7 @@ import type { ContinueAction, LibraryGroup, LibraryTopic, TimeOption, TopicRow, 
 import type { StudyTopicHours } from '../../../types'
 import { useStudyStore } from '../store/studyStore'
 import { TopicEditor, TOPIC_STATUS_LABEL } from '../components/TopicEditor'
+import { NovoEstudoV2 } from '../v2/NovoEstudoV2'
 import { StudySearch } from '../components/StudySearch'
 import { RepoPanel, SyncButton } from '../components/RepoPanel'
 import { IaSettings } from '../components/IaSettings'
@@ -57,6 +58,7 @@ export function EstudosDashboardPage(): React.ReactElement {
   const [hours, setHours] = useState<StudyTopicHours[]>([])
   const [editing, setEditing] = useState<TopicRow | null>(null)
   const [creating, setCreating] = useState(false)
+  const [novoV2, setNovoV2] = useState(false)
   const [futureName, setFutureName] = useState('')
   const [showSearch, setShowSearch] = useState(false)
   const [repoOpen, setRepoOpen] = useState(false)
@@ -171,6 +173,7 @@ export function EstudosDashboardPage(): React.ReactElement {
           <button className="btn btn-secondary btn-sm" onClick={() => setPage('estudos-test')}>{tr('est.testarContagem', { count: questions })}</button>
           <SyncButton onOpen={() => setRepoOpen(true)} />
           <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>{tr('estudos.topico')}</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => setNovoV2(true)} title={tr('mp.novoDica')}>{tr('mp.novoBotao')}</button>
         </div>
       </div>
 
@@ -365,6 +368,18 @@ export function EstudosDashboardPage(): React.ReactElement {
 
       {iaOpen && <IaSettings onClose={() => setIaOpen(false)} />}
       {repoOpen && <RepoPanel onClose={() => { setRepoOpen(false); load() }} />}
+      {novoV2 && (
+        <NovoEstudoV2
+          onClose={() => setNovoV2(false)}
+          onCriado={async (id) => {
+            setNovoV2(false)
+            await load()
+            await useStudyStore.getState().refreshTopics()
+            await useStudyStore.getState().setActiveTopic(id)
+            setPage('estudos-topic')
+          }}
+        />
+      )}
       {(creating || editing) && (
         <TopicEditor
           topic={editing}

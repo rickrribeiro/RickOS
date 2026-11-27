@@ -1,0 +1,79 @@
+/* Formação guiada (Learning Engine v2, piloto). Só variáveis de tema: funciona nas duas skins e nos dois temas. */
+.mp-page { display: flex; flex-direction: column; gap: 12px; }
+.mp-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mp-titulo h1 { margin: 0; font-size: 20px; }
+.mp-dica { color: var(--text-secondary); font-size: 12px; }
+.mp-aviso { color: var(--text-secondary); font-size: 12px; border-left: 3px solid var(--accent); padding: 4px 8px; margin: 6px 0; background: var(--bg-tertiary, transparent); }
+.mp-erro { color: var(--danger, #d14343); font-size: 13px; }
+.mp-continuar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-secondary); flex-wrap: wrap; }
+.mp-progresso { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.mp-abas { align-self: flex-start; }
+.mp-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); margin: 6px 0; flex-wrap: wrap; }
+.mp-status-erro { color: var(--text-primary); border-left: 3px solid var(--danger, #d14343); padding-left: 8px; }
+.mp-spin { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: mp-giro 0.9s linear infinite; display: inline-block; }
+@keyframes mp-giro { to { transform: rotate(360deg); } }
+
+/* Estudar: lista de unidades + leitura */
+.mp-estudo { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start; }
+.mp-lista { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 8px; max-height: calc(100vh - 140px); overflow-y: auto; }
+.mp-fase-titulo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, var(--text-secondary)); margin: 6px 0 4px; }
+.mp-item { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; color: var(--text-primary); cursor: pointer; font: inherit; }
+.mp-item:hover { background: var(--bg-secondary); }
+.mp-item.ativo { border-color: var(--accent); background: var(--bg-secondary); }
+.mp-item-titulo { flex: 1; font-size: 13px; overflow-wrap: anywhere; }
+.mp-check { color: var(--accent); }
+.mp-retomada { color: var(--text-secondary); }
+.mp-tipo { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.mp-tipo-aula { border-color: var(--accent); color: var(--accent); }
+.mp-leitura { min-width: 0; }
+.mp-unidade { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.mp-unidade-cab h2 { margin: 6px 0 4px; font-size: 20px; line-height: 1.3; }
+.mp-pergunta { font-style: italic; color: var(--text-secondary); margin: 0; }
+.mp-voltar { display: none; align-self: flex-start; }
+.mp-versoes, .mp-gerar, .mp-acoes, .mp-achado-acoes, .mp-opcoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mp-gerar input, .mp-achado-acoes input { flex: 1; min-width: 160px; }
+.mp-md { font-size: 16px; line-height: 1.7; }
+.mp-aula .mp-md { padding: 4px 0; }
+.mp-rodape { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
+.mp-criterios summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.mp-criterios ul { padding-left: 18px; font-size: 13px; }
+.mp-sit { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); }
+.mp-sit-atende { border-color: var(--accent); color: var(--accent); }
+
+/* Diagnóstico */
+.mp-diag, .mp-tarefa { display: flex; flex-direction: column; gap: 8px; }
+.mp-tarefa { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.mp-tarefa h3 { margin: 0; font-size: 15px; }
+.mp-resposta { display: flex; flex-direction: column; gap: 6px; }
+.mp-resposta textarea { width: 100%; box-sizing: border-box; }
+.mp-liberado blockquote { margin: 4px 0; padding: 6px 10px; border-left: 3px solid var(--border); color: var(--text-secondary); white-space: pre-wrap; }
+
+/* Currículo */
+.mp-curriculo { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.mp-bloco { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--bg-secondary); }
+.mp-bloco h3 { margin: 0 0 6px; font-size: 16px; }
+.mp-achados { display: flex; flex-direction: column; gap: 8px; }
+.mp-achado { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-primary); }
+.mp-achado p { margin: 4px 0; font-size: 13px; }
+.mp-achado.sev-bloqueante { border-left: 4px solid var(--danger, #d14343); }
+.mp-achado.sev-importante { border-left: 4px solid var(--accent); }
+.mp-sev { font-size: 10px; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); margin-right: 6px; }
+.mp-sev-bloqueante { border-color: var(--danger, #d14343); color: var(--danger, #d14343); }
+.mp-diff { font-size: 13px; padding-left: 18px; }
+.mp-arvore ul { padding-left: 16px; margin: 4px 0 8px; font-size: 13px; }
+.mp-historico { font-size: 12px; padding-left: 16px; color: var(--text-secondary); }
+.mp-editar textarea { width: 100%; box-sizing: border-box; font-family: var(--font-mono, monospace); font-size: 12px; }
+.mp-editar input { width: 100%; box-sizing: border-box; margin: 6px 0; }
+.mp-novo .mp-dica { margin-top: -4px; }
+
+/* Celular: lista OU leitura, nunca as duas espremidas */
+@media (max-width: 899px) {
+  .mp-estudo { grid-template-columns: 1fr; }
+  .mp-lista { position: static; max-height: none; }
+  .mp-estudo.com-unidade .mp-lista { display: none; }
+  .mp-estudo:not(.com-unidade) .mp-leitura { display: none; }
+  .mp-voltar { display: inline-flex; }
+  .mp-md { font-size: 16px; }
+  .mp-continuar { padding: 10px; }
+  .mp-continuar .btn { width: 100%; }
+}

@@ -1,0 +1,181 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import type { PainelV2, RunV2View } from '../../../../shared/estudosV2'
+import { t } from '../../../i18n'
+import { CurriculoV2 } from './CurriculoV2'
+import { UnidadeV2 } from './UnidadeV2'
+import './v2.css'
+
+/**
+ * Formação guiada (Learning Engine v2, piloto). A tela principal é de ESTUDO: Continuar, a lista
+ * de unidades e a leitura confortável. O gerenciamento do currículo (propostas, revisão, achados,
+ * diferenças, aprovação) fica numa aba própria.
+ */
+export function usePainelV2(topicId: number): { painel: PainelV2 | null; erro: string | null; recarregar: () => void } {
+  const [painel, setPainel] = useState<PainelV2 | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const recarregar = useCallback(() => {
+    window.api.estudos
+      .v2Painel(topicId)
+      .then((p) => {
+        setPainel(p)
+        setErro(null)
+      })
+      .catch((e: unknown) => setErro(e instanceof Error ? e.message : String(e)))
+  }, [topicId])
+  useEffect(() => {
+    recarregar()
+    const offIa = window.api.estudos.onV2Ia((p) => p.topicId === topicId && recarregar())
+    const offUp = window.api.estudos.onUpdated((p) => (p.kind === 'v2' || p.kind === 'nodes') && (p.topicId == null || p.topicId === topicId) && recarregar())
+    return () => {
+      offIa()
+      offUp()
+    }
+  }, [topicId, recarregar])
+  return { painel, erro, recarregar }
+}
+
+export function rodando(painel: PainelV2 | null, operation: RunV2View['operation']): RunV2View | null {
+  return painel?.runs.find((r) => r.operation === operation && r.status === 'running') ?? null
+}
+
+export function StatusRun({ run, onCancelar, onTentar }: { run: RunV2View | null | undefined; onCancelar?: () => void; onTentar?: () => void }): React.ReactElement | null {
+  if (!run) return null
+  if (run.status === 'running')
+    return (
+      <div className="mp-status">
+        <span className="mp-spin" aria-hidden /> {t('mp.gerando')}
+        {onCancelar && (
+          <button className="btn btn-secondary btn-sm" onClick={onCancelar}>
+            {t('mp.cancelarGeracao')}
+          </button>
+        )}
+      </div>
+    )
+  if (run.status === 'ok' || run.status === 'canceled') return null
+  return (
+    <div className="mp-status mp-status-erro">
+      {run.status === 'descartada' ? t('mp.descartada') : t('mp.falhou', { erro: run.error ?? run.status })}
+      {onTentar && (
+        <button className="btn btn-secondary btn-sm" onClick={onTentar}>
+          {t('mp.tentarDeNovo')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: () => void }): React.ReactElement {
+  const { painel, erro, recarregar } = usePainelV2(topicId)
+  const [aba, setAba] = useState<'estudar' | 'curriculo'>('estudar')
+  const [unidadeUid, setUnidadeUid] = useState<string | null>(null)
+  const [erroAcao, setErroAcao] = useState<string | null>(null)
+
+  // sem currículo aprovado, a aba útil é a do currículo
+  useEffect(() => {
+    if (painel && !painel.ativa) setAba('curriculo')
+  }, [painel?.ativa?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const acao = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      setErroAcao(null)
+      try {
+        await fn()
+      } catch (e) {
+        setErroAcao(e instanceof Error ? e.message : String(e))
+      }
+      recarregar()
+    },
+    [recarregar]
+  )
+
+  const fases = useMemo(() => {
+    const out: { fase: string; unidades: PainelV2['unidades'] }[] = []
+    for (const u of painel?.unidades ?? []) {
+      const f = out.find((x) => x.fase === u.fase)
+      if (f) f.unidades.push(u)
+      else out.push({ fase: u.fase, unidades: [u] })
+    }
+    return out
+  }, [painel?.unidades])
+
+  if (!painel) return <div className="module-page"><div className="empty-hint">{erro ? t('mp.erro', { erro }) : '…'}</div></div>
+  const unidade = painel.unidades.find((u) => u.uid === unidadeUid) ?? null
+  const prog = painel.progresso
+
+  return (
+    <div className="module-page mp-page">
+      <div className="module-header">
+        <div className="mp-titulo">
+          <button className="btn btn-secondary btn-sm" onClick={onVoltar}>←</button>
+          <h1>{painel.topico.nome}</h1>
+          <span className="project-chip">{t('mp.piloto')}</span>
+        </div>
+      </div>
+
+      {painel.ativa && (
+        <div className="mp-continuar">
+          <div>
+            <strong>{painel.continuar.texto}</strong>
+            {painel.continuar.avisos.map((a) => (
+              <div key={a} className="mp-aviso">{a}</div>
+            ))}
+            {prog && <div className="mp-progresso">{t('mp.progresso', { concluidas: prog.concluidasManualmente.length, total: painel.unidades.length, atende: prog.criteriosAtende, criterios: prog.criteriosAplicaveis })}</div>}
+          </div>
+          {painel.continuar.unidadeUid && (
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setAba('estudar')
+                setUnidadeUid(painel.continuar.unidadeUid)
+              }}
+            >
+              {t('mp.continuar')}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="seg-toggle mp-abas" role="tablist">
+        <button className={`seg-btn ${aba === 'estudar' ? 'active' : ''}`} onClick={() => setAba('estudar')} disabled={!painel.ativa}>
+          {t('mp.abaEstudar')}
+        </button>
+        <button className={`seg-btn ${aba === 'curriculo' ? 'active' : ''}`} onClick={() => setAba('curriculo')}>
+          {t('mp.abaCurriculo')}
+          {painel.propostas.length ? ` · ${painel.propostas.length}` : ''}
+        </button>
+      </div>
+      {erroAcao && <p className="mp-erro">{erroAcao}</p>}
+
+      {aba === 'curriculo' && <CurriculoV2 painel={painel} acao={acao} />}
+
+      {aba === 'estudar' && painel.ativa && (
+        <div className={`mp-estudo ${unidade ? 'com-unidade' : ''}`}>
+          <nav className="mp-lista" aria-label={t('mp.unidades')}>
+            {fases.map((f) => (
+              <div key={f.fase} className="mp-fase">
+                <div className="mp-fase-titulo">{f.fase}</div>
+                {f.unidades.map((u) => (
+                  <button key={u.uid} className={`mp-item ${u.uid === unidadeUid ? 'ativo' : ''}`} onClick={() => setUnidadeUid(u.uid)}>
+                    <span className={`mp-tipo mp-tipo-${u.tipo}`}>{t(`mp.tipoU.${u.tipo}` as 'mp.tipoU.aula')}</span>
+                    <span className="mp-item-titulo">
+                      {u.localId} · {u.titulo}
+                    </span>
+                    {u.concluida && <span className="mp-check" title={t('mp.concluida')}>✓</span>}
+                    {painel.retomadas.includes(u.uid) && <span className="mp-retomada" title={t('mp.retomada')}>↺</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <section className="mp-leitura">
+            {unidade ? (
+              <UnidadeV2 key={unidade.uid} topicId={topicId} unidade={unidade} painel={painel} acao={acao} onVoltar={() => setUnidadeUid(null)} />
+            ) : (
+              <div className="empty-hint">{painel.continuar.texto}</div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}

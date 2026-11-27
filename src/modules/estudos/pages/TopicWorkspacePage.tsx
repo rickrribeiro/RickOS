@@ -15,6 +15,7 @@ import { MaterialPanel, NoteReview } from '../components/MaterialPanel'
 import { TopicEditor } from '../components/TopicEditor'
 import type { PinnedAction } from '../../../../shared/estudos'
 import { t as tr } from '../../../i18n'
+import { FormacaoV2 } from '../v2/FormacaoV2'
 
 type Tab = 'caderno' | 'cartoes' | 'perguntas'
 type Pane = 'leitura' | 'notas'
@@ -93,6 +94,9 @@ export function TopicWorkspacePage(): React.ReactElement {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
+
+  // Formação guiada (Learning Engine v2, piloto): o tópico escolheu o motor v2 na criação
+  if (topicMeta?.engine === 'v2' && activeTopicId != null) return <FormacaoV2 topicId={activeTopicId} onVoltar={() => setPage('estudos')} />
 
   if (!topic || !topicMeta) {
     return (

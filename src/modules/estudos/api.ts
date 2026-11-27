@@ -1,3 +1,4 @@
+import type { ArtefatoVisivelV2, DiffV2, InicioV2View, PainelV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
   DiagnosticoCodex,
@@ -143,6 +144,43 @@ export interface EstudosApi {
   decideSuggestion(id: number, status: 'rejected' | 'comment' | 'pending'): Promise<void>
   acceptSubtopic(id: number, opts?: { parentId?: number | null; title?: string | null; position?: number | null }): Promise<number>
   saveItemAsQuestion(topicId: number, nodeId: number | null, kind: 'recall' | 'exercise' | 'socratic', prompt: string, reference: string | null, hint: string | null): Promise<number>
+
+  // Learning Engine v2 (piloto opt-in por tópico; server/estudos/v2/rpc.ts)
+  v2Topicos(): Promise<{ id: number; name: string }[]>
+  v2CriarTopico(input: V2NovoTopico): Promise<number>
+  v2SetArquitetoPerfil(topicId: number, perfil: 'sol' | 'astra'): Promise<void>
+  v2Painel(topicId: number): Promise<PainelV2>
+  v2GerarCurriculo(topicId: number, forcarNova?: boolean): Promise<InicioV2View>
+  v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
+  v2DecidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota?: string | null): Promise<unknown>
+  v2Corrigir(curriculumId: number): Promise<InicioV2View>
+  v2Editar(curriculumId: number, conteudo: unknown, motivo?: string | null): Promise<number>
+  v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean): Promise<number>
+  v2Descartar(curriculumId: number): Promise<void>
+  v2Diff(curriculumId: number): Promise<DiffV2 | null>
+  v2GerarDiagnostico(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
+  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
+  v2Abrir(artifactId: number): Promise<ArtefatoVisivelV2>
+  v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]>
+  v2Selecionar(artifactId: number): Promise<void>
+  v2Tentativa(input: { artifactId: number; taskId: string; answer: string; condicao: 'independente' | 'com-apoio' | 'solucao-visivel'; autoavaliacao: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei' | null; idempotencyKey: string }): Promise<ArtefatoVisivelV2>
+  v2Concluir(topicId: number, unitUid: string, concluida: boolean): Promise<void>
+  v2Cancelar(runId: number): Promise<void>
+  v2Run(runId: number): Promise<RunV2View>
+}
+
+export interface V2NovoTopico {
+  nome: string
+  tipoEstudo: 'engenharia' | 'idioma' | 'outro'
+  idiomaExplicacao: string
+  idiomaAlvo: string | null
+  pedidoOriginal: string
+  objetivoFormacao: string
+  conhecimentoEspecifico: string
+  conhecimentosAdjacentes: string[]
+  restricoes: string[]
+  decisoesReservadas: string[]
+  arquitetoPerfil: 'sol' | 'astra'
 }
 
 export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
@@ -226,13 +264,36 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'acceptEditorial',
   'decideSuggestion',
   'acceptSubtopic',
-  'saveItemAsQuestion'
+  'saveItemAsQuestion',
+  'v2Topicos',
+  'v2CriarTopico',
+  'v2SetArquitetoPerfil',
+  'v2Painel',
+  'v2GerarCurriculo',
+  'v2Revisar',
+  'v2DecidirAchado',
+  'v2Corrigir',
+  'v2Editar',
+  'v2Aprovar',
+  'v2Descartar',
+  'v2Diff',
+  'v2GerarDiagnostico',
+  'v2GerarAula',
+  'v2Abrir',
+  'v2Versoes',
+  'v2Selecionar',
+  'v2Tentativa',
+  'v2Concluir',
+  'v2Cancelar',
+  'v2Run'
 ]
 
 export interface EstudosWindowApi extends EstudosApi {
   onUpdated(cb: (p: { kind: string; topicId: number | null }) => void): () => void
   onSync(cb: (p: { phase: 'running' | 'done'; result?: SyncResult }) => void): () => void
   onIa(cb: (p: IaEvent) => void): () => void
+  /** Execuções do Learning Engine v2 (ids próprios). */
+  onV2Ia(cb: (p: { runId: number; status: RunV2View['status']; operation: RunV2View['operation']; topicId: number; error?: string }) => void): () => void
 }
 
 export interface IaEvent {

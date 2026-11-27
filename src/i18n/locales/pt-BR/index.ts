@@ -16,6 +16,7 @@ import { crm } from './crm'
 import { chats } from './chats'
 import { estudos } from './estudos'
 import { estudosV2 } from './estudosV2'
+import { motorPedagogico } from './motorPedagogico'
 import { finance } from './finance'
 import { projects } from './projects'
 import { travel } from './travel'
@@ -44,6 +45,7 @@ export const ptBR = {
   ...chats,
   ...estudos,
   ...estudosV2,
+  ...motorPedagogico,
   ...finance,
   ...projects,
   ...travel,
