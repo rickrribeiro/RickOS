@@ -28,6 +28,7 @@ const AJUDA = `Laboratório de Estudos — comandos:
   exportar --rodada <nome> --operacao <op> [--notas <achados.md>]
                                            pacote para avaliação externa (aula de referência, prompt, métricas, respostas,
                                            rubricas, indicadores, achados preliminares, limitações), sem contexto dos motores
+  envelope --rodada <nome>                 inspeciona o contrato JSON {conteudoMarkdown} (validade, schema, extração, escapes, truncamento)
   verificar --rodada <nome> --caso <arquivo.json|nome em verificacoes/> [--terraform <binário>] [--seco]
                                            executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)`
 
@@ -228,6 +229,14 @@ async function main(): Promise<void> {
     const notas = s('notas') ? fs.readFileSync(path.resolve(s('notas')!), 'utf8') : null
     const r = exportarParaAvaliacao(exigir('rodada'), exigir('operacao') as import('./cenarios').Operacao, { notas })
     console.log(`${r.respostas} respostas: ${path.relative(process.cwd(), r.arquivo)}`)
+    return
+  }
+
+  if (cmd === 'envelope') {
+    const { inspecionarRodada, envelopeEmTexto } = await import('./envelope')
+    const r = inspecionarRodada(exigir('rodada'))
+    console.log(envelopeEmTexto(r.itens))
+    console.log(`\n${path.relative(process.cwd(), r.arquivo)}`)
     return
   }
 

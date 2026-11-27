@@ -3,6 +3,7 @@ import { lerRegistros, lerResposta, pastaRodada, gravar } from './registro'
 import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
+import { envelopeEmTexto, type InspecaoEnvelope } from './envelope'
 import type { Indicadores } from './indicadores'
 import { buscaWebDe, DIFERENCAS_INEVITAVEIS } from './relatorio'
 import { ACHADOS, ATENCAO_PRATICA, IDS_ACHADOS, IDS_ATENCAO_PRATICA, REGRA_ELIMINATORIA, rubricaEmTexto, rubricaPraticaEmTexto } from './rubrica'
@@ -53,7 +54,22 @@ export function exportarParaAvaliacao(rodada: string, operacao: Operacao, opts: 
     L.push('## Aula de referência (idêntica para todas as respostas)', '', `SHA-256 \`${h}\`, ${fmtN(t.length)} caracteres. É o conteúdo do bloco \`aula_referencia\` do prompt; aparece aqui separada para facilitar a leitura.`, '', bloco(t), '')
   } else if (aulas.size > 1) L.push('_ATENÇÃO: as aulas de referência diferem entre as respostas (a comparação não é controlada)._', '')
   if (prompts.size === 1) L.push('## Prompt enviado (idêntico para todas as respostas)', '', bloco([...prompts.values()][0]), '')
-  else if (prompts.size > 1) L.push('_Os prompts diferem entre as respostas; cada um aparece junto da resposta._', '')
+  else if (prompts.size > 1) {
+    // Cada prompt distinto aparece UMA vez, com as respostas que o receberam e as linhas que o diferenciam do primeiro.
+    const [h0, p0] = [...prompts.entries()][0]
+    L.push('## Prompts enviados', '', `Há ${prompts.size} prompts distintos. Cada um aparece uma vez, com as respostas que o receberam e as linhas que mudam em relação ao prompt \`${h0}\`.`, '')
+    for (const [h, p] of prompts) {
+      const quem = regs.filter((r) => (r.reg.efetivo.promptHash ?? r.reg.id) === h).map((r) => r.reg.variante.id)
+      L.push(`### Prompt \`${h}\` (${fmtN(p.length)} caracteres) — ${quem.join(', ')}`, '')
+      if (h !== h0) {
+        const a = p0.split('\n')
+        const b = p.split('\n')
+        const dif = b.map((l, i) => (l !== a[i] ? i : -1)).filter((i) => i >= 0)
+        if (a.length === b.length && dif.length) L.push(`Difere do prompt \`${h0}\` só nas linhas ${dif.map((i) => i + 1).join(', ')}:`, '', ...dif.flatMap((i) => [`- antes: ${a[i]}`, `- depois: ${b[i]}`]), '')
+      }
+      L.push(bloco(p), '')
+    }
+  }
 
   L.push('## Métricas e configurações', '')
   L.push('| Resposta | Motor · modelo efetivo · effort | Ambiente | Prompt (hash) | Busca na web | Duração | Tokens entrada (cache) → saída | Raciocínio |', '|---|---|---|---|---|---|---|---|')
@@ -66,10 +82,15 @@ export function exportarParaAvaliacao(rodada: string, operacao: Operacao, opts: 
   for (const { pasta, reg } of regs) {
     const desc = reg.origem === 'externa' ? reg.variante.rotulo : `${reg.variante.rotulo} — modelo efetivo: ${reg.efetivo.modelo ?? '?'}, effort ${reg.efetivo.effort ?? '—'}`
     L.push(`## Resposta — ${reg.variante.id}`, '', desc, '')
-    if (prompts.size > 1 && fs.existsSync(path.join(pasta, 'prompt.md'))) L.push('Prompt:', '', bloco(fs.readFileSync(path.join(pasta, 'prompt.md'), 'utf8')), '')
+    if (prompts.size > 1) L.push(`Prompt: \`${reg.efetivo.promptHash ?? '—'}\`${reg.variante.contrato === 'json-markdown' ? '. A resposta veio no envelope JSON {conteudoMarkdown}; abaixo está só a aula extraída (a resposta bruta fica em resposta-bruta.txt).' : '.'}`, '')
     L.push(bloco(lerResposta(pasta).replace(/^<!--[\s\S]*?-->\n*/, '')), '')
   }
 
+  const env = path.join(pastaRodada(rodada), 'analise-envelope.json')
+  if (fs.existsSync(env) && regs.some((r) => r.reg.variante.contrato === 'json-markdown')) {
+    const itens = (JSON.parse(fs.readFileSync(env, 'utf8')) as { itens: InspecaoEnvelope[] }).itens.filter((i) => regs.some((r) => r.reg.id === i.execucao))
+    L.push('## Contrato JSON (avaliado à parte; não entra na nota pedagógica)', '', 'As variantes Markdown servem de linha de base para os sinais de escape e truncamento. Uma tentativa por execução (sem retry).', '', envelopeEmTexto(itens), '')
+  }
   L.push('## Rubrica original', '', bloco(rubricaEmTexto(c.dominio, operacao), 'text'), '')
   if (pratica) L.push('## Rubrica especializada de prática', '', bloco(rubricaPraticaEmTexto(), 'text'), '')
 
