@@ -587,3 +587,93 @@ Os controles V1 contemporâneos repetem o padrão da R3A.
 A contagem de aulas é só descritiva.
 
 A R3A2 continua sem executar.
+
+## 18. Avaliação externa do V1 × V1.1
+
+Pacote `rickos-R3-v11-avaliacao.zip`: `SHA256SUMS` conferido (6/6). Espelho byte a byte em `server/estudos/lab/r3/pacote-r3-v11-avaliacao/` (`npm run estudos:lab -- r3 importar-v11 --origem <pasta> --rodada 2026-11-28-r3-v11`).
+
+Contém o relatório integral (`avaliacao-v11.md`), as quatro fichas e um `EXECUCAO-PROXIMA-ETAPA.md`. Esse arquivo propunha mais quatro chamadas (mandarim e escopo curto, V1 × V1.1). Ele foi **substituído** pela mensagem de 2026-11-28 ("Simplificação dos benchmarks e transição para integração") e a bateria não rodou (ver §19).
+
+| Amostra | Motor · versão | Total | Âncoras suficientes | Grupos de conceitos novos só em workshops | Workshops sem preparação roteável | Handoff estrito | Critérios observáveis (unidade + final) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A | astra · V1 | 80 | 8/12 | 12 | 13/13 | 0/1 | 30+7 |
+| B | sol · V1 | 81,5 | 8/12 | 13 | 14/14 | 3/4 | 38+8 |
+| C | astra · V1.1 | 87 | 10/12 | 0 | 0/1 | 13/17 | 38+6 |
+| D | sol · V1.1 | 88 | 8/12 | 0 | 0/2 | 22/24 | 55+10 |
+
+**Conferência programática** (`avaliacoes/2026-11-28-r3-v11.fichas-conferencia.json`; nada foi corrigido nas fichas):
+
+- **Rubrica:** o total recalculado dos pesos bate nas quatro, e as 32 evidências das notas foram localizadas. A matriz tem 12 âncoras por ficha, e os 24 trechos de ensino e avaliação de cada ficha estão nas unidades citadas.
+- **Indicadores V11:**
+  - as unidades estão na ordem e com os tipos do currículo;
+  - todos os IDs, competências e dependências do rastreio existem e conferem com o grafo;
+  - os trechos literais foram localizados. Alguns trechos do rastreio por âncora (entrega final e unidades de aplicação) estão fora da unidade citada e ficam registrados à parte;
+  - o handoff cobre todas as aulas, e o "campos estruturais completos" coincide com o do laboratório.
+- **Métricas recalculadas das listas da própria ficha:** proporção de workshops sem preparação, cobertura por âncora, taxa de handoff estrito e erros funcionais conferem nas quatro. Os grupos de conceitos novos e os critérios verificáveis são julgamento e não foram recalculados.
+- **Tabela do relatório:** confere com fichas e currículos nas quatro linhas, inclusive os critérios observáveis (contados no JSON).
+- **Totais da mensagem:** 80, 81,5, 87 e 88 conferem.
+- **Divergências só de representação:** as fichas usam um formato portátil diferente do modelo em branco. O rastreio tem três formas de linha (por unidade, por âncora e por competência), o papel é "ensino" (as retomadas ficam em redundâncias), as métricas são numéricas e os trechos da matriz vêm sem o prefixo `Uxx:`. Tudo está listado em `divergenciasDeFormato`.
+
+**Conclusões registradas** (`avaliacoes/2026-11-28-r3-v11.externa.json`):
+
+- O V1.1 melhorou de fato a granularidade e o roteamento nos dois motores (astra +7, sol +6,5), sem perda material de cobertura. Não foi só troca de rótulo.
+- Os dois V1.1 atingem a meta preliminar (85). Isso não é aprovação humana nem prontidão para produção.
+- **Nuvem concreta e ecossistema continuam insuficientes** nas quatro fichas (`suficiente = false`).
+- Uma execução por condição: sem causalidade forte.
+
+## 19. Simplificação: candidatos provisórios e última bateria isolada do Architect
+
+A mensagem de 2026-11-28 ("Simplificação dos benchmarks e transição para integração") reduziu os experimentos isolados. Ela substitui a próxima etapa do pacote do V1 × V1.1; as avaliações anteriores continuam válidas.
+
+**Candidatos provisórios** (`CANDIDATOS_PROVISORIOS` em `r3/executar.ts`; são escolhas experimentais, não configuração de produção):
+
+| Responsabilidade | Prompt | Motor |
+|---|---|---|
+| Curriculum Architect | V1.1 | Codex sol custom medium (astra como alternativa, sobretudo em escopo curto) |
+| Lesson Author | V1 | Codex astra custom medium |
+| Practice Designer | V1 | Codex sol custom medium |
+| Curriculum Reviewer | V1 | Codex sol custom medium |
+
+Não há mais busca por diferenças marginais entre motores.
+
+**Bateria `r3-viabilidade`** (rodada `2026-11-28-r3-viabilidade`). É uma geração por cenário, com pares explícitos cenário → variante (`combinacoes` no plano):
+
+- **Condições:**
+  - fixtures e schema originais;
+  - ambiente custom, effort medium;
+  - busca e ferramentas opcionais desabilitadas;
+  - sem rubricas, âncoras ou quotas nas entradas.
+- **Fora desta bateria:** controles V1, comparação de motores, sistemas distribuídos e novas rodadas do Reviewer.
+- **R3A2:** substituída. O plano continua no código, bloqueado.
+
+| Cenário · motor | Objetivo | Duração | Saída (tokens) | Unidades | aula / workshop / diagnóstico | Competências (essenciais) | Essenciais com 1ª unidade em workshop¹ | Handoff estrutural¹ |
+|---|---|---|---|---|---|---|---|---|
+| mandarim · sol | generalização para idiomas | 148,2 s | 7.172 | 11 | 9 / 1 / 1 | 7 (7) | 0 | 9/9 |
+| escopo curto · astra | proporcionalidade | 76,7 s | 3.092 | 5 | 3 / 1 / 1 | 3 (3) | 0 | 3/3 |
+| backend de jogos · sol | preparar decisões próprias | 222,8 s | 10.959 | 17 | 15 / 1 / 1 | 11 (11) | 0 | 15/15 |
+
+¹ Aproximações estruturais por IDs: não distinguem conteúdo de rótulo.
+
+**Contrato:** as três chamadas terminaram ok, numa tentativa, com JSON válido, schema conforme, 0 erros e 0 avisos semânticos, `turn.completed` e 0 buscas. O prompt V1.1 é o mesmo template nos três; só o fixture muda.
+
+**Preservação:** `preservacao-execucoes.sha256` com 42 arquivos. O resumo está em `avaliacoes/2026-11-28-r3-viabilidade.condicoes.json`.
+
+**Pontos para a avaliação** (perguntas, não conclusões):
+
+- **Mandarim:**
+  - o repertório é ensinado antes da tarefa comunicativa (U04–U09)?
+  - o tipo de U10 ("Conferir a cobertura de HSK 2", aula sem pré-requisito) é coerente?
+  - há reciclagem e limites de evidência sem áudio?
+- **Escopo curto:** "teste" não aparece no JSON. A âncora pede um teste curto; é preciso conferir se a verificação por plan e diff atende.
+- **Backend de jogos:** `decisoesEmAberto` cobre as quatro decisões reservadas. É preciso conferir, unidade a unidade, se alguma aula fecha uma decisão de antemão, e se os termos das âncoras aparecem como ensino ou só como menção.
+
+**Pacotes** (`npm run estudos:lab -- r3 exportar-viabilidade --rodada 2026-11-28-r3-viabilidade`; ficam locais, fora do git):
+
+- **Identificado:** `para-avaliacao-externa-viabilidade.md`. Contém:
+  - condições e hashes;
+  - por cenário: questões de foco, âncoras, fixture, prompt efetivo, validação, aproximações, currículo legível e mapeamento de uma aula;
+  - achados preliminares e limitações;
+  - JSON integral.
+- **Cego:** `cego-viabilidade/`, com as amostras A–C por cenário, sem motor. As fichas trazem a rubrica original, os indicadores V11 e `focoDoCenario`; a de Terraform não traz nuvem e ecossistema. A chave fica fora do cego.
+
+**Transição para integração:** a auditoria do módulo e a proposta técnica estão em [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md), para revisão antes de qualquer implementação.
