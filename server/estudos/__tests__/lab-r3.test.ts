@@ -835,3 +835,27 @@ describe('R3 · avaliação V1 × V1.1 e bateria de viabilidade', () => {
     assert.ok(xv.proxiesDoCenario('backend-jogos', curriculo()).some((l) => l.includes('Modelo de autoridade')))
   })
 })
+
+describe('R3 · encerramento da avaliação isolada do Architect (viabilidade)', () => {
+  it('registro versionado: totais da mensagem e do relatório, foco por cenário e zero problemas', () => {
+    const dir = path.join(__dirname, '../lab/avaliacoes')
+    const e = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-viabilidade.externa.json'), 'utf8'))
+    assert.deepEqual(e.resultados.map((x: { cenario: string; total: number }) => [x.cenario, x.total]), [['mandarim', 86.5], ['escopo-curto-controle', 91.5], ['backend-jogos', 89]])
+    assert.equal(e.conferencia.totaisDaMensagem, 'conferem com as fichas')
+    assert.equal(e.conferencia.problemas, 0)
+    assert.equal(e.aprovacaoHumanaIndependente, false)
+    const conf = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-viabilidade.fichas-conferencia.json'), 'utf8'))
+    for (const c of conf.conferencias) {
+      assert.equal(c.foco.questoesIguais, true)
+      assert.equal(c.foco.evidencias.ok, c.foco.evidencias.total)
+      assert.equal(c.totalNoRelatorio, c.rubrica.total.declarado)
+    }
+    assert.ok(pac.conferirPacote(pac.DIR_PACOTE_VIABILIDADE).ok)
+  })
+
+  it('âncora em parágrafo (escopo curto) vira uma linha da matriz no modelo em branco', () => {
+    const f = rub.fichaArquitetoEmBranco('B', 'escopo-curto-controle')
+    assert.equal(f.matrizCobertura.length, 1)
+    assert.match(f.matrizCobertura[0].requisito, /count/)
+  })
+})

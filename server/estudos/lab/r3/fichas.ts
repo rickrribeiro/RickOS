@@ -120,7 +120,9 @@ export function conferirFichaArquiteto(f: FichaArquiteto & { avaliador: { tipo: 
   // Matriz de cobertura
   const ord = unidadesEmOrdem(curriculo)
   const porId = new Map(ord.map((x) => [x.u.id, x.u]))
-  const anc = ancoras(ctx.cenario).itens.map(semMarkdown)
+  // Cenário cuja âncora é um parágrafo (escopo curto): a matriz tem uma linha com o parágrafo integral
+  const an = ancoras(ctx.cenario)
+  const anc = (an.itens.length ? an.itens : an.notas).map(semMarkdown)
   const reqs = (f.matrizCobertura ?? []).map((m) => semMarkdown(m.requisito))
   const ausentesNaMatriz = anc.filter((a) => !reqs.includes(a))
   const extrasNaMatriz = reqs.filter((r) => !anc.includes(r))

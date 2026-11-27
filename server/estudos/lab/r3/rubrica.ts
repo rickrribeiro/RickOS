@@ -129,7 +129,7 @@ export function fichaArquitetoEmBranco(amostra: string, cenario: string): FichaA
     total: null,
     decisao: { aprovada: null, motivo: '', eliminatorias: [] },
     resultadoDeterministico: { observacao: 'Ver a validação estrutural e semântica no pacote. Não substitui o julgamento pedagógico.' },
-    matrizCobertura: a.itens.map((requisito) => ({ requisito, prioridade: null, status: null, ids: [], evidenciaEnsino: '', evidenciaAvaliacao: '', consequencia: '' })),
+    matrizCobertura: (a.itens.length ? a.itens : a.notas).map((requisito) => ({ requisito, prioridade: null, status: null, ids: [], evidenciaEnsino: '', evidenciaAvaliacao: '', consequencia: '' })),
     achadosObrigatorios: Object.fromEntries(Object.keys(ACHADOS_ARQUITETO).map((k) => [k, ''])) as Record<AchadoArquiteto, string>,
     achadosTecnicos: [],
     outrasObservacoes: '',

@@ -68,6 +68,8 @@ const contar = <T>(xs: T[], k: (x: T) => string): Record<string, number> => xs.r
 function trechosDaEvidencia(ev: string): string[] {
   const out: string[] = []
   for (const m of ev.matchAll(/(?:Conceito|Atividade|Objetivo|Critério|Exemplo):\s*([^|]+?)(?=\s*\||$)/g)) out.push(m[1].trim())
+  // Variante da bateria de viabilidade: "texto livre. | U02: trecho literal"
+  for (const m of ev.matchAll(/(?:^|\|\s*)U\d+:\s*([^|]+?)(?=\s*\||$)/g)) out.push(m[1].trim())
   return out
 }
 
@@ -122,7 +124,8 @@ export function conferirFichaV11(f: FichaV11, c: Curriculo, ctx: { arquivo: stri
         for (const t of x.conceitos ?? []) tR.push({ unidade: x.id, trecho: t, ok: naUnidade(x.id, t) })
       }
     if (Array.isArray(r.dependencias)) {
-      idsR.push(...(r.dependencias as string[]))
+      // na forma por competência, dependências podem ser IDs de competência
+      idsR.push(...(r.dependencias as string[]).filter((x) => !(tipo === 'competencia' && competencias.has(x))))
       if (tipo === 'unidade') confereDeps(r.unidade as string, r.dependencias, rot)
     } else if (r.dependencias && typeof r.dependencias === 'object')
       for (const [id, deps] of Object.entries(r.dependencias as Record<string, string[]>)) {
@@ -130,12 +133,14 @@ export function conferirFichaV11(f: FichaV11, c: Curriculo, ctx: { arquivo: stri
         confereDeps(id, deps, rot)
       }
     if (tipo === 'unidade') {
-      for (const t of [r.aplicacao as string, ...((r.criteriosDominio as string[]) ?? [])].filter(Boolean)) tR.push({ unidade: r.unidade as string, trecho: t, ok: naUnidade(r.unidade as string, t) })
+      for (const t of [r.aplicacao as string, ...((r.criteriosDominio as string[]) ?? []), ...((r.conceitos as string[]) ?? [])].filter(Boolean)) tR.push({ unidade: r.unidade as string, trecho: t, ok: naUnidade(r.unidade as string, t) })
       for (const k of (r.competencias as string[]) ?? []) if (!competencias.has(k)) compInexArr.push(k)
     } else if (tipo === 'competencia') {
       const k = c.competencias.find((x) => x.id === r.competencia)
       if (!k) compInexArr.push(r.competencia as string)
       else if (r.prioridade && r.prioridade !== k.prioridade) prioDiv.push(`${k.id}: ${r.prioridade} × ${k.prioridade}`)
+      if (Array.isArray(r.unidadesAplicacao)) idsR.push(...(r.unidadesAplicacao as string[]))
+      if (typeof r.criterioDominio === 'string' && r.criterioDominio) tR.push({ unidade: `${r.competencia as string}.evidenciaDominio`, trecho: r.criterioDominio, ok: !!k && k.evidenciaDominio.includes(r.criterioDominio) })
       for (const a of (Array.isArray(r.aplicacao) ? r.aplicacao : []) as { id: string; atividade?: string; criteriosDominio?: string[] }[]) {
         idsR.push(a.id)
         for (const t of [a.atividade ?? '', ...(a.criteriosDominio ?? [])].filter(Boolean)) tR.push({ unidade: a.id, trecho: t, ok: naUnidade(a.id, t) })
@@ -174,7 +179,9 @@ export function conferirFichaV11(f: FichaV11, c: Curriculo, ctx: { arquivo: stri
   const encIds = i.aulasEnciclopedicas.map((x) => x.id)
   const encNaoAula = encIds.filter((x) => porId.get(x)?.tipo !== 'aula')
   if (encNaoAula.length) P.push(`aulas enciclopédicas: ${encNaoAula.join(', ')} não é aula`)
-  const lacInex = [...new Set(i.lacunas.flatMap((l) => l.ids).filter((x) => !existe(x)))]
+  // lacunas: objetos {ids} ou, na bateria de viabilidade, texto livre (IDs extraídos do texto)
+  const lacIds = (i.lacunas as unknown[]).flatMap((l) => (typeof l === 'string' ? [...l.matchAll(/\bU\d{2,}\b/g)].map((m) => m[0]) : ((l as { ids?: string[] }).ids ?? [])))
+  const lacInex = [...new Set(lacIds.filter((x) => !existe(x)))]
   if (lacInex.length) P.push(`lacunas: IDs inexistentes ${lacInex.join(', ')}`)
 
   // handoff
@@ -183,8 +190,9 @@ export function conferirFichaV11(f: FichaV11, c: Curriculo, ctx: { arquivo: stri
   const faltando = aulas.filter((a) => !h.some((x) => x.id === a))
   const hNaoAula = h.filter((x) => porId.get(x.id)?.tipo !== 'aula').map((x) => x.id)
   const ind = indicadoresEstruturais(c)
-  const estrDiv = h.filter((x) => x.camposEstruturaisCompletos !== !(ind.aulas.find((a) => a.id === x.id)?.camposHandoffVazios.length ?? 1)).map((x) => x.id)
-  const tH = h.flatMap((x) => [x.evidencia, x.atividade, ...x.criteriosDominio].filter(Boolean).map((t) => naUnidade(x.id, t)))
+  const estrDiv = h.filter((x) => typeof x.camposEstruturaisCompletos === 'boolean' && x.camposEstruturaisCompletos !== !(ind.aulas.find((a) => a.id === x.id)?.camposHandoffVazios.length ?? 1)).map((x) => x.id)
+  const semPrefixo = (t: string): string => t.replace(/^U\d+:\s*/, '')
+  const tH = h.flatMap((x) => [x.evidencia, x.atividade, ...(x.criteriosDominio ?? [])].filter(Boolean).map((t) => naUnidade(x.id, semPrefixo(t))))
   for (const x of h) if (!STATUS_HANDOFF.includes(x.status)) P.push(`handoff ${x.id}: status fora do enum (${x.status})`)
   if (faltando.length) P.push(`handoff: aulas sem linha ${faltando.join(', ')}`)
   if (hNaoAula.length) P.push(`handoff: ${hNaoAula.join(', ')} não é aula`)

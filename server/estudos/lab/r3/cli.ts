@@ -179,6 +179,30 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     return
   }
 
+  if (sub === 'importar-viabilidade') {
+    // Avaliação da bateria de viabilidade + revisão técnica da integração + prompts/contratos novos (um pacote com SHA256SUMS)
+    const pac = await import('./pacote')
+    const p = pac.importarPacote(path.resolve(exigir('origem')), pac.DIR_PACOTE_VIABILIDADE, pac.gravarTextos)
+    console.log(`pacote: ${p.arquivos.filter((x) => x.ok).length}/${p.arquivos.length} conferidos · espelho em ${path.relative(process.cwd(), p.dir)}`)
+    const { importarFichasViabilidade, registrarAvaliacaoViabilidade } = await import('./fichasViabilidade')
+    const rodada = exigir('rodada')
+    const r = importarFichasViabilidade(rodada, pastaRodada(rodada))
+    for (const c of r.conferencias)
+      console.log(
+        `${c.problemas.length ? '⚠' : '✅'} ${c.amostra} · ${c.cenario} · total ${c.rubrica.total.declarado} (calc ${c.rubrica.total.calculado}, relatório ${c.totalNoRelatorio}) · evidências ${c.rubrica.evidencias.length} · âncoras ${c.rubrica.matriz.porStatus.suficiente ?? 0}/${c.rubrica.matriz.itens} · trechos unidades ${c.unidades.trechos.ok}/${c.unidades.trechos.total} rastreio ${c.rastreio.trechos.ok}/${c.rastreio.trechos.total} handoff ${c.handoff.trechos.ok}/${c.handoff.trechos.total} · foco ${c.foco.respondidas}/${c.foco.total} (evid ${c.foco.evidencias.ok}/${c.foco.evidencias.total}) · métricas ${JSON.stringify(c.metricas.conferem)}${c.problemas.length ? `\n   - ${c.problemas.join('\n   - ')}` : ''}`
+      )
+    const ext = registrarAvaliacaoViabilidade(rodada, r.conferencias, {
+      declaradoNaMensagem: { A: 86.5, B: 91.5, C: 89 },
+      conclusoes: [
+        'As três atingem a meta preliminar (85), sem eliminatória confirmada: mandarim · sol 86,5; escopo curto · astra 91,5; backend de jogos · sol 89,0. Avaliação externa assistida por IA, sem aprovação humana independente.',
+        'Curriculum Architect V1.1 liberado como candidato para integração opt-in. Avaliação isolada do Architect encerrada: sem novas comparações V1 × V1.1, sem sistemas distribuídos, sem V1.2, sem repetir benchmarks do Reviewer.',
+        'Lacunas pontuais (ex.: ponte de números antes de U05 e dependências de U10/U11 em mandarim) viram propostas, não alterações aplicadas. Nuvem e ecossistema do Terraform especialista continuam pendentes.'
+      ]
+    })
+    console.log(`${path.relative(process.cwd(), r.arquivo)}\n${path.relative(process.cwd(), ext)}`)
+    return
+  }
+
   if (sub === 'conferir') {
     const r = conferirPacote()
     let erros = 0
