@@ -91,7 +91,7 @@ describe('laboratório: prompts experimentais', () => {
   })
 
   it('variável usada sem declarar no frontmatter é erro', () => {
-    const t = { versao: 'x', operacao: 'aula' as const, meta: {}, variaveis: ['a'], corpo: '{{a}} {{b}}', arquivo: 'x' }
+    const t = { formato: 'v0' as const, versao: 'x', operacao: 'aula' as const, meta: {}, variaveis: ['a'], descricoes: {}, blocos: [], corpo: '{{a}} {{b}}', arquivo: 'x', sha256: '' }
     assert.throws(() => pr.renderizar(t, { a: '1' }), /b/)
     assert.equal(pr.renderizar({ ...t, corpo: '{{a}}' }, { a: '1' }), '1\n')
   })

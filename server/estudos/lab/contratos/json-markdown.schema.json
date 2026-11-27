@@ -1,0 +1,9 @@
+{
+  "$comment": "Contrato JSON mínimo da rodada R2B: um único campo com o documento inteiro em Markdown. Serve para medir o efeito do envelope JSON mantendo o mesmo conteúdo pedido.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["markdown"],
+  "properties": {
+    "markdown": { "type": "string", "description": "O documento inteiro em Markdown." }
+  }
+}

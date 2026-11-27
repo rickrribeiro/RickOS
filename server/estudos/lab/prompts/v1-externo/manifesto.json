@@ -1,0 +1,8 @@
+{
+  "origem": "Prompts desenvolvidos externamente e recebidos em 2026-11-27 para a rodada R2. Preservados byte a byte: não editar, resumir nem otimizar. Uma versão nova vai numa pasta nova.",
+  "recebidoEm": "2026-11-27",
+  "operacoes": {
+    "aula": { "arquivo": "aula-completa.v1.md", "sha256": "694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7" },
+    "pratica": { "arquivo": "material-pratica.v1.md", "sha256": "ea145fc36e124d7a8e042cac872074ef4e1512c18fd4151ce6ac77123e1eaac0" }
+  }
+}

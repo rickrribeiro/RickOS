@@ -13,6 +13,8 @@ export function respostaLegivel(bruta: string): { markdown: string; json: unknow
     }
   }
   if (json == null) return { markdown: t + '\n', json: null }
+  const env = envelopeMarkdown(json)
+  if (env != null) return { markdown: env.trim() + '\n', json }
   return { markdown: jsonParaMarkdown(json, 2).trim() + '\n', json }
 }
 
@@ -51,7 +53,16 @@ function tituloItem(x: unknown, i: number): string {
  * Texto principal para indicadores/avaliação: o campo `resposta` (turno de aula) quando existe; num
  * JSON sem ele, a versão legível (Markdown sem escapes); em texto livre, a própria resposta.
  */
+/** Contrato JSON mínimo (R2B): `{ "markdown": "…" }` → o próprio Markdown. */
+export function envelopeMarkdown(json: unknown): string | null {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return null
+  const o = json as Record<string, unknown>
+  return Object.keys(o).length === 1 && typeof o.markdown === 'string' ? o.markdown : null
+}
+
 export function textoPrincipal(bruta: string, json: unknown | null): string {
+  const env = envelopeMarkdown(json)
+  if (env != null) return env
   if (json && typeof json === 'object' && !Array.isArray(json)) {
     const o = json as Record<string, unknown>
     if (typeof o.resposta === 'string') return o.resposta
