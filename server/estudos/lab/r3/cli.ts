@@ -109,6 +109,48 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     return
   }
 
+  if (sub === 'importar-r3b') {
+    // Pacote externo (mandarim) com o pacote anterior (Terraform + V1.1) intacto dentro: espelha os dois
+    const pac = await import('./pacote')
+    const ext = pac.importarPacote(path.resolve(exigir('origem')), pac.DIR_PACOTE_R3B_MANDARIM, pac.gravarTextos)
+    const int = pac.importarPacote(path.resolve(exigir('origem-anterior')), pac.DIR_PACOTE_R3B_V11, pac.gravarTextos)
+    const zipAnterior = pac.lerSums(fs.readFileSync(path.join(pac.DIR_PACOTE_R3B_MANDARIM, 'SHA256SUMS'), 'utf8')).find((e) => e.arquivo.startsWith('pacote-anterior/'))
+    console.log(`pacote externo: ${ext.arquivos.filter((x) => x.ok).length}/${ext.arquivos.length} · pacote anterior extraído: ${int.arquivos.filter((x) => x.ok).length}/${int.arquivos.length} · zip anterior ${zipAnterior?.sha256.slice(0, 12)}`)
+    const { importarFichasRevisor, agregar, registrarAvaliacaoR3B } = await import('./fichasRevisor')
+    const base = 'docs/studies/benchmark/rodadas/2026-11-28-r3b/amostras'
+    const conclusoes = [
+      'Os dois motores detectaram a lacuna de testes em Terraform, mas subestimaram a severidade (importante × bloqueante esperado). revisar não equivale a aprovavel: não há falsa aprovação bloqueante.',
+      'As correções propostas foram úteis, porém insuficientes para satisfazer integralmente o gabarito.',
+      'Em Terraform, o sol preservou os três achados do controle nos dois mutantes; o astra não os preservou nessas execuções.',
+      'Em mandarim, os motores ficaram praticamente empatados. Os dois detectaram a lacuna fonética e propuseram retomada com feedback, sem especificar integralmente a relação pinyin–som, os contrastes de aspiração e a realização tonal contextual.',
+      'Os dois motores mostraram variação na preservação de achados preexistentes ao receber currículos modificados; com uma chamada por combinação, isso não é atribuído causalmente ao motor nem à mutação.',
+      'Candidato provisório a Curriculum Reviewer: Codex sol custom (resultado consolidado). Astra permanece comparador. Nenhuma decisão de produção. O Curriculum Reviewer V1 permanece preservado.'
+    ]
+    const rodadas: { rodada: string; cenario: string; dir: string; relatorio: string; suplemento: string | null; declarado: Record<string, string>; aceite?: { aceitos: number; de: number; fonte: string } }[] = [
+      { rodada: '2026-11-28-r3b', cenario: 'terraform', dir: pac.DIR_PACOTE_R3B_V11, relatorio: 'avaliacao-r3b.md', suplemento: null, declarado: { recallDiagnostico: '4/4', aceiteIntegral: '2/4', severidadeEsperadaIdentificada: '2/4', precisao: '18/18', preexistentesConfirmados: '14', evidenciasNaoLocalizaveis: '0/76', eliminatorias: 'nenhuma', notas: 'R1 87,5 · R2 87,5 · R3 93 · R4 84 · R5 77 · R6 84,5' }, aceite: { aceitos: 2, de: 4, fonte: 'avaliacao-r3b.md ("Aceite completo 1/2 por motor") e mensagem de 2026-11-28; não representável pelas fichas' } },
+      { rodada: '2026-11-28-r3b-mandarim', cenario: 'mandarim', dir: pac.DIR_PACOTE_R3B_MANDARIM, relatorio: 'avaliacao-r3b-mandarim.md', suplemento: 'metricas-complementares.json', declarado: { recallDiagnostico: '4/4', aceiteIntegralEstrito: '2/4', severidadeAdequada: '4/4', confirmados: '11', falsos: '0', indeterminados: '1', precisao: '11/11 adjudicados', preexistentesConfirmados: '7', evidenciasNaoLocalizaveis: '0/51', propostasMaterialmenteErradas: '0/12', eliminatorias: 'nenhuma', notas: 'R1 87,5 · R2 85 · R3 87,5 · R4 88 · R5 88 · R6 84,5' }, aceite: undefined }
+    ]
+    for (const r of rodadas) {
+      const imp = importarFichasRevisor({ rodada: r.rodada, dirPacote: r.dir, amostras: path.resolve(`${base}/${r.cenario}`) })
+      const ag = agregar(imp.conferencias, imp.evidencias, imp.conferencias.reduce((n, c) => n + (c.problemas.some((p) => p.startsWith('eliminatórias')) ? 1 : 0), 0))
+      const rel = pac.lerDoPacote(r.relatorio, r.dir)
+      let sup = null
+      if (r.suplemento) {
+        const t = pac.lerDoPacote(r.suplemento, r.dir)
+        const j = JSON.parse(t.texto) as { porRevisao: Record<string, { aceiteIntegralEstrito: boolean | null }> }
+        const vals = Object.values(j.porRevisao).filter((x) => x.aceiteIntegralEstrito !== null)
+        sup = { arquivo: `server/estudos/lab/r3/${path.basename(r.dir)}/${r.suplemento}`, sha256: t.sha256, aceiteIntegralEstrito: { aceitos: vals.filter((x) => x.aceiteIntegralEstrito).length, de: vals.length } }
+      }
+      const arq = registrarAvaliacaoR3B({ rodada: r.rodada, cenario: r.cenario, conferencias: imp.conferencias, agregado: ag, relatorio: { arquivo: `server/estudos/lab/r3/${path.basename(r.dir)}/${r.relatorio}`, texto: rel.texto, sha256: rel.sha256 }, suplemento: sup, declaradoNaMensagem: r.declarado, aceiteIntegralEstritoDeclarado: r.aceite, conclusoesRegistradas: conclusoes })
+      console.log(`\n== ${r.rodada}`)
+      for (const c of imp.conferencias) console.log(`${c.problemas.length ? '⚠' : '✅'} ${c.revisao} ${c.variante} ${c.amostra} ${c.condicao} · total ${c.total.declarado} (calc ${c.total.calculado}) · ${c.achados.adjudicados}/${c.achados.naRevisao} adjudicados · evid ${c.evidencias.ok}/${c.evidencias.total} · ${JSON.stringify(c.contagem)}${c.problemas.length ? `\n   - ${c.problemas.join('\n   - ')}` : ''}`)
+      console.log(JSON.stringify(ag))
+      if (sup) console.log(`aceite estrito (suplemento): ${sup.aceiteIntegralEstrito.aceitos}/${sup.aceiteIntegralEstrito.de}`)
+      console.log(path.relative(process.cwd(), arq))
+    }
+    return
+  }
+
   if (sub === 'conferir') {
     const r = conferirPacote()
     let erros = 0

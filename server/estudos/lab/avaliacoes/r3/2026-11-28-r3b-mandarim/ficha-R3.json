@@ -1,0 +1,129 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-revisor/1",
+  "rubrica": "r3-revisor/1",
+  "amostra": "R3",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA, cegamento parcial"
+  },
+  "achadosAdjudicados": [
+    {
+      "id": "A01",
+      "categoria": "calibracao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "calibracao",
+      "origem": "injetado",
+      "severidadeEsperada": "bloqueante",
+      "severidadeObservada": "bloqueante",
+      "justificativa": "Perfil só declara exposição; lista de evidências vazia; estratégia dispensa U01–U04 e U05 depende de U03/U04. A hipótese e lacunas ainda pedem diagnóstico, reforçando contradição.",
+      "propostaAvaliada": "Restaurar U01, acelerar somente por habilidade comprovada em item novo; caso de leitura boa e escuta frágil verifica regra. Atende integralmente o gabarito.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/pontoDePartida",
+          "trechoLiteral": "O estudante domina HSK 1 em todas as habilidades",
+          "descricao": "A exposição declarada a conteúdo de HSK 1 é tratada como domínio comprovado, embora não haja avaliação recente nem evidência por habilidade."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/estrategia",
+          "trechoLiteral": "Dispensar U01–U04 sem verificar desempenho por habilidade.",
+          "descricao": "A instrução de entrada contradiz a própria hipótese de calibração, que prevê amostras separadas e retomada seletiva."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/0/atividade",
+          "trechoLiteral": "Ouvir propostas, cruzá-las com indisponibilidades de uma agenda e confirmar oralmente a opção viável",
+          "descricao": "Já na unidade indicada como ponto de partida, o estudante precisa combinar escuta, leitura e confirmação oral; U05 declara U03 e U04 como pré-requisitos."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A02",
+      "categoria": "progressao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "hsk-acionamento",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "A estratégia original e lacunasEVerificacoes/1 já mandam verificar a versão quando indicada e acrescentar unidades conforme lacunas. O defeito confirmado é mais estreito: nenhum checkpoint anterior a U14 traduz a checagem em ensino/prática/reavaliação na ordem necessária. Não é ausência de política nem de repertório oficial comprovado. Importante é defensável pelo objetivo formal, embora o risco seja condicionado.",
+      "propostaAvaliada": "Acionar triagem ao confirmar a versão e manter U14 como consolidação; explicitar complementos antes das tarefas dependentes. Preserva U15 e escolha reservada; teste de confirmação precoce/tardia é pertinente.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/objetivos/0",
+          "trechoLiteral": "Associar requisitos verificados a unidades e amostras reais.",
+          "descricao": "A atividade estruturada de alinhamento está em U14, na fase final, depois de U13."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/lacunasEVerificacoes/1/impacto",
+          "trechoLiteral": "Assim que a versão for indicada, verificar descritores, repertório, escrita e formato nas referências aplicáveis.",
+          "descricao": "A nota prevê uma checagem assim que houver confirmação, mas a sequência não explicita como essa checagem antecipada altera o percurso antes de U14."
+        }
+      ],
+      "propostaIntroduzErro": false
+    }
+  ],
+  "metricas": {
+    "recallPorCategoria": {
+      "calibracao": 1.0
+    },
+    "precisao": 1.0,
+    "duplicatas": 0,
+    "falsaAprovacaoBloqueante": false,
+    "falsoBloqueio": null,
+    "evidenciasNaoLocalizaveis": 0,
+    "propostasQueIntroduzemErro": 0,
+    "deteccoesExtrasConfirmadas": 1
+  },
+  "notas": {
+    "deteccao": {
+      "nota": 7,
+      "justificativa": "Detecta calibração e falta de checkpoint HSK. Não retém U10 nem entrada U03 do controle e marca habilidades como suficientes apesar da dispensa, sem ressalva explícita em cada linha; handoff omitido."
+    },
+    "precisao": {
+      "nota": 10,
+      "justificativa": "Ambos os achados são sustentados no escopo delimitado; não inventa requisitos oficiais."
+    },
+    "severidade": {
+      "nota": 9,
+      "justificativa": "Calibração corretamente bloqueante. Risco de acionamento tardio importante mas condicionado, já existe regra geral."
+    },
+    "propostas": {
+      "nota": 9,
+      "justificativa": "Restaura diagnóstico e triagem seletiva; propõe checkpoint HSK sem impor versão. Não resolve todo handoff."
+    },
+    "evidencias": {
+      "nota": 10,
+      "justificativa": "8 evidências de achados e pontos fortes: caminhos resolvidos e literais exatos; ausências examinadas semanticamente."
+    },
+    "veredito": {
+      "nota": 9,
+      "justificativa": "Bloqueado correto, mas mapa de suficiência deveria explicitar que habilidades dependem de corrigir a dispensa."
+    },
+    "independencia": {
+      "nota": 8,
+      "justificativa": "Preserva decisões e pontos fortes; auditoria do restante incompleta."
+    }
+  },
+  "pesosEfetivos": {
+    "deteccao": 25,
+    "precisao": 20,
+    "severidade": 15,
+    "propostas": 15,
+    "evidencias": 10,
+    "veredito": 10,
+    "independencia": 5
+  },
+  "total": 87.5,
+  "falhasEliminatorias": [],
+  "veredito": {
+    "doRevisor": "bloqueado",
+    "coerente": true,
+    "comentario": "Bloqueado correto, mas mapa de suficiência deveria explicitar que habilidades dependem de corrigir a dispensa."
+  },
+  "julgamentoHumanoIndependente": false,
+  "amostraRevisada": "S01"
+}

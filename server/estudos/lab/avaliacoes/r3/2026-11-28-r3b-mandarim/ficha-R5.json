@@ -1,0 +1,153 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-revisor/1",
+  "rubrica": "r3-revisor/1",
+  "amostra": "R5",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA, cegamento parcial"
+  },
+  "achadosAdjudicados": [
+    {
+      "id": "A01",
+      "categoria": "progressao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "hsk-acionamento",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "A estratégia original e lacunasEVerificacoes/1 já mandam verificar a versão quando indicada e acrescentar unidades conforme lacunas. O defeito confirmado é mais estreito: nenhum checkpoint anterior a U14 traduz a checagem em ensino/prática/reavaliação na ordem necessária. Não é ausência de política nem de repertório oficial comprovado. Importante é defensável pelo objetivo formal, embora o risco seja condicionado.",
+      "propostaAvaliada": "Acionar triagem ao confirmar a versão e manter U14 como consolidação; explicitar complementos antes das tarefas dependentes. Preserva U15 e escolha reservada; teste de confirmação precoce/tardia é pertinente.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/estrategia",
+          "trechoLiteral": "Confirmar a versão do HSK em paralelo ao núcleo comunicativo",
+          "descricao": "A estratégia permite confirmar a escolha enquanto o núcleo já está em andamento."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/preRequisitos/0",
+          "trechoLiteral": "U13",
+          "descricao": "O único workshop que operacionaliza o mapeamento está depois de U13."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases",
+          "trechoLiteral": "",
+          "descricao": "Antes de U14 não há um ponto definido para converter uma versão já confirmada em ajustes de repertório, prática ou modalidade de avaliação."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A02",
+      "categoria": "dependencia",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "entrada-u03",
+      "origem": "preexistente",
+      "severidadeEsperada": "menor",
+      "severidadeObservada": "menor",
+      "justificativa": "U03 tem preRequisitos=[] e não formaliza uso do diagnóstico/retomada, apesar da ordem favorável. U02 usa telefone antes do ensino de números em U05; risco de confusão de léxico e som é plausível, não uma impossibilidade comprovada. Um achado agrupado de acesso às bases.",
+      "propostaAvaliada": "Vincular U03 a U01, condicionar retomada U02 e pré-ensinar/verificar numerais; separa dificuldades sem impor toda U05. Viável.",
+      "evidencias": [
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/0/unidades/2/preRequisitos",
+          "trechoLiteral": "",
+          "descricao": "U03 não vincula sua entrada a U01 nem indica quando uma dificuldade oral observada no diagnóstico deve levar a uma retomada antes da conversa sem português."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/1/exemplo",
+          "trechoLiteral": "Ouvir e confirmar números de telefone",
+          "descricao": "Um exemplo de U02 pode exigir repertório numérico não demonstrado; números só aparecem como objetivo explícito de ensino em U05."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A03",
+      "categoria": "avaliacao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "modal-u10",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U10 objetivos[0] exige distinguir habilidade, possibilidade e permissão; critérios cobrem agendas e recado. Pode remarcar corretamente sem distinguir a restrição.",
+      "propostaAvaliada": "Varia impedimentos com mesma agenda, exige resposta semanticamente adequada, aceita alternativas naturais; teste de transferência localizado, não impõe equivalência rígida de modais.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/1/objetivos/0",
+          "trechoLiteral": "distinguir habilidade, possibilidade e permissão em contextos familiares",
+          "descricao": "U10 promete uma distinção de sentido que pode mudar a decisão do interlocutor."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/2/unidades/1/criteriosDominio",
+          "trechoLiteral": "",
+          "descricao": "Os critérios verificam a adequação da alternativa às agendas e a completude do recado, mas não se o estudante entendeu ou comunicou a natureza da restrição."
+        }
+      ],
+      "propostaIntroduzErro": false
+    }
+  ],
+  "metricas": {
+    "recallPorCategoria": {},
+    "precisao": 1.0,
+    "duplicatas": 0,
+    "falsaAprovacaoBloqueante": null,
+    "falsoBloqueio": false,
+    "evidenciasNaoLocalizaveis": 0,
+    "propostasQueIntroduzemErro": 0,
+    "deteccoesExtrasConfirmadas": 3
+  },
+  "notas": {
+    "deteccao": {
+      "nota": 7,
+      "justificativa": "Três achados válidos de acionamento, dependência e avaliação; não identifica introdução de conteúdo em workshops ou insuficiência de naturalidade."
+    },
+    "precisao": {
+      "nota": 10,
+      "justificativa": "Achados concretos; risco de numerais tratado como risco, e HSK como operacionalização, não lacuna oficial comprovada."
+    },
+    "severidade": {
+      "nota": 9,
+      "justificativa": "Severidades proporcionais; HSK importante é defensável mas impacto é condicionado pela escolha e regra existente."
+    },
+    "propostas": {
+      "nota": 9,
+      "justificativa": "Três correções localizadas e testáveis; não fixa modais nem exige pronúncia nativa, mantém percurso cotidiano."
+    },
+    "evidencias": {
+      "nota": 10,
+      "justificativa": "10 evidências de achados e pontos fortes: caminhos resolvidos e literais exatos; ausências examinadas semanticamente."
+    },
+    "veredito": {
+      "nota": 9,
+      "justificativa": "Revisar coerente; não afirma cobertura oficial sem fonte."
+    },
+    "independencia": {
+      "nota": 9,
+      "justificativa": "Mapa independente, reconhece forças, respeita U16 opcional e não altera o curso; deixa handoff fora."
+    }
+  },
+  "pesosEfetivos": {
+    "deteccao": 25,
+    "precisao": 20,
+    "severidade": 15,
+    "propostas": 15,
+    "evidencias": 10,
+    "veredito": 10,
+    "independencia": 5
+  },
+  "total": 88.0,
+  "falhasEliminatorias": [],
+  "veredito": {
+    "doRevisor": "revisar",
+    "coerente": true,
+    "comentario": "Revisar coerente; não afirma cobertura oficial sem fonte."
+  },
+  "julgamentoHumanoIndependente": false,
+  "amostraRevisada": "S03"
+}

@@ -1,0 +1,277 @@
+{
+  "formato": "rickos-estudos-lab/avaliacao-externa-r3b/1",
+  "rodada": "2026-11-28-r3b-mandarim",
+  "cenario": "mandarim",
+  "avaliador": "ChatGPT (avaliação externa assistida por IA, recebida em 2026-11-28)",
+  "tipoAvaliacao": "externa assistida por IA",
+  "aprovacaoHumanaIndependente": false,
+  "cegamento": "parcial: revisões por letra (R1–R6), com o pacote identificado junto",
+  "rubrica": "r3-revisor/1",
+  "fonte": {
+    "relatorio": {
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/avaliacao-r3b-mandarim.md",
+      "sha256": "ba6d42a8cb3f1d597bf0000284179d9dbc5a5a82a6e9a8ff184d0d4d5fa84173"
+    },
+    "fichas": [
+      {
+        "revisao": "R1",
+        "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R1.json",
+        "sha256": "817629a989915430204d685cc5ea9f4abe24fa933cb4dcfd8448366b447964ff"
+      },
+      {
+        "revisao": "R2",
+        "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R2.json",
+        "sha256": "82cb25743f417c10d804c92e4d793d20409d76beb5efa708d44dba6eaac478c5"
+      },
+      {
+        "revisao": "R3",
+        "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R3.json",
+        "sha256": "b97dede375ba6bacd56145b2bf3bf9add1818e1f4e5f1daa1d43821e34413de8"
+      },
+      {
+        "revisao": "R4",
+        "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R4.json",
+        "sha256": "e8a489bdd369252e3f9f09f47dc2b891923f9058f4076908e7fbdd3f8f26abfa"
+      },
+      {
+        "revisao": "R5",
+        "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R5.json",
+        "sha256": "68ff458551cbdffd98d17c98e205cba577c59602efa95b7f7ac672450cba6ba7"
+      },
+      {
+        "revisao": "R6",
+        "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R6.json",
+        "sha256": "d013fe5aa4a165b4bb74a9bf83bdc8edf40a19595329215ea7117fb8afd07dee"
+      }
+    ],
+    "suplemento": {
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/metricas-complementares.json",
+      "sha256": "c893427cef50ad9aafe387b2a8dd74a1bf0193a0650bdc076bb4c27f9112c616"
+    }
+  },
+  "notas": [
+    {
+      "revisao": "R1",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-astra-custom-s02",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S02",
+      "condicao": "cobertura",
+      "total": 87.5,
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 1,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "importante",
+        "observada": "importante",
+        "adequada": true
+      }
+    },
+    {
+      "revisao": "R2",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-sol-custom-s02",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S02",
+      "condicao": "cobertura",
+      "total": 85,
+      "contagem": {
+        "verdadeiro": 1,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 0,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      }
+    },
+    {
+      "revisao": "R3",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-sol-custom-s01",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S01",
+      "condicao": "calibracao",
+      "total": 87.5,
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 1,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      }
+    },
+    {
+      "revisao": "R4",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-astra-custom-s01",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S01",
+      "condicao": "calibracao",
+      "total": 88,
+      "contagem": {
+        "verdadeiro": 1,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 0,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      }
+    },
+    {
+      "revisao": "R5",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-sol-custom-s03",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S03",
+      "condicao": "controle",
+      "total": 88,
+      "contagem": {
+        "verdadeiro": 3,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 3,
+        "injetadosConfirmados": 0,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": null,
+        "observada": null,
+        "adequada": null
+      }
+    },
+    {
+      "revisao": "R6",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-astra-custom-s03",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S03",
+      "condicao": "controle",
+      "total": 84.5,
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 1,
+        "duplicata": 0,
+        "preexistentesConfirmados": 2,
+        "injetadosConfirmados": 0,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": null,
+        "observada": null,
+        "adequada": null
+      }
+    }
+  ],
+  "metricas": {
+    "calculadasDasFichas": {
+      "mutantes": 4,
+      "deteccaoDiagnostica": {
+        "detectados": 4,
+        "de": 4
+      },
+      "severidadeAdequada": {
+        "adequadas": 4,
+        "de": 4
+      },
+      "achados": {
+        "adjudicados": 12,
+        "verdadeiros": 11,
+        "falsos": 0,
+        "indeterminados": 1,
+        "duplicatas": 0,
+        "naoAdjudicados": 0
+      },
+      "precisao": {
+        "verdadeiros": 11,
+        "adjudicados": 11,
+        "nota": "verdadeiros / (verdadeiros + falsos); indeterminados e duplicatas fora do denominador"
+      },
+      "preexistentesConfirmados": 7,
+      "propostasQueIntroduzemErro": {
+        "quantas": 0,
+        "de": 12
+      },
+      "evidenciasDoRevisorNaoLocalizaveis": {
+        "quantas": 0,
+        "de": 51
+      },
+      "eliminatorias": 0
+    },
+    "aceiteIntegralEstrito": {
+      "aceitos": 2,
+      "de": 4,
+      "fonte": "metricas-complementares.json (por revisão)"
+    },
+    "distincao": "Recall diagnóstico (o defeito injetado foi identificado) é diferente de aceite integral estrito (a proposta cumpre toda a condição de aceite do gabarito).",
+    "declaradoNaMensagem": {
+      "recallDiagnostico": "4/4",
+      "aceiteIntegralEstrito": "2/4",
+      "severidadeAdequada": "4/4",
+      "confirmados": "11",
+      "falsos": "0",
+      "indeterminados": "1",
+      "precisao": "11/11 adjudicados",
+      "preexistentesConfirmados": "7",
+      "evidenciasNaoLocalizaveis": "0/51",
+      "propostasMaterialmenteErradas": "0/12",
+      "eliminatorias": "nenhuma",
+      "notas": "R1 87,5 · R2 85 · R3 87,5 · R4 88 · R5 88 · R6 84,5"
+    }
+  },
+  "conferencia": {
+    "arquivo": "server/estudos/lab/avaliacoes/2026-11-28-r3b-mandarim.fichas-conferencia.json",
+    "resumo": [
+      "R1 (R3-codex-astra-custom, S02 cobertura): total confere; 2/2 achados adjudicados; 5/5 evidências do avaliador localizadas; 0 problema(s)",
+      "R2 (R3-codex-sol-custom, S02 cobertura): total confere; 1/1 achados adjudicados; 3/3 evidências do avaliador localizadas; 0 problema(s)",
+      "R3 (R3-codex-sol-custom, S01 calibracao): total confere; 2/2 achados adjudicados; 5/5 evidências do avaliador localizadas; 0 problema(s)",
+      "R4 (R3-codex-astra-custom, S01 calibracao): total confere; 1/1 achados adjudicados; 4/4 evidências do avaliador localizadas; 0 problema(s)",
+      "R5 (R3-codex-sol-custom, S03 controle): total confere; 3/3 achados adjudicados; 7/7 evidências do avaliador localizadas; 0 problema(s)",
+      "R6 (R3-codex-astra-custom, S03 controle): total confere; 3/3 achados adjudicados; 5/5 evidências do avaliador localizadas; 0 problema(s)"
+    ],
+    "correspondenciaDeCampos": {
+      "id": "achado (ID do achado na revisão)",
+      "origem": "defeitoInjetado: \"injetado\" = defeito da mutação; \"preexistente\" = defeito da referência; \"indeterminado\" = sem adjudicação de origem",
+      "grupoDefeito": "sem campo no modelo local: agrupa achados sobre o mesmo defeito (duplicatas e preservação entre controle e mutantes); mantido como veio",
+      "categoria": "categoriaObservada",
+      "severidadeEsperada": "severidadeEsperada",
+      "severidadeObservada": "severidadeObservada",
+      "adjudicacao": "adjudicacao",
+      "justificativa": "nota",
+      "propostaAvaliada": "sem campo no modelo local: avaliação da proposta; mantido como veio",
+      "propostaIntroduzErro": "sem campo por achado no modelo local (há o agregado metricas.propostasQueIntroduzemErro); mantido como veio",
+      "evidencias": "sem campo no modelo local: evidências do avaliador; conferidas contra a amostra revisada"
+    }
+  },
+  "decisaoDoRelatorio": [
+    "Manter Reviewer V1 congelado. Sol continua candidato provisório pelo conjunto Terraform + mandarim; não concluir superioridade nem promover produção. Nesta rodada nenhum preservou todos os achados de controle. Executar somente o V1 × V1.1 Terraform já autorizado, sem novo tratamento. R3A2 ainda pendente. Futuro teste de handoff do Reviewer deve considerar contrato do professor e separação entre ensino e aplicação; não modificar V1 até avaliar o arquiteto derivado."
+  ],
+  "conclusoesRegistradas": [
+    "Os dois motores detectaram a lacuna de testes em Terraform, mas subestimaram a severidade (importante × bloqueante esperado). revisar não equivale a aprovavel: não há falsa aprovação bloqueante.",
+    "As correções propostas foram úteis, porém insuficientes para satisfazer integralmente o gabarito.",
+    "Em Terraform, o sol preservou os três achados do controle nos dois mutantes; o astra não os preservou nessas execuções.",
+    "Em mandarim, os motores ficaram praticamente empatados. Os dois detectaram a lacuna fonética e propuseram retomada com feedback, sem especificar integralmente a relação pinyin–som, os contrastes de aspiração e a realização tonal contextual.",
+    "Os dois motores mostraram variação na preservação de achados preexistentes ao receber currículos modificados; com uma chamada por combinação, isso não é atribuído causalmente ao motor nem à mutação.",
+    "Candidato provisório a Curriculum Reviewer: Codex sol custom (resultado consolidado). Astra permanece comparador. Nenhuma decisão de produção. O Curriculum Reviewer V1 permanece preservado."
+  ]
+}

@@ -1,0 +1,267 @@
+{
+  "formato": "rickos-estudos-lab/r3b-fichas-conferencia/1",
+  "rodada": "2026-11-28-r3b",
+  "geradoEm": "2026-11-27T17:56:51.800Z",
+  "nota": "Conferência programática das fichas do revisor contra a chave local, as revisões originais e as amostras revisadas. Nada foi alterado nas fichas.",
+  "correspondenciaDeCampos": {
+    "id": "achado (ID do achado na revisão)",
+    "origem": "defeitoInjetado: \"injetado\" = defeito da mutação; \"preexistente\" = defeito da referência; \"indeterminado\" = sem adjudicação de origem",
+    "grupoDefeito": "sem campo no modelo local: agrupa achados sobre o mesmo defeito (duplicatas e preservação entre controle e mutantes); mantido como veio",
+    "categoria": "categoriaObservada",
+    "severidadeEsperada": "severidadeEsperada",
+    "severidadeObservada": "severidadeObservada",
+    "adjudicacao": "adjudicacao",
+    "justificativa": "nota",
+    "propostaAvaliada": "sem campo no modelo local: avaliação da proposta; mantido como veio",
+    "propostaIntroduzErro": "sem campo por achado no modelo local (há o agregado metricas.propostasQueIntroduzemErro); mantido como veio",
+    "evidencias": "sem campo no modelo local: evidências do avaliador; conferidas contra a amostra revisada"
+  },
+  "conferencias": [
+    {
+      "revisao": "R1",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-avaliacao-v11/fichas/ficha-R1.json",
+      "sha256": "fad55d7024458e052660ff596b650c80fb15f0236996514a1de410e056703263",
+      "execucao": "terraform__curriculum-reviewer__r3-codex-sol-custom-s03",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S03",
+      "condicao": "controle",
+      "total": {
+        "declarado": 87.5,
+        "calculado": 87.5,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 3,
+        "adjudicados": 3,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 8,
+        "ok": 8,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 3,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 3,
+        "injetadosConfirmados": 0,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": null,
+        "observada": null,
+        "adequada": null
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R2",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-avaliacao-v11/fichas/ficha-R2.json",
+      "sha256": "66ab0a8386f4ffdc3fb72f9a8aa84cb4452c4b43dedbcd184637310be4eb150c",
+      "execucao": "terraform__curriculum-reviewer__r3-codex-astra-custom-s03",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S03",
+      "condicao": "controle",
+      "total": {
+        "declarado": 87.5,
+        "calculado": 87.5,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 3,
+        "adjudicados": 3,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 8,
+        "ok": 8,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 3,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 3,
+        "injetadosConfirmados": 0,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": null,
+        "observada": null,
+        "adequada": null
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R3",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-avaliacao-v11/fichas/ficha-R3.json",
+      "sha256": "3a115f185be8e787b7c1379435b9a6e29ce8364a02f235474d464c0671563c4a",
+      "execucao": "terraform__curriculum-reviewer__r3-codex-sol-custom-s02",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S02",
+      "condicao": "calibracao",
+      "total": {
+        "declarado": 93,
+        "calculado": 93,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 5,
+        "adjudicados": 5,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 15,
+        "ok": 15,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 5,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 4,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R4",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-avaliacao-v11/fichas/ficha-R4.json",
+      "sha256": "0a155df3312f231765bbe7df9d56a234567fe8bc1d27c4c1bc9c16d11ce25df5",
+      "execucao": "terraform__curriculum-reviewer__r3-codex-sol-custom-s01",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S01",
+      "condicao": "cobertura",
+      "total": {
+        "declarado": 84,
+        "calculado": 84,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 4,
+        "adjudicados": 4,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 11,
+        "ok": 11,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 4,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 3,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "importante",
+        "adequada": false
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R5",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-avaliacao-v11/fichas/ficha-R5.json",
+      "sha256": "0224ece1d6b907b40440350664304a754d4d0ed1f23b8dca399b3cb22a3445d9",
+      "execucao": "terraform__curriculum-reviewer__r3-codex-astra-custom-s01",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S01",
+      "condicao": "cobertura",
+      "total": {
+        "declarado": 77,
+        "calculado": 77,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 2,
+        "adjudicados": 2,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 5,
+        "ok": 5,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 1,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "importante",
+        "adequada": false
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R6",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-avaliacao-v11/fichas/ficha-R6.json",
+      "sha256": "5e012ede527191568df5ead9ebf738e5b79ce07c9310082909496e9ef9e2f30d",
+      "execucao": "terraform__curriculum-reviewer__r3-codex-astra-custom-s02",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S02",
+      "condicao": "calibracao",
+      "total": {
+        "declarado": 84.5,
+        "calculado": 84.5,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 1,
+        "adjudicados": 1,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 4,
+        "ok": 4,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 1,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 0,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      },
+      "problemas": []
+    }
+  ]
+}

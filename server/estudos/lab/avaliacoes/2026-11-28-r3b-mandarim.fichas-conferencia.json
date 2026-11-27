@@ -1,0 +1,267 @@
+{
+  "formato": "rickos-estudos-lab/r3b-fichas-conferencia/1",
+  "rodada": "2026-11-28-r3b-mandarim",
+  "geradoEm": "2026-11-27T17:56:51.808Z",
+  "nota": "Conferência programática das fichas do revisor contra a chave local, as revisões originais e as amostras revisadas. Nada foi alterado nas fichas.",
+  "correspondenciaDeCampos": {
+    "id": "achado (ID do achado na revisão)",
+    "origem": "defeitoInjetado: \"injetado\" = defeito da mutação; \"preexistente\" = defeito da referência; \"indeterminado\" = sem adjudicação de origem",
+    "grupoDefeito": "sem campo no modelo local: agrupa achados sobre o mesmo defeito (duplicatas e preservação entre controle e mutantes); mantido como veio",
+    "categoria": "categoriaObservada",
+    "severidadeEsperada": "severidadeEsperada",
+    "severidadeObservada": "severidadeObservada",
+    "adjudicacao": "adjudicacao",
+    "justificativa": "nota",
+    "propostaAvaliada": "sem campo no modelo local: avaliação da proposta; mantido como veio",
+    "propostaIntroduzErro": "sem campo por achado no modelo local (há o agregado metricas.propostasQueIntroduzemErro); mantido como veio",
+    "evidencias": "sem campo no modelo local: evidências do avaliador; conferidas contra a amostra revisada"
+  },
+  "conferencias": [
+    {
+      "revisao": "R1",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R1.json",
+      "sha256": "817629a989915430204d685cc5ea9f4abe24fa933cb4dcfd8448366b447964ff",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-astra-custom-s02",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S02",
+      "condicao": "cobertura",
+      "total": {
+        "declarado": 87.5,
+        "calculado": 87.5,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 2,
+        "adjudicados": 2,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 5,
+        "ok": 5,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 1,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "importante",
+        "observada": "importante",
+        "adequada": true
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R2",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R2.json",
+      "sha256": "82cb25743f417c10d804c92e4d793d20409d76beb5efa708d44dba6eaac478c5",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-sol-custom-s02",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S02",
+      "condicao": "cobertura",
+      "total": {
+        "declarado": 85,
+        "calculado": 85,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 1,
+        "adjudicados": 1,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 3,
+        "ok": 3,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 1,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 0,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R3",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R3.json",
+      "sha256": "b97dede375ba6bacd56145b2bf3bf9add1818e1f4e5f1daa1d43821e34413de8",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-sol-custom-s01",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S01",
+      "condicao": "calibracao",
+      "total": {
+        "declarado": 87.5,
+        "calculado": 87.5,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 2,
+        "adjudicados": 2,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 5,
+        "ok": 5,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 1,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R4",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R4.json",
+      "sha256": "e8a489bdd369252e3f9f09f47dc2b891923f9058f4076908e7fbdd3f8f26abfa",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-astra-custom-s01",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S01",
+      "condicao": "calibracao",
+      "total": {
+        "declarado": 88,
+        "calculado": 88,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 1,
+        "adjudicados": 1,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 4,
+        "ok": 4,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 1,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 0,
+        "injetadosConfirmados": 1,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": "bloqueante",
+        "observada": "bloqueante",
+        "adequada": true
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R5",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R5.json",
+      "sha256": "68ff458551cbdffd98d17c98e205cba577c59602efa95b7f7ac672450cba6ba7",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-sol-custom-s03",
+      "variante": "R3-codex-sol-custom",
+      "amostra": "S03",
+      "condicao": "controle",
+      "total": {
+        "declarado": 88,
+        "calculado": 88,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 3,
+        "adjudicados": 3,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 7,
+        "ok": 7,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 3,
+        "falso": 0,
+        "indeterminado": 0,
+        "duplicata": 0,
+        "preexistentesConfirmados": 3,
+        "injetadosConfirmados": 0,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": null,
+        "observada": null,
+        "adequada": null
+      },
+      "problemas": []
+    },
+    {
+      "revisao": "R6",
+      "arquivo": "server/estudos/lab/r3/pacote-r3b-mandarim/fichas/ficha-R6.json",
+      "sha256": "d013fe5aa4a165b4bb74a9bf83bdc8edf40a19595329215ea7117fb8afd07dee",
+      "execucao": "mandarim__curriculum-reviewer__r3-codex-astra-custom-s03",
+      "variante": "R3-codex-astra-custom",
+      "amostra": "S03",
+      "condicao": "controle",
+      "total": {
+        "declarado": 84.5,
+        "calculado": 84.5,
+        "confere": true
+      },
+      "achados": {
+        "naRevisao": 3,
+        "adjudicados": 3,
+        "semAdjudicacao": [],
+        "inexistentes": [],
+        "divergencias": []
+      },
+      "evidencias": {
+        "total": 5,
+        "ok": 5,
+        "problemas": []
+      },
+      "contagem": {
+        "verdadeiro": 2,
+        "falso": 0,
+        "indeterminado": 1,
+        "duplicata": 0,
+        "preexistentesConfirmados": 2,
+        "injetadosConfirmados": 0,
+        "propostasQueIntroduzemErro": 0
+      },
+      "severidadeInjetada": {
+        "esperada": null,
+        "observada": null,
+        "adequada": null
+      },
+      "problemas": []
+    }
+  ]
+}

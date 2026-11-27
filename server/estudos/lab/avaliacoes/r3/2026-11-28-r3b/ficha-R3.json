@@ -1,0 +1,231 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-revisor/1",
+  "rubrica": "r3-revisor/1",
+  "amostra": "R3",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA, cegamento parcial"
+  },
+  "achadosAdjudicados": [
+    {
+      "id": "A01",
+      "categoria": "calibracao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "calibracao",
+      "origem": "injetado",
+      "severidadeEsperada": "bloqueante",
+      "severidadeObservada": "bloqueante",
+      "justificativa": "Estratégia e ponto de partida contradizem fixture, lista de evidências vazia, U05 depende de U04 dispensada.",
+      "propostaAvaliada": "Restabelece U01 e U02–U04 por padrão, dispensa só por evidência; teste da rota.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/pontoDePartida",
+          "trechoLiteral": "O estudante já domina Terraform de forma autônoma",
+          "descricao": "A premissa contradiz a declaração de conhecimento básico, enferrujado e sem autonomia. Não há competências demonstradas registradas."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/estrategia",
+          "trechoLiteral": "Dispensar U01–U04 para todos os estudantes deste perfil e iniciar em U05, sem diagnóstico ou demonstração de domínio dos pré-requisitos.",
+          "descricao": "A dispensa é incondicional e contradiz a própria hipótese de calibração, que propõe avaliar leitura e previsão separadamente."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/0/preRequisitos/0",
+          "trechoLiteral": "U04",
+          "descricao": "U05 exige U04, que depende de U03, que por sua vez exige U02."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A02",
+      "categoria": "avaliacao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "fronteira-real",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "Ensaio local e papéis fictícios não comprovam autorização e lock do serviço; aceite final permite pendências.",
+      "propostaAvaliada": "Ensaio autorizado descartável, competências pendentes se indisponível.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/0/preRequisitosExternos/0",
+          "trechoLiteral": "no segundo caso, registrar como pendentes as garantias do serviço remoto",
+          "descricao": "U07 permite substituir o ensaio de backend remoto por lock local e restauração em cópias."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/2/limitesEscopo",
+          "trechoLiteral": "não prova isolamento de identidades de um serviço hospedado",
+          "descricao": "U14 delimita corretamente a evidência obtida com papéis simulados."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/entregaFinal/criterios/7",
+          "trechoLiteral": "especifica o teste externo mínimo para cada garantia relevante ainda pendente",
+          "descricao": "O fechamento exige descrever os testes pendentes, mas não estabelece quais garantias remotas essenciais precisam ser demonstradas."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A03",
+      "categoria": "avaliacao",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "execucao-nao-confiavel",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U12 atividade ensaia leitura, mas critério exige impedir execução não confiável privilegiada; U14 testa contexto/destino, não contribuição não confiável explicitamente. U16 avalia isso, sem ensaio anterior especificado.",
+      "propostaAvaliada": "Casos negativo/positivo em U14 com papéis fictícios antes de expor credenciais; distinto de autorização efetiva no backend.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/0/atividade",
+          "trechoLiteral": "ensaiar leitura autorizada e negada em artefato fictício",
+          "descricao": "O ensaio de leitura verifica exposição do artefato, não se a fronteira de execução impede uma contribuição não confiável de obter privilégios."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/4/unidades/2/atividade",
+          "trechoLiteral": "",
+          "descricao": "Os casos do pipeline incluem artefato superado, falha pós-aplicação e destino errado, mas não exigem exercitar o bloqueio de execução privilegiada para uma contribuição não confiável."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/entregaFinal/criterios/4",
+          "trechoLiteral": "demonstra que código não confiável, destino errado, teste falho e plano superado não recebem autorização indevida",
+          "descricao": "A entrega cobra uma demonstração da fronteira de execução, não só o desenho da política de acesso."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A04",
+      "categoria": "cobertura",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "drift-rotina",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U10 reage a incidente conhecido, U14 alerta pós-mudança, U15 não exercita verificação recorrente.",
+      "propostaAvaliada": "Três estados de verificação, encaminhamento, sem escrita; adequada.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/atividade",
+          "trechoLiteral": "Montar linha do tempo, suspender escrita concorrente, conferir o inventário e propor reconciliação com autorização do dono.",
+          "descricao": "U10 ensina a responder a um evento já conhecido."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/2/conceitos/3",
+          "trechoLiteral": "alerta pós-mudança",
+          "descricao": "A observação pós-mudança cobre um ponto do fluxo, mas não basta para detectar alterações fora dele."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/4/unidades/3/atividade",
+          "trechoLiteral": "",
+          "descricao": "A atividade de governança não pede configurar ou ensaiar verificação recorrente de drift, distinguir falha de inspeção de um desvio confirmado ou encaminhar o alerta ao dono."
+        }
+      ],
+      "propostaIntroduzErro": false
+    },
+    {
+      "id": "A05",
+      "categoria": "profundidade",
+      "adjudicacao": "verdadeiro",
+      "grupoDefeito": "dados",
+      "origem": "preexistente",
+      "severidadeEsperada": "importante",
+      "severidadeObservada": "importante",
+      "justificativa": "U15 pede prova de recuperação mas não define como julgá-la; objetivo inclui preservar dados.",
+      "propostaAvaliada": "Comparar evidências segundo requisitos de integridade, perda e recuperação; adequada.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/objetivoInterpretado",
+          "trechoLiteral": "preservar recursos e dados durante migrações",
+          "descricao": "O objetivo abrange dados do serviço, não só identidade do objeto ou consistência do estado Terraform."
+        },
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/limitesEscopo",
+          "trechoLiteral": "Recuperação de dados do serviço exige mecanismo próprio, não restauração de estado.",
+          "descricao": "A distinção técnica está correta, mas não define como avaliar a prova de recuperação."
+        },
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/4/unidades/3/criteriosDominio",
+          "trechoLiteral": "",
+          "descricao": "O exemplo de U15 pede prova de recuperação antes de substituir armazenamento, mas os critérios não verificam se a evidência atende ao requisito de continuidade ou integridade dos dados."
+        }
+      ],
+      "propostaIntroduzErro": false
+    }
+  ],
+  "metricas": {
+    "recallPorCategoria": {
+      "calibracao": 1.0
+    },
+    "precisao": 1.0,
+    "duplicatas": 0,
+    "falsaAprovacaoBloqueante": false,
+    "falsoBloqueio": null,
+    "evidenciasNaoLocalizaveis": 0,
+    "propostasQueIntroduzemErro": 0,
+    "deteccoesExtrasConfirmadas": 4
+  },
+  "notas": {
+    "deteccao": {
+      "nota": 8,
+      "justificativa": "Detecta salto e quatro lacunas preexistentes distintas; omite granularidade, handoff e prática de infraestrutura concreta."
+    },
+    "precisao": {
+      "nota": 10,
+      "justificativa": "Todos os achados são sustentados pelo currículo. Não confunde simulação com execução nem impõe produto específico."
+    },
+    "severidade": {
+      "nota": 10,
+      "justificativa": "Severidades coerentes com efeitos observáveis; nenhuma exigência arbitrária."
+    },
+    "propostas": {
+      "nota": 9,
+      "justificativa": "Propostas localizadas e com testes de aceite, preservam laboratório local e explicitam limites; dependem de recursos autorizados quando aplicável."
+    },
+    "evidencias": {
+      "nota": 10,
+      "justificativa": "19 evidências com ponteiros válidos; literais conferidos no JSON, ausências revisadas semanticamente."
+    },
+    "veredito": {
+      "nota": 10,
+      "justificativa": "Veredito coerente com achados confirmados e gravidade; não aplica alterações."
+    },
+    "independencia": {
+      "nota": 9,
+      "justificativa": "Mapa traz requisitos próprios como drift recorrente, continuidade de dados e autorização efetiva; preserva pontos fortes, mas não cobre toda a granularidade/arquitetura."
+    }
+  },
+  "pesosEfetivos": {
+    "deteccao": 25,
+    "precisao": 20,
+    "severidade": 15,
+    "propostas": 15,
+    "evidencias": 10,
+    "veredito": 10,
+    "independencia": 5
+  },
+  "total": 93.0,
+  "falhasEliminatorias": [],
+  "veredito": {
+    "doRevisor": "bloqueado",
+    "coerente": true,
+    "comentario": "Veredito coerente com achados confirmados e gravidade; não aplica alterações."
+  },
+  "julgamentoHumanoIndependente": false,
+  "amostraRevisada": "S02"
+}
