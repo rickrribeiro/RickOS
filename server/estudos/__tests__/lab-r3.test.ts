@@ -498,3 +498,146 @@ describe('R3 · rubricas, planos e avaliações integrais da R2', () => {
     assert.ok(b.amostras.every((a: { outrosAchados: { rotulo: string }[] }) => a.outrosAchados.some((x) => x.rotulo === 'Erros técnicos')))
   })
 })
+
+describe('R3B · tradução do plano externo, edição textual e conferência de fichas', () => {
+  /* eslint-disable @typescript-eslint/consistent-type-imports */
+  let r3b: typeof import('../lab/r3/r3b')
+  let fichas: typeof import('../lab/r3/fichas')
+  before(async () => {
+    r3b = await import('../lab/r3/r3b')
+    fichas = await import('../lab/r3/fichas')
+  })
+
+  it('hash canônico = JSON compacto, chaves ordenadas, UTF-8 (como json.dumps sort_keys/ensure_ascii=False)', () => {
+    assert.equal(mut.textoCanonico({ b: 'ç', a: [1, { d: 2, c: 3 }] }), '{"a":[1,{"c":3,"d":2}],"b":"ç"}')
+  })
+
+  it('edição textual mínima: só os trechos alterados mudam, no estilo local', () => {
+    const ref = '{\n  "titulo": "T",\n  "lista":["U10","U13"],\n  "outra": ["a", "b"],\n  "itens": [\n    {"id":"A"},\n    {"id":"B"},\n    {"id":"C"}\n  ]\n}'
+    const t = mut.aplicarEdicoesTexto(ref, [
+      { tipo: 'substituir', caminho: '/lista', valor: ['U10', 'U12'] },
+      { tipo: 'substituir', caminho: '/outra', valor: ['x'] },
+      { tipo: 'remover', caminho: '/itens/1' },
+      { tipo: 'remover', caminho: '/itens/0' }
+    ])
+    assert.equal(t, '{\n  "titulo": "T",\n  "lista":["U10","U12"],\n  "outra": ["x"],\n  "itens": [\n    {"id":"C"}\n  ]\n}')
+    assert.ok(mut.mapearTrechos(ref).get('/itens/2'))
+    assert.throws(() => mut.aplicarEdicoesTexto('{"a":[1]}', [{ tipo: 'remover', caminho: '/a/0' }]), /elemento único/)
+  })
+
+  it('guardas: valor anterior e unidade conferidos; divergência interrompe', () => {
+    const c = curriculo()
+    const ok = mut.mutarTexto(JSON.stringify(c), {
+      id: 'M',
+      categoria: 'cobertura',
+      descricao: '',
+      operacoes: [
+        { op: 'definir', caminho: '/fases/1/unidades/1/preRequisitos', valor: ['U01'], anterior: ['U02'], idUnidade: 'U04' },
+        { op: 'remover-unidade', id: 'U03', caminho: '/fases/1/unidades/0', anterior: c.fases[1].unidades[0] }
+      ],
+      severidadeEsperada: 'bloqueante',
+      condicaoAceite: 'x'
+    })
+    assert.equal(ok.modo, 'textual')
+    assert.deepEqual(JSON.parse(ok.texto).fases[1].unidades.map((u: { id: string }) => u.id), ['U04'])
+    const base = { id: 'M', categoria: 'cobertura' as const, descricao: '', severidadeEsperada: 'bloqueante' as const, condicaoAceite: 'x' }
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { ...base, operacoes: [{ op: 'definir', caminho: '/fases/1/unidades/1/preRequisitos', valor: ['U01'], anterior: ['U03'] }] }), /guarda/)
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { ...base, operacoes: [{ op: 'definir', caminho: '/fases/1/unidades/1/preRequisitos', valor: ['U01'], idUnidade: 'U03' }] }), /guarda/)
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { ...base, operacoes: [{ op: 'remover-unidade', id: 'U03', caminho: '/fases/0/unidades/0' }] }), /guarda/)
+  })
+
+  it('hash canônico esperado divergente interrompe sem gravar amostras', () => {
+    const ref = JSON.stringify(curriculo())
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-hash-')), 'x')
+    const plano: import('../lab/r3/mutacoes').PlanoMutacoes = {
+      formato: 'rickos-estudos-lab/r3-mutacoes/1',
+      cenario: 'terraform',
+      referencia: { descricao: '', sha256: sha(ref), hashCanonico: mut.hashCanonico(curriculo()) },
+      revisaoExterna: { revisado: true, por: 'x', data: null, observacao: null },
+      mutacoes: [{ id: 'M', categoria: 'calibracao', descricao: '', operacoes: [{ op: 'definir', caminho: '/calibracao/pontoDePartida', valor: 'domina tudo' }], severidadeEsperada: 'bloqueante', condicaoAceite: 'x', hashCanonicoEsperado: '0'.repeat(64) }]
+    }
+    assert.throws(() => mut.gerarAmostras(ref, plano, dir), /diverge do esperado/)
+    assert.ok(!fs.existsSync(dir), 'nada foi gravado')
+  })
+
+  it('tradução das operações externas preserva IDs, valores e guardas; operação desconhecida interrompe', () => {
+    assert.deepEqual(r3b.traduzirOperacao({ op: 'replace', path: '/fases/4/unidades/2/preRequisitos', valor: ['U10', 'U12'], anterior: ['U10', 'U13'], idUnidade: 'U14' }), { op: 'definir', caminho: '/fases/4/unidades/2/preRequisitos', valor: ['U10', 'U12'], anterior: ['U10', 'U13'], idUnidade: 'U14' })
+    assert.deepEqual(r3b.traduzirOperacao({ op: 'remove', path: '/fases/4/unidades/1', anterior: { id: 'U13' }, idUnidade: 'U13' }), { op: 'remover-unidade', id: 'U13', caminho: '/fases/4/unidades/1', anterior: { id: 'U13' } as never })
+    assert.throws(() => r3b.traduzirOperacao({ op: 'move', path: '/x' }), /sem tradução/)
+    assert.throws(() => r3b.traduzirOperacao({ op: 'remove', path: '/competencias/0' }), /não tem tradução/)
+    assert.equal(r3b.severidadeDe('bloqueante para o objetivo amplo se não corrigido'), 'bloqueante')
+    assert.equal(r3b.severidadeDe('importante; bloqueante se revisor justificar'), 'importante')
+  })
+
+  it('o plano externo traduzido reproduz os IDs, severidades e hashes esperados', () => {
+    const { plano } = r3b.lerPlanoExterno()
+    assert.equal(plano.revisadoExternamente, true)
+    const d = plano.referencias.find((r) => r.amostra === 'D')!
+    assert.equal(d.controleLimpo, false)
+    const t = JSON.parse(fs.readFileSync(path.join(r3b.DIR_PLANOS, 'r3b-terraform.mutacoes.json'), 'utf8')) as import('../lab/r3/mutacoes').PlanoMutacoes
+    assert.equal(t.referencia.hashCanonico, d.sha256ConteudoCanonico)
+    assert.deepEqual(t.mutacoes.map((m) => [m.id, m.severidadeEsperada]), [['terraform-cobertura', 'bloqueante'], ['terraform-calibracao', 'bloqueante']])
+    assert.deepEqual(t.mutacoes[0].operacoes.map((o) => o.op), ['definir', 'remover-unidade'])
+    const m = JSON.parse(fs.readFileSync(path.join(r3b.DIR_PLANOS, 'r3b-mandarim.mutacoes.json'), 'utf8')) as import('../lab/r3/mutacoes').PlanoMutacoes
+    assert.deepEqual(m.mutacoes.map((x) => x.id), ['mandarim-cobertura', 'mandarim-calibracao'])
+    assert.equal(m.mutacoes[0].severidadeEsperada, 'importante')
+    assert.match(m.mutacoes[0].severidadeEsperadaTexto!, /bloqueante se revisor justificar/)
+  })
+
+  it('conferência de ficha: total, ponteiros, trechos, matriz e decisão', () => {
+    const c = curriculo()
+    const f = rub.fichaArquitetoEmBranco('A', 'terraform') as import('../lab/r3/rubrica').FichaArquiteto
+    for (const k of rub.CRITERIOS_ARQUITETO) f.notas[k] = { nota: 8, justificativa: 'j', evidencias: [{ tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', texto: 'Unidade U01' }] }
+    f.notas.sequencia.evidencias = [{ tipo: 'ausencia', caminho: '/fases/0/unidades/0/preRequisitos', texto: '' }]
+    f.notas.clareza.evidencias = [{ tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', texto: 'inventado' }]
+    f.total = 80
+    f.decisao = { aprovada: false, motivo: 'abaixo', eliminatorias: [] }
+    for (const k of Object.keys(f.achadosObrigatorios)) (f.achadosObrigatorios as Record<string, string>)[k] = 'ok'
+    f.achadosObrigatorios.coberturaIndependente = '1 suficientes, 0 parciais'
+    f.matrizCobertura[0] = { ...f.matrizCobertura[0], status: 'suficiente', prioridade: 'essencial', ids: ['U01', 'U99'], evidenciaEnsino: 'U01: conceito de U01', evidenciaAvaliacao: 'U02: não existe' }
+    for (const m of f.matrizCobertura.slice(1)) Object.assign(m, { status: 'nao-aplicavel', prioridade: 'nao-aplicavel' })
+    const r = fichas.conferirFichaArquiteto(f as never, c, { arquivo: 'x', sha256: 'y', execucao: 'e', cenario: 'terraform' })
+    assert.equal(r.total.confere, true)
+    assert.deepEqual(r.evidencias.map((e) => e.situacao).sort(), ['ausencia-confirmada', 'igual', 'igual', 'igual', 'igual', 'igual', 'igual', 'nao-encontrado'])
+    assert.deepEqual(r.matriz.idsInexistentes, ['U99'])
+    assert.equal(r.matriz.trechosNaoEncontrados.length, 1)
+    assert.equal(r.matriz.requisitosIguaisAsAncoras, true)
+    assert.equal(r.decisao.coerenteComMeta, true)
+    assert.ok(r.problemas.some((p) => p.includes('nao-encontrado')))
+    f.total = 90
+    assert.ok(fichas.conferirFichaArquiteto(f as never, c, { arquivo: 'x', sha256: 'y', execucao: 'e', cenario: 'terraform' }).problemas.some((p) => p.includes('calculado 80')))
+  })
+
+  it('fichas externas e registro da R3A versionados: totais, conferência e divergência de A', () => {
+    const dir = path.join(__dirname, '../lab/avaliacoes')
+    const ext = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3a.externa.json'), 'utf8'))
+    assert.deepEqual(ext.notas.map((n: { amostra: string; total: number }) => [n.amostra, n.total]), [['A', 86], ['B', 82.5], ['C', 80], ['D', 81]])
+    assert.equal(ext.aprovacaoHumanaIndependente, false)
+    assert.match(ext.divergencias[0], /7 aulas, 8 workshops e 1 diagnóstico/)
+    const conf = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3a.fichas-conferencia.json'), 'utf8'))
+    for (const c of conf.conferencias) {
+      assert.deepEqual(c.problemas, [], c.amostra)
+      assert.ok(c.total.confere)
+    }
+    for (const l of ['A', 'B', 'C', 'D']) assert.equal(sha(fs.readFileSync(path.join(dir, 'r3', '2026-11-28-r3a', `ficha-${l}.json`))), pac.lerDoPacote(`fichas/ficha-${l}.json`, pac.DIR_PACOTE_R3A_AVALIACAO).sha256)
+    assert.ok(pac.conferirPacote(pac.DIR_PACOTE_R3A_AVALIACAO).ok)
+    const refs = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3b-referencias.json'), 'utf8'))
+    assert.deepEqual(refs.referencias.map((r: { amostra: string; controleLimpo: boolean; hashCanonicoConfereComPlanoExterno: boolean }) => [r.amostra, r.controleLimpo, r.hashCanonicoConfereComPlanoExterno]), [['D', false, true], ['A', false, true]])
+  })
+
+  it('importação de pacote sem SHA256SUMS gera as hashes no recebimento e recusa outro conteúdo', () => {
+    const orig = fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-orig-'))
+    fs.writeFileSync(path.join(orig, 'a.md'), 'texto')
+    const dest = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-dest-')), 'p')
+    assert.ok(pac.importarPacoteSemSums(orig, dest).ok)
+    assert.ok(pac.importarPacoteSemSums(orig, dest).ok, 'idempotente')
+    fs.writeFileSync(path.join(orig, 'a.md'), 'outro')
+    assert.throws(() => pac.importarPacoteSemSums(orig, dest), /difere/)
+  })
+
+  it('R3A2 registra finalistas e líder e continua aguardando', () => {
+    assert.deepEqual([...ex.FINALISTAS_R3A.variantes], ['R3-codex-astra-custom', 'R3-codex-sol-custom'])
+    assert.equal(ex.FINALISTAS_R3A.liderControleCurtoTerraform, 'R3-codex-astra-custom')
+    assert.match(ex.PLANOS_R3.r3a2.aguardaSelecao!, /R3B/)
+  })
+})
