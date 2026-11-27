@@ -38,6 +38,11 @@ export interface ExecucaoIa {
   registerChild?: (kill: () => void) => void
   /** Contabilidade de tokens (ai_usage). */
   usage?: { source: string; projectId?: number | null }
+  /**
+   * Só Codex: flags extras controladas pelo app, antes do `-` final (ex.: `-c model_instructions_file=…`,
+   * `--disable <feature>`). Só o laboratório de Estudos usa; a produção nunca passa.
+   */
+  codexArgs?: string[]
   /** Só Codex: JSON Schema da resposta final (`--output-schema`). */
   schemaSaida?: Record<string, unknown>
   /** Só Codex: tokens reportados pelo CLI no fim do turno. */
