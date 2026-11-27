@@ -741,12 +741,22 @@ async function openDb(): Promise<Database> {
     locateFile: () => wasmPath
   })
 
-  const fresh = fs.existsSync(dbPath) ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+  const existia = fs.existsSync(dbPath)
+  const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
 
   fresh.run('PRAGMA foreign_keys = ON;')
   registerFunctions(fresh)
+  const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }
   fresh.run(SCHEMA)
   runMigrations(fresh)
+  // Guarda fail-closed: banco EXISTENTE que mudaria de schema (migração nova ou objeto novo do
+  // SCHEMA) só abre com autorização explícita para este arquivo e este intervalo de versões.
+  // Lança ANTES de qualquer save: o arquivo fica intacto (inclusive num hot reload do servidor).
+  const mudanca = existia ? mudancaDeSchema(antes, { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }) : null
+  if (mudanca) {
+    exigirAutorizacaoMigracao(dbPath, mudanca)
+    backupAntesDaMigracao(dbPath, mudanca)
+  }
   seedFinanceCategories(fresh)
   seedAiLibrary(fresh)
 
@@ -754,6 +764,61 @@ async function openDb(): Promise<Database> {
   saveDb()
 
   return fresh
+}
+
+// ── Guarda de migração (incidente da migração 48, 2026-11-28) ────────────────
+//
+// Um servidor de desenvolvimento em hot reload (`tsx watch`) sobre o banco real aplicou uma
+// migração nova sem autorização. Desde então, abrir um banco EXISTENTE cujo schema mudaria
+// (user_version menor que o alvo, ou objeto novo criado pelo SCHEMA) exige a variável
+//   RICKOS_AUTORIZAR_MIGRACAO="<caminho canônico do arquivo>:<versão atual>-><versão alvo>"
+// — vinculada ao arquivo (caminho real, symlinks resolvidos) e ao intervalo exato. Sem ela, a
+// abertura falha antes de gravar. Banco novo (arquivo inexistente) não precisa. Autorizado, o app
+// copia o arquivo para `pre-migracao-v<de>-v<para>-<data>.db` antes de gravar.
+
+export const VERSAO_ALVO = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
+
+export interface MudancaDeSchema {
+  de: number
+  para: number
+  objetosNovos: string[]
+}
+
+function objetosDoSchema(database: Database): string[] {
+  const r = database.exec("SELECT type || ':' || name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY 1")
+  return (r[0]?.values ?? []).map((v) => String(v[0]))
+}
+
+export function mudancaDeSchema(antes: { versao: number; objetos: string[] }, depois: { versao: number; objetos: string[] }): MudancaDeSchema | null {
+  const objetosNovos = depois.objetos.filter((o) => !antes.objetos.includes(o))
+  if (depois.versao === antes.versao && !objetosNovos.length) return null
+  return { de: antes.versao, para: depois.versao, objetosNovos }
+}
+
+/** Valor exato que autoriza a mudança deste arquivo (caminho canônico + intervalo). */
+export function autorizacaoMigracao(arquivo: string, de: number, para: number): string {
+  return `${fs.realpathSync(arquivo)}:${de}->${para}`
+}
+
+export function exigirAutorizacaoMigracao(arquivo: string, m: MudancaDeSchema): void {
+  const esperado = autorizacaoMigracao(arquivo, m.de, m.para)
+  const dado = (process.env.RICKOS_AUTORIZAR_MIGRACAO ?? '').trim()
+  if (dado !== esperado) {
+    throw new Error(
+      `[rickOS] Migração não autorizada: ${esperado} (${m.objetosNovos.length} objeto(s) novo(s)). ` +
+        'O banco NÃO foi alterado. Faça backup e, se for intencional, reabra com ' +
+        `RICKOS_AUTORIZAR_MIGRACAO="${esperado}".`
+    )
+  }
+}
+
+function backupAntesDaMigracao(arquivo: string, m: MudancaDeSchema): string {
+  const now = new Date()
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  const alvo = path.join(path.dirname(fs.realpathSync(arquivo)), `pre-migracao-v${m.de}-v${m.para}-${stamp}.db`)
+  fs.copyFileSync(arquivo, alvo)
+  return alvo
 }
 
 /** Absolute path of the live database file. */
