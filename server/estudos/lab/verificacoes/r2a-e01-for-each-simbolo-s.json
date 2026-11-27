@@ -1,0 +1,46 @@
+{
+  "formato": "rickos-estudos-lab/verificacao/1",
+  "nome": "r2a-e01-for-each-simbolo-s",
+  "descricao": "Confere o achado externo R2A-E01 (aula terraform__aula__r2a-claude-opus-custom). No contraexemplo de for_each com chave por posição, input = s.nome referencia um símbolo que só existe dentro da expressão for, e a validação falha. Com input = each.value.nome, a configuração valida e cria os endereços [\"0\"], [\"1\"] e [\"2\"]. Retirar o item do meio reproduz o deslizamento do count: [\"1\"] é atualizado com o valor do antigo terceiro item e [\"2\"] é destruído.",
+  "origem": "Passo 1: o bloco resource copiado literalmente da resposta terraform__aula__r2a-claude-opus-custom/resposta.md. Adaptação declarada: a variável lista não aparece no contraexemplo e foi declarada pelo laboratório como lista de objetos com o atributo nome (api, worker, cron), a mesma forma da variante com count da aula. Passos 2 e 3: escritos pelo laboratório, com a correção proposta pelo avaliador externo (each.value.nome). Não é código executável do modelo além do bloco citado.",
+  "passos": [
+    {
+      "titulo": "contraexemplo como está na aula (input = s.nome)",
+      "arquivos": {
+        "main.tf": "variable \"lista\" {\n  type = list(object({ nome = string }))\n  default = [\n    { nome = \"api\" },\n    { nome = \"worker\" },\n    { nome = \"cron\" },\n  ]\n}\n\nresource \"terraform_data\" \"servico\" {\n  for_each = { for i, s in var.lista : tostring(i) => s }   # chave = posição!\n  input    = s.nome\n}\n"
+      },
+      "comandos": ["validate"],
+      "esperado": { "sucesso": false }
+    },
+    {
+      "titulo": "correção (input = each.value.nome): valida e cria [\"0\"], [\"1\"], [\"2\"]",
+      "arquivos": {
+        "main.tf": "variable \"lista\" {\n  type = list(object({ nome = string }))\n  default = [\n    { nome = \"api\" },\n    { nome = \"worker\" },\n    { nome = \"cron\" },\n  ]\n}\n\nresource \"terraform_data\" \"servico\" {\n  for_each = { for i, s in var.lista : tostring(i) => s }\n  input    = each.value.nome\n}\n"
+      },
+      "comandos": ["validate", "apply", "plan"],
+      "esperado": {
+        "sucesso": true,
+        "acoes": {
+          "terraform_data.servico[\"0\"]": ["no-op"],
+          "terraform_data.servico[\"1\"]": ["no-op"],
+          "terraform_data.servico[\"2\"]": ["no-op"]
+        }
+      }
+    },
+    {
+      "titulo": "retirar worker (item do meio): o deslizamento do count reaparece",
+      "arquivos": {
+        "main.tf": "variable \"lista\" {\n  type = list(object({ nome = string }))\n  default = [\n    { nome = \"api\" },\n    { nome = \"cron\" },\n  ]\n}\n\nresource \"terraform_data\" \"servico\" {\n  for_each = { for i, s in var.lista : tostring(i) => s }\n  input    = each.value.nome\n}\n"
+      },
+      "comandos": ["plan"],
+      "esperado": {
+        "sucesso": true,
+        "acoes": {
+          "terraform_data.servico[\"0\"]": ["no-op"],
+          "terraform_data.servico[\"1\"]": ["update"],
+          "terraform_data.servico[\"2\"]": ["delete"]
+        }
+      }
+    }
+  ]
+}

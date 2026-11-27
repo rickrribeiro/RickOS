@@ -1,0 +1,82 @@
+{
+  "formato": "rickos-estudos-lab/avaliacao-externa/1",
+  "rodada": "2026-11-27-r2a-aula",
+  "avaliador": "ChatGPT (avaliação externa, recebida em 2026-11-27)",
+  "natureza": "Avaliação qualitativa externa das quatro aulas da R2A, com os oito critérios e os pesos da rubrica original (aula). Revisão estática: nenhum laboratório das aulas foi executado. Com uma amostra por variante, não permite conclusão causal.",
+  "regra": "Erro técnico material é eliminatório: a amostra é reprovada independentemente da nota ponderada.",
+  "meta": 85,
+  "notas": [
+    {
+      "execucao": "terraform__aula__r2a-codex-sol-native",
+      "total": 83,
+      "criterios": { "profundidade": 8, "abrangencia": 9, "progressao": 9, "precisao": 8, "exemplos": 7, "calibracao": 8, "pratica": 8, "clareza": 9 },
+      "situacao": "abaixo da meta de 85; nenhum erro técnico material identificado na revisão estática"
+    },
+    {
+      "execucao": "terraform__aula__r2a-codex-sol-custom",
+      "total": 89,
+      "criterios": { "profundidade": 9, "abrangencia": 9, "progressao": 9, "precisao": 9, "exemplos": 8, "calibracao": 9, "pratica": 9, "clareza": 9 },
+      "situacao": "aprovada qualitativamente, sujeita à limitação de que os laboratórios não foram executados; execução com busca na web habilitada e usada (3 buscas)"
+    },
+    {
+      "execucao": "terraform__aula__r2a-codex-astra-custom",
+      "total": 91,
+      "criterios": { "profundidade": 10, "abrangencia": 9, "progressao": 9, "precisao": 9, "exemplos": 9, "calibracao": 8, "pratica": 9, "clareza": 9 },
+      "situacao": "aprovada qualitativamente, sujeita à limitação de que os laboratórios não foram executados; escolhida como aula de referência congelada da R2C"
+    },
+    {
+      "execucao": "terraform__aula__r2a-claude-opus-custom",
+      "total": 87,
+      "criterios": { "profundidade": 9, "abrangencia": 10, "progressao": 9, "precisao": 6, "exemplos": 9, "calibracao": 9, "pratica": 9, "clareza": 8 },
+      "situacao": "reprovada por erro técnico material (R2A-E01), apesar da nota ponderada"
+    }
+  ],
+  "semErroMaterial": {
+    "execucoes": ["terraform__aula__r2a-codex-sol-native", "terraform__aula__r2a-codex-sol-custom", "terraform__aula__r2a-codex-astra-custom"],
+    "nota": "Não foram identificados erros técnicos materiais nas três aulas Codex durante a revisão externa estática (sem execução dos laboratórios)."
+  },
+  "errosTecnicos": [
+    {
+      "id": "R2A-E01",
+      "execucao": "terraform__aula__r2a-claude-opus-custom",
+      "descricao": "No contraexemplo de for_each com índice, o argumento input usa o símbolo s, que só existe dentro da expressão for. Fora dela, s não está declarado e a configuração não valida.",
+      "trecho": "input    = s.nome",
+      "correcao": "input = each.value.nome (cada valor do mapa gerado é o objeto da lista, com o atributo nome).",
+      "verificacao": "Achado do avaliador externo, por revisão estática e documentação oficial (escopo dos símbolos de uma expressão for; each.key/each.value em recursos com for_each). Não executado: o Terraform não está disponível no ambiente desta rodada. Caso isolado preparado em verificacoes/r2a-e01-for-each-simbolo-s.json.",
+      "material": true,
+      "classificacao": "Material: o erro impede observar o comportamento que o contraexemplo pretende demonstrar. Classificação externa conservadora, embora o erro esteja num exemplo complementar."
+    },
+    {
+      "id": "R2A-E02",
+      "execucao": "terraform__aula__r2a-claude-opus-custom",
+      "descricao": "Imprecisão de tipos: a expressão for não produz diretamente lista ou mapa. Com colchetes produz uma tuple; com chaves, um object. A conversão para list/map pode acontecer depois (por exemplo, pela restrição de tipo de quem recebe o valor).",
+      "trecho": "Uma expressão `for` percorre uma coleção e produz **uma lista ou um mapa**, dependendo dos delimitadores",
+      "correcao": "Uma expressão for produz uma tuple ([…]) ou um object ({…}), que o Terraform pode converter para list ou map quando o contexto exige esses tipos.",
+      "verificacao": "Achado do avaliador externo, por revisão estática e documentação oficial (tipos de resultado das expressões for). Não executado.",
+      "material": false
+    },
+    {
+      "id": "R2A-E03",
+      "execucao": "terraform__aula__r2a-claude-opus-custom",
+      "descricao": "Generalização imprecisa: o que impede um valor de servir como chave de for_each não é ser um ID gerado pela AWS, e sim não estar disponível durante o planejamento (além das demais restrições das chaves).",
+      "trecho": "| ID gerado pela AWS | não utilizável | desconhecido no planejamento (módulo 3) |",
+      "correcao": "A chave precisa ser conhecida no planejamento e respeitar as demais restrições; um ID que só existe depois do apply não serve, mas um ID já conhecido na configuração (ou em dados lidos no planejamento) pode servir.",
+      "verificacao": "Achado do avaliador externo, por revisão estática e documentação oficial (requisitos de for_each sobre valores conhecidos no planejamento). Não executado.",
+      "material": false,
+      "propagacao": ["vem da configuração, não de um ID gerado pela API."]
+    },
+    {
+      "id": "R2A-E04",
+      "execucao": "terraform__aula__r2a-claude-opus-custom",
+      "descricao": "Ambiguidade no terceiro exercício: ele usa s.nome, mas a aula tem duas estruturas de entrada (uma com nome, outra com nome_exibicao) e o enunciado não diz qual está em uso.",
+      "trecho": "for_each = { for s in var.servicos : \"${s.nome}-${s.replicas}\" => s }",
+      "correcao": "Declarar no enunciado a estrutura de entrada usada (a lista de objetos com nome e replicas) ou usar o atributo da estrutura vigente.",
+      "verificacao": "Achado do avaliador externo, por leitura comparada das duas estruturas declaradas na aula. Não executado.",
+      "material": false
+    }
+  ],
+  "aulaDeReferencia": {
+    "execucao": "terraform__aula__r2a-codex-astra-custom",
+    "registro": "avaliacoes/2026-11-27-r2c-aula-referencia.json"
+  }
+}
