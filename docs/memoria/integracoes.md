@@ -16,6 +16,7 @@ ponto de chamada (o módulo é placeholder).
 | 6 | `memory:produceBraindump` | Brain dump → botão "🧬 Sugerir memórias" → Inbox |
 | 7 | — | Jarvis (sem ponto de chamada ainda) |
 | 8 | `newsDigestContext` (servidor) · `memory:produceNews` | Resumo de Notícias: prompt do Gemini (consome) · botão "🧬 Sugerir memórias" no modal (produz) |
+| 9 | `memory:briefingEstudo` · `memory:briefingEstudoIa` | Estudos → formulário do estudo guiado → "Preencher com minha base de conhecimento" (busca) e "Ampliar com IA" |
 
 A Base de Conhecimento antiga (`settings.knowledge_base`) e o perfil padrão do código deixaram de
 ser lidos.
@@ -32,12 +33,15 @@ o de **tokens a mais no prompt** do consumer (coluna "Orçamento").
 | 5 | `home.weekly_review` — Revisão semanal (`src/modules/home/components/WeeklyReview.tsx`) | BOTH | consome objetivos/aprendizados; **produz** sugestões só do texto que você escrever na revisão, por botão explícito | consumo: objetivos, produtividade, aprendizados · produção: + rotina, valores | consumo NORMAL · produção PRIVATE | 500 / 12 · ≤5 sugestões | +≤500 tokens; produção = 1 chamada (modelo rápido) por clique | só o texto digitado por você; sugestões passam pelo Inbox | revisão sem memória |
 | 6 | `braindump.extract` — Brain dump → "sugerir memórias" | PRODUCER | transforma pensamentos soltos em conhecimento revisável | todas (filtradas pelas suas configurações) | PRIVATE | ≤8 sugestões | 1 chamada (modelo rápido) por clique | só com ação explícita; nunca automático | brain dump como hoje |
 | 8 | `news.digest` — Resumo de Notícias (`src/modules/news/NewsCard.tsx`, `server/services/news.ts`) · **aprovado em 2026-11-25** | BOTH | Gemini prioriza as manchetes do dia pelos seus interesses/projetos; as notícias que você abre em "Ler mais" (+ categorias próprias) viram sugestões de interesse | consumo: interesses, objetivos, profissional · produção: + aprendizados | NORMAL | 300 / 10 por categoria · ≤5 sugestões | +≤300 tokens por categoria no Gemini; produção = 1 chamada (Claude local) por clique | **o bloco de consumo SAI do app: vai à API do Google (Gemini)**; produção só por botão e só com tópicos do resumo salvo | resumo sem personalização |
+| 9 | `estudos.briefing` — Estudos → criar/editar estudo guiado (`src/modules/estudos/v2/BriefingMemoria.tsx`, `server/memory/studyBriefing.ts`) · **aprovado em 2026-11-28** | CONSUMER | sugere valores para "o que já sei", conhecimentos relacionados, experiências, preferências de aprendizagem e objetivos relacionados, cada um com origem e classe (declarado · experiência · hipótese; nunca "domínio") | profissional, educação, aprendizados, interesses, objetivos, perfil cognitivo, preferências, identidade · sem INSTRUCTION | NORMAL | busca: 900 tokens / 15 itens · ampliar: 1800 / 40 | busca: sem LLM, ~ms · ampliar: 1 chamada do modelo rápido por clique (~2–3 mil tokens de entrada), dentro do limite diário da Memória | nada sai do app na busca; no ampliar, as candidatas vão ao modelo local configurado; o que vai para as aulas é só o texto aprovado no formulário | formulário manual (como antes) |
 | 7 | `jarvis.assistant` — Jarvis | CONSUMER | assistente pessoal geral (módulo ainda é placeholder) | todas · todos os tipos | NORMAL | 800 / 20 | +≤800 tokens | amplo: decidir quando o Jarvis existir | sem memória |
 
 **Explicitamente NONE (sem política, com teste de não interferência):** Prompt Runner e `ai:*`
 genéricos, agentes agendados, OCR do Inbox, todas as IAs de Passagens, Mensagens (sugestões e
 resumos), CRM, Projetos/Central de Projetos/changelog, GitHub, Delegação, "Onde parei", Estudos,
 Briefing matinal. Ver `inventario-ia.md`.
+
+**Estudos:** as chamadas pedagógicas (Estudo guiado e Estudo livre) continuam NONE. A única exceção é a #9, que só preenche o briefing do estudo guiado com sugestões aprovadas pelo usuário; nenhum arquivo de `server/estudos/` importa a memória (teste `server/estudos/__tests__/briefing-memoria.test.ts`).
 
 ## Nova integração
 

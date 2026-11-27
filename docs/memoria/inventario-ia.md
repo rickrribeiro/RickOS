@@ -50,8 +50,9 @@ desabilitadas até aprovação).
 | 18 | GitHub: criar issue | `server/services/github.ts` | issue | não | NONE | — | operacional |
 | 19 | Delegação (planejar/executar tarefa em worktree) | `server/services/delegation.ts` | repo/tarefa | não | NONE | — | código |
 | 20 | "Onde parei" (hook SessionEnd) | `server/services/claudeHook.ts` | transcript da sessão | não | NONE | — | projeto; nunca virar produtor (loop + conteúdo técnico) |
-| 21 | Estudos: flashcards, lacunas, notas, quiz | `src/modules/estudos/components/*` | material do tópico | não | NONE | — | o material é o contexto; reavaliar "estilo de aprendizado" depois |
-| 22 | Estudos v2 (piloto): currículo, revisão, correção, diagnóstico, aula | `server/estudos/v2/executor.ts` | perfil e Learning State do próprio tópico | não | NONE | — | decisão explícita do usuário (2026-11-28): Memória Pessoal global nunca entra no v2; o Learning State é escopo do tópico |
+| 21 | Estudo livre: flashcards, lacunas, notas, quiz | `src/modules/estudos/components/*` | material do tópico | não | NONE | — | o material é o contexto; reavaliar "estilo de aprendizado" depois |
+| 22 | Estudo guiado: currículo, revisão, correção, diagnóstico, aula, prática, avaliação, workshop, revisão técnica, tutor | `server/estudos/v2/executor.ts` | perfil e Learning State do próprio tópico | não | NONE | — | decisão explícita do usuário (2026-11-28): Memória Pessoal global nunca entra nas chamadas pedagógicas; o Learning State é escopo do tópico |
+| 23 | Estudo guiado: preencher o briefing (`memoria.briefingEstudo`) | `server/memory/studyBriefing.ts` | memórias da política `estudos.briefing` | sim | CONSUMER (#9) | — | exceção localizada aprovada em 2026-11-28: só sugere valores para o formulário; o usuário aprova cada um, e só o texto aprovado vai para o perfil do estudo |
 
 Itens sem LLM que aparecem no `ai_usage`/`source` (regras, notificações, Google) não entram.
 

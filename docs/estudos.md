@@ -29,7 +29,12 @@ Regras:
   - `startRun` (IA do caderno) recusa um tópico guiado;
   - o "Continuar" da home não oferece ações do caderno para ele (`reason: 'guided'`; o próximo passo fica dentro do estudo).
 - **Compartilhado:** a revisão espaçada (cartões aprovados no estudo guiado entram no mesmo SRS), Revisões, Testar e a biblioteca.
-- **Memória Pessoal:** nenhum dos dois modos a recebe nas chamadas pedagógicas.
+- **Memória Pessoal:** nenhum dos dois modos a recebe nas chamadas pedagógicas. Exceção localizada (aprovada em 2026-11-28): no formulário do estudo guiado, **"Preencher com minha base de conhecimento"** sugere valores a partir da Memória Pessoal (política `estudos.briefing`, `server/memory/studyBriefing.ts`).
+  - **Busca:** determinística, sem LLM.
+  - **"Ampliar com IA":** uma chamada explícita do modelo rápido, que só pode citar memórias candidatas.
+  - **Cada sugestão** mostra campo, origem e classe (declarado, experiência ou hipótese; nunca "domínio"). Conflitos (`CONTRADICTS`) e memórias possivelmente desatualizadas pedem confirmação e não vêm pré-selecionados.
+  - **Aplicar** só acrescenta ao que foi digitado, sem sobrescrever; experiência vira "Experiência: … (não indica domínio do assunto)".
+  - **Para as chamadas pedagógicas**, só vai o perfil salvo pelo usuário.
 - **Prompts pedagógicos validados:** não mudam com essa separação.
 
 ## Onde está cada coisa
