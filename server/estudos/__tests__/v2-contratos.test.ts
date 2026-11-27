@@ -268,6 +268,34 @@ describe('v2 · Learning State por critério (projeção pura)', () => {
     assert.equal(est.projetar([aval('cr-b', 'nao-atende'), aval('cr-b', 'nao-atende')], [C('cr-b')], { errosParaRetomada: 3 }).criterios['cr-b'].sugerirRetomada, false)
   })
 
+  it('por amostra: não verificável de uma modalidade não anula evidência válida de outra; amostras de tarefas diferentes não se sobrescrevem', async () => {
+    const { est } = await imp()
+    const crits = [C('cr-reg')]
+    const a = (tarefaId: string, modalidade: import('../v2/estado').Modalidade, resultado: import('../v2/estado').ResultadoCriterio) =>
+      ev({ tipo: 'avaliacao', tentativaUid: 't', criterio: { uid: 'cr-reg', fingerprint: 'fp-cr-reg' }, resultado, condicao: 'independente', avaliador: { tipo: 'ia', versao: 'v' }, evidencias: [], limites: [], tarefaId, modalidade })
+    const p = est.projetar([a('leitura', 'texto', 'atende'), a('escuta', 'audio', 'nao-verificavel')], crits)
+    assert.equal(p.criterios['cr-reg'].situacao, 'atende')
+    const q = est.projetar([a('T1', 'texto', 'atende'), a('T2', 'texto', 'nao-atende')], crits)
+    assert.equal(q.criterios['cr-reg'].situacao, 'parcial', 'último resultado de outra tarefa não vira domínio global')
+  })
+
+  it('critério com texto idêntico em OUTRA unidade não herda identidade nem evidência', async () => {
+    const { id, est } = await imp()
+    const c = curriculoB()
+    const mapa = id.identidadePrimeiraVersao(c)
+    const n: typeof c = JSON.parse(JSON.stringify(c))
+    const u02 = n.fases.flatMap((f) => f.unidades).find((u) => u.id === 'U02')!
+    const fase = n.fases.find((f) => f.unidades.includes(u02))!
+    fase.unidades.push({ ...u02, id: 'U09', titulo: 'Outra unidade com o mesmo critério' })
+    const r = id.identidadeDerivada({ curriculo: c, mapa }, n, 'edicao-manual')
+    const antigo = mapa.find((e) => e.localId === 'U02/c1')!
+    const novo = r.mapa.find((e) => e.localId === 'U09/c1')!
+    assert.equal(novo.fingerprint, antigo.fingerprint, 'mesmo texto')
+    assert.notEqual(novo.uid, antigo.uid, 'identidade diferente')
+    const p = est.projetar([ev({ tipo: 'avaliacao', tentativaUid: 't', criterio: { uid: antigo.uid, fingerprint: antigo.fingerprint }, resultado: 'atende', condicao: 'independente', avaliador: { tipo: 'ia', versao: 'v' }, evidencias: [], limites: [] })], [{ uid: novo.uid, fingerprint: novo.fingerprint, localId: 'U09/c1', donoTipo: 'unidade', donoUid: null }])
+    assert.equal(p.criterios[novo.uid].situacao, 'nao-avaliado')
+  })
+
   it('evento inválido é recusado antes de gravar', async () => {
     const { est } = await imp()
     assert.ok(est.validarEvento({ idempotencyKey: '', origem: 'sistema', supersedesUid: null, payload: { tipo: 'avaliacao', tentativaUid: null, criterio: { uid: 'x', fingerprint: '' }, resultado: 'atende', condicao: 'independente', avaliador: { tipo: 'ia', versao: '' }, evidencias: [], limites: [] } }).length >= 3)

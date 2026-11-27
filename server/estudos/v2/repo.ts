@@ -72,7 +72,7 @@ export interface ArtifactRow {
   curriculumId: number
   unitLocalId: string
   unitUid: string
-  kind: 'diagnostico' | 'aula' | 'workshop' | 'pratica'
+  kind: 'diagnostico' | 'aula' | 'workshop' | 'pratica' | 'revisao-tecnica'
   version: number
   content: string
   contentSha256: string

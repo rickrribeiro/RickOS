@@ -230,26 +230,37 @@ describe('v2 · importação do currículo congelado', () => {
 })
 
 describe('v2 · F4 diagnóstico e aula', () => {
-  it('diagnóstico: só a parte visível antes da tentativa; tentativa imutável; dificuldade vira SUGESTÃO; autoavaliação não promove', async () => {
+  it('diagnóstico: só a parte visível antes da tentativa; tentativa imutável com condição do servidor; dificuldade aponta a AULA de retomada', async () => {
     const { topicId, p } = await topicoAprovado()
     const u01 = p.unidades.find((u) => u.tipo === 'diagnostico')!
     await assert.rejects(fluxo.gerarAula(topicId, u01.uid), /só gera unidades do tipo aula/)
     await aguardar(runDe(await fluxo.gerarDiagnostico(topicId, u01.uid)))
     const q = await painel(topicId)
     const art = q.unidades.find((u) => u.uid === u01.uid)!.materialAtual!
-    const vis = await fluxo.abrirArtefato(art.id)
+    const fp = await import('../v2/fluxoPratica')
+    const vis = await fp.abrirMaterial(art.id)
     const txt = JSON.stringify(vis)
     assert.ok(!txt.includes('GUIA-RESERVADO') && !txt.includes('ORIENTACAO-RESERVADA') && !txt.includes('Pense no índice'), 'gabarito escondido antes da tentativa')
     const k = `t-${topicId}`
-    const depois = await fluxo.registrarTentativa({ artifactId: art.id, taskId: 'T1', answer: 'Não sei bem.', condicao: 'independente', autoavaliacao: 'nao-consegui', idempotencyKey: k })
-    assert.ok(depois.execucao!.tarefas[0].liberado?.guiaAvaliadorMarkdown.includes('GUIA-RESERVADO'), 'liberado depois da tentativa')
-    assert.equal(depois.execucao!.orientacoesAposTentativaMarkdown, 'ORIENTACAO-RESERVADA')
-    await fluxo.registrarTentativa({ artifactId: art.id, taskId: 'T1', answer: 'Não sei bem.', condicao: 'independente', autoavaliacao: 'nao-consegui', idempotencyKey: k })
+    const r1 = await fp.responder({ artifactId: art.id, itemId: 'T1', answer: 'Não sei bem.', autoavaliacao: 'nao-consegui', idempotencyKey: k })
+    assert.deepEqual(r1.material.itens[0].apoios, ['Pense no índice.'], 'apoios liberados depois da tentativa')
+    assert.equal(r1.material.itens[0].solucao, null, 'guia só por revelação explícita')
+    assert.equal(r1.material.orientacoesMarkdown, 'ORIENTACAO-RESERVADA')
+    assert.equal(r1.material.itens[0].tentativas[0].condition, 'independente')
+    await fp.responder({ artifactId: art.id, itemId: 'T1', answer: 'Não sei bem.', autoavaliacao: 'nao-consegui', idempotencyKey: k })
     const n = await sql.read((db) => sql.one<{ a: number; s: number }>(db, "SELECT (SELECT COUNT(*) FROM study_v2_attempts WHERE artifactId = ?) AS a, (SELECT COUNT(*) FROM study_suggestions WHERE topicId = ? AND kind = 'v2-retomada') AS s", [art.id, topicId]))
     assert.deepEqual(n, { a: 1, s: 1 }, 'idempotente e sugestão deduplicada')
+    const r2 = await fp.responder({ artifactId: art.id, itemId: 'T1', answer: 'Segunda resposta', autoavaliacao: null, idempotencyKey: `${k}-2` })
+    assert.equal(r2.material.itens[0].tentativas[1].condition, 'com-apoio', 'segunda resposta no mesmo item nunca é independente')
+    const rev = await fp.revelarSolucao(art.id, 'T1')
+    assert.match(rev.itens[0].solucao!, /GUIA-RESERVADO/)
+    const r3 = await fp.responder({ artifactId: art.id, itemId: 'T1', answer: 'Depois de ver', autoavaliacao: null, idempotencyKey: `${k}-3` })
+    assert.equal(r3.material.itens[0].tentativas[2].condition, 'solucao-visivel')
     const r = await painel(topicId)
     assert.equal(r.progresso?.criteriosAtende, 0, 'autoavaliação e tentativa não demonstram domínio')
     assert.equal(r.continuar.motivo, 'retomada-sugerida')
+    const destino = r.unidades.find((u) => u.uid === r.continuar.unidadeUid)!
+    assert.equal(destino.tipo, 'aula', 'o Continuar leva à aula de retomada, não repete o diagnóstico')
     assert.ok(r.ativa, 'currículo intacto')
   })
 

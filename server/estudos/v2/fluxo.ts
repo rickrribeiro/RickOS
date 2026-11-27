@@ -6,6 +6,7 @@ import { projetar, type Projecao } from './estado'
 import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, type AchadoAceito, type PerfilV2 } from './recortes'
 import * as repo from './repo'
 import { iniciarV2, type InicioV2 } from './executor'
+import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
 
 /**
@@ -27,7 +28,7 @@ function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: numb
 export function projecaoDoTopico(db: Database, topicId: number): Projecao | null {
   const st = repo.estadoTopico(db, topicId)
   if (!st.activeCurriculumId) return null
-  return projetar(repo.eventosDoTopico(db, topicId), repo.criteriosVigentes(db, st.activeCurriculumId))
+  return projetar(repo.eventosDoTopico(db, topicId), repo.criteriosVigentes(db, st.activeCurriculumId), { artefatosSuspensos: artefatosSuspensos(db, topicId) })
 }
 
 // ── Tópico ───────────────────────────────────────────────────────────────────
@@ -334,44 +335,6 @@ export async function selecionarVersao(artifactId: number): Promise<void> {
   await tx((db) => repo.selecionarArtefato(db, artifactId))
 }
 
-/**
- * Tentativa de uma tarefa de diagnóstico: imutável e idempotente. A autoavaliação é registrada
- * como DECLARADA (nunca promove domínio). "Não consegui"/"parcial" gera uma SUGESTÃO de retomada
- * (pendente, deduplicada), sem alterar o currículo nem dispensar unidades.
- */
-export async function registrarTentativa(d: { artifactId: number; taskId: string; answer: string; condicao: 'independente' | 'com-apoio' | 'solucao-visivel'; autoavaliacao: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei' | null; idempotencyKey: string }): Promise<ArtefatoVisivel> {
-  await tx((db) => {
-    const a = repo.artefato(db, d.artifactId)
-    if (a.kind !== 'diagnostico' && a.kind !== 'workshop') throw new StudyError('Tentativas são registradas em diagnóstico e workshop.')
-    const s = JSON.parse(a.content) as SaidaExecucao
-    const t = s.tarefas.find((x) => x.id === d.taskId)
-    if (!t) throw new StudyError('Tarefa inexistente.')
-    const tent = repo.registrarTentativa(db, { topicId: a.topicId, artifactId: a.id, taskId: t.id, idempotencyKey: d.idempotencyKey, answer: d.answer, condition: d.condicao, modality: t.modalidade, execution: t.modalidade === 'execucao' ? 'declarada' : 'nao-se-aplica' })
-    if (!tent.nova) return
-    const mapa = repo.mapaDaVersao(db, a.curriculumId)
-    const fp = new Map(mapa.filter((e) => e.tipo === 'criterio').map((e) => [e.uid, e.fingerprint]))
-    const criterios = t.criterios.map((c) => ({ uid: c.referencia, fingerprint: fp.get(c.referencia) ?? '' })).filter((c) => c.fingerprint)
-    repo.registrarEvento(db, a.topicId, { idempotencyKey: `tentativa:${tent.uid}`, origem: 'estudante', payload: { tipo: 'tentativa', tentativaUid: tent.uid, artefatoUid: a.uid, tarefaId: t.id, unidadeUid: a.unitUid, criterios, condicao: d.condicao, modalidade: t.modalidade, execucao: t.modalidade === 'execucao' ? 'declarada' : 'nao-se-aplica' } })
-    if (d.autoavaliacao) {
-      for (const c of criterios) repo.registrarEvento(db, a.topicId, { idempotencyKey: `auto:${tent.uid}:${c.uid}`, origem: 'estudante', payload: { tipo: 'autoavaliacao', tentativaUid: tent.uid, criterio: c, resultado: d.autoavaliacao, observacao: '' } })
-      if (d.autoavaliacao === 'nao-consegui' || d.autoavaliacao === 'parcial') {
-        const fingerprint = `v2-retomada:${a.unitUid}:${t.id}`
-        if (!one(db, "SELECT 1 FROM study_suggestions WHERE topicId = ? AND fingerprint = ? AND status = 'pending'", [a.topicId, fingerprint])) {
-          const no = one<{ id: number }>(db, 'SELECT id FROM study_nodes WHERE topicId = ? AND v2EntityUid = ?', [a.topicId, a.unitUid])
-          exec(db, "INSERT INTO study_suggestions (topicId, nodeId, kind, fingerprint, payload, status, createdAt) VALUES (?, ?, 'v2-retomada', ?, ?, 'pending', ?)", [
-            a.topicId,
-            no?.id ?? null,
-            fingerprint,
-            JSON.stringify({ unidadeUid: a.unitUid, tarefa: t.id, criterios: criterios.map((c) => c.uid), autoavaliacao: d.autoavaliacao, motivo: 'Diagnóstico: o estudante registrou dificuldade nesta tarefa. Sugestão de retomada; nada foi alterado no currículo.' }),
-            nowIso()
-          ])
-        }
-      }
-    }
-  })
-  return abrirArtefato(d.artifactId, false)
-}
-
 /** Conclusão manual (camada pessoal): evento + status do nó. Não demonstra domínio. */
 export async function concluirUnidade(topicId: number, unitUid: string, concluida: boolean): Promise<void> {
   await tx((db) => {
@@ -398,29 +361,49 @@ export interface UnidadePainel {
   materialAtual: { id: number; kind: string; version: number } | null
   versoes: number
   criterios: { uid: string; localId: string; texto: string; situacao: string; autonomia: string | null }[]
+  /** Diagnóstico/workshop: tarefas já respondidas ou puladas (o "Continuar" não repete). */
+  tentado: boolean
+  /** Aula: prática atual da versão atual da aula. */
+  pratica: { id: number; version: number; tentativas: number } | null
+  /** Status da revisão técnica do material atual (F8). */
+  revisaoTecnica: 'nao-revisado' | 'em-revisao' | 'aprovavel' | 'revisar' | 'bloqueado'
 }
 
 export interface Recomendacao {
   unidadeUid: string | null
-  motivo: 'diagnostico-pendente' | 'proximo-ensino' | 'retomada-sugerida' | 'pratica-pendente' | 'curriculo-pendente' | 'concluido'
+  motivo: 'diagnostico-pendente' | 'proximo-ensino' | 'retomada-sugerida' | 'pratica-pendente' | 'workshop-pendente' | 'curriculo-pendente' | 'concluido'
+  /** Próxima ação concreta na unidade recomendada. */
+  acao: 'abrir-aula' | 'gerar-aula' | 'praticar' | 'fazer-diagnostico' | 'fazer-workshop' | 'nenhuma'
   texto: string
   avisos: string[]
 }
 
-/** "Continuar" com motivo. Pré-requisito não estudado é sinalizado, nunca trava nem dispensa. */
-export function recomendar(unidades: UnidadePainel[], retomadas: string[], temCurriculo: boolean): Recomendacao {
-  if (!temCurriculo) return { unidadeUid: null, motivo: 'curriculo-pendente', texto: 'Gere e aprove um currículo para começar.', avisos: [] }
-  const ret = unidades.find((u) => retomadas.includes(u.uid))
-  if (ret) return { unidadeUid: ret.uid, motivo: 'retomada-sugerida', texto: `Retomar ${ret.localId}: o diagnóstico registrou dificuldade.`, avisos: [] }
-  const diag = unidades.find((u) => u.tipo === 'diagnostico' && !u.concluida)
-  if (diag) return { unidadeUid: diag.uid, motivo: 'diagnostico-pendente', texto: `Comece pelo diagnóstico (${diag.localId}): ele mostra o que retomar.`, avisos: [] }
-  const prox = unidades.find((u) => !u.concluida)
-  if (!prox) return { unidadeUid: null, motivo: 'concluido', texto: 'Todas as unidades foram marcadas como concluídas. Conclusão manual não é domínio demonstrado: veja os critérios.', avisos: [] }
+/**
+ * "Continuar" com motivo e próxima ação concreta. Regras (revisão F1–F4):
+ *  - diagnóstico já tentado NÃO volta como destino; a dificuldade aponta a AULA de retomada;
+ *  - aula aberta sem prática respondida → praticar; depois, a próxima unidade;
+ *  - pré-requisito não concluído é sinalizado, nunca trava a leitura nem dispensa unidades.
+ */
+export function recomendar(unidades: UnidadePainel[], retomadas: { unidadeUid: string; aulas: string[] }[], temCurriculo: boolean): Recomendacao {
+  const acaoDe = (u: UnidadePainel): Recomendacao['acao'] => (u.tipo === 'diagnostico' ? 'fazer-diagnostico' : u.tipo === 'workshop' ? 'fazer-workshop' : u.materialAtual ? 'abrir-aula' : 'gerar-aula')
+  if (!temCurriculo) return { unidadeUid: null, motivo: 'curriculo-pendente', acao: 'nenhuma', texto: 'Gere e aprove um currículo para começar.', avisos: [] }
+  for (const r of retomadas) {
+    const alvo = r.aulas.map((uid) => unidades.find((u) => u.uid === uid)).find((u) => u && !u.concluida)
+    const origem = unidades.find((u) => u.uid === r.unidadeUid)
+    if (alvo) return { unidadeUid: alvo.uid, motivo: 'retomada-sugerida', acao: acaoDe(alvo), texto: `Estudar ${alvo.localId} · ${alvo.titulo}: retoma a dificuldade registrada em ${origem?.localId ?? 'uma tarefa'}.`, avisos: origem?.tipo === 'diagnostico' ? [`Depois da aula, você pode refazer a sondagem de ${origem.localId} com itens inéditos.`] : [] }
+  }
+  const diag = unidades.find((u) => u.tipo === 'diagnostico' && !u.concluida && !u.tentado)
+  if (diag) return { unidadeUid: diag.uid, motivo: 'diagnostico-pendente', acao: 'fazer-diagnostico', texto: `Comece pelo diagnóstico (${diag.localId}): ele mostra o que retomar.`, avisos: [] }
+  const praticar = unidades.find((u) => u.tipo === 'aula' && u.aberta && !u.concluida && (!u.pratica || u.pratica.tentativas === 0))
+  if (praticar) return { unidadeUid: praticar.uid, motivo: 'pratica-pendente', acao: 'praticar', texto: `Praticar ${praticar.localId} · ${praticar.titulo}: a aula foi lida, falta aplicar.`, avisos: [] }
+  const prox = unidades.find((u) => !u.concluida && !(u.tipo === 'diagnostico' && u.tentado))
+  if (!prox) return { unidadeUid: null, motivo: 'concluido', acao: 'nenhuma', texto: 'Todas as unidades foram marcadas como concluídas. Conclusão manual não é domínio demonstrado: veja os critérios.', avisos: [] }
   const faltando = prox.preRequisitos.filter((p) => !unidades.find((u) => u.localId === p)?.concluida)
   return {
     unidadeUid: prox.uid,
-    motivo: prox.tipo === 'workshop' ? 'pratica-pendente' : 'proximo-ensino',
-    texto: `${prox.tipo === 'workshop' ? 'Aplicar' : 'Estudar'} ${prox.localId} · ${prox.titulo}`,
+    motivo: prox.tipo === 'workshop' ? 'workshop-pendente' : 'proximo-ensino',
+    acao: acaoDe(prox),
+    texto: `${prox.tipo === 'workshop' ? 'Aplicar no workshop' : 'Estudar'} ${prox.localId} · ${prox.titulo}`,
     avisos: faltando.length ? [`Pré-requisito ainda não concluído: ${faltando.join(', ')} (não impede a leitura).`] : []
   }
 }
@@ -463,11 +446,19 @@ export async function painel(topicId: number): Promise<unknown> {
           aberta: !!proj?.progresso.unidadesAbertas.includes(uid),
           materialAtual: atual ? { id: atual.id, kind: atual.kind, version: atual.version } : null,
           versoes: repo.versoesDoArtefato(db, uid, kind as repo.ArtifactRow['kind']).length,
-          criterios: crits.filter((x) => x.donoUid === uid).map((x) => ({ uid: x.uid, localId: x.localId, texto: u.criteriosDominio[Number(x.localId.split('/c')[1]) - 1] ?? '', situacao: proj?.criterios[x.uid]?.situacao ?? 'nao-avaliado', autonomia: proj?.criterios[x.uid]?.autonomia ?? null }))
+          criterios: crits.filter((x) => x.donoUid === uid).map((x) => ({ uid: x.uid, localId: x.localId, texto: u.criteriosDominio[Number(x.localId.split('/c')[1]) - 1] ?? '', situacao: proj?.criterios[x.uid]?.situacao ?? 'nao-avaliado', autonomia: proj?.criterios[x.uid]?.autonomia ?? null })),
+          tentado: !!atual && (u.tipo === 'diagnostico' || u.tipo === 'workshop') && (one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM study_v2_attempts WHERE artifactId = ?', [atual.id])!.n > 0 || one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM study_v2_events WHERE type = 'tarefa-indisponivel' AND payload LIKE ?", [`%${atual.uid}%`])!.n > 0),
+          pratica: (() => {
+            if (u.tipo !== 'aula' || !atual) return null
+            const p = one<{ id: number; version: number }>(db, "SELECT a.id, a.version FROM study_v2_current c JOIN study_v2_artifacts a ON a.id = c.artifactId WHERE c.unitUid = ? AND c.kind = 'pratica'", [atual.uid])
+            return p ? { ...p, tentativas: one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM study_v2_attempts WHERE artifactId = ?', [p.id])!.n } : null
+          })(),
+          revisaoTecnica: statusRevisaoTecnica(db, topicId, atual?.uid ?? null)
         }
       })
     }
-    const retomadas = all<{ payload: string }>(db, "SELECT payload FROM study_suggestions WHERE topicId = ? AND kind = 'v2-retomada' AND status = 'pending'", [topicId]).map((r) => (JSON.parse(r.payload) as { unidadeUid: string }).unidadeUid)
+    const retomadasPend = all<{ payload: string }>(db, "SELECT payload FROM study_suggestions WHERE topicId = ? AND kind = 'v2-retomada' AND status = 'pending' ORDER BY id", [topicId]).map((r) => JSON.parse(r.payload) as { unidadeUid: string; unidadesRetomada?: string[] })
+    const retomadas = retomadasPend.map((r) => r.unidadeUid)
     return {
       topico: { id: t.id, nome: t.name, uid: t.uid },
       perfil: perfil.perfil,
@@ -478,10 +469,18 @@ export async function painel(topicId: number): Promise<unknown> {
       unidades,
       progresso: proj?.progresso ?? null,
       retomadas,
-      continuar: recomendar(unidades, retomadas, !!ativa),
+      continuar: recomendar(unidades, retomadasPend.map((r) => ({ unidadeUid: r.unidadeUid, aulas: r.unidadesRetomada ?? [r.unidadeUid] })), !!ativa),
       runs
     }
   })
+}
+
+/** Status da revisão técnica (F8) da versão exata de um material. */
+export function statusRevisaoTecnica(db: Database, topicId: number, artefatoUid: string | null): UnidadePainel['revisaoTecnica'] {
+  if (!artefatoUid) return 'nao-revisado'
+  if (one(db, "SELECT 1 FROM study_v2_runs WHERE topicId = ? AND requestKey = ? AND status = 'running'", [topicId, `revisaoTecnica:${artefatoUid}`])) return 'em-revisao'
+  const r = all<{ content: string }>(db, "SELECT content FROM study_v2_artifacts WHERE topicId = ? AND kind = 'revisao-tecnica' AND unitUid = ? ORDER BY id DESC LIMIT 1", [topicId, artefatoUid])[0]
+  return r ? ((JSON.parse(r.content) as { veredito: UnidadePainel['revisaoTecnica'] }).veredito) : 'nao-revisado'
 }
 
 function resumoVersao(v: repo.CurriculoRow): { id: number; uid: string; version: number; status: string; origin: string; reason: string | null; baseId: number | null; createdAt: string; approvedAt: string | null; approvedUnreviewed: boolean; revisionMeta: unknown; identityNotes: unknown } {

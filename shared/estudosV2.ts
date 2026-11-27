@@ -99,11 +99,14 @@ export interface UnidadePainelV2 {
   materialAtual: { id: number; kind: string; version: number } | null
   versoes: number
   criterios: { uid: string; localId: string; texto: string; situacao: string; autonomia: string | null }[]
+  tentado: boolean
+  pratica: { id: number; version: number; tentativas: number } | null
+  revisaoTecnica: 'nao-revisado' | 'em-revisao' | 'aprovavel' | 'revisar' | 'bloqueado'
 }
 
 export interface RunV2View {
   id: number
-  operation: 'arquiteto' | 'revisor' | 'correcao' | 'diagnostico' | 'aula'
+  operation: 'arquiteto' | 'revisor' | 'correcao' | 'diagnostico' | 'aula' | 'pratica' | 'avaliacao' | 'workshop' | 'revisaoTecnica' | 'tutor'
   /** Chave lógica: 'aula:<uid da unidade>', 'revisor:<uid da versão>'… */
   requestKey: string
   status: 'running' | 'ok' | 'invalid' | 'error' | 'timeout' | 'canceled' | 'descartada'
@@ -138,7 +141,7 @@ export interface PainelV2 {
   unidades: UnidadePainelV2[]
   progresso: { unidadesAbertas: string[]; concluidasManualmente: string[]; criteriosAplicaveis: number; criteriosAtende: number; criteriosAtendeIndependente: number; criteriosNaoVerificaveis: number; criteriosRequerRetomada: number } | null
   retomadas: string[]
-  continuar: { unidadeUid: string | null; motivo: string; texto: string; avisos: string[] }
+  continuar: { unidadeUid: string | null; motivo: string; acao: 'abrir-aula' | 'gerar-aula' | 'praticar' | 'fazer-diagnostico' | 'fazer-workshop' | 'nenhuma'; texto: string; avisos: string[] }
   runs: RunV2View[]
 }
 
@@ -174,4 +177,45 @@ export interface DiffV2 {
   entregaFinal: boolean
   ordemMudou: boolean
   outros: string[]
+}
+
+export interface ItemVisivelV2 {
+  id: string
+  titulo: string
+  modalidade: string
+  enunciadoMarkdown: string
+  recursos: string[]
+  requisitosExternos: string[]
+  competenciaDescrita: string | null
+  temPista: boolean
+  pista: string | null
+  solucao: string | null
+  apoios: string[] | null
+  indisponivel: boolean
+  bloqueada: boolean
+  criteriosMedidos: { uid: string; localId: string; texto: string }[]
+  criteriosDisponiveis: { uid: string; localId: string; texto: string }[]
+  associacaoEditavel: boolean
+  tentativas: { uid: string; answer: string; condition: string; createdAt: string; feedback: { markdown: string; resultados: { criterio: string; resultado: string; formativo: boolean; feedbackMarkdown: string }[]; incertezas: string[] } | null; avaliando: boolean }[]
+  proximaCondicao: 'independente' | 'com-apoio' | 'solucao-visivel'
+}
+
+export interface MaterialV2 {
+  id: number
+  uid: string
+  kind: 'diagnostico' | 'aula' | 'workshop' | 'pratica'
+  version: number
+  atual: boolean
+  unitUid: string
+  unitLocalId: string
+  aulaUid: string | null
+  apresentacaoMarkdown: string
+  entregaMarkdown: string | null
+  pendencias: string[]
+  orientacoesMarkdown: string | null
+  itens: ItemVisivelV2[]
+  cartoes: { id: number; front: string; back: string; categoria: string | null; reading: string | null; example: string | null; status: string }[]
+  semCartoesMotivo: string | null
+  sequencial: boolean
+  sequenciaAviso: string | null
 }

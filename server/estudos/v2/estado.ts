@@ -25,9 +25,16 @@ export type PayloadEvento =
   | { tipo: 'artefato-aberto'; artefatoUid: string; unidadeUid: string; tipoArtefato: string }
   | { tipo: 'conclusao-manual'; unidadeUid: string; concluida: boolean }
   | { tipo: 'tentativa'; tentativaUid: string; artefatoUid: string; tarefaId: string; unidadeUid: string; criterios: RefCriterio[]; condicao: Condicao; modalidade: Modalidade; execucao: Execucao }
-  | { tipo: 'avaliacao'; tentativaUid: string | null; criterio: RefCriterio; resultado: ResultadoCriterio; condicao: Condicao; avaliador: { tipo: 'ia' | 'humano'; versao: string }; evidencias: { artefatoId: string; trechoLiteral: string }[]; limites: string[] }
+  | { tipo: 'avaliacao'; tentativaUid: string | null; criterio: RefCriterio; resultado: ResultadoCriterio; condicao: Condicao; avaliador: { tipo: 'ia' | 'humano'; versao: string }; evidencias: { artefatoId: string; trechoLiteral: string }[]; limites: string[]; artefatoUid?: string; tarefaId?: string; modalidade?: Modalidade }
+  | { tipo: 'pista'; artefatoUid: string; tarefaId: string; origem: 'material' | 'tutor' }
+  | { tipo: 'solucao-revelada'; artefatoUid: string; tarefaId: string }
+  | { tipo: 'tarefa-indisponivel'; artefatoUid: string; tarefaId: string; motivo: 'recurso' | 'desistencia' }
+  | { tipo: 'associacao-criterio'; artefatoUid: string; tarefaId: string; criterio: RefCriterio; ativa: boolean }
+  | { tipo: 'feedback'; tentativaUid: string; runId: number; feedbackMarkdown: string; resultados: { criterio: string; resultado: ResultadoCriterio; formativo: boolean; feedbackMarkdown: string }[]; incertezas: string[] }
+  | { tipo: 'cartao-sugerido'; artefatoUid: string; itemId: string; cardId: number }
+  | { tipo: 'tutor-mensagem'; unidadeUid: string; artefatoUid: string; papel: 'estudante' | 'tutor'; texto: string; trecho: string | null; runId: number | null; modo: 'leitura' | 'pista' | 'feedback' | 'explicacao' | 'solucao'; tarefaId: string | null; extra: unknown }
   | { tipo: 'autoavaliacao'; tentativaUid: string | null; criterio: RefCriterio; resultado: 'consegui' | 'parcial' | 'nao-consegui' | 'pulei'; observacao: string }
-  | { tipo: 'evidencia-externa'; criterio: RefCriterio; resultado: ResultadoCriterio; condicao: Condicao; modalidade: Modalidade; descricao: string; proveniencia: string }
+  | { tipo: 'evidencia-externa'; criterio: RefCriterio; resultado: ResultadoCriterio; condicao: Condicao; modalidade: Modalidade; descricao: string; proveniencia: string; tarefaId?: string }
   | { tipo: 'contestacao'; alvoUid: string; motivo: string }
   | { tipo: 'revogacao'; alvoUid: string; motivo: string }
 
@@ -52,7 +59,9 @@ export interface EstadoCriterio {
   /** Proveniência da evidência que sustenta a situação. */
   proveniencia: 'avaliada-por-ia' | 'avaliada-por-humano' | 'externa-declarada' | null
   declarado: { resultado: string; em: string }[]
-  historico: { eventoUid: string; resultado: ResultadoCriterio; condicao: Condicao; em: string; fonte: string }[]
+  historico: { eventoUid: string; resultado: ResultadoCriterio; condicao: Condicao; em: string; fonte: string; amostra: string }[]
+  /** Evidências de material com revisão técnica bloqueada (suspensas, não apagadas). */
+  suspensas: number
   contestado: boolean
   sugerirRetomada: boolean
 }
@@ -69,6 +78,8 @@ export interface CriterioVigente {
 export interface OpcoesProjecao {
   /** Erros seguidos que geram sugestão de retomada (heurística). */
   errosParaRetomada?: number
+  /** Artefatos (ex.: prática) com revisão técnica bloqueada pendente: as avaliações apoiadas neles ficam suspensas. */
+  artefatosSuspensos?: Set<string>
 }
 
 export interface Projecao {
@@ -97,41 +108,52 @@ export function eventosEfetivos(eventos: EventoAprendizagem[]): EventoAprendizag
 
 export function projetar(eventos: EventoAprendizagem[], criterios: CriterioVigente[], o: OpcoesProjecao = {}): Projecao {
   const limiar = o.errosParaRetomada ?? 2
+  const suspensos = o.artefatosSuspensos ?? new Set<string>()
   const ef = [...eventosEfetivos(eventos)].sort((a, b) => (a.criadoEm < b.criadoEm ? -1 : a.criadoEm > b.criadoEm ? 1 : 0))
   const contestados = new Set(ef.filter((e) => e.payload.tipo === 'contestacao').map((e) => (e.payload as { alvoUid: string }).alvoUid))
   const out: Record<string, EstadoCriterio> = {}
   for (const c of criterios) {
-    const doCriterio = ef.filter((e) => 'criterio' in e.payload && e.payload.criterio.uid === c.uid && e.payload.criterio.fingerprint === c.fingerprint)
+    const doCriterio = ef.filter((e) => (e.payload.tipo === 'avaliacao' || e.payload.tipo === 'autoavaliacao' || e.payload.tipo === 'evidencia-externa') && e.payload.criterio.uid === c.uid && e.payload.criterio.fingerprint === c.fingerprint)
     const historico: EstadoCriterio['historico'] = []
     const declarado: EstadoCriterio['declarado'] = []
     let contestado = false
+    let suspensas = 0
     for (const e of doCriterio) {
       const p = e.payload
       if (p.tipo === 'autoavaliacao') declarado.push({ resultado: p.resultado, em: e.criadoEm })
       else if (p.tipo === 'avaliacao') {
-        historico.push({ eventoUid: e.uid, resultado: p.resultado, condicao: p.condicao, em: e.criadoEm, fonte: p.avaliador.tipo === 'ia' ? 'avaliada-por-ia' : 'avaliada-por-humano' })
+        if (p.artefatoUid && suspensos.has(p.artefatoUid)) {
+          suspensas++
+          continue
+        }
+        historico.push({ eventoUid: e.uid, resultado: p.resultado, condicao: p.condicao, em: e.criadoEm, fonte: p.avaliador.tipo === 'ia' ? 'avaliada-por-ia' : 'avaliada-por-humano', amostra: `${p.tarefaId ?? 'sem-tarefa'}|${p.modalidade ?? 'texto'}` })
         if (contestados.has(e.uid)) contestado = true
-      } else if (p.tipo === 'evidencia-externa') historico.push({ eventoUid: e.uid, resultado: p.resultado, condicao: p.condicao, em: e.criadoEm, fonte: 'externa-declarada' })
+      } else if (p.tipo === 'evidencia-externa') historico.push({ eventoUid: e.uid, resultado: p.resultado, condicao: p.condicao, em: e.criadoEm, fonte: 'externa-declarada', amostra: `${p.tarefaId ?? 'externa'}|${p.modalidade}` })
     }
+    // Por amostra (tarefa + modalidade): o resultado mais recente de cada amostra; nenhuma amostra
+    // apaga outra, e "não verificável" não anula evidência válida de outra modalidade.
+    const porAmostra = new Map<string, EstadoCriterio['historico']>()
+    for (const h of historico) if (h.resultado !== 'nao-verificavel') porAmostra.set(h.amostra, [...(porAmostra.get(h.amostra) ?? []), h])
     let situacao: SituacaoCriterio = 'nao-avaliado'
     let autonomia: EstadoCriterio['autonomia'] = null
     let proveniencia: EstadoCriterio['proveniencia'] = null
-    const conclusivos = historico.filter((h) => h.resultado !== 'nao-verificavel')
-    if (!conclusivos.length) situacao = historico.length ? 'nao-verificavel' : 'nao-avaliado'
+    let seguidos = 0
+    if (!porAmostra.size) situacao = historico.length ? 'nao-verificavel' : 'nao-avaliado'
     else {
-      const ultimo = conclusivos[conclusivos.length - 1]
-      const atendeuAntes = conclusivos.slice(0, -1).some((h) => h.resultado === 'atende')
-      situacao = ultimo.resultado === 'nao-atende' && atendeuAntes ? 'requer-retomada' : ultimo.resultado
-      proveniencia = ultimo.fonte as EstadoCriterio['proveniencia']
-      if (situacao === 'atende') {
-        // Autonomia: a evidência "atende" mais recente, sem nao-atende depois dela
-        const atendes = conclusivos.filter((h) => h.resultado === 'atende')
-        autonomia = atendes.some((h) => h.condicao === 'independente') ? 'independente' : 'com-apoio'
+      const ultimos = [...porAmostra.values()].map((hs) => hs[hs.length - 1])
+      const regrediu = [...porAmostra.values()].some((hs) => hs[hs.length - 1].resultado === 'nao-atende' && hs.slice(0, -1).some((h) => h.resultado === 'atende'))
+      const todos = (r: ResultadoCriterio): boolean => ultimos.every((u) => u.resultado === r)
+      situacao = regrediu ? 'requer-retomada' : todos('atende') ? 'atende' : todos('nao-atende') ? 'nao-atende' : 'parcial'
+      const recente = [...ultimos].sort((a, b) => (a.em < b.em ? -1 : 1)).pop()!
+      proveniencia = recente.fonte as EstadoCriterio['proveniencia']
+      if (situacao === 'atende') autonomia = ultimos.some((u) => u.resultado === 'atende' && u.condicao === 'independente') ? 'independente' : 'com-apoio'
+      for (const hs of porAmostra.values()) {
+        let n = 0
+        for (let i = hs.length - 1; i >= 0 && hs[i].resultado === 'nao-atende'; i--) n++
+        seguidos = Math.max(seguidos, n)
       }
     }
-    let seguidos = 0
-    for (let i = conclusivos.length - 1; i >= 0 && conclusivos[i].resultado === 'nao-atende'; i--) seguidos++
-    out[c.uid] = { uid: c.uid, fingerprint: c.fingerprint, situacao, autonomia, proveniencia, declarado, historico, contestado, sugerirRetomada: seguidos >= limiar || situacao === 'requer-retomada' }
+    out[c.uid] = { uid: c.uid, fingerprint: c.fingerprint, situacao, autonomia, proveniencia, declarado, historico, contestado, suspensas, sugerirRetomada: seguidos >= limiar || situacao === 'requer-retomada' }
   }
   // Competência: só pelo critério de domínio DELA, avaliado (IA ou humano), com autonomia independente
   const competencias: Projecao['competencias'] = {}
@@ -171,6 +193,36 @@ export function projetar(eventos: EventoAprendizagem[], criterios: CriterioVigen
   }
 }
 
+/**
+ * Condição de uma NOVA tentativa, decidida pelo servidor (nunca pelo modelo nem pelo cliente):
+ * solução revelada → solucao-visivel; pista ou tentativa anterior no mesmo item → com-apoio;
+ * senão independente. Vale para refresh, troca de dispositivo e regeneração de interface.
+ */
+export function condicaoDaTentativa(eventos: EventoAprendizagem[], artefatoUid: string, tarefaId: string): Condicao {
+  const ef = eventosEfetivos(eventos)
+  const doItem = (t: PayloadEvento['tipo']): boolean => ef.some((e) => e.payload.tipo === t && (e.payload as { artefatoUid: string; tarefaId: string }).artefatoUid === artefatoUid && (e.payload as { tarefaId: string }).tarefaId === tarefaId)
+  if (doItem('solucao-revelada')) return 'solucao-visivel'
+  if (doItem('pista') || doItem('tentativa')) return 'com-apoio'
+  return 'independente'
+}
+
+/** Associações exercício ↔ critério confirmadas (a mais recente de cada par vale). */
+export function associacoes(eventos: EventoAprendizagem[], artefatoUid: string): Map<string, RefCriterio[]> {
+  const ult = new Map<string, { ref: RefCriterio; ativa: boolean }>()
+  for (const e of eventosEfetivos(eventos)) {
+    const p = e.payload
+    if (p.tipo !== 'associacao-criterio' || p.artefatoUid !== artefatoUid) continue
+    ult.set(`${p.tarefaId}|${p.criterio.uid}`, { ref: p.criterio, ativa: p.ativa })
+  }
+  const out = new Map<string, RefCriterio[]>()
+  for (const [k, v] of ult) {
+    if (!v.ativa) continue
+    const t = k.split('|')[0]
+    out.set(t, [...(out.get(t) ?? []), v.ref])
+  }
+  return out
+}
+
 /** Valida um evento antes de gravar (payload discriminado; campos obrigatórios por tipo). */
 export function validarEvento(e: Omit<EventoAprendizagem, 'uid' | 'criadoEm'>): string[] {
   const p = e.payload
@@ -186,7 +238,13 @@ export function validarEvento(e: Omit<EventoAprendizagem, 'uid' | 'criadoEm'>): 
       break
     case 'autoavaliacao':
     case 'evidencia-externa':
+    case 'associacao-criterio':
       ref(p.criterio, p.tipo)
+      break
+    case 'pista':
+    case 'solucao-revelada':
+    case 'tarefa-indisponivel':
+      if (!p.artefatoUid || !p.tarefaId) erros.push(`${p.tipo} sem artefato ou tarefa`)
       break
     case 'tentativa':
       p.criterios.forEach((c, i) => ref(c, `tentativa.criterios[${i}]`))

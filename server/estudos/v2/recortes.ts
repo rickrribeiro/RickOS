@@ -84,7 +84,19 @@ const lista = (xs: string[]): string => (xs.length ? xs.map((x) => `- ${x}`).joi
  * validado no laboratório; a primeira linha diz a verdade de produção: versão aprovada pelo
  * estudante (no laboratório era "proposta experimental não aprovada").
  */
-export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { numero: number; aprovadaEm: string | null }): string {
+/**
+ * Unidades de retomada pertinentes a uma unidade (ex.: diagnóstico): as AULAS posteriores que
+ * ensinam competências desta unidade, na ordem recomendada. Mapa mínimo, sem inventar rota.
+ */
+export function unidadesDeRetomada(c: Curriculo, unidadeId: string): Unidade[] {
+  const ordem = unidadesEmOrdem(c).map((x) => x.u)
+  const i = ordem.findIndex((u) => u.id === unidadeId)
+  if (i < 0) return []
+  const comps = new Set(ordem[i].competencias)
+  return ordem.slice(i + 1).filter((u) => u.tipo === 'aula' && u.competencias.some((k) => comps.has(k)))
+}
+
+export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { numero: number; aprovadaEm: string | null }, opts: { retomada?: boolean } = {}): string {
   const ordem = unidadesEmOrdem(c)
   const i = ordem.findIndex((x) => x.u.id === unidadeId)
   if (i < 0) throw new Error(`Unidade inexistente: ${unidadeId}`)
@@ -103,7 +115,10 @@ export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { nu
     `Pré-requisitos (unidades anteriores necessárias):\n${(u.preRequisitos ?? []).map((r) => `- ${r} — ${porId.get(r)?.titulo ?? '[unidade inexistente]'} (${porId.get(r)?.tipo ?? '?'})`).join('\n') || 'nenhum'}`,
     `Pré-requisitos externos:\n${lista(u.preRequisitosExternos)}`,
     `Unidades anteriores na ordem recomendada (estudo e domínio conforme o estado de aprendizagem, não presumidos; workshop e diagnóstico não são aulas dominadas):\n${anteriores.join('\n') || 'nenhuma (esta é a primeira)'}`,
-    `Próxima unidade: ${prox ? `${prox.u.id} (${prox.u.tipo}) — ${prox.u.titulo}` : 'nenhuma (esta é a última)'}`
+    `Próxima unidade: ${prox ? `${prox.u.id} (${prox.u.tipo}) — ${prox.u.titulo}` : 'nenhuma (esta é a última)'}`,
+    ...(opts.retomada
+      ? [`Unidades de retomada pertinentes (aulas posteriores que ensinam as competências desta unidade; use-as para encaminhar dificuldades, sem inventar outras):\n${unidadesDeRetomada(c, unidadeId).map((r) => `- ${r.id} — ${r.titulo} (competências ${r.competencias.join(', ')})`).join('\n') || 'nenhuma aula posterior ensina estas competências'}`]
+      : [])
   ].join('\n\n')
 }
 
@@ -189,7 +204,7 @@ export function dadosExecucaoUnidade(p: PerfilV2, c: Curriculo, unidadeId: strin
       tipo_estudo: p.tipoEstudo,
       idioma_alvo: p.idiomaAlvo,
       unidade,
-      contexto_curricular: contextoCurricular(c, unidadeId, versao),
+      contexto_curricular: contextoCurricular(c, unidadeId, versao, { retomada: unidade.tipo === 'diagnostico' }),
       perfil_estudante: p.perfil,
       estado_aprendizagem: recorteEstado(c, unidadeId, mapa, proj),
       artefatos_anteriores: artefatosAnteriores,
