@@ -30,7 +30,10 @@ const AJUDA = `Laboratório de Estudos — comandos:
                                            rubricas, indicadores, achados preliminares, limitações), sem contexto dos motores
   envelope --rodada <nome>                 inspeciona o contrato JSON {conteudoMarkdown} (validade, schema, extração, escapes, truncamento)
   verificar --rodada <nome> --caso <arquivo.json|nome em verificacoes/> [--terraform <binário>] [--seco]
-                                           executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)`
+                                           executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)
+  integrar-avaliacao --rodada <nome> --arquivo <caminho no pacote R3>
+                                           registra a avaliação externa integral (justificativas, evidências conferidas) em avaliacoes/<rodada>.externa-integral.json
+  r3 <comando>                             R3 · Curriculum Engine (Curriculum Architect/Reviewer V1): \`r3 ajuda\``
 
 function opcoes(argv: string[]): { pos: string[]; o: Record<string, string | true> } {
   const pos: string[] = []
@@ -238,6 +241,22 @@ async function main(): Promise<void> {
     console.log(envelopeEmTexto(r.itens))
     console.log(`\n${path.relative(process.cwd(), r.arquivo)}`)
     return
+  }
+
+  if (cmd === 'integrar-avaliacao') {
+    const { integrarAvaliacao } = await import('./integral')
+    const { arquivo, r } = integrarAvaliacao(exigir('rodada'), exigir('arquivo'))
+    const ev = r.conferenciaEvidencias
+    console.log(`${r.amostras.length} amostras · notas ${r.conferenciaNotas.ok ? 'iguais às registradas' : `DIVERGEM: ${r.conferenciaNotas.divergencias.join('; ')}`} · pesos ${r.conferenciaPesos.ok ? 'ok' : r.conferenciaPesos.divergencias.join('; ')}`)
+    console.log(`evidências: ${ev.total} · ${Object.entries(ev.porLocalizacao).map(([k, n]) => `${k} ${n}`).join(' · ')}`)
+    for (const d of r.divergencias) console.log(`  ⚠ ${d}`)
+    console.log(path.relative(process.cwd(), arquivo))
+    return
+  }
+
+  if (cmd === 'r3') {
+    const { comandoR3 } = await import('./r3/cli')
+    return comandoR3(pos, o)
   }
 
   if (cmd === 'verificar') {

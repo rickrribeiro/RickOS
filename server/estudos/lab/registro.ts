@@ -151,6 +151,19 @@ export interface RegistroExecucao {
     aulaReferencia: { arquivo: string; sha256: string; caracteres: number } | null
     observacoes: string[]
   }
+  /** R3 (Curriculum Engine): fixture, contrato e resultado das validações determinísticas. */
+  r3?: {
+    fixture: { arquivo: string; sha256: string }
+    schema: { arquivo: string; sha256: string }
+    /** Revisor: amostra opaca revisada e hash do texto enviado (nunca o rótulo da condição). */
+    amostra?: { id: string; sha256: string } | null
+    contrato: {
+      json: { valido: boolean; erro: string | null }
+      estrutura: { ok: boolean; erros: number }
+      semantica: { ok: boolean; erros: number; avisos: number } | null
+      fimDoTurno: boolean | null
+    }
+  }
   arquivos: string[]
 }
 
