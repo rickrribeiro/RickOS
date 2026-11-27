@@ -13,6 +13,8 @@ import { gravar } from '../registro'
 export const DIR_R3 = __dirname
 export const DIR_PACOTE = path.join(DIR_R3, 'pacote')
 export const SHA256SUMS = 'SHA256SUMS'
+/** Segundo pacote externo (avaliação da R3A e plano da R3B), recebido sem SHA256SUMS. */
+export const DIR_PACOTE_R3A_AVALIACAO = path.join(DIR_R3, 'pacote-r3a-avaliacao')
 
 /** Arquivos que são material do AVALIADOR: nunca entram em prompt de motor avaliado. */
 export const SOMENTE_AVALIADOR = ['RUBRICAS-R3.md', 'ESPECIFICACAO-R3.md', 'avaliacoes-pendentes/rickos-R2B-avaliacao-externa-integral.md', 'avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md']
@@ -97,11 +99,32 @@ export function importarPacote(origem: string, destino = DIR_PACOTE): Conferenci
   return r
 }
 
+/**
+ * Importa um pacote externo que NÃO trouxe SHA256SUMS: calcula as hashes da origem no recebimento,
+ * copia tudo pelo gravar() (são textos produzidos fora do laboratório, alguns por IA) e grava um
+ * SHA256SUMS gerado no recebimento. Recusa se a redação mudar algum byte ou se o destino já existir
+ * com outro conteúdo.
+ */
+export function importarPacoteSemSums(origem: string, destino: string): ConferenciaPacote {
+  if (fs.existsSync(path.join(origem, SHA256SUMS))) throw new Error('A origem traz SHA256SUMS: use importarPacote.')
+  const arquivos = listarArquivos(origem)
+  const sums = arquivos.map((a) => `${sha(fs.readFileSync(path.join(origem, a)))}  ${a}`).join('\n') + '\n'
+  if (fs.existsSync(path.join(destino, SHA256SUMS))) {
+    if (fs.readFileSync(path.join(destino, SHA256SUMS), 'utf8') === sums && conferirPacote(destino).ok) return conferirPacote(destino)
+    throw new Error('O espelho já existe e difere da origem. Um pacote novo vai numa pasta nova.')
+  }
+  for (const a of arquivos) gravar(path.dirname(path.join(destino, a)), path.basename(a), fs.readFileSync(path.join(origem, a), 'utf8'))
+  fs.writeFileSync(path.join(destino, SHA256SUMS), sums)
+  const r = conferirPacote(destino)
+  if (!r.ok) throw new Error(`Espelho não confere depois da cópia (a redação alterou algum arquivo?): ${r.arquivos.filter((x) => !x.ok).map((x) => x.arquivo).join(', ')}`)
+  return r
+}
+
 /** Lê um arquivo do espelho conferindo a hash do SHA256SUMS. */
-export function lerDoPacote(arquivo: string): { texto: string; sha256: string } {
-  const e = lerSums(fs.readFileSync(path.join(DIR_PACOTE, SHA256SUMS), 'utf8')).find((x) => x.arquivo === arquivo)
-  if (!e) throw new Error(`${arquivo} não está no SHA256SUMS do pacote R3.`)
-  const b = fs.readFileSync(path.join(DIR_PACOTE, arquivo))
+export function lerDoPacote(arquivo: string, dir = DIR_PACOTE): { texto: string; sha256: string } {
+  const e = lerSums(fs.readFileSync(path.join(dir, SHA256SUMS), 'utf8')).find((x) => x.arquivo === arquivo)
+  if (!e) throw new Error(`${arquivo} não está no SHA256SUMS do pacote ${path.basename(dir)}.`)
+  const b = fs.readFileSync(path.join(dir, arquivo))
   const h = sha(b)
   if (h !== e.sha256) throw new Error(`${arquivo} foi alterado (SHA-256 ${h.slice(0, 12)}…, pacote ${e.sha256.slice(0, 12)}…). O pacote externo é preservado como veio.`)
   return { texto: b.toString('utf8'), sha256: h }

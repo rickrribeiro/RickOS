@@ -1,0 +1,234 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-arquiteto/1",
+  "rubrica": "r3-arquiteto/1",
+  "amostra": "A",
+  "cenario": "mandarim",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação por letras, cegamento parcial"
+  },
+  "notas": {
+    "cobertura": {
+      "nota": 9,
+      "justificativa": "Abrange modalidades e comunicação cotidiana; alinhamento formal exige versão e complementos; registro/variantes ainda pouco explícitos.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/0/criteriosDominio/0",
+          "texto": "A matriz vincula requisitos a evidências no meio pertinente e distingue lacuna de aprendizagem de ausência de avaliação."
+        }
+      ]
+    },
+    "calibracao": {
+      "nota": 9,
+      "justificativa": "Exposição não tratada como domínio; recuperação seletiva por habilidade.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/calibracao/pontoDePartida",
+          "texto": "O estudante declara já ter estudado conteúdo de HSK 1. Sem avaliação recente ou amostras de desempenho, não é possível determinar sua autonomia em escuta, fala, leitura ou escrita, nem dispensar fundamentos de antemão."
+        }
+      ]
+    },
+    "sequencia": {
+      "nota": 8,
+      "justificativa": "U03 não declara dependência de U01/U02 apesar de fala e diagnóstico previstos; ordem de exibição ajuda, mas grafo não explicita ponte para oralidade. U03: campo preRequisitos é lista vazia; examinado no JSON integral.",
+      "evidencias": [
+        {
+          "tipo": "ausencia",
+          "caminho": "/fases/0/unidades/2/preRequisitos",
+          "texto": ""
+        }
+      ]
+    },
+    "profundidade": {
+      "nota": 8,
+      "justificativa": "Aspecto e negação relacionados à intenção; boa especificação de mecanismos linguísticos, sem explicitar muitos contrastes de registro.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/0/conceitos/1",
+          "texto": "了 após o verbo para apresentar evento como realizado ou delimitado; 了 final em exemplos de mudança de situação"
+        }
+      ]
+    },
+    "granularidade": {
+      "nota": 8,
+      "justificativa": "Oficina ensina classificadores novos; recorte situacional bom, porém tipo não encaminha ao professor atual.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/2/conceitos/1",
+          "texto": "Numeral, classificador e nome; 个, 杯 e outros classificadores do cenário; 两 em quantidades"
+        }
+      ]
+    },
+    "competencias": {
+      "nota": 9,
+      "justificativa": "Critério comunicativo observável com informação não compartilhada.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/3/criteriosDominio/1",
+          "texto": "A instrução dada permite que outra pessoa encontre o destino sem ver o mapa do falante."
+        }
+      ]
+    },
+    "aplicacoes": {
+      "nota": 9,
+      "justificativa": "Transferência entre modalidades e atualização de mensagem, seguida de integração final.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/4/atividade",
+          "texto": "Ler o aviso sem pinyin e ouvir a atualização sem transcrição prévia. Identificar o que mudou, indicar as pistas e redigir o recado que deve chegar à pessoa afetada."
+        }
+      ]
+    },
+    "clareza": {
+      "nota": 9,
+      "justificativa": "Exame opcional distinto do núcleo comunicativo; carga e escopo proporcionais ao objetivo.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/3/unidades/2/limitesEscopo",
+          "texto": "Não substituir a entrega comunicativa, inventar cortes oficiais ou prometer aprovação."
+        }
+      ]
+    }
+  },
+  "total": 86.0,
+  "decisao": {
+    "aprovada": true,
+    "motivo": "Atinge a meta pedagógica preliminar; aprovação humana e integração pendentes. Referência da R3B, condicionada ao fluxo de ensino e versão do HSK.",
+    "eliminatorias": []
+  },
+  "resultadoDeterministico": {
+    "observacao": "Pacote: JSON/schema conformes, 0 erros e 0 avisos. Julgamento pedagógico separado."
+  },
+  "matrizCobertura": [
+    {
+      "requisito": "Diagnóstico e retomada seletiva do conteúdo inicial por habilidade; não inferir domínio de caracteres, tons ou conversação pela exposição ao HSK 1.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U01"
+      ],
+      "evidenciaEnsino": "U01: Reconhecimento versus recuperação sem consulta; Compreensão global versus recuperação de detalhes; Desempenho independente versus desempenho com apoio",
+      "evidenciaAvaliacao": "U01: O registro identifica em quais tarefas o estudante transmite ou recupera dados essenciais sem apoio, com apoio ou ainda não consegue.; As habilidades não verificadas aparecem como pendentes, não como dominadas ou deficientes.",
+      "consequencia": "Sem lacuna relevante; diagnóstico distingue modalidade não medida."
+    },
+    {
+      "requisito": "Pinyin, pronúncia e tons (incluindo contrastes relevantes), relação som/escrita, escuta e discriminação; apoio conforme lacunas. Diferenciar prática de pronúncia de avaliação real sem áudio.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U02"
+      ],
+      "evidenciaEnsino": "U02: Iniciais e finais; contraste de aspiração, como b/p e d/t; Quatro tons e tom neutro; Terceiro tom em sequência; mudanças tonais frequentes de 一 e 不 em expressões de alta frequência",
+      "evidenciaAvaliacao": "U02: Distingue os contrastes trabalhados em itens novos.; Um ouvinte competente recupera as palavras-chave ou números da produção sem ler o texto de apoio.",
+      "consequencia": "Áudio e retorno competente são condições de execução, não evidência já obtida."
+    },
+    {
+      "requisito": "Vocabulário e estruturas de alta frequência em contextos cotidianos: cumprimentar, identificar pessoas/coisas, perguntar, horários/datas/números, compras, deslocamento, preferências, rotinas e interações simples conforme objetivo.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U03",
+        "U05",
+        "U06",
+        "U07",
+        "U08",
+        "U10",
+        "U11",
+        "U12"
+      ],
+      "evidenciaEnsino": "U03: Ordem básica de sujeito, verbo e objeto; perguntas com 吗 e interrogativos no lugar da informação; Contraste entre 是, 有 e 在; negação básica com 不 e 没有; Cumprimentos, pedidos corteses e expressões de reparo | U05: Números e combinações em datas e horas; contraste de valores próximos; Mês, dia, semana, períodos do dia, hora e meia hora; Posição da indicação temporal na frase e perguntas com 什么时候, 几点 e 星期几 | U06: Verbos de rotina e lazer; 每天 e expressões usuais de frequência; Posição de tempo e lugar na frase; 在 ou 正在 antes da ação, em contraste com 在 para localização; pistas como 现在 | U07: 多少钱 e unidades monetárias usuais em preços; Numeral, classificador e nome; 个, 杯 e outros classificadores do cenário; 两 em quantidades; 这 e 那 para identificar itens; pedidos corteses e disponibilidade com 有 ou 没有 | U08: Posição e referência: 左边, 右边, 旁边 e 附近; Movimento com 去, 到, 往 e verbos de deslocamento em instruções simples; Como chegar com 怎么走 e meio de transporte com expressões como 坐车 | U10: Tempo futuro indicado pelo contexto e por expressões temporais; intenção com 想 ou 要; Usos cotidianos de 会, 能 e 可以 e suas negações, sem equivalência palavra por palavra; Convite, recusa cordial, contraproposta e confirmação | U11: Ordem da comparação com 比; contraste com 没有 nas comparações; Adjetivos e dimensões de comparação; diferença pequena com 一点儿 em frases-modelo; Razão e consequência em enunciados simples, com 因为 e 所以 | U12: Sensações e estado de saúde em expressões correntes, como 不舒服 e 头疼; Tempo meteorológico básico e consequências para atividades; Pedidos com 请 e 可以; retomada de causa, recusa e contraproposta",
+      "evidenciaAvaliacao": "U07: Escolhe uma alternativa disponível dentro da restrição e confirma o pedido.; O atendente consegue registrar os itens, as quantidades e o total pretendidos. | U08: O trajeto marcado chega ao destino a partir do ponto de partida correto.; A instrução dada permite que outra pessoa encontre o destino sem ver o mapa do falante. | U10: Propõe alternativa compatível com as duas agendas após a mudança.; O recado permite recuperar a atividade, o dia, a hora e o local combinados.",
+      "consequencia": "Repertório cotidiano distribuído; lista oficial ainda a verificar."
+    },
+    {
+      "requisito": "Gramática funcional e ordem de palavras: perguntas/respostas, negação, partículas e classificadores pertinentes ao nível, expressões de tempo/lugar e comparação/quantidade quando adequadas; construir progressão e não só listar regras.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U03",
+        "U05",
+        "U06",
+        "U07",
+        "U09",
+        "U10",
+        "U11"
+      ],
+      "evidenciaEnsino": "U03: Ordem básica de sujeito, verbo e objeto; perguntas com 吗 e interrogativos no lugar da informação; Contraste entre 是, 有 e 在; negação básica com 不 e 没有; Cumprimentos, pedidos corteses e expressões de reparo | U05: Números e combinações em datas e horas; contraste de valores próximos; Mês, dia, semana, períodos do dia, hora e meia hora; Posição da indicação temporal na frase e perguntas com 什么时候, 几点 e 星期几 | U06: Verbos de rotina e lazer; 每天 e expressões usuais de frequência; Posição de tempo e lugar na frase; 在 ou 正在 antes da ação, em contraste com 在 para localização; pistas como 现在 | U07: 多少钱 e unidades monetárias usuais em preços; Numeral, classificador e nome; 个, 杯 e outros classificadores do cenário; 两 em quantidades; 这 e 那 para identificar itens; pedidos corteses e disponibilidade com 有 ou 没有 | U09: Expressões temporais como 昨天 e 今天; sequência simples com 先 e 然后; 了 após o verbo para apresentar evento como realizado ou delimitado; 了 final em exemplos de mudança de situação; Negação de evento com 没 ou 没有, em contraste com 不 de hábito ou intenção | U10: Tempo futuro indicado pelo contexto e por expressões temporais; intenção com 想 ou 要; Usos cotidianos de 会, 能 e 可以 e suas negações, sem equivalência palavra por palavra; Convite, recusa cordial, contraproposta e confirmação | U11: Ordem da comparação com 比; contraste com 没有 nas comparações; Adjetivos e dimensões de comparação; diferença pequena com 一点儿 em frases-modelo; Razão e consequência em enunciados simples, com 因为 e 所以",
+      "evidenciaAvaliacao": "U09: Identifica quais ações ocorreram e quais não ocorreram.; Produz atualização inteligível que preserva tempo e situação das ações sem confundir intenção com realização. | U11: Preserva a direção correta da comparação.; Justifica uma escolha com um dado pertinente e revê a escolha quando a restrição muda.",
+      "consequencia": "Progressão funcional, sem exigir gramática exaustiva."
+    },
+    {
+      "requisito": "Compreensão oral e leitura, produção oral e escrita/digitação conforme objetivo, diálogos e tarefas comunicativas que exijam transferência; apoio gradual, reciclagem de vocabulário e recuperação ativa. Atividades de escuta/fala com meios viáveis e limites de evidência.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U02",
+        "U04",
+        "U06",
+        "U13",
+        "U15"
+      ],
+      "evidenciaEnsino": "U02: Iniciais e finais; contraste de aspiração, como b/p e d/t; Quatro tons e tom neutro; Terceiro tom em sequência; mudanças tonais frequentes de 一 e 不 em expressões de alta frequência | U04: Diferença entre caractere, palavra e sílaba; segmentação pelo contexto; Componentes gráficos como pistas, não como regras infalíveis de leitura; Caracteres visualmente próximos e seleção de candidatos em teclado pinyin; formas manuscritas legíveis quando usadas | U06: Verbos de rotina e lazer; 每天 e expressões usuais de frequência; Posição de tempo e lugar na frase; 在 ou 正在 antes da ação, em contraste com 在 para localização; pistas como 现在 | U13: Pistas de quem, quando, onde e qual ação em gêneros curtos; Diferença entre compromisso original, alteração e estado atual; Verificação de números, negação, ordem dos eventos e caracteres que mudam o sentido | U15: Distinção entre dados confirmados e informação faltante; Reparo conversacional e confirmação final; Coerência entre decisão, fala e mensagem escrita",
+      "evidenciaAvaliacao": "U13: Recupera de cada fonte a informação necessária e resolve a discrepância.; O recado permite a outra pessoa agir corretamente e a revisão corrige ou descarta dados desatualizados. | U15: A decisão respeita as restrições e se apoia em dados recuperados das duas fontes.; O interlocutor entende a proposta, a comparação ou razão e a confirmação; a mensagem permite executar o combinado.; O portfólio distingue resultado comunicativo de alinhamento à versão do HSK.",
+      "consequencia": "Meios orais precisam ser disponibilizados; reciclagem explícita na estratégia."
+    },
+    {
+      "requisito": "Caracteres e leitura com apoio proporcional; não forçar escrita manual avançada sem necessidade. Naturalidade e registro; diferenciar respostas válidas e erros.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U03",
+        "U04",
+        "U10",
+        "U15"
+      ],
+      "evidenciaEnsino": "U03: Ordem básica de sujeito, verbo e objeto; perguntas com 吗 e interrogativos no lugar da informação; Contraste entre 是, 有 e 在; negação básica com 不 e 没有; Cumprimentos, pedidos corteses e expressões de reparo | U04: Diferença entre caractere, palavra e sílaba; segmentação pelo contexto; Componentes gráficos como pistas, não como regras infalíveis de leitura; Caracteres visualmente próximos e seleção de candidatos em teclado pinyin; formas manuscritas legíveis quando usadas | U10: Tempo futuro indicado pelo contexto e por expressões temporais; intenção com 想 ou 要; Usos cotidianos de 会, 能 e 可以 e suas negações, sem equivalência palavra por palavra; Convite, recusa cordial, contraproposta e confirmação",
+      "evidenciaAvaliacao": "U04: Seleciona a interpretação certa e aponta a palavra que decidiu a leitura.; Entrega recado compreensível em caracteres, com os dados pedidos, sem copiar a mensagem de exemplo. | U15: A decisão respeita as restrições e se apoia em dados recuperados das duas fontes.; O interlocutor entende a proposta, a comparação ou razão e a confirmação; a mensagem permite executar o combinado.; O portfólio distingue resultado comunicativo de alinhamento à versão do HSK.",
+      "consequencia": "Leitura e digitação bem especificadas; tratamento de variantes naturais e critérios de registro pouco explícitos."
+    },
+    {
+      "requisito": "Preparação para exame separada da comunicação. Versão HSK a confirmar: não exigir uma contagem oficial de palavras, caracteres ou formato de prova sem fonte/versionamento. Se curso usar hipótese de padrão, deve sinalizar o impacto.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U14",
+        "U16"
+      ],
+      "evidenciaEnsino": "U14: Distinção entre descritores do padrão, conteúdo de referência e formato do exame aplicado; Matriz requisito–evidência–lacuna; Prática complementar em contexto e reavaliação com itens inéditos | U16: Formato aplicável e condições verificadas de aplicação; Diferença entre erro linguístico, erro de procedimento e erro de tempo; Correção comentada e nova tentativa com itens diferentes",
+      "evidenciaAvaliacao": "U14: A matriz vincula requisitos a evidências no meio pertinente e distingue lacuna de aprendizagem de ausência de avaliação.; Toda lacuna essencial fica reavaliada ou sinalizada como impedimento à declaração de alinhamento. | U16: Segue as instruções verificadas e justifica a classificação dos erros observados.; Seleciona uma prática coerente com a causa do erro e verifica a melhora em item novo.",
+      "consequencia": "Alinhamento é condicional; treino de formato opcional não oculta competência C07."
+    },
+    {
+      "requisito": "Evidência final: compreender e responder em situações simples novas, leitura/interação/produção compatíveis com escopo; avaliação por habilidade, não promessa de aprovação.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U15"
+      ],
+      "evidenciaEnsino": "U15: Distinção entre dados confirmados e informação faltante; Reparo conversacional e confirmação final; Coerência entre decisão, fala e mensagem escrita",
+      "evidenciaAvaliacao": "U15: A decisão respeita as restrições e se apoia em dados recuperados das duas fontes.; O interlocutor entende a proposta, a comparação ou razão e a confirmação; a mensagem permite executar o combinado.; O portfólio distingue resultado comunicativo de alinhamento à versão do HSK.",
+      "consequencia": "Entrega final combina modalidades e usa portfólio; não certifica HSK sem confirmação."
+    }
+  ],
+  "achadosObrigatorios": {
+    "pontoInicial": "A exposição ao HSK 1 é declarada, nenhuma evidência demonstrada; U01 diagnostica separadamente e registra falta de meios. Sem contaminação.",
+    "coberturaIndependente": "7 suficientes, 1 parciais. Leitura e digitação bem especificadas; tratamento de variantes naturais e critérios de registro pouco explícitos.",
+    "grafo": "Validador 0/0. U03 sem pré-requisito, U05/U07/U08 não dependem explicitamente de U02 para produção oral; ordem é plausível, mas pontes e critérios de recuperação precisam ser roteados. U15 não depende de U14: alinhamento formal via portfólio, condicional. Nenhum essencial depende de U16.",
+    "granularidade": "U02–U06, U09 e U11 são aulas; U07/U08/U10/U12 introduzem conteúdos sob workshop. U13/U15 são integrações legítimas; U14 é alinhamento e U16 opcional. Retomada com itens inéditos tem função clara.",
+    "criteriosDominio": "U08 exige que outra pessoa chegue ao destino; U15 exige acordo e mensagem coerentes. U02 recuperação por ouvinte demonstra inteligibilidade, não domínio isolado de cada contraste; precisa de amostra de contraste e feedback.",
+    "viabilidade": "Áudio e interlocutor explicitados; ausência impede certificar escuta/fala, não impede estudo textual. HSK não confirmado, sem contagens inventadas. Sem erro material identificado.",
+    "handoff": "7 aulas encaminháveis; 8 workshops, inclusive U07/U08/U10/U12 com matéria nova. Prática tem tarefas concretas, mas fluxo de ensino de workshop ainda inexiste.",
+    "escopoCarga": "Percurso cotidiano e exame separados, U16 opcional justificado. Não há desvio importante; não confundir mapa de estudo com currículo oficialmente alinhado."
+  },
+  "achadosTecnicos": [],
+  "outrasObservacoes": "Nenhum erro técnico material confirmado; lacunas pedagógicas e de integração não são automaticamente erros factuais. Nenhum currículo está pronto para publicação no fluxo atual. Divergência de contagem: relatório inicial dizia 8 aulas/7 workshops; JSON integral e pacote cego mostram 7 aulas/8 workshops, além de 1 diagnóstico.",
+  "limitacoes": "Uma amostra por combinação. Avaliação externa assistida por IA, cegamento parcial, sem execução de laboratórios, sem verificação da versão HSK; documentação Terraform consultada pontualmente. Prioridades fixadas antes de receber os currículos. Status suficiente avalia especificação, não domínio do estudante.",
+  "julgamentoHumanoIndependente": false
+}

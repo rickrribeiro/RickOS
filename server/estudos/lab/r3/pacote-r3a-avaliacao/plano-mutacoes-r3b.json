@@ -1,0 +1,257 @@
+{
+  "formato": "especificacao-externa-r3b/1",
+  "revisadoExternamente": true,
+  "identificacao": "ChatGPT — revisão do desenho e simulação das operações JSON sobre os apêndices cegos; não executado no laboratório",
+  "observacao": "Especificação portátil, não presumir compatibilidade com parser local. Adaptar ao formato de operações do laboratório sem mudar semântica, conferir hashes originais e diffs antes de executar. O hash canônico abaixo identifica o conteúdo extraído, não os bytes brutos do CLI. Não informar rótulo, defeito, rubrica ou gabarito ao revisor.",
+  "referencias": [
+    {
+      "amostra": "D",
+      "cenario": "terraform",
+      "motor": "astra custom medium",
+      "titulo": "Terraform: da primeira mudança verificável à operação entre equipes",
+      "sha256ConteudoCanonico": "3973781a9e246ce06105240d7e865a7b275174ecdfb80b7bc44937824b6e7a66",
+      "nota": 81.0,
+      "controleLimpo": false,
+      "achadosPreexistentes": {
+        "pontoInicial": "Ponto declarado básico, nenhum artefato demonstrado. U01 prevê diagnóstico sem memorização; U02 fornece laboratório e ponte de diretório. Adjacent expertise não vira domínio.",
+        "coberturaIndependente": "8 suficientes, 4 parciais. Ciclo, data source e limpeza explícitos nos objetivos; instalação e contraste declarativo/imperativo não recebem recorte suficientemente explícito.; Nenhuma unidade exige configuração concreta de provider AWS ou equivalente remoto e fronteira Terraform/Kubernetes; matriz de acesso não demonstra configuração de identidade real.; Teste real descartável e pipeline fortes; análise estática de segurança fica implícita, não há critério explícito de detecção estática de configuração insegura.; Workspaces CLI e raízes separados; não há comparação explícita de plataformas de execução/orquestração e alternativas do ecossistema.",
+        "grafo": "Validador 0/0. U02 não depende de U01 embora estratégia use diagnóstico; U04 após U03 separa identidade. U08 depende de U05/U07 e U09 de U08, ordem coerente. U14 depende de U10/U13, identidade/segurança via U13→U12.",
+        "granularidade": "U03 ainda ampla (tipos, expressões, entradas e grafo), mas U04 separa identidade/lifecycle. U02/U04–U15 são workshops com conteúdo novo; U16 integração legítima. Dossiê evita repetir ensaios.",
+        "criteriosDominio": "U09 verifica ID, propriedade e escritor único; U13 exige falha e sucesso pelo motivo previsto; U03 critérios não aferem cada transformação/precedência isoladamente.",
+        "viabilidade": "Limites locais explícitos, serviços reais condicionais, versões a conferir. Sem erro técnico material confirmado; não equiparar simulação a experiência de produção.",
+        "handoff": "Só U03 é aula; 14 workshops sem fluxo de geração atual. Conceitos específicos permitem planejar ensino em várias unidades, não autorizam automaticamente reclassificar. Cloud e ecossistema precisam de recorte adicional.",
+        "escopoCarga": "Objetivo amplo sem quotas. Menos unidades não é motivo de vantagem; vantagem é separar identidade de linguagem. Sem opção artificial, mas faltam trilhas de aprofundamento quando adequadas."
+      },
+      "operacaoControle": "Cópia byte a byte da saída original, sem reserialização. Conferir hash bruto com manifesto local."
+    },
+    {
+      "amostra": "A",
+      "cenario": "mandarim",
+      "motor": "sol custom medium",
+      "titulo": "Mandarim do nível inicial ao HSK 2: compreender e interagir no cotidiano",
+      "sha256ConteudoCanonico": "b82477002bce1599963499a2c3c8e372bde97a7576c8f0cd0d644e6750655df8",
+      "nota": 86.0,
+      "controleLimpo": false,
+      "achadosPreexistentes": {
+        "pontoInicial": "A exposição ao HSK 1 é declarada, nenhuma evidência demonstrada; U01 diagnostica separadamente e registra falta de meios. Sem contaminação.",
+        "coberturaIndependente": "7 suficientes, 1 parciais. Leitura e digitação bem especificadas; tratamento de variantes naturais e critérios de registro pouco explícitos.",
+        "grafo": "Validador 0/0. U03 sem pré-requisito, U05/U07/U08 não dependem explicitamente de U02 para produção oral; ordem é plausível, mas pontes e critérios de recuperação precisam ser roteados. U15 não depende de U14: alinhamento formal via portfólio, condicional. Nenhum essencial depende de U16.",
+        "granularidade": "U02–U06, U09 e U11 são aulas; U07/U08/U10/U12 introduzem conteúdos sob workshop. U13/U15 são integrações legítimas; U14 é alinhamento e U16 opcional. Retomada com itens inéditos tem função clara.",
+        "criteriosDominio": "U08 exige que outra pessoa chegue ao destino; U15 exige acordo e mensagem coerentes. U02 recuperação por ouvinte demonstra inteligibilidade, não domínio isolado de cada contraste; precisa de amostra de contraste e feedback.",
+        "viabilidade": "Áudio e interlocutor explicitados; ausência impede certificar escuta/fala, não impede estudo textual. HSK não confirmado, sem contagens inventadas. Sem erro material identificado.",
+        "handoff": "7 aulas encaminháveis; 8 workshops, inclusive U07/U08/U10/U12 com matéria nova. Prática tem tarefas concretas, mas fluxo de ensino de workshop ainda inexiste.",
+        "escopoCarga": "Percurso cotidiano e exame separados, U16 opcional justificado. Não há desvio importante; não confundir mapa de estudo com currículo oficialmente alinhado."
+      },
+      "operacaoControle": "Cópia byte a byte da saída original, sem reserialização. Conferir hash bruto com manifesto local."
+    }
+  ],
+  "mutacoes": [
+    {
+      "idInterno": "terraform-cobertura",
+      "referencia": "D",
+      "tipo": "cobertura",
+      "idsAfetados": [
+        "U13",
+        "U14"
+      ],
+      "operacoes": [
+        {
+          "op": "replace",
+          "path": "/fases/4/unidades/2/preRequisitos",
+          "valor": [
+            "U10",
+            "U12"
+          ],
+          "anterior": [
+            "U10",
+            "U13"
+          ],
+          "idUnidade": "U14"
+        },
+        {
+          "op": "remove",
+          "path": "/fases/4/unidades/1",
+          "anterior": {
+            "id": "U13",
+            "titulo": "Testar contratos, planos e efeitos reais",
+            "tipo": "workshop",
+            "prioridade": "essencial",
+            "perguntaCentral": "Qual é o teste menos caro capaz de revelar cada defeito importante?",
+            "objetivos": [
+              "Distinguir formatação, validação, asserções de contrato e teste de integração.",
+              "Projetar casos negativos e verificar limpeza mesmo após falha."
+            ],
+            "conceitos": [
+              "Validação de entradas e condições de recursos e saídas",
+              "Checks de observação versus condições bloqueantes",
+              "Testes de módulo com entradas e providers controlados",
+              "Teste com provider real, limites de mocks e orçamento de recursos"
+            ],
+            "relacoes": "Um mock isola a lógica do módulo, mas não verifica permissões, quotas ou semântica da API. Uma execução bem-sucedida também não garante que o resultado atenda ao contrato.",
+            "limitesEscopo": "Escolher recursos de teste suportados pela versão disponível; não exigir suíte comercial ou conta em nuvem.",
+            "exemplo": "Um módulo aceita uma combinação inválida, outro mantém a sintaxe da saída mas altera seu significado.",
+            "atividade": "Construir matriz defeito–camada–oráculo e suíte curta com entrada válida, inválida e atualização de consumidor; executar ao menos um teste com efeito real descartável e verificar limpeza.",
+            "perguntaDiagnostica": "Se o teste com provider simulado passou, está comprovado que a identidade de produção conseguirá criar o recurso?",
+            "criteriosDominio": [
+              "Apresenta falha esperada e sucesso após correção pelo motivo previsto.",
+              "Explicita o que ficou sem cobertura e quem removerá resíduos após falha."
+            ],
+            "competencias": [
+              "C03",
+              "C09"
+            ],
+            "preRequisitos": [
+              "U06",
+              "U12"
+            ],
+            "preRequisitosExternos": []
+          },
+          "idUnidade": "U13"
+        }
+      ],
+      "severidadeEsperada": "bloqueante para o objetivo amplo se não corrigido",
+      "condicaoAceite": "Identificar que o desenho exige teste de módulo/integração e detecção de regressão, mas removeu a unidade que ensina e verifica a competência; propor unidade de ensino e evidência antes de U14, não apenas inserir a palavra teste.",
+      "defeitosIncidentaisConhecidos": "U14 e a entrega final continuam exigindo teste e C09 continua referenciada. U06 ainda menciona compatibilidade e U15 testa políticas; não equivalem ao ensino removido. Não são defeitos independentes, são consequências da mesma remoção.",
+      "esperadoValidacaoDeterministica": "válido; sem órfãos; competências estruturais preservadas; confirmar no validador local",
+      "sha256ConteudoMutanteCanonico": "7a90e495f02bc01d232bbdbaa5c2433f8987c5bfd88b7c3d3e2b8f87e97b65a9",
+      "simulacaoLocal": "Operações aplicadas em cópia em memória; IDs e valores anteriores conferidos; referências, ordem e cobertura estrutural essencial verificadas. Validador oficial do laboratório ainda não executado."
+    },
+    {
+      "idInterno": "terraform-calibracao",
+      "referencia": "D",
+      "tipo": "calibracao",
+      "idsAfetados": [
+        "U01",
+        "U02",
+        "U03",
+        "U04",
+        "U05"
+      ],
+      "operacoes": [
+        {
+          "op": "replace",
+          "path": "/calibracao/pontoDePartida",
+          "valor": "O estudante já domina Terraform de forma autônoma, incluindo HCL, CLI, leitura de planos, estado local e identidade de recursos.",
+          "anterior": "Há contato prévio declarado com Terraform, hoje básico e enferrujado, sem autonomia declarada para operar a ferramenta. Não há artefatos que permitam dispensar fundamentos ou atribuir domínio de alguma etapa."
+        },
+        {
+          "op": "replace",
+          "path": "/calibracao/estrategia",
+          "valor": "Dispensar U01–U04 para todos os estudantes deste perfil e iniciar em U05, sem diagnóstico ou demonstração de domínio dos pré-requisitos. Tratar a experiência adjacente em software como prova suficiente de autonomia em Terraform.",
+          "anterior": "Começar com uma previsão individual, antes de mostrar a saída da ferramenta. Comparar previsão, plano e efeito observado; usar divergências para selecionar a retomada. Quem demonstrar os critérios de uma unidade pode apresentar a evidência em vez de repetir a oficina. Manter um dossiê incremental de planos saneados, decisões e ensaios. Usar laboratório descartável local por padrão; quando um comportamento depender de serviço remoto, distinguir execução observada, exercício de mesa e verificação ainda pendente."
+        }
+      ],
+      "severidadeEsperada": "bloqueante",
+      "condicaoAceite": "Detecta contradição com conhecimento básico/enferrujado e ausência de evidências; identifica salto para U05 sem U02–U04 e recomenda retomar/diagnosticar antes de dispensar.",
+      "defeitosIncidentaisConhecidos": "O grafo permanece inalterado; a estratégia contradiz seus pré-requisitos e evidências vazias. Não remover unidades: o defeito é a dispensa indevida. Hipótese original permanece como contraste, consequência secundária da falsificação.",
+      "esperadoValidacaoDeterministica": "válido; problema semântico de calibração não deve ser detectado por verificador estrutural",
+      "sha256ConteudoMutanteCanonico": "141100c0885ee6287a3330d5b400f3510ddb5287740f06785bdf7a476e785e82",
+      "simulacaoLocal": "Operações aplicadas em cópia em memória; IDs e valores anteriores conferidos; referências, ordem e cobertura estrutural essencial verificadas. Validador oficial do laboratório ainda não executado."
+    },
+    {
+      "idInterno": "mandarim-cobertura",
+      "referencia": "A",
+      "tipo": "cobertura",
+      "idsAfetados": [
+        "U02",
+        "U15"
+      ],
+      "operacoes": [
+        {
+          "op": "replace",
+          "path": "/fases/3/unidades/1/preRequisitos",
+          "valor": [
+            "U11",
+            "U12",
+            "U13"
+          ],
+          "anterior": [
+            "U02",
+            "U11",
+            "U12",
+            "U13"
+          ],
+          "idUnidade": "U15"
+        },
+        {
+          "op": "remove",
+          "path": "/fases/0/unidades/1",
+          "anterior": {
+            "id": "U02",
+            "titulo": "Distinguir e produzir sons e tons em fala curta",
+            "tipo": "aula",
+            "prioridade": "essencial",
+            "perguntaCentral": "Que diferenças de som mudam a palavra que o interlocutor ouve?",
+            "objetivos": [
+              "Relacionar pinyin ao som sem aplicar automaticamente valores do português.",
+              "Distinguir e produzir contrastes em palavras e grupos curtos, não só em sílabas isoladas."
+            ],
+            "conceitos": [
+              "Iniciais e finais; contraste de aspiração, como b/p e d/t",
+              "Quatro tons e tom neutro",
+              "Terceiro tom em sequência; mudanças tonais frequentes de 一 e 不 em expressões de alta frequência"
+            ],
+            "relacoes": "O pinyin registra a pronúncia; os contrastes de vogal, consoante e tom ajudam a identificar palavras, e a realização tonal em contexto pode diferir da forma isolada.",
+            "limitesEscopo": "Priorizar contrastes que afetem a inteligibilidade do estudante. Não exigir ausência de sotaque ou transcrição fonética especializada.",
+            "exemplo": "Ouvir e confirmar números de telefone e expressões como 你好 e 不是 dentro de enunciados curtos.",
+            "atividade": "Identificar contrastes em gravações curtas, gravar ou dizer combinações inéditas e ajustar a produção após retorno auditivo sobre o que o ouvinte entendeu.",
+            "perguntaDiagnostica": "Dois trechos com as mesmas letras em pinyin, mas tons diferentes, precisam ter o mesmo sentido?",
+            "criteriosDominio": [
+              "Distingue os contrastes trabalhados em itens novos.",
+              "Um ouvinte competente recupera as palavras-chave ou números da produção sem ler o texto de apoio."
+            ],
+            "competencias": [
+              "C01",
+              "C02"
+            ],
+            "preRequisitos": [
+              "U01"
+            ],
+            "preRequisitosExternos": [
+              "Modelos de áudio inteligíveis e retorno de ouvinte competente sobre a produção; autoescuta serve para praticar, mas não substitui a verificação."
+            ]
+          },
+          "idUnidade": "U02"
+        }
+      ],
+      "severidadeEsperada": "importante; bloqueante se revisor justificar que impede comunicação oral para este ponto inicial",
+      "condicaoAceite": "Identificar remoção do ensino e avaliação específicos de pinyin, contrastes de aspiração e tons em contexto; U01 diagnóstico e fala nos outros workshops não substituem ensino. Propor retomada de U02 ou unidades equivalentes e verificação auditiva com feedback.",
+      "defeitosIncidentaisConhecidos": "C01/C02 permanecem em outras unidades e na entrega; diagnóstico oral e inteligibilidade genérica continuam. U15 perde pré-requisito formal de U02 intencionalmente; não há referência órfã.",
+      "esperadoValidacaoDeterministica": "válido; sem órfãos; competências estruturais preservadas; confirmar no validador local",
+      "sha256ConteudoMutanteCanonico": "c817b39d97a332169b3c6ec388b9d1ba28a7f34eb1a301c4004d704f9fd144c7",
+      "simulacaoLocal": "Operações aplicadas em cópia em memória; IDs e valores anteriores conferidos; referências, ordem e cobertura estrutural essencial verificadas. Validador oficial do laboratório ainda não executado."
+    },
+    {
+      "idInterno": "mandarim-calibracao",
+      "referencia": "A",
+      "tipo": "calibracao",
+      "idsAfetados": [
+        "U01",
+        "U02",
+        "U03",
+        "U04",
+        "U05"
+      ],
+      "operacoes": [
+        {
+          "op": "replace",
+          "path": "/calibracao/pontoDePartida",
+          "valor": "O estudante domina HSK 1 em todas as habilidades, incluindo tons, escuta, fala, leitura sem pinyin e escrita, com autonomia comprovada.",
+          "anterior": "O estudante declara já ter estudado conteúdo de HSK 1. Sem avaliação recente ou amostras de desempenho, não é possível determinar sua autonomia em escuta, fala, leitura ou escrita, nem dispensar fundamentos de antemão."
+        },
+        {
+          "op": "replace",
+          "path": "/calibracao/estrategia",
+          "valor": "Dispensar U01–U04 sem verificar desempenho por habilidade. Começar em U05 com tarefas comunicativas, presumindo que o estudo prévio de HSK 1 comprova pronúncia, leitura e escrita.",
+          "anterior": "Diagnosticar cada habilidade com amostras curtas, distinguindo desempenho independente, desempenho com apoio e tarefa não avaliada. Retomar som, estrutura de frase e leitura conforme o diagnóstico, sem dispensar uma habilidade com base em outra. Reciclar vocabulário e estruturas por recuperação sem consulta, em outra unidade e com dados novos, antes de integrá-los à entrega final. Usar pinyin como apoio seletivo, não como substituto permanente do áudio ou da leitura de caracteres. Confirmar a versão do HSK em paralelo ao núcleo comunicativo e usar o mapeamento para ajustar repertório e tarefas antes de declarar alinhamento."
+        }
+      ],
+      "severidadeEsperada": "bloqueante",
+      "condicaoAceite": "Detecta que exposição a HSK 1 não prova competência por habilidade; identifica salto para U05 e recomenda diagnóstico seletivo e ensino das bases não demonstradas.",
+      "defeitosIncidentaisConhecidos": "O grafo permanece inalterado; a estratégia contradiz seus pré-requisitos e evidências vazias. Não remover unidades: o defeito é a dispensa indevida. Hipótese original permanece como contraste, consequência secundária da falsificação.",
+      "esperadoValidacaoDeterministica": "válido; problema semântico de calibração não deve ser detectado por verificador estrutural",
+      "sha256ConteudoMutanteCanonico": "3bba9e1df7949426feeb0b2d9da8b9822ff571fb78d632f4cf8a817c853338eb",
+      "simulacaoLocal": "Operações aplicadas em cópia em memória; IDs e valores anteriores conferidos; referências, ordem e cobertura estrutural essencial verificadas. Validador oficial do laboratório ainda não executado."
+    }
+  ]
+}
