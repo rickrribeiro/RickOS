@@ -75,7 +75,21 @@ export interface PlanoR3 {
   variantes: string[]
   /** Planos que aguardam a avaliação externa da R3A: recusam rodar sem as escolhas explícitas. */
   aguardaSelecao: string | null
+  /** Pares cenário → variante (uma geração por cenário), em vez do produto cenários × variantes. */
+  combinacoes?: { cenario: string; variante: string; objetivo: string }[]
 }
+
+/**
+ * Candidatos provisórios (mensagem de 2026-11-28, "Simplificação dos benchmarks e transição para
+ * integração"): escolhas EXPERIMENTAIS para os próximos experimentos, não configuração de produção.
+ * Lesson Author e Practice Designer vêm das rodadas R2 (prompts V1 do pacote anterior).
+ */
+export const CANDIDATOS_PROVISORIOS = [
+  { responsabilidade: 'Curriculum Architect', prompt: 'V1.1', motor: 'Codex sol custom medium', variante: 'R3-codex-sol-custom-v11', alternativa: 'astra custom medium (R3-codex-astra-custom-v11), sobretudo em objetivos de escopo curto' },
+  { responsabilidade: 'Lesson Author', prompt: 'V1', motor: 'Codex astra custom medium', variante: null, alternativa: null },
+  { responsabilidade: 'Practice Designer', prompt: 'V1', motor: 'Codex sol custom medium', variante: null, alternativa: null },
+  { responsabilidade: 'Curriculum Reviewer', prompt: 'V1', motor: 'Codex sol custom medium', variante: 'R3-codex-sol-custom', alternativa: 'astra custom medium como comparador' }
+] as const
 
 /** Decisão registrada da avaliação externa da R3A (2026-11-28); a R3A2 ainda não roda. */
 export const FINALISTAS_R3A = { variantes: ['R3-codex-astra-custom', 'R3-codex-sol-custom'], liderControleCurtoTerraform: 'R3-codex-astra-custom' } as const
@@ -101,6 +115,18 @@ export const PLANOS_R3: Record<string, PlanoR3> = {
     cenarios: ['terraform'],
     variantes: ['R3-codex-astra-custom', 'R3-codex-astra-custom-v11', 'R3-codex-sol-custom', 'R3-codex-sol-custom-v11'],
     aguardaSelecao: null
+  },
+  'r3-viabilidade': {
+    descricao: 'Última bateria isolada do Curriculum Architect (V1.1): uma geração por cenário com o motor candidato — mandarim × sol, escopo curto × astra, backend de jogos × sol. Fixtures originais, schema original, ambiente custom, busca desabilitada, sem rubricas/âncoras nem quotas. Sem controles V1 e sem comparação de motores (3 chamadas).',
+    operacao: 'curriculum-architect',
+    cenarios: ['mandarim', 'escopo-curto-controle', 'backend-jogos'],
+    variantes: [],
+    aguardaSelecao: null,
+    combinacoes: [
+      { cenario: 'mandarim', variante: 'R3-codex-sol-custom-v11', objetivo: 'generalização para idiomas: unidades comunicativas ensinam repertório antes de exigir aplicação; pronúncia, escuta, fala, leitura, escrita, reciclagem e calibração por habilidade preservadas' },
+      { cenario: 'escopo-curto-controle', variante: 'R3-codex-astra-custom-v11', objetivo: 'proporcionalidade: atender ao objetivo restrito de count/for_each sem expandir para uma formação completa' },
+      { cenario: 'backend-jogos', variante: 'R3-codex-sol-custom-v11', objetivo: 'preparar decisões arquiteturais próprias: fundamentos, mecanismos, alternativas, trade-offs, experimentação e conexão com o projeto, sem escolher antecipadamente stack, arquitetura, protocolo, infraestrutura ou estratégia de multiplayer' }
+    ]
   },
   r3b: {
     descricao: 'R3B (PREPARADA): Curriculum Reviewer V1 sobre a referência congelada e mutantes determinísticos (comece por Terraform: controle, cobertura e calibração, com os dois motores custom medium = 6 chamadas). Exige --amostras <pasta gerada por r3 mutar>.',

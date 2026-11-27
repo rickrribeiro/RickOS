@@ -19,6 +19,8 @@ export const DIR_PACOTE_R3A_AVALIACAO = path.join(DIR_R3, 'pacote-r3a-avaliacao'
 export const DIR_PACOTE_R3B_V11 = path.join(DIR_R3, 'pacote-r3b-avaliacao-v11')
 /** Quarto pacote (avaliação da R3B mandarim + o terceiro, intacto, em pacote-anterior/). */
 export const DIR_PACOTE_R3B_MANDARIM = path.join(DIR_R3, 'pacote-r3b-mandarim')
+/** Quinto pacote (avaliação externa do experimento V1 × V1.1 em Terraform). */
+export const DIR_PACOTE_R3_V11_AVALIACAO = path.join(DIR_R3, 'pacote-r3-v11-avaliacao')
 /** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
 export const gravarTextos = (a: string): boolean => TEXTO.test(a)
 

@@ -748,3 +748,76 @@ describe('R3 · indicadores do experimento V1 × V1.1 e fichas do revisor', () =
     assert.equal(mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.1').sha256, man.sha256)
   })
 })
+
+describe('R3 · avaliação V1 × V1.1 e bateria de viabilidade', () => {
+  it('ficha V11: rastreio em três formas, trechos literais e métricas recalculadas das listas da própria ficha', async () => {
+    const fv = await import('../lab/r3/fichasV11')
+    const c = curriculo()
+    const ev = (caminho: string, texto: string): { tipo: 'literal'; caminho: string; texto: string } => ({ tipo: 'literal', caminho, texto })
+    const ficha = {
+      ...rub.fichaArquitetoEmBranco('A', 'terraform'),
+      avaliador: { tipo: 'ia' as const, identificacao: 'x' },
+      notas: Object.fromEntries(rub.CRITERIOS_ARQUITETO.map((k) => [k, { nota: 8, justificativa: 'j', evidencias: [ev('/fases/0/unidades/0/titulo', 'Unidade U01')] }])) as never,
+      total: 80,
+      decisao: { aprovada: false, motivo: 'abaixo', eliminatorias: [] },
+      achadosObrigatorios: Object.fromEntries(Object.keys(rub.ACHADOS_ARQUITETO).map((k) => [k, 'ok'])) as never,
+      indicadoresV11: {
+        nota: '',
+        unidades: [
+          { id: 'U01', tipoDeclarado: 'aula', papel: 'ensino', tipoCoerente: 'coerente', evidencia: 'Ensina. Conceito: conceito de U01 | Atividade: atividade' },
+          { id: 'U02', tipoDeclarado: 'aula', papel: 'ensino', tipoCoerente: 'coerente', evidencia: 'ok' },
+          { id: 'U03', tipoDeclarado: 'workshop', papel: 'aplicacao', tipoCoerente: 'coerente', evidencia: 'ok' },
+          { id: 'U04', tipoDeclarado: 'aula', papel: 'ensino', tipoCoerente: 'coerente', evidencia: 'ok' }
+        ],
+        rastreio: [
+          { conceitoCompetencia: 'x', competencias: ['C01'], unidade: 'U02', primeiraUnidadeEnsino: 'U02', tipoPrimeiroEnsino: 'aula', dependencias: ['U01'], aplicacao: 'atividade', criteriosDominio: ['critério observável'], aplicacaoPosteriorDireta: ['U03'], observacao: '' },
+          { conceitoCompetencia: 'âncora', tipoRastreio: 'ancora independente', primeiraUnidadeEnsino: 'U01', primeiraAulaRoteavel: 'U01', unidadesEnsino: ['U01', 'U04'], dependencias: { U04: ['U02'] }, aplicacao: 'demonstração', criteriosDominio: [], status: 'parcial', observacao: '' },
+          { conceitoCompetencia: 'c', tipoRastreio: 'competencia declarada', competencia: 'C02', prioridade: 'essencial', primeiraUnidadeEnsino: 'U02', primeiraAulaRoteavel: 'U02', unidadesEnsino: [{ id: 'U02', conceitos: ['conceito de U02'], dependencias: ['U01'] }], aplicacao: [{ id: 'U04', atividade: 'atividade', criteriosDominio: [] }], criterioCompetencia: 'aplica', observacao: '' }
+        ],
+        conhecimentosExigidosPorWorkshopSemUnidadeAnterior: [],
+        aulasEnciclopedicas: [],
+        redundancias: [],
+        lacunas: [{ requisito: 'r', ids: ['U09'], observacao: '' }],
+        handoff: { aulas: ['U01', 'U02', 'U04'].map((id) => ({ id, status: id === 'U04' ? 'parcial' : 'suficiente', camposEstruturaisCompletos: true, evidencia: 'relação', atividade: 'atividade', criteriosDominio: ['critério observável'], observacao: '' })) },
+        metricas: { conceitosEssenciaisIntroduzidosSoEmWorkshop: 0, proporcaoWorkshopsComPreRequisitoPedagogicoAusente: 0, coberturaSuficientePorAncora: 0, criteriosVerificaveis: 1, taxaHandoff: 0.5, errosFuncionais: 0 },
+        nuvemEEcossistema: { suficiente: false, observacao: '' }
+      }
+    } as unknown as import('../lab/r3/fichasV11').FichaV11
+    const r = fv.conferirFichaV11(ficha, c, { arquivo: 'x', sha256: 'y', execucao: 'e', cenario: 'terraform' })
+    assert.equal(r.unidades.iguaisAoCurriculo, true)
+    assert.deepEqual(r.unidades.trechos, { ok: 2, total: 2, naoEncontrados: [] })
+    assert.deepEqual(r.rastreio.formas, { 'por unidade': 1, 'por âncora independente': 1, 'por competência declarada': 1 })
+    assert.deepEqual(r.rastreio.dependenciasDivergem, [])
+    assert.equal(r.rastreio.trechos.foraDaUnidadeCitada[0]?.encontradoEm, 'entregaFinal', 'trecho da entrega final citado numa âncora é registrado à parte')
+    assert.deepEqual(r.lacunas.idsInexistentes, ['U09'])
+    assert.equal(r.metricas.recalculadas.taxaHandoff, 2 / 3)
+    assert.equal(r.metricas.conferem.taxaHandoff, false, 'taxa declarada 0,5 ≠ 2/3 vira problema, sem corrigir a ficha')
+    assert.ok(r.problemas.some((p) => p.startsWith('métrica taxaHandoff')))
+  })
+
+  it('registro versionado da avaliação V1 × V1.1: totais da mensagem, tabela do relatório e fichas sem problema', () => {
+    const dir = path.join(__dirname, '../lab/avaliacoes')
+    const e = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-v11.externa.json'), 'utf8'))
+    assert.deepEqual(e.resultados.map((x: { amostra: string; total: number }) => [x.amostra, x.total]), [['A', 80], ['B', 81.5], ['C', 87], ['D', 88]])
+    assert.equal(e.conferencia.totaisDaMensagem, 'conferem com as fichas')
+    assert.equal(e.conferencia.problemas, 0)
+    assert.match(e.fonte.proximaEtapaDoPacote.situacao, /^SUBSTITUÍDA/)
+    const conf = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-v11.fichas-conferencia.json'), 'utf8'))
+    assert.ok(conf.tabela.every((t: { divergencias: string[] }) => !t.divergencias.length))
+    assert.ok(pac.conferirPacote(pac.DIR_PACOTE_R3_V11_AVALIACAO).ok)
+  })
+
+  it('plano r3-viabilidade: uma geração V1.1 por cenário com o motor candidato, sem controles V1', () => {
+    const p = ex.PLANOS_R3['r3-viabilidade']
+    assert.deepEqual(p.combinacoes?.map((x) => [x.cenario, x.variante]), [['mandarim', 'R3-codex-sol-custom-v11'], ['escopo-curto-controle', 'R3-codex-astra-custom-v11'], ['backend-jogos', 'R3-codex-sol-custom-v11']])
+    for (const x of p.combinacoes ?? []) {
+      const v = ex.varianteR3(x.variante)
+      assert.equal(v.promptVersao, ex.VERSAO_V11)
+      assert.equal(v.effort, 'medium')
+      assert.equal(v.buscaWeb, 'desabilitada')
+      assert.equal(v.ambiente, 'custom')
+    }
+    assert.ok(!p.cenarios.includes('sistemas-distribuidos'))
+    assert.equal(ex.CANDIDATOS_PROVISORIOS.find((c) => c.responsabilidade === 'Curriculum Architect')?.variante, 'R3-codex-sol-custom-v11')
+  })
+})

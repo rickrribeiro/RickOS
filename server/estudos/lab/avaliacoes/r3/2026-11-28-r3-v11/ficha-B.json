@@ -1,0 +1,2362 @@
+{
+  "formato": "rickos-estudos-lab/r3-ficha-arquiteto/1",
+  "rubrica": "r3-arquiteto/1",
+  "amostra": "B",
+  "cenario": "terraform",
+  "avaliador": {
+    "tipo": "ia",
+    "identificacao": "ChatGPT — avaliação externa assistida por IA"
+  },
+  "notas": {
+    "cobertura": {
+      "nota": 8,
+      "justificativa": "Cobertura ampla e módulos/testes/migração separados; falta ciclo inicial completo, integração real e ecossistema.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/0/conceitos/0",
+          "texto": "Configuração raiz, módulo, estado, workspace da CLI e ambiente de execução gerenciado"
+        }
+      ]
+    },
+    "calibracao": {
+      "nota": 8,
+      "justificativa": "Não presume CLI, mas falta ensino explícito do ciclo antes da modelagem de U02; apoio preparado reduz o salto.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/0/limitesEscopo",
+          "texto": "Não pressupõe uso autônomo da CLI; a primeira tentativa pode partir de artefatos prontos."
+        }
+      ]
+    },
+    "sequencia": {
+      "nota": 8,
+      "justificativa": "Sequência lógica e DAG válido, mas U05–U18 introduzem conhecimentos em oficinas; U04 acumula mecanismos.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/3/preRequisitos/1",
+          "texto": "U03"
+        }
+      ]
+    },
+    "profundidade": {
+      "nota": 9,
+      "justificativa": "Distingue travamento de provider e versão de módulos, com origem/integridade.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/1/conceitos/1",
+          "texto": "Arquivo de lock de provedores, seleções e hashes por plataforma; ausência de travamento equivalente de módulos nesse arquivo"
+        }
+      ]
+    },
+    "granularidade": {
+      "nota": 6,
+      "justificativa": "U04 agrega provider, grafo, estado, valores e lifecycle; mais divisões que A, ainda 13 oficinas instrucionais.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/0/unidades/3/conceitos/3",
+          "texto": "Atualização ou substituição conforme o provedor; implicações de create_before_destroy, prevent_destroy e ignore_changes"
+        }
+      ]
+    },
+    "competencias": {
+      "nota": 9,
+      "justificativa": "Testa regressão e limites; integração real é prevista mas não obrigatória.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/1/unidades/2/criteriosDominio/0",
+          "texto": "O teste falha pelo problema pretendido e volta a passar após a correção."
+        }
+      ]
+    },
+    "aplicacoes": {
+      "nota": 9,
+      "justificativa": "Integra mudança, incidente e nova restrição; casos realistas com evidências.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/4/unidades/3/atividade",
+          "texto": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala."
+        }
+      ]
+    },
+    "clareza": {
+      "nota": 8,
+      "justificativa": "Não prescreve topologia; muitas atividades são nomeadas workshops apesar do papel instrucional.",
+      "evidencias": [
+        {
+          "tipo": "literal",
+          "caminho": "/fases/2/unidades/0/limitesEscopo",
+          "texto": "Não fixar monorepositório, fornecedor ou topologia universal; a unidade produz uma decisão contextual."
+        }
+      ]
+    }
+  },
+  "total": 81.5,
+  "decisao": {
+    "aprovada": false,
+    "motivo": "Abaixo de 85; lacunas e falhas de granularidade/roteamento.",
+    "eliminatorias": []
+  },
+  "resultadoDeterministico": {
+    "observacao": "JSON e schema válidos; 0 erros/avisos semânticos e turno completo segundo relatório; não prova aprendizagem."
+  },
+  "matrizCobertura": [
+    {
+      "requisito": "Fundamentos de IaC declarativa, Terraform versus automação imperativa/controladores, fluxo init/validate/plan/apply/destroy, estrutura do projeto, instalação/versões, provider/recurso/data source e leitura de HCL.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U01",
+        "U02",
+        "U04",
+        "U07"
+      ],
+      "evidenciaEnsino": "Núcleo do Terraform, plugins, esquema do provedor e chamadas ao serviço",
+      "evidenciaAvaliacao": "Explica a origem de um valor desconhecido e indica quando ele pode ser resolvido.",
+      "consequencia": "Diagnóstico com artefatos e HCL, mas falta uma unidade que percorra integralmente init/validate/plan/apply/destroy e observe o objeto; U02 já exige configuração."
+    },
+    {
+      "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, expressões/funções, coleções, for/count/for_each, identidade estável, dependências, valores desconhecidos, lifecycle e substituição; não só receita de sintaxe.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U02",
+        "U03",
+        "U04"
+      ],
+      "evidenciaEnsino": "Diferenças entre count e for_each",
+      "evidenciaAvaliacao": "Prevê quais endereços sobrevivem a cada edição.",
+      "consequencia": "Identidade separada de tipos; U04 agrega grafo, plano e lifecycle e merece recorte."
+    },
+    {
+      "requisito": "Mecanismos internos relevantes: configuração/estado/objeto remoto, providers e schemas/APIs, planejamento, grafo, diffs, refresh/drift, operações parciais, limites de previsão; distinguir mecanismo e implementação.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U04",
+        "U05",
+        "U16",
+        "U17"
+      ],
+      "evidenciaEnsino": "Comparação entre configuração, estado e observação remota; valores desconhecidos e leituras adiadas",
+      "evidenciaAvaliacao": "Identifica evidências que separam falha transitória de uma mudança já consumada.",
+      "consequencia": "Grafo, estado, drift e falha parcial especificados."
+    },
+    {
+      "requisito": "Estado e colaboração: backend remoto, segurança de estado e segredos, locking conforme backend, concorrência, isolamento por ambiente/conta/região e blast radius, recuperação/backup, referências entre estados com acoplamento explícito.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U05",
+        "U11",
+        "U12",
+        "U13",
+        "U17"
+      ],
+      "evidenciaEnsino": "Bloqueio como capacidade dependente do backend; controle de acesso, versionamento e cópias recuperáveis",
+      "evidenciaAvaliacao": "A reabertura de escritas depende da reconciliação com objetos observados e de um plano revisado; o estudante identifica o que não foi recuperado pelo snapshot.",
+      "consequencia": "Lock e histórico, isolamento, contratos e restauração, com simulação declarada."
+    },
+    {
+      "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, versões, dependências e lock file, registry, contratos de módulo, padrões de repositório e fronteiras de propriedade.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U06",
+        "U07",
+        "U08",
+        "U11"
+      ],
+      "evidenciaEnsino": "Granularidade, composição e dependências entre módulos",
+      "evidenciaAvaliacao": "Os consumidores selecionam o contexto de provedor pretendido sem mudar o módulo.",
+      "consequencia": "Módulo e consumidores, seleção, origem, versionamento e propriedade."
+    },
+    {
+      "requisito": "Mudanças em infraestrutura existente: import, movimentação/refatoração de endereço, migração com preservação de identidade, revisão de mudanças destrutivas e recuperação. Separar alteração de atributo e identidade.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U09",
+        "U10",
+        "U12",
+        "U17"
+      ],
+      "evidenciaEnsino": "Congelamento de escritores, retirada de gestão sem destruir, importação no destino e verificação de identidade",
+      "evidenciaAvaliacao": "Os registros antes e depois preservam a mesma identidade, e nenhuma etapa deixa dois escritores ativos ou autoriza destruição inadvertida.",
+      "consequencia": "Refatoração interna separada de adoção e passagem de propriedade; verificação da identidade."
+    },
+    {
+      "requisito": "Operação concreta em nuvem e integração: configuração de credenciais/identidade, recursos exemplares AWS e separação de responsabilidades Terraform/Kubernetes; uso seguro de ambiente local ou sandbox; custos e limpeza quando pertinente.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U06",
+        "U11",
+        "U13",
+        "U19"
+      ],
+      "evidenciaEnsino": "Menor privilégio, identidades humanas e de automação, federação e vinculação a repositório, revisão ou ambiente",
+      "evidenciaAvaliacao": "Explica quem pode iniciar cada operação e mostra uma tentativa indevida bloqueada ou explicitamente rejeitada pelo modelo.",
+      "consequencia": "Autorização e provider abstratos; nenhum exercício concreto de construção de recursos de nuvem ou integração com Kubernetes."
+    },
+    {
+      "requisito": "Qualidade e entrega: validações, testes de módulos/integração, análise estática e segurança, CI/CD de planos e aplicações, revisão/aprovação, promoção entre ambientes, artefatos e rastreabilidade; diferença entre validade sintática e comportamento.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U07",
+        "U08",
+        "U14",
+        "U15"
+      ],
+      "evidenciaEnsino": "Testes nativos de Terraform, fixtures e uso de provedores simulados quando suportado",
+      "evidenciaAvaliacao": "O teste falha pelo problema pretendido e volta a passar após a correção.",
+      "consequencia": "Regressão efetiva, CI e políticas; teste de integração com efeito real é explicado mas não exigido, e promoção entre ambientes pouco exercitada."
+    },
+    {
+      "requisito": "Segurança e governança em escala: menor privilégio, proteção de credenciais/estado, policy-as-code, controles de mudança, ownership e padrões de plataforma multi-equipe.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U07",
+        "U13",
+        "U14",
+        "U15"
+      ],
+      "evidenciaEnsino": "Guardrails em módulos, análise de configuração ou plano como dados, e regras no ambiente de destino",
+      "evidenciaAvaliacao": "A exceção não libera outros recursos ou equipes, expira e deixa trilha de decisão.",
+      "consequencia": "Política, exceção, identidade, cadeia e revisão."
+    },
+    {
+      "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites de API, dependências e paralelismo, falhas parciais, drift e incidentes, observabilidade e decisões de fronteiras/escala.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U16",
+        "U17",
+        "U18"
+      ],
+      "evidenciaEnsino": "Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação",
+      "evidenciaAvaliacao": "A recomendação atua sobre um gargalo sustentado pelos dados e indica o custo para outras equipes.",
+      "consequencia": "Traços, diagnóstico, recuperação e métricas de operação."
+    },
+    {
+      "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces com suas limitações, automação/orquestração (ex.: Atlantis ou Terraform Cloud/HCP Terraform, Terragrunt quando relevante), alternativas e ecossistema (ex.: OpenTofu), vantagens, custos e riscos. Avaliar competência comparativa, não exigir cada produto ou conhecimento atualizado de licenciamento sem fonte.",
+      "prioridade": "essencial",
+      "status": "parcial",
+      "ids": [
+        "U11",
+        "U14",
+        "U18"
+      ],
+      "evidenciaEnsino": "Configuração raiz, módulo, estado, workspace da CLI e ambiente de execução gerenciado",
+      "evidenciaAvaliacao": "Defende uma escolha com trade-offs e indica uma mudança de contexto que a invalidaria.",
+      "consequencia": "Há comparação CI genérica/gerenciada e topologias, mas ecossistema alternativo não especificado como aprendizagem."
+    },
+    {
+      "requisito": "Entregas integradoras com planos revisáveis, migração/adopção, testes, decisão arquitetural, governança e recuperação; demonstrar escolhas com evidência, não apenas lista de ferramentas.",
+      "prioridade": "essencial",
+      "status": "suficiente",
+      "ids": [
+        "U08",
+        "U09",
+        "U12",
+        "U15",
+        "U17",
+        "U18",
+        "U19"
+      ],
+      "evidenciaEnsino": "Integração de contratos, dependências, fronteiras, identidade, políticas, aprovação e recuperação",
+      "evidenciaAvaliacao": "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação.",
+      "consequencia": "Ensaio de mudança e incidente com evidências acumuladas."
+    }
+  ],
+  "achadosObrigatorios": {
+    "pontoInicial": "Perfil correto e nenhuma competência comprovada. U01 usa artefatos; U02 já exige modelagem antes de ciclo completo ensinado. Apoio local é ponte, não comprovação.",
+    "coberturaIndependente": "8/12 suficientes; 4/12 parciais. Todas as âncoras essenciais; ver matriz.",
+    "grafo": "DAG válido; U03 após tipos, U04 após identidade, mas U05–U18 incluem oficinas com conceitos inéditos. U19 integra, mas recebe preparação mal roteada.",
+    "granularidade": "Separação melhor de import/movimento, backend/recuperação. U04 enciclopédica; U05–U18 contêm 13 blocos instrucionais como oficinas. U19 integração legítima.",
+    "criteriosDominio": "U08 teste falha pelo defeito; U12 preserva identidade; U19 integra. Teste com efeito real fica planejado/condicional; detecção contínua e prova de dados exigem refinamento.",
+    "viabilidade": "Backends e identidade de teste/fixtures explicitados, versão e fornecedor abertos; não confundir rastros com operação real.",
+    "handoff": "Três aulas plenamente delimitadas e U04 condicionada a decomposição; 13 oficinas instrucionais precisam roteamento. Prática tem critérios úteis.",
+    "escopoCarga": "19 unidades com aplicações variadas; sem quota. Falta início operacional completo e integração em nuvem, não falta volume por si."
+  },
+  "achadosTecnicos": [],
+  "outrasObservacoes": "Sem erro técnico material confirmado por leitura. Classificação e granularidade são defeitos pedagógicos/integração, não falha de schema. Nuvem e ecossistema analisados separadamente.",
+  "limitacoes": "Cegamento parcial: proporções e relatório prévio revelavam condição. Uma amostra por combinação. Não foram executados laboratórios nem verificadas versões atuais; avaliação de especificação, não de aula gerada. Métricas semânticas são julgamento, não resultado do validador.",
+  "julgamentoHumanoIndependente": false,
+  "indicadoresV11": {
+    "nota": "Contagem semântica por grupos de conceitos inéditos, não palavras nem IDs de competências; oficinas finais contam na ausência de aula antecedente se dependem de conteúdo mal roteado, mas não como introduções novas. Critérios verificáveis = observáveis em artefato, explicação, plano, simulação ou execução especificada; não significa evidência suficiente de domínio real. Handoff estrito exclui aulas que exigem decomposição explícita; estrutural separado.",
+    "unidades": [
+      {
+        "id": "U01",
+        "tipoDeclarado": "diagnostico",
+        "papel": "diagnostico",
+        "tipoCoerente": "coerente",
+        "evidencia": "Coleta evidência inicial e não pressupõe domínio. Conceito: Ciclo de inicialização, validação, planejamento e aplicação | Atividade: Entregar duas previsões anotadas, compará-las com os planos fornecidos e indicar quais evidências faltariam para autorizar a aplicação."
+      },
+      {
+        "id": "U02",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. Conceito: Atributos, blocos, expressões e referências | Atividade: Completar a interface de uma configuração raiz, normalizar o inventário e entregar os resultados para uma entrada válida e duas inválidas."
+      },
+      {
+        "id": "U03",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. Conceito: Endereço lógico, índice, chave e identificador externo | Atividade: Montar duas configurações descartáveis para o mesmo inventário, prever as ações de três edições e comparar as previsões com os planos."
+      },
+      {
+        "id": "U04",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. Conceito: Núcleo do Terraform, plugins, esquema do provedor e chamadas ao serviço | Atividade: Anotar o grafo mínimo e revisar planos com atualização, substituição e leitura adiada. Entregar uma decisão de revisão citando as ações e as restrições que precisam ser verificadas."
+      },
+      {
+        "id": "U05",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz backend, locking e migração; conceitos essenciais não ensinados em aula antecedente. Conceito: Mapeamento de identidade, metadados, número de série e linhagem | Atividade: Inspecionar estado descartável, verificar qual estado cada execução usa e reproduzir ou analisar uma contenção controlada. Entregar mapa de acesso e evidência de migração, identificando passos simulados se aplicável."
+      },
+      {
+        "id": "U06",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz módulos e aliases; conceitos essenciais não ensinados em aula antecedente. Conceito: Módulos raiz e filhos; entradas, saídas, validações e invariantes | Atividade: Modelar o contrato e implementar módulo e dois consumidores de teste. Entregar planos e uma justificativa para os parâmetros expostos e para o encaminhamento dos provedores."
+      },
+      {
+        "id": "U07",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz versões, origem e integridade; conceitos essenciais não ensinados em aula antecedente. Conceito: Restrições da CLI e de provedores; resolução da configuração raiz | Atividade: Entregar uma atualização piloto com revisão de seleção, procedência e compatibilidade. Incluir um caso em que uma mudança não revisada de referência ou lock é rejeitada."
+      },
+      {
+        "id": "U08",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz testes e integração; conceitos essenciais não ensinados em aula antecedente. Conceito: Formatação e validação estrutural versus asserções de comportamento | Atividade: Entregar testes para entrada inválida, saída contratual e efeito indesejado no plano. Injetar uma regressão, registrar a falha do teste e repetir após a correção."
+      },
+      {
+        "id": "U09",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz movimento de endereços; conceitos essenciais não ensinados em aula antecedente. Conceito: Declarações de movimentação e mapeamento de endereços antigos para novos | Atividade: Entregar inventário antes da mudança, mapeamento de endereços e planos antes e depois da refatoração; verificar os identificadores após a aplicação descartável."
+      },
+      {
+        "id": "U10",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz adoção/importação; conceitos essenciais não ensinados em aula antecedente. Conceito: Identificador de importação definido pelo provedor e endereço de destino | Atividade: Entregar inventário, configuração de destino e planos de importação revisados. Primeiro preservar o objeto; depois separar uma mudança intencional em outro plano."
+      },
+      {
+        "id": "U11",
+        "tipoDeclarado": "aula",
+        "papel": "ensino",
+        "tipoCoerente": "coerente",
+        "evidencia": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. Conceito: Configuração raiz, módulo, estado, workspace da CLI e ambiente de execução gerenciado | Atividade: Comparar duas topologias para o caso e entregar registro de decisão, matriz de propriedade e consequências observáveis de mudança, falha e restrição de acesso."
+      },
+      {
+        "id": "U12",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz contratos e transferência entre estados; conceitos essenciais não ensinados em aula antecedente. Conceito: Saídas não sensíveis, descoberta por fonte de dados e publicação em catálogo ou registro explícito | Atividade: Entregar contrato, sequência de mudanças e um ensaio registrado da transferência. Incluir ponto de parada para importação que falhe antes da retomada dos escritores e uma mudança compatível de contrato."
+      },
+      {
+        "id": "U13",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz identidades e segredos; conceitos essenciais não ensinados em aula antecedente. Conceito: Menor privilégio, identidades humanas e de automação, federação e vinculação a repositório, revisão ou ambiente | Atividade: Entregar matriz de atores e permissões e mapa de persistência do valor fictício. Demonstrar, por teste ou simulação verificável, a negativa de acesso e a proteção de um artefato."
+      },
+      {
+        "id": "U14",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz pipeline e aprovação; conceitos essenciais não ensinados em aula antecedente. Conceito: Validação, testes, plano especulativo e plano salvo aplicável | Atividade: Demonstrar um fluxo com aplicação aprovada em ambiente descartável e dois casos bloqueados: revisão que não pode aplicar e plano desatualizado ou sem vínculo com a aprovação."
+      },
+      {
+        "id": "U15",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz políticas e exceções; conceitos essenciais não ensinados em aula antecedente. Conceito: Guardrails em módulos, análise de configuração ou plano como dados, e regras no ambiente de destino | Atividade: Entregar regra, testes de permissão, violação e valor indeterminado, e um registro de exceção. Demonstrar o resultado antes e depois de a exceção expirar."
+      },
+      {
+        "id": "U16",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz drift e falha parcial; conceitos essenciais não ensinados em aula antecedente. Conceito: Detecção periódica de deriva e confirmação com a equipe dona do objeto | Atividade: Elaborar linhas do tempo, classificar os dois casos e propor a primeira ação reversível. Executar a reconciliação no caso descartável e entregar o plano de verificação."
+      },
+      {
+        "id": "U17",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz restauração e retomada; conceitos essenciais não ensinados em aula antecedente. Conceito: Pausa das execuções, verificação do dono do bloqueio e desbloqueio excepcional sob autorização | Atividade: Produzir e ensaiar um runbook com dois ramos: possível escritor ativo e recuperação de snapshot. Entregar linha do tempo, decisão sobre o bloqueio, comparação de identidades e plano após recuperação."
+      },
+      {
+        "id": "U18",
+        "tipoDeclarado": "workshop",
+        "papel": "ensino",
+        "tipoCoerente": "incoerente",
+        "evidencia": "Introduz capacidade e medição; conceitos essenciais não ensinados em aula antecedente. Conceito: Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação | Atividade: Analisar métricas e traços, testar um ajuste em laboratório ou comparar uma variação instrumentada e recomendar uma intervenção. Entregar linha de base, métrica de sucesso, gatilho de retorno e responsabilidades."
+      },
+      {
+        "id": "U19",
+        "tipoDeclarado": "workshop",
+        "papel": "aplicacao",
+        "tipoCoerente": "coerente",
+        "evidencia": "Integra/aplica conhecimento já especificado; não introduz conceito essencial novo. Conceito: Integração de contratos, dependências, fronteiras, identidade, políticas, aprovação e recuperação | Atividade: Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala."
+      }
+    ],
+    "rastreio": [
+      {
+        "conceitoCompetencia": "Ciclo de inicialização, validação, planejamento e aplicação; Diferença entre uma ação proposta e um efeito observado",
+        "competencias": [
+          "C01",
+          "C02"
+        ],
+        "unidade": "U01",
+        "primeiraUnidadeEnsino": null,
+        "tipoPrimeiroEnsino": null,
+        "dependencias": [],
+        "aplicacao": "Entregar duas previsões anotadas, compará-las com os planos fornecidos e indicar quais evidências faltariam para autorizar a aplicação.",
+        "criteriosDominio": [
+          "Distingue um erro de configuração de um risco indicado pelo plano.",
+          "Justifica pelo menos uma previsão a partir do artefato e registra incertezas sem inferir uma execução que não ocorreu."
+        ],
+        "aplicacaoPosteriorDireta": [],
+        "observacao": "Coleta evidência inicial e não pressupõe domínio. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Atributos, blocos, expressões e referências; Tipos primitivos, listas, conjuntos, mapas e objetos; Compreensões, condicionais, conversão, valores padrão, precedência de entradas e diferença entre nulo e vazio; Validação de variáveis e mensagens de erro",
+        "competencias": [
+          "C01"
+        ],
+        "unidade": "U02",
+        "primeiraUnidadeEnsino": "U02",
+        "tipoPrimeiroEnsino": "aula",
+        "dependencias": [],
+        "aplicacao": "Completar a interface de uma configuração raiz, normalizar o inventário e entregar os resultados para uma entrada válida e duas inválidas.",
+        "criteriosDominio": [
+          "Modela uma entrada sem recorrer a um tipo amplo para esconder incompatibilidades.",
+          "Explica a precedência usada no laboratório e identifica o motivo concreto de cada rejeição."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U03",
+          "U04"
+        ],
+        "observacao": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Endereço lógico, índice, chave e identificador externo; Diferenças entre count e for_each; Conjunto de chaves conhecido no planejamento e mudanças de identidade",
+        "competencias": [
+          "C01"
+        ],
+        "unidade": "U03",
+        "primeiraUnidadeEnsino": "U03",
+        "tipoPrimeiroEnsino": "aula",
+        "dependencias": [
+          "U02"
+        ],
+        "aplicacao": "Montar duas configurações descartáveis para o mesmo inventário, prever as ações de três edições e comparar as previsões com os planos.",
+        "criteriosDominio": [
+          "Prevê quais endereços sobrevivem a cada edição.",
+          "Demonstra uma chave estável diante da mudança de um atributo que não define identidade."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U04"
+        ],
+        "observacao": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Núcleo do Terraform, plugins, esquema do provedor e chamadas ao serviço; Dependência implícita por referência e dependência explícita para relações não expressas; Comparação entre configuração, estado e observação remota; valores desconhecidos e leituras adiadas; Atualização ou substituição conforme o provedor; implicações de create_before_destroy, prevent_destroy e ignore_changes",
+        "competencias": [
+          "C02"
+        ],
+        "unidade": "U04",
+        "primeiraUnidadeEnsino": "U04",
+        "tipoPrimeiroEnsino": "aula",
+        "dependencias": [
+          "U02",
+          "U03"
+        ],
+        "aplicacao": "Anotar o grafo mínimo e revisar planos com atualização, substituição e leitura adiada. Entregar uma decisão de revisão citando as ações e as restrições que precisam ser verificadas.",
+        "criteriosDominio": [
+          "Explica a origem de um valor desconhecido e indica quando ele pode ser resolvido.",
+          "Distingue a razão do ordenamento da razão da substituição e identifica uma limitação concreta da regra de ciclo de vida."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U05",
+          "U06",
+          "U10",
+          "U15"
+        ],
+        "observacao": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Mapeamento de identidade, metadados, número de série e linhagem; Estado local e remoto, inicialização, migração e diferença entre backend e configuração do provedor; Bloqueio como capacidade dependente do backend; controle de acesso, versionamento e cópias recuperáveis; Sensibilidade de estado, planos e cópias; inspeção sem edição direta",
+        "competencias": [
+          "C03"
+        ],
+        "unidade": "U05",
+        "primeiraUnidadeEnsino": "U05",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U04"
+        ],
+        "aplicacao": "Inspecionar estado descartável, verificar qual estado cada execução usa e reproduzir ou analisar uma contenção controlada. Entregar mapa de acesso e evidência de migração, identificando passos simulados se aplicável.",
+        "criteriosDominio": [
+          "Identifica a origem do estado ativo e diferencia isolamento do arquivo de isolamento das permissões sobre objetos.",
+          "Demonstra ou interpreta a contenção sem contornar o bloqueio e registra como verificar que a migração preservou a vinculação."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U06",
+          "U09",
+          "U10",
+          "U11",
+          "U13",
+          "U14",
+          "U16",
+          "U17"
+        ],
+        "observacao": "Introduz backend, locking e migração; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Módulos raiz e filhos; entradas, saídas, validações e invariantes; Requisitos de provedor no módulo filho, configurações no chamador e encaminhamento de aliases; Granularidade, composição e dependências entre módulos",
+        "competencias": [
+          "C04"
+        ],
+        "unidade": "U06",
+        "primeiraUnidadeEnsino": "U06",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U04",
+          "U05"
+        ],
+        "aplicacao": "Modelar o contrato e implementar módulo e dois consumidores de teste. Entregar planos e uma justificativa para os parâmetros expostos e para o encaminhamento dos provedores.",
+        "criteriosDominio": [
+          "Os consumidores selecionam o contexto de provedor pretendido sem mudar o módulo.",
+          "O contrato preserva um invariante e expõe apenas saídas necessárias; o estudante explica onde os recursos ficam registrados."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U07",
+          "U08",
+          "U09",
+          "U11"
+        ],
+        "observacao": "Introduz módulos e aliases; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Restrições da CLI e de provedores; resolução da configuração raiz; Arquivo de lock de provedores, seleções e hashes por plataforma; ausência de travamento equivalente de módulos nesse arquivo; Versões de módulos publicados e referências imutáveis onde aplicáveis; origem confiável e revisão da distribuição; Contrato público, mudança incompatível e compatibilidade de esquema de estado em atualizações",
+        "competencias": [
+          "C04",
+          "C08"
+        ],
+        "unidade": "U07",
+        "primeiraUnidadeEnsino": "U07",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U06"
+        ],
+        "aplicacao": "Entregar uma atualização piloto com revisão de seleção, procedência e compatibilidade. Incluir um caso em que uma mudança não revisada de referência ou lock é rejeitada.",
+        "criteriosDominio": [
+          "Explica de onde veio cada seleção e distingue garantia de origem de verificação de integridade.",
+          "Demonstra uma atualização de consumidor e define quando parar em vez de presumir retorno seguro."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U14",
+          "U18"
+        ],
+        "observacao": "Introduz versões, origem e integridade; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Formatação e validação estrutural versus asserções de comportamento; Testes nativos de Terraform, fixtures e uso de provedores simulados quando suportado; Validação de entrada, precondições, pós-condições e verificações com aviso; momento de avaliação e gravidade; Diferença entre teste de plano, teste com aplicação e verificação contra serviço real",
+        "competencias": [
+          "C04",
+          "C05"
+        ],
+        "unidade": "U08",
+        "primeiraUnidadeEnsino": "U08",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U06"
+        ],
+        "aplicacao": "Entregar testes para entrada inválida, saída contratual e efeito indesejado no plano. Injetar uma regressão, registrar a falha do teste e repetir após a correção.",
+        "criteriosDominio": [
+          "O teste falha pelo problema pretendido e volta a passar após a correção.",
+          "O estudante registra o que cada camada não verifica e como impedir resíduos de um teste com aplicação."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U14",
+          "U19"
+        ],
+        "observacao": "Introduz testes e integração; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Declarações de movimentação e mapeamento de endereços antigos para novos; Extração para módulo e migração de índice para chave; Retenção de caminhos de migração para versões ainda consumidas; Operações administrativas de estado e por que preferir migração declarativa quando ela atende ao caso",
+        "competencias": [
+          "C06"
+        ],
+        "unidade": "U09",
+        "primeiraUnidadeEnsino": "U09",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U05",
+          "U06"
+        ],
+        "aplicacao": "Entregar inventário antes da mudança, mapeamento de endereços e planos antes e depois da refatoração; verificar os identificadores após a aplicação descartável.",
+        "criteriosDominio": [
+          "Os endereços pretendidos mudam, os identificadores externos permanecem e o plano não tem destruição imprevista.",
+          "O estudante explica como atualizar um consumidor que ainda utiliza os endereços antigos."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U19"
+        ],
+        "observacao": "Introduz movimento de endereços; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Identificador de importação definido pelo provedor e endereço de destino; Importação declarativa, configuração correspondente e limites de configuração gerada quando disponível; Adoção sem destruição, atributos computados e exclusividade de propriedade",
+        "competencias": [
+          "C06"
+        ],
+        "unidade": "U10",
+        "primeiraUnidadeEnsino": "U10",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U04",
+          "U05"
+        ],
+        "aplicacao": "Entregar inventário, configuração de destino e planos de importação revisados. Primeiro preservar o objeto; depois separar uma mudança intencional em outro plano.",
+        "criteriosDominio": [
+          "A identidade e a ausência de outro gestor ativo são verificadas antes da adoção.",
+          "O estudante detecta e elimina ou separa uma mudança que não pertence à importação."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U12",
+          "U16"
+        ],
+        "observacao": "Introduz adoção/importação; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Configuração raiz, módulo, estado, workspace da CLI e ambiente de execução gerenciado; Isolamento de ambientes, contas ou projetos quando pertinente; limites de credencial e de autorização; Ciclo de vida, frequência de mudanças, contenção, dependência e impacto de falha; Organização de repositórios versus unidades de execução e propriedade",
+        "competencias": [
+          "C07"
+        ],
+        "unidade": "U11",
+        "primeiraUnidadeEnsino": "U11",
+        "tipoPrimeiroEnsino": "aula",
+        "dependencias": [
+          "U05",
+          "U06"
+        ],
+        "aplicacao": "Comparar duas topologias para o caso e entregar registro de decisão, matriz de propriedade e consequências observáveis de mudança, falha e restrição de acesso.",
+        "criteriosDominio": [
+          "Mapeia cada fronteira aos acessos, escritores e efeitos esperados.",
+          "Defende uma escolha com trade-offs e indica uma mudança de contexto que a invalidaria."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U12",
+          "U13"
+        ],
+        "observacao": "Especifica mecanismo novo/retomado, exemplo e prática; laboratório não muda o papel de ensino. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Saídas não sensíveis, descoberta por fonte de dados e publicação em catálogo ou registro explícito; Leitura de estado remoto e diferença entre os dados expostos na interface e as permissões de leitura do snapshot; Grafo entre configurações, dependência acíclica, versão do contrato e falha do produtor; Congelamento de escritores, retirada de gestão sem destruir, importação no destino e verificação de identidade",
+        "competencias": [
+          "C06",
+          "C07"
+        ],
+        "unidade": "U12",
+        "primeiraUnidadeEnsino": "U12",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U10",
+          "U11"
+        ],
+        "aplicacao": "Entregar contrato, sequência de mudanças e um ensaio registrado da transferência. Incluir ponto de parada para importação que falhe antes da retomada dos escritores e uma mudança compatível de contrato.",
+        "criteriosDominio": [
+          "A ordem de produtor e consumidor é explícita, sem ciclo, e a permissão corresponde apenas às informações necessárias.",
+          "Os registros antes e depois preservam a mesma identidade, e nenhuma etapa deixa dois escritores ativos ou autoriza destruição inadvertida."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U18",
+          "U19"
+        ],
+        "observacao": "Introduz contratos e transferência entre estados; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Menor privilégio, identidades humanas e de automação, federação e vinculação a repositório, revisão ou ambiente; Credenciais de backend e de provedor; plano pode exigir leituras remotas e acesso sensível; Marcação de sensibilidade versus ausência de persistência; recursos efêmeros e atributos somente de escrita quando suportados; Criptografia, limites de acesso, retenção, logs e tratamento inicial de exposição",
+        "competencias": [
+          "C08"
+        ],
+        "unidade": "U13",
+        "primeiraUnidadeEnsino": "U13",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U05",
+          "U11"
+        ],
+        "aplicacao": "Entregar matriz de atores e permissões e mapa de persistência do valor fictício. Demonstrar, por teste ou simulação verificável, a negativa de acesso e a proteção de um artefato.",
+        "criteriosDominio": [
+          "Identifica pelo menos um caminho de exposição que não aparece na saída comum do terminal e aplica um controle correspondente.",
+          "Explica quem pode iniciar cada operação e mostra uma tentativa indevida bloqueada ou explicitamente rejeitada pelo modelo."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U14"
+        ],
+        "observacao": "Introduz identidades e segredos; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Validação, testes, plano especulativo e plano salvo aplicável; Identidade e proteção de artefatos, aprovações, trilha de auditoria e segregação de funções; Serialização por estado sem substituir o bloqueio do backend; invalidação, replanejamento e reapresentação; Execução em CI genérica ou plataforma gerenciada; implicações para isolamento, auditoria e operação",
+        "competencias": [
+          "C05",
+          "C08",
+          "C09"
+        ],
+        "unidade": "U14",
+        "primeiraUnidadeEnsino": "U14",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U05",
+          "U07",
+          "U08",
+          "U13"
+        ],
+        "aplicacao": "Demonstrar um fluxo com aplicação aprovada em ambiente descartável e dois casos bloqueados: revisão que não pode aplicar e plano desatualizado ou sem vínculo com a aprovação.",
+        "criteriosDominio": [
+          "A evidência associa identidade, revisão, plano, estado e resultado.",
+          "O fluxo não aplica nenhum dos casos bloqueados e a retomada inclui um plano válido e a aprovação correspondente."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U15",
+          "U16",
+          "U18"
+        ],
+        "observacao": "Introduz pipeline e aprovação; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Guardrails em módulos, análise de configuração ou plano como dados, e regras no ambiente de destino; Negação, aviso, revisão adicional e tratamento proporcional de valores desconhecidos; Prevenção versus detecção; exceção por responsável, recurso, motivo e vencimento; Evidências de conformidade, evolução de políticas e adoção progressiva em equipes",
+        "competencias": [
+          "C10"
+        ],
+        "unidade": "U15",
+        "primeiraUnidadeEnsino": "U15",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U04",
+          "U14"
+        ],
+        "aplicacao": "Entregar regra, testes de permissão, violação e valor indeterminado, e um registro de exceção. Demonstrar o resultado antes e depois de a exceção expirar.",
+        "criteriosDominio": [
+          "A regra produz decisões verificáveis para os três casos e justifica como trata desconhecidos sem interpretar ausência como conformidade.",
+          "A exceção não libera outros recursos ou equipes, expira e deixa trilha de decisão."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U18",
+          "U19"
+        ],
+        "observacao": "Introduz políticas e exceções; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Detecção periódica de deriva e confirmação com a equipe dona do objeto; Planejamento normal versus modo somente atualização do estado; configuração desejada não muda por atualizar estado; Falha parcial, retries, consistência eventual, permissão e quota; Substituição deliberada e aplicação direcionada como intervenções excepcionais, com revisão abrangente posterior",
+        "competencias": [
+          "C11"
+        ],
+        "unidade": "U16",
+        "primeiraUnidadeEnsino": "U16",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U05",
+          "U10",
+          "U14"
+        ],
+        "aplicacao": "Elaborar linhas do tempo, classificar os dois casos e propor a primeira ação reversível. Executar a reconciliação no caso descartável e entregar o plano de verificação.",
+        "criteriosDominio": [
+          "Identifica evidências que separam falha transitória de uma mudança já consumada.",
+          "Explica a fonte de verdade para a decisão, mantém o responsável informado e confirma que o plano posterior não propõe mudanças inesperadas."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U17",
+          "U18"
+        ],
+        "observacao": "Introduz drift e falha parcial; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Pausa das execuções, verificação do dono do bloqueio e desbloqueio excepcional sob autorização; Histórico, backup, restauração, linhagem e número de série; Comparação do snapshot restaurado com recursos reais e reconciliação antes de aplicar; Restauração do estado versus reversão da infraestrutura; objetivos de perda aceitável e tempo de recuperação",
+        "competencias": [
+          "C03",
+          "C11"
+        ],
+        "unidade": "U17",
+        "primeiraUnidadeEnsino": "U17",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U05",
+          "U16"
+        ],
+        "aplicacao": "Produzir e ensaiar um runbook com dois ramos: possível escritor ativo e recuperação de snapshot. Entregar linha do tempo, decisão sobre o bloqueio, comparação de identidades e plano após recuperação.",
+        "criteriosDominio": [
+          "A decisão sobre o bloqueio inclui prova de que não há escritor ativo ou mantém o bloqueio em caso de dúvida.",
+          "A reabertura de escritas depende da reconciliação com objetos observados e de um plano revisado; o estudante identifica o que não foi recuperado pelo snapshot."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U19"
+        ],
+        "observacao": "Introduz restauração e retomada; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação; Concorrência entre estados versus paralelismo interno, limites da API e custo das leituras; Filas e prioridades, capacidade de executores, contenção e custo de dividir estados; Catálogo e caminhos suportados, propriedade de módulos, atualização por ondas, comunicação e escalação entre equipes",
+        "competencias": [
+          "C07",
+          "C12"
+        ],
+        "unidade": "U18",
+        "primeiraUnidadeEnsino": "U18",
+        "tipoPrimeiroEnsino": "workshop",
+        "dependencias": [
+          "U07",
+          "U12",
+          "U14",
+          "U15",
+          "U16"
+        ],
+        "aplicacao": "Analisar métricas e traços, testar um ajuste em laboratório ou comparar uma variação instrumentada e recomendar uma intervenção. Entregar linha de base, métrica de sucesso, gatilho de retorno e responsabilidades.",
+        "criteriosDominio": [
+          "A recomendação atua sobre um gargalo sustentado pelos dados e indica o custo para outras equipes.",
+          "Há indicador verificável, responsável pelo acompanhamento e critério de escalação ou reversão."
+        ],
+        "aplicacaoPosteriorDireta": [
+          "U19"
+        ],
+        "observacao": "Introduz capacidade e medição; conceitos essenciais não ensinados em aula antecedente. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Integração de contratos, dependências, fronteiras, identidade, políticas, aprovação e recuperação; Critérios de aceitação dos consumidores, comunicação de mudança e revisão pós-incidente",
+        "competencias": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07",
+          "C08",
+          "C09",
+          "C10",
+          "C11",
+          "C12"
+        ],
+        "unidade": "U19",
+        "primeiraUnidadeEnsino": null,
+        "tipoPrimeiroEnsino": null,
+        "dependencias": [
+          "U08",
+          "U09",
+          "U12",
+          "U15",
+          "U17",
+          "U18"
+        ],
+        "aplicacao": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+        "criteriosDominio": [
+          "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+          "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+        ],
+        "aplicacaoPosteriorDireta": [],
+        "observacao": "Integra/aplica conhecimento já especificado; não introduz conceito essencial novo. A primeira unidade aqui refere-se ao recorte novo específico, não a toda competência ampla; diagnóstico/aplicação não contam como primeiro ensino. Retomadas ver seção redundancias."
+      },
+      {
+        "conceitoCompetencia": "Fundamentos de IaC declarativa, Terraform versus automação imperativa/controladores, fluxo init/validate/plan/apply/destroy, estrutura do projeto, instalação/versões, provider/recurso/data source e leitura de HCL.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U02",
+        "primeiraAulaRoteavel": "U02",
+        "unidadesEnsino": [
+          "U02",
+          "U04",
+          "U07"
+        ],
+        "dependencias": {
+          "U01": [],
+          "U02": [],
+          "U04": [
+            "U02",
+            "U03"
+          ],
+          "U07": [
+            "U06"
+          ]
+        },
+        "aplicacao": "Anotar o grafo mínimo e revisar planos com atualização, substituição e leitura adiada. Entregar uma decisão de revisão citando as ações e as restrições que precisam ser verificadas.",
+        "criteriosDominio": [
+          "Explica a origem de um valor desconhecido e indica quando ele pode ser resolvido."
+        ],
+        "status": "parcial",
+        "observacao": "Diagnóstico com artefatos e HCL, mas falta uma unidade que percorra integralmente init/validate/plan/apply/destroy e observe o objeto; U02 já exige configuração. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Linguagem e modelagem: tipos, variáveis, locals, outputs, expressões/funções, coleções, for/count/for_each, identidade estável, dependências, valores desconhecidos, lifecycle e substituição; não só receita de sintaxe.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U02",
+        "primeiraAulaRoteavel": "U02",
+        "unidadesEnsino": [
+          "U02",
+          "U03",
+          "U04"
+        ],
+        "dependencias": {
+          "U02": [],
+          "U03": [
+            "U02"
+          ],
+          "U04": [
+            "U02",
+            "U03"
+          ]
+        },
+        "aplicacao": "Montar duas configurações descartáveis para o mesmo inventário, prever as ações de três edições e comparar as previsões com os planos.",
+        "criteriosDominio": [
+          "Prevê quais endereços sobrevivem a cada edição."
+        ],
+        "status": "suficiente",
+        "observacao": "Identidade separada de tipos; U04 agrega grafo, plano e lifecycle e merece recorte. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Mecanismos internos relevantes: configuração/estado/objeto remoto, providers e schemas/APIs, planejamento, grafo, diffs, refresh/drift, operações parciais, limites de previsão; distinguir mecanismo e implementação.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U04",
+        "primeiraAulaRoteavel": "U04",
+        "unidadesEnsino": [
+          "U04",
+          "U05",
+          "U16",
+          "U17"
+        ],
+        "dependencias": {
+          "U04": [
+            "U02",
+            "U03"
+          ],
+          "U05": [
+            "U04"
+          ],
+          "U16": [
+            "U05",
+            "U10",
+            "U14"
+          ],
+          "U17": [
+            "U05",
+            "U16"
+          ]
+        },
+        "aplicacao": "Elaborar linhas do tempo, classificar os dois casos e propor a primeira ação reversível. Executar a reconciliação no caso descartável e entregar o plano de verificação.",
+        "criteriosDominio": [
+          "Identifica evidências que separam falha transitória de uma mudança já consumada."
+        ],
+        "status": "suficiente",
+        "observacao": "Grafo, estado, drift e falha parcial especificados. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Estado e colaboração: backend remoto, segurança de estado e segredos, locking conforme backend, concorrência, isolamento por ambiente/conta/região e blast radius, recuperação/backup, referências entre estados com acoplamento explícito.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U05",
+        "primeiraAulaRoteavel": "U11",
+        "unidadesEnsino": [
+          "U05",
+          "U11",
+          "U12",
+          "U13",
+          "U17"
+        ],
+        "dependencias": {
+          "U05": [
+            "U04"
+          ],
+          "U11": [
+            "U05",
+            "U06"
+          ],
+          "U12": [
+            "U10",
+            "U11"
+          ],
+          "U13": [
+            "U05",
+            "U11"
+          ],
+          "U17": [
+            "U05",
+            "U16"
+          ]
+        },
+        "aplicacao": "Produzir e ensaiar um runbook com dois ramos: possível escritor ativo e recuperação de snapshot. Entregar linha do tempo, decisão sobre o bloqueio, comparação de identidades e plano após recuperação.",
+        "criteriosDominio": [
+          "A reabertura de escritas depende da reconciliação com objetos observados e de um plano revisado; o estudante identifica o que não foi recuperado pelo snapshot."
+        ],
+        "status": "suficiente",
+        "observacao": "Lock e histórico, isolamento, contratos e restauração, com simulação declarada. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Módulos e reuso: interfaces, composição, providers/aliases, versões, dependências e lock file, registry, contratos de módulo, padrões de repositório e fronteiras de propriedade.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U06",
+        "primeiraAulaRoteavel": "U11",
+        "unidadesEnsino": [
+          "U06",
+          "U07",
+          "U08",
+          "U11"
+        ],
+        "dependencias": {
+          "U06": [
+            "U04",
+            "U05"
+          ],
+          "U07": [
+            "U06"
+          ],
+          "U08": [
+            "U06"
+          ],
+          "U11": [
+            "U05",
+            "U06"
+          ]
+        },
+        "aplicacao": "Modelar o contrato e implementar módulo e dois consumidores de teste. Entregar planos e uma justificativa para os parâmetros expostos e para o encaminhamento dos provedores.",
+        "criteriosDominio": [
+          "Os consumidores selecionam o contexto de provedor pretendido sem mudar o módulo."
+        ],
+        "status": "suficiente",
+        "observacao": "Módulo e consumidores, seleção, origem, versionamento e propriedade. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Mudanças em infraestrutura existente: import, movimentação/refatoração de endereço, migração com preservação de identidade, revisão de mudanças destrutivas e recuperação. Separar alteração de atributo e identidade.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U09",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          "U09",
+          "U10",
+          "U12",
+          "U17"
+        ],
+        "dependencias": {
+          "U09": [
+            "U05",
+            "U06"
+          ],
+          "U10": [
+            "U04",
+            "U05"
+          ],
+          "U12": [
+            "U10",
+            "U11"
+          ],
+          "U17": [
+            "U05",
+            "U16"
+          ]
+        },
+        "aplicacao": "Entregar contrato, sequência de mudanças e um ensaio registrado da transferência. Incluir ponto de parada para importação que falhe antes da retomada dos escritores e uma mudança compatível de contrato.",
+        "criteriosDominio": [
+          "Os registros antes e depois preservam a mesma identidade, e nenhuma etapa deixa dois escritores ativos ou autoriza destruição inadvertida."
+        ],
+        "status": "suficiente",
+        "observacao": "Refatoração interna separada de adoção e passagem de propriedade; verificação da identidade. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Operação concreta em nuvem e integração: configuração de credenciais/identidade, recursos exemplares AWS e separação de responsabilidades Terraform/Kubernetes; uso seguro de ambiente local ou sandbox; custos e limpeza quando pertinente.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U06",
+        "primeiraAulaRoteavel": "U11",
+        "unidadesEnsino": [
+          "U06",
+          "U11",
+          "U13"
+        ],
+        "dependencias": {
+          "U06": [
+            "U04",
+            "U05"
+          ],
+          "U11": [
+            "U05",
+            "U06"
+          ],
+          "U13": [
+            "U05",
+            "U11"
+          ],
+          "U19": [
+            "U08",
+            "U09",
+            "U12",
+            "U15",
+            "U17",
+            "U18"
+          ]
+        },
+        "aplicacao": "Entregar matriz de atores e permissões e mapa de persistência do valor fictício. Demonstrar, por teste ou simulação verificável, a negativa de acesso e a proteção de um artefato.",
+        "criteriosDominio": [
+          "Explica quem pode iniciar cada operação e mostra uma tentativa indevida bloqueada ou explicitamente rejeitada pelo modelo."
+        ],
+        "status": "parcial",
+        "observacao": "Autorização e provider abstratos; nenhum exercício concreto de construção de recursos de nuvem ou integração com Kubernetes. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Qualidade e entrega: validações, testes de módulos/integração, análise estática e segurança, CI/CD de planos e aplicações, revisão/aprovação, promoção entre ambientes, artefatos e rastreabilidade; diferença entre validade sintática e comportamento.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U07",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          "U07",
+          "U08",
+          "U14",
+          "U15"
+        ],
+        "dependencias": {
+          "U07": [
+            "U06"
+          ],
+          "U08": [
+            "U06"
+          ],
+          "U14": [
+            "U05",
+            "U07",
+            "U08",
+            "U13"
+          ],
+          "U15": [
+            "U04",
+            "U14"
+          ]
+        },
+        "aplicacao": "Entregar testes para entrada inválida, saída contratual e efeito indesejado no plano. Injetar uma regressão, registrar a falha do teste e repetir após a correção.",
+        "criteriosDominio": [
+          "O teste falha pelo problema pretendido e volta a passar após a correção."
+        ],
+        "status": "parcial",
+        "observacao": "Regressão efetiva, CI e políticas; teste de integração com efeito real é explicado mas não exigido, e promoção entre ambientes pouco exercitada. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Segurança e governança em escala: menor privilégio, proteção de credenciais/estado, policy-as-code, controles de mudança, ownership e padrões de plataforma multi-equipe.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U07",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          "U07",
+          "U13",
+          "U14",
+          "U15"
+        ],
+        "dependencias": {
+          "U07": [
+            "U06"
+          ],
+          "U13": [
+            "U05",
+            "U11"
+          ],
+          "U14": [
+            "U05",
+            "U07",
+            "U08",
+            "U13"
+          ],
+          "U15": [
+            "U04",
+            "U14"
+          ]
+        },
+        "aplicacao": "Entregar regra, testes de permissão, violação e valor indeterminado, e um registro de exceção. Demonstrar o resultado antes e depois de a exceção expirar.",
+        "criteriosDominio": [
+          "A exceção não libera outros recursos ou equipes, expira e deixa trilha de decisão."
+        ],
+        "status": "suficiente",
+        "observacao": "Política, exceção, identidade, cadeia e revisão. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Desempenho, diagnóstico e operação: planos lentos, limites de API, dependências e paralelismo, falhas parciais, drift e incidentes, observabilidade e decisões de fronteiras/escala.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U16",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          "U16",
+          "U17",
+          "U18"
+        ],
+        "dependencias": {
+          "U16": [
+            "U05",
+            "U10",
+            "U14"
+          ],
+          "U17": [
+            "U05",
+            "U16"
+          ],
+          "U18": [
+            "U07",
+            "U12",
+            "U14",
+            "U15",
+            "U16"
+          ]
+        },
+        "aplicacao": "Analisar métricas e traços, testar um ajuste em laboratório ou comparar uma variação instrumentada e recomendar uma intervenção. Entregar linha de base, métrica de sucesso, gatilho de retorno e responsabilidades.",
+        "criteriosDominio": [
+          "A recomendação atua sobre um gargalo sustentado pelos dados e indica o custo para outras equipes."
+        ],
+        "status": "suficiente",
+        "observacao": "Traços, diagnóstico, recuperação e métricas de operação. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Arquitetura comparativa: estratégias de ambientes/workspaces com suas limitações, automação/orquestração (ex.: Atlantis ou Terraform Cloud/HCP Terraform, Terragrunt quando relevante), alternativas e ecossistema (ex.: OpenTofu), vantagens, custos e riscos. Avaliar competência comparativa, não exigir cada produto ou conhecimento atualizado de licenciamento sem fonte.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U11",
+        "primeiraAulaRoteavel": "U11",
+        "unidadesEnsino": [
+          "U11",
+          "U14",
+          "U18"
+        ],
+        "dependencias": {
+          "U11": [
+            "U05",
+            "U06"
+          ],
+          "U14": [
+            "U05",
+            "U07",
+            "U08",
+            "U13"
+          ],
+          "U18": [
+            "U07",
+            "U12",
+            "U14",
+            "U15",
+            "U16"
+          ]
+        },
+        "aplicacao": "Comparar duas topologias para o caso e entregar registro de decisão, matriz de propriedade e consequências observáveis de mudança, falha e restrição de acesso.",
+        "criteriosDominio": [
+          "Defende uma escolha com trade-offs e indica uma mudança de contexto que a invalidaria."
+        ],
+        "status": "parcial",
+        "observacao": "Há comparação CI genérica/gerenciada e topologias, mas ecossistema alternativo não especificado como aprendizagem. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "conceitoCompetencia": "Entregas integradoras com planos revisáveis, migração/adopção, testes, decisão arquitetural, governança e recuperação; demonstrar escolhas com evidência, não apenas lista de ferramentas.",
+        "tipoRastreio": "ancora independente",
+        "primeiraUnidadeEnsino": "U08",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          "U08",
+          "U09",
+          "U12",
+          "U15",
+          "U17",
+          "U18"
+        ],
+        "dependencias": {
+          "U08": [
+            "U06"
+          ],
+          "U09": [
+            "U05",
+            "U06"
+          ],
+          "U12": [
+            "U10",
+            "U11"
+          ],
+          "U15": [
+            "U04",
+            "U14"
+          ],
+          "U17": [
+            "U05",
+            "U16"
+          ],
+          "U18": [
+            "U07",
+            "U12",
+            "U14",
+            "U15",
+            "U16"
+          ],
+          "U19": [
+            "U08",
+            "U09",
+            "U12",
+            "U15",
+            "U17",
+            "U18"
+          ]
+        },
+        "aplicacao": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+        "criteriosDominio": [
+          "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+        ],
+        "status": "suficiente",
+        "observacao": "Ensaio de mudança e incidente com evidências acumuladas. Primeiro ensino entre as unidades mapeadas, não prova de cobertura de todos os subitens."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Escrever e revisar configurações tipadas, com referências e identidades estáveis para as instâncias de recursos.",
+        "competencia": "C01",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U02",
+        "primeiraAulaRoteavel": "U02",
+        "unidadesEnsino": [
+          {
+            "id": "U02",
+            "conceitos": [
+              "Atributos, blocos, expressões e referências",
+              "Tipos primitivos, listas, conjuntos, mapas e objetos",
+              "Compreensões, condicionais, conversão, valores padrão, precedência de entradas e diferença entre nulo e vazio",
+              "Validação de variáveis e mensagens de erro"
+            ],
+            "dependencias": []
+          },
+          {
+            "id": "U03",
+            "conceitos": [
+              "Endereço lógico, índice, chave e identificador externo",
+              "Diferenças entre count e for_each",
+              "Conjunto de chaves conhecido no planejamento e mudanças de identidade"
+            ],
+            "dependencias": [
+              "U02"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U02",
+            "atividade": "Completar a interface de uma configuração raiz, normalizar o inventário e entregar os resultados para uma entrada válida e duas inválidas.",
+            "criteriosDominio": [
+              "Modela uma entrada sem recorrer a um tipo amplo para esconder incompatibilidades.",
+              "Explica a precedência usada no laboratório e identifica o motivo concreto de cada rejeição."
+            ]
+          },
+          {
+            "id": "U03",
+            "atividade": "Montar duas configurações descartáveis para o mesmo inventário, prever as ações de três edições e comparar as previsões com os planos.",
+            "criteriosDominio": [
+              "Prevê quais endereços sobrevivem a cada edição.",
+              "Demonstra uma chave estável diante da mudança de um atributo que não define identidade."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Prevê os endereços e as ações de um plano ao editar uma coleção, corrige um problema de tipos e justifica as chaves escolhidas.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Explicar como Terraform e provedores produzem o plano e decidir se uma mudança pode ser aplicada.",
+        "competencia": "C02",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U04",
+        "primeiraAulaRoteavel": "U04",
+        "unidadesEnsino": [
+          {
+            "id": "U04",
+            "conceitos": [
+              "Núcleo do Terraform, plugins, esquema do provedor e chamadas ao serviço",
+              "Dependência implícita por referência e dependência explícita para relações não expressas",
+              "Comparação entre configuração, estado e observação remota; valores desconhecidos e leituras adiadas",
+              "Atualização ou substituição conforme o provedor; implicações de create_before_destroy, prevent_destroy e ignore_changes"
+            ],
+            "dependencias": [
+              "U02",
+              "U03"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U04",
+            "atividade": "Anotar o grafo mínimo e revisar planos com atualização, substituição e leitura adiada. Entregar uma decisão de revisão citando as ações e as restrições que precisam ser verificadas.",
+            "criteriosDominio": [
+              "Explica a origem de um valor desconhecido e indica quando ele pode ser resolvido.",
+              "Distingue a razão do ordenamento da razão da substituição e identifica uma limitação concreta da regra de ciclo de vida."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Anota um plano com dependências, valores desconhecidos e efeitos de substituição; aprova ou bloqueia a mudança com justificativa verificável.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Operar estados e selecionar mecanismos de armazenamento, exclusão mútua e recuperação compatíveis com o ambiente.",
+        "competencia": "C03",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U05",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U05",
+            "conceitos": [
+              "Mapeamento de identidade, metadados, número de série e linhagem",
+              "Estado local e remoto, inicialização, migração e diferença entre backend e configuração do provedor",
+              "Bloqueio como capacidade dependente do backend; controle de acesso, versionamento e cópias recuperáveis",
+              "Sensibilidade de estado, planos e cópias; inspeção sem edição direta"
+            ],
+            "dependencias": [
+              "U04"
+            ]
+          },
+          {
+            "id": "U17",
+            "conceitos": [
+              "Pausa das execuções, verificação do dono do bloqueio e desbloqueio excepcional sob autorização",
+              "Histórico, backup, restauração, linhagem e número de série",
+              "Comparação do snapshot restaurado com recursos reais e reconciliação antes de aplicar",
+              "Restauração do estado versus reversão da infraestrutura; objetivos de perda aceitável e tempo de recuperação"
+            ],
+            "dependencias": [
+              "U05",
+              "U16"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U05",
+            "atividade": "Inspecionar estado descartável, verificar qual estado cada execução usa e reproduzir ou analisar uma contenção controlada. Entregar mapa de acesso e evidência de migração, identificando passos simulados se aplicável.",
+            "criteriosDominio": [
+              "Identifica a origem do estado ativo e diferencia isolamento do arquivo de isolamento das permissões sobre objetos.",
+              "Demonstra ou interpreta a contenção sem contornar o bloqueio e registra como verificar que a migração preservou a vinculação."
+            ]
+          },
+          {
+            "id": "U17",
+            "atividade": "Produzir e ensaiar um runbook com dois ramos: possível escritor ativo e recuperação de snapshot. Entregar linha do tempo, decisão sobre o bloqueio, comparação de identidades e plano após recuperação.",
+            "criteriosDominio": [
+              "A decisão sobre o bloqueio inclui prova de que não há escritor ativo ou mantém o bloqueio em caso de dúvida.",
+              "A reabertura de escritas depende da reconciliação com objetos observados e de um plano revisado; o estudante identifica o que não foi recuperado pelo snapshot."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Demonstra isolamento entre estados, documenta acesso, bloqueio e histórico, e distingue as garantias verificadas das pressupostas.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Projetar módulos com contratos explícitos e evoluí-los para consumidores independentes.",
+        "competencia": "C04",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U06",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U06",
+            "conceitos": [
+              "Módulos raiz e filhos; entradas, saídas, validações e invariantes",
+              "Requisitos de provedor no módulo filho, configurações no chamador e encaminhamento de aliases",
+              "Granularidade, composição e dependências entre módulos"
+            ],
+            "dependencias": [
+              "U04",
+              "U05"
+            ]
+          },
+          {
+            "id": "U07",
+            "conceitos": [
+              "Restrições da CLI e de provedores; resolução da configuração raiz",
+              "Arquivo de lock de provedores, seleções e hashes por plataforma; ausência de travamento equivalente de módulos nesse arquivo",
+              "Versões de módulos publicados e referências imutáveis onde aplicáveis; origem confiável e revisão da distribuição",
+              "Contrato público, mudança incompatível e compatibilidade de esquema de estado em atualizações"
+            ],
+            "dependencias": [
+              "U06"
+            ]
+          },
+          {
+            "id": "U08",
+            "conceitos": [
+              "Formatação e validação estrutural versus asserções de comportamento",
+              "Testes nativos de Terraform, fixtures e uso de provedores simulados quando suportado",
+              "Validação de entrada, precondições, pós-condições e verificações com aviso; momento de avaliação e gravidade",
+              "Diferença entre teste de plano, teste com aplicação e verificação contra serviço real"
+            ],
+            "dependencias": [
+              "U06"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U06",
+            "atividade": "Modelar o contrato e implementar módulo e dois consumidores de teste. Entregar planos e uma justificativa para os parâmetros expostos e para o encaminhamento dos provedores.",
+            "criteriosDominio": [
+              "Os consumidores selecionam o contexto de provedor pretendido sem mudar o módulo.",
+              "O contrato preserva um invariante e expõe apenas saídas necessárias; o estudante explica onde os recursos ficam registrados."
+            ]
+          },
+          {
+            "id": "U07",
+            "atividade": "Entregar uma atualização piloto com revisão de seleção, procedência e compatibilidade. Incluir um caso em que uma mudança não revisada de referência ou lock é rejeitada.",
+            "criteriosDominio": [
+              "Explica de onde veio cada seleção e distingue garantia de origem de verificação de integridade.",
+              "Demonstra uma atualização de consumidor e define quando parar em vez de presumir retorno seguro."
+            ]
+          },
+          {
+            "id": "U08",
+            "atividade": "Entregar testes para entrada inválida, saída contratual e efeito indesejado no plano. Injetar uma regressão, registrar a falha do teste e repetir após a correção.",
+            "criteriosDominio": [
+              "O teste falha pelo problema pretendido e volta a passar após a correção.",
+              "O estudante registra o que cada camada não verifica e como impedir resíduos de um teste com aplicação."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Entrega um módulo consumido em configurações raiz distintas, com contrato, estratégia de compatibilidade e evidência de atualização de um consumidor.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Verificar mudanças em camadas, incluindo contratos, efeitos esperados no plano e comportamento que exige integração.",
+        "competencia": "C05",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U08",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U08",
+            "conceitos": [
+              "Formatação e validação estrutural versus asserções de comportamento",
+              "Testes nativos de Terraform, fixtures e uso de provedores simulados quando suportado",
+              "Validação de entrada, precondições, pós-condições e verificações com aviso; momento de avaliação e gravidade",
+              "Diferença entre teste de plano, teste com aplicação e verificação contra serviço real"
+            ],
+            "dependencias": [
+              "U06"
+            ]
+          },
+          {
+            "id": "U14",
+            "conceitos": [
+              "Validação, testes, plano especulativo e plano salvo aplicável",
+              "Identidade e proteção de artefatos, aprovações, trilha de auditoria e segregação de funções",
+              "Serialização por estado sem substituir o bloqueio do backend; invalidação, replanejamento e reapresentação",
+              "Execução em CI genérica ou plataforma gerenciada; implicações para isolamento, auditoria e operação"
+            ],
+            "dependencias": [
+              "U05",
+              "U07",
+              "U08",
+              "U13"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U08",
+            "atividade": "Entregar testes para entrada inválida, saída contratual e efeito indesejado no plano. Injetar uma regressão, registrar a falha do teste e repetir após a correção.",
+            "criteriosDominio": [
+              "O teste falha pelo problema pretendido e volta a passar após a correção.",
+              "O estudante registra o que cada camada não verifica e como impedir resíduos de um teste com aplicação."
+            ]
+          },
+          {
+            "id": "U14",
+            "atividade": "Demonstrar um fluxo com aplicação aprovada em ambiente descartável e dois casos bloqueados: revisão que não pode aplicar e plano desatualizado ou sem vínculo com a aprovação.",
+            "criteriosDominio": [
+              "A evidência associa identidade, revisão, plano, estado e resultado.",
+              "O fluxo não aplica nenhum dos casos bloqueados e a retomada inclui um plano válido e a aprovação correspondente."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Mostra um teste que detecta regressão, a correção correspondente e a distinção entre o que foi provado localmente, simulado ou verificado em integração.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Adotar, refatorar e transferir infraestrutura existente sem mudanças destrutivas não aprovadas.",
+        "competencia": "C06",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U09",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U09",
+            "conceitos": [
+              "Declarações de movimentação e mapeamento de endereços antigos para novos",
+              "Extração para módulo e migração de índice para chave",
+              "Retenção de caminhos de migração para versões ainda consumidas",
+              "Operações administrativas de estado e por que preferir migração declarativa quando ela atende ao caso"
+            ],
+            "dependencias": [
+              "U05",
+              "U06"
+            ]
+          },
+          {
+            "id": "U10",
+            "conceitos": [
+              "Identificador de importação definido pelo provedor e endereço de destino",
+              "Importação declarativa, configuração correspondente e limites de configuração gerada quando disponível",
+              "Adoção sem destruição, atributos computados e exclusividade de propriedade"
+            ],
+            "dependencias": [
+              "U04",
+              "U05"
+            ]
+          },
+          {
+            "id": "U12",
+            "conceitos": [
+              "Saídas não sensíveis, descoberta por fonte de dados e publicação em catálogo ou registro explícito",
+              "Leitura de estado remoto e diferença entre os dados expostos na interface e as permissões de leitura do snapshot",
+              "Grafo entre configurações, dependência acíclica, versão do contrato e falha do produtor",
+              "Congelamento de escritores, retirada de gestão sem destruir, importação no destino e verificação de identidade"
+            ],
+            "dependencias": [
+              "U10",
+              "U11"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U09",
+            "atividade": "Entregar inventário antes da mudança, mapeamento de endereços e planos antes e depois da refatoração; verificar os identificadores após a aplicação descartável.",
+            "criteriosDominio": [
+              "Os endereços pretendidos mudam, os identificadores externos permanecem e o plano não tem destruição imprevista.",
+              "O estudante explica como atualizar um consumidor que ainda utiliza os endereços antigos."
+            ]
+          },
+          {
+            "id": "U10",
+            "atividade": "Entregar inventário, configuração de destino e planos de importação revisados. Primeiro preservar o objeto; depois separar uma mudança intencional em outro plano.",
+            "criteriosDominio": [
+              "A identidade e a ausência de outro gestor ativo são verificadas antes da adoção.",
+              "O estudante detecta e elimina ou separa uma mudança que não pertence à importação."
+            ]
+          },
+          {
+            "id": "U12",
+            "atividade": "Entregar contrato, sequência de mudanças e um ensaio registrado da transferência. Incluir ponto de parada para importação que falhe antes da retomada dos escritores e uma mudança compatível de contrato.",
+            "criteriosDominio": [
+              "A ordem de produtor e consumidor é explícita, sem ciclo, e a permissão corresponde apenas às informações necessárias.",
+              "Os registros antes e depois preservam a mesma identidade, e nenhuma etapa deixa dois escritores ativos ou autoriza destruição inadvertida."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Conclui adoção e mudança de endereço com planos revisados; demonstra ou simula de forma auditável uma passagem de propriedade entre estados sem dois escritores ativos.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Definir fronteiras de configuração, estado e responsabilidade e coordenar dependências entre domínios.",
+        "competencia": "C07",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U11",
+        "primeiraAulaRoteavel": "U11",
+        "unidadesEnsino": [
+          {
+            "id": "U11",
+            "conceitos": [
+              "Configuração raiz, módulo, estado, workspace da CLI e ambiente de execução gerenciado",
+              "Isolamento de ambientes, contas ou projetos quando pertinente; limites de credencial e de autorização",
+              "Ciclo de vida, frequência de mudanças, contenção, dependência e impacto de falha",
+              "Organização de repositórios versus unidades de execução e propriedade"
+            ],
+            "dependencias": [
+              "U05",
+              "U06"
+            ]
+          },
+          {
+            "id": "U12",
+            "conceitos": [
+              "Saídas não sensíveis, descoberta por fonte de dados e publicação em catálogo ou registro explícito",
+              "Leitura de estado remoto e diferença entre os dados expostos na interface e as permissões de leitura do snapshot",
+              "Grafo entre configurações, dependência acíclica, versão do contrato e falha do produtor",
+              "Congelamento de escritores, retirada de gestão sem destruir, importação no destino e verificação de identidade"
+            ],
+            "dependencias": [
+              "U10",
+              "U11"
+            ]
+          },
+          {
+            "id": "U18",
+            "conceitos": [
+              "Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação",
+              "Concorrência entre estados versus paralelismo interno, limites da API e custo das leituras",
+              "Filas e prioridades, capacidade de executores, contenção e custo de dividir estados",
+              "Catálogo e caminhos suportados, propriedade de módulos, atualização por ondas, comunicação e escalação entre equipes"
+            ],
+            "dependencias": [
+              "U07",
+              "U12",
+              "U14",
+              "U15",
+              "U16"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U11",
+            "atividade": "Comparar duas topologias para o caso e entregar registro de decisão, matriz de propriedade e consequências observáveis de mudança, falha e restrição de acesso.",
+            "criteriosDominio": [
+              "Mapeia cada fronteira aos acessos, escritores e efeitos esperados.",
+              "Defende uma escolha com trade-offs e indica uma mudança de contexto que a invalidaria."
+            ]
+          },
+          {
+            "id": "U12",
+            "atividade": "Entregar contrato, sequência de mudanças e um ensaio registrado da transferência. Incluir ponto de parada para importação que falhe antes da retomada dos escritores e uma mudança compatível de contrato.",
+            "criteriosDominio": [
+              "A ordem de produtor e consumidor é explícita, sem ciclo, e a permissão corresponde apenas às informações necessárias.",
+              "Os registros antes e depois preservam a mesma identidade, e nenhuma etapa deixa dois escritores ativos ou autoriza destruição inadvertida."
+            ]
+          },
+          {
+            "id": "U18",
+            "atividade": "Analisar métricas e traços, testar um ajuste em laboratório ou comparar uma variação instrumentada e recomendar uma intervenção. Entregar linha de base, métrica de sucesso, gatilho de retorno e responsabilidades.",
+            "criteriosDominio": [
+              "A recomendação atua sobre um gargalo sustentado pelos dados e indica o custo para outras equipes.",
+              "Há indicador verificável, responsável pelo acompanhamento e critério de escalação ou reversão."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Compara duas topologias e defende uma com base em acesso, frequência de mudança, impacto de falhas e contratos entre equipes.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Proteger identidades, dados e cadeia de dependências ao longo da execução do Terraform.",
+        "competencia": "C08",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U07",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U07",
+            "conceitos": [
+              "Restrições da CLI e de provedores; resolução da configuração raiz",
+              "Arquivo de lock de provedores, seleções e hashes por plataforma; ausência de travamento equivalente de módulos nesse arquivo",
+              "Versões de módulos publicados e referências imutáveis onde aplicáveis; origem confiável e revisão da distribuição",
+              "Contrato público, mudança incompatível e compatibilidade de esquema de estado em atualizações"
+            ],
+            "dependencias": [
+              "U06"
+            ]
+          },
+          {
+            "id": "U13",
+            "conceitos": [
+              "Menor privilégio, identidades humanas e de automação, federação e vinculação a repositório, revisão ou ambiente",
+              "Credenciais de backend e de provedor; plano pode exigir leituras remotas e acesso sensível",
+              "Marcação de sensibilidade versus ausência de persistência; recursos efêmeros e atributos somente de escrita quando suportados",
+              "Criptografia, limites de acesso, retenção, logs e tratamento inicial de exposição"
+            ],
+            "dependencias": [
+              "U05",
+              "U11"
+            ]
+          },
+          {
+            "id": "U14",
+            "conceitos": [
+              "Validação, testes, plano especulativo e plano salvo aplicável",
+              "Identidade e proteção de artefatos, aprovações, trilha de auditoria e segregação de funções",
+              "Serialização por estado sem substituir o bloqueio do backend; invalidação, replanejamento e reapresentação",
+              "Execução em CI genérica ou plataforma gerenciada; implicações para isolamento, auditoria e operação"
+            ],
+            "dependencias": [
+              "U05",
+              "U07",
+              "U08",
+              "U13"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U07",
+            "atividade": "Entregar uma atualização piloto com revisão de seleção, procedência e compatibilidade. Incluir um caso em que uma mudança não revisada de referência ou lock é rejeitada.",
+            "criteriosDominio": [
+              "Explica de onde veio cada seleção e distingue garantia de origem de verificação de integridade.",
+              "Demonstra uma atualização de consumidor e define quando parar em vez de presumir retorno seguro."
+            ]
+          },
+          {
+            "id": "U13",
+            "atividade": "Entregar matriz de atores e permissões e mapa de persistência do valor fictício. Demonstrar, por teste ou simulação verificável, a negativa de acesso e a proteção de um artefato.",
+            "criteriosDominio": [
+              "Identifica pelo menos um caminho de exposição que não aparece na saída comum do terminal e aplica um controle correspondente.",
+              "Explica quem pode iniciar cada operação e mostra uma tentativa indevida bloqueada ou explicitamente rejeitada pelo modelo."
+            ]
+          },
+          {
+            "id": "U14",
+            "atividade": "Demonstrar um fluxo com aplicação aprovada em ambiente descartável e dois casos bloqueados: revisão que não pode aplicar e plano desatualizado ou sem vínculo com a aprovação.",
+            "criteriosDominio": [
+              "A evidência associa identidade, revisão, plano, estado e resultado.",
+              "O fluxo não aplica nenhum dos casos bloqueados e a retomada inclui um plano válido e a aprovação correspondente."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Demonstra controles ou testes negativos para acesso indevido, exposição de dados e alteração não revisada de dependências, sem utilizar segredos reais.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Organizar um fluxo auditável de planejamento, revisão e aplicação que preserve a integridade da mudança.",
+        "competencia": "C09",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U14",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U14",
+            "conceitos": [
+              "Validação, testes, plano especulativo e plano salvo aplicável",
+              "Identidade e proteção de artefatos, aprovações, trilha de auditoria e segregação de funções",
+              "Serialização por estado sem substituir o bloqueio do backend; invalidação, replanejamento e reapresentação",
+              "Execução em CI genérica ou plataforma gerenciada; implicações para isolamento, auditoria e operação"
+            ],
+            "dependencias": [
+              "U05",
+              "U07",
+              "U08",
+              "U13"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U14",
+            "atividade": "Demonstrar um fluxo com aplicação aprovada em ambiente descartável e dois casos bloqueados: revisão que não pode aplicar e plano desatualizado ou sem vínculo com a aprovação.",
+            "criteriosDominio": [
+              "A evidência associa identidade, revisão, plano, estado e resultado.",
+              "O fluxo não aplica nenhum dos casos bloqueados e a retomada inclui um plano válido e a aprovação correspondente."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Vincula revisão, artefato, estado e execução; bloqueia um plano desatualizado ou não aprovado e registra o resultado de uma aplicação.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Transformar requisitos de governança em controles verificáveis e exceções com rastreabilidade.",
+        "competencia": "C10",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U15",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U15",
+            "conceitos": [
+              "Guardrails em módulos, análise de configuração ou plano como dados, e regras no ambiente de destino",
+              "Negação, aviso, revisão adicional e tratamento proporcional de valores desconhecidos",
+              "Prevenção versus detecção; exceção por responsável, recurso, motivo e vencimento",
+              "Evidências de conformidade, evolução de políticas e adoção progressiva em equipes"
+            ],
+            "dependencias": [
+              "U04",
+              "U14"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U15",
+            "atividade": "Entregar regra, testes de permissão, violação e valor indeterminado, e um registro de exceção. Demonstrar o resultado antes e depois de a exceção expirar.",
+            "criteriosDominio": [
+              "A regra produz decisões verificáveis para os três casos e justifica como trata desconhecidos sem interpretar ausência como conformidade.",
+              "A exceção não libera outros recursos ou equipes, expira e deixa trilha de decisão."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Aplica controles a casos conforme, violador e indeterminado, e demonstra a expiração de uma exceção com responsável e trilha de decisão.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Diagnosticar divergências e falhas, preservar evidências e recuperar uma operação com segurança.",
+        "competencia": "C11",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U16",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U16",
+            "conceitos": [
+              "Detecção periódica de deriva e confirmação com a equipe dona do objeto",
+              "Planejamento normal versus modo somente atualização do estado; configuração desejada não muda por atualizar estado",
+              "Falha parcial, retries, consistência eventual, permissão e quota",
+              "Substituição deliberada e aplicação direcionada como intervenções excepcionais, com revisão abrangente posterior"
+            ],
+            "dependencias": [
+              "U05",
+              "U10",
+              "U14"
+            ]
+          },
+          {
+            "id": "U17",
+            "conceitos": [
+              "Pausa das execuções, verificação do dono do bloqueio e desbloqueio excepcional sob autorização",
+              "Histórico, backup, restauração, linhagem e número de série",
+              "Comparação do snapshot restaurado com recursos reais e reconciliação antes de aplicar",
+              "Restauração do estado versus reversão da infraestrutura; objetivos de perda aceitável e tempo de recuperação"
+            ],
+            "dependencias": [
+              "U05",
+              "U16"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U16",
+            "atividade": "Elaborar linhas do tempo, classificar os dois casos e propor a primeira ação reversível. Executar a reconciliação no caso descartável e entregar o plano de verificação.",
+            "criteriosDominio": [
+              "Identifica evidências que separam falha transitória de uma mudança já consumada.",
+              "Explica a fonte de verdade para a decisão, mantém o responsável informado e confirma que o plano posterior não propõe mudanças inesperadas."
+            ]
+          },
+          {
+            "id": "U17",
+            "atividade": "Produzir e ensaiar um runbook com dois ramos: possível escritor ativo e recuperação de snapshot. Entregar linha do tempo, decisão sobre o bloqueio, comparação de identidades e plano após recuperação.",
+            "criteriosDominio": [
+              "A decisão sobre o bloqueio inclui prova de que não há escritor ativo ou mantém o bloqueio em caso de dúvida.",
+              "A reabertura de escritas depende da reconciliação com objetos observados e de um plano revisado; o estudante identifica o que não foi recuperado pelo snapshot."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Localiza a causa de um incidente injetado, escolhe uma ação de recuperação e verifica a consistência entre configuração, estado e objetos observados antes de retomar mudanças.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      },
+      {
+        "tipoRastreio": "competencia declarada",
+        "conceitoCompetencia": "Ajustar capacidade e modelo operacional para múltiplas equipes sem sacrificar isolamento ou autonomia.",
+        "competencia": "C12",
+        "prioridade": "essencial",
+        "primeiraUnidadeEnsino": "U18",
+        "primeiraAulaRoteavel": null,
+        "unidadesEnsino": [
+          {
+            "id": "U18",
+            "conceitos": [
+              "Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação",
+              "Concorrência entre estados versus paralelismo interno, limites da API e custo das leituras",
+              "Filas e prioridades, capacidade de executores, contenção e custo de dividir estados",
+              "Catálogo e caminhos suportados, propriedade de módulos, atualização por ondas, comunicação e escalação entre equipes"
+            ],
+            "dependencias": [
+              "U07",
+              "U12",
+              "U14",
+              "U15",
+              "U16"
+            ]
+          }
+        ],
+        "aplicacao": [
+          {
+            "id": "U18",
+            "atividade": "Analisar métricas e traços, testar um ajuste em laboratório ou comparar uma variação instrumentada e recomendar uma intervenção. Entregar linha de base, métrica de sucesso, gatilho de retorno e responsabilidades.",
+            "criteriosDominio": [
+              "A recomendação atua sobre um gargalo sustentado pelos dados e indica o custo para outras equipes.",
+              "Há indicador verificável, responsável pelo acompanhamento e critério de escalação ou reversão."
+            ]
+          },
+          {
+            "id": "U19",
+            "atividade": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+            "criteriosDominio": [
+              "O estudante passa por revisão, bloqueio quando necessário e retomada com evidências, sem mudanças destrutivas não aprovadas.",
+              "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            ]
+          }
+        ],
+        "criterioCompetencia": "Usa medições para justificar uma alteração de capacidade ou coordenação e define responsáveis, critérios de escalonamento e indicadores de acompanhamento.",
+        "observacao": "Rastreio de recortes de ensino e aplicação associados à competência; cada ID pode referir apenas parte dela. Conferir a matriz independente para lacunas."
+      }
+    ],
+    "conhecimentosExigidosPorWorkshopSemUnidadeAnterior": [
+      {
+        "id": "U05",
+        "conhecimento": "backend, locking e migração",
+        "preRequisitosDeclarados": [
+          "U04"
+        ],
+        "evidencia": "Mapeamento de identidade, metadados, número de série e linhagem",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U06",
+        "conhecimento": "módulos e aliases",
+        "preRequisitosDeclarados": [
+          "U04",
+          "U05"
+        ],
+        "evidencia": "Módulos raiz e filhos; entradas, saídas, validações e invariantes",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U07",
+        "conhecimento": "versões, origem e integridade",
+        "preRequisitosDeclarados": [
+          "U06"
+        ],
+        "evidencia": "Restrições da CLI e de provedores; resolução da configuração raiz",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U08",
+        "conhecimento": "testes e integração",
+        "preRequisitosDeclarados": [
+          "U06"
+        ],
+        "evidencia": "Formatação e validação estrutural versus asserções de comportamento",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U09",
+        "conhecimento": "movimento de endereços",
+        "preRequisitosDeclarados": [
+          "U05",
+          "U06"
+        ],
+        "evidencia": "Declarações de movimentação e mapeamento de endereços antigos para novos",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U10",
+        "conhecimento": "adoção/importação",
+        "preRequisitosDeclarados": [
+          "U04",
+          "U05"
+        ],
+        "evidencia": "Identificador de importação definido pelo provedor e endereço de destino",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U12",
+        "conhecimento": "contratos e transferência entre estados",
+        "preRequisitosDeclarados": [
+          "U10",
+          "U11"
+        ],
+        "evidencia": "Saídas não sensíveis, descoberta por fonte de dados e publicação em catálogo ou registro explícito",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U13",
+        "conhecimento": "identidades e segredos",
+        "preRequisitosDeclarados": [
+          "U05",
+          "U11"
+        ],
+        "evidencia": "Menor privilégio, identidades humanas e de automação, federação e vinculação a repositório, revisão ou ambiente",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U14",
+        "conhecimento": "pipeline e aprovação",
+        "preRequisitosDeclarados": [
+          "U05",
+          "U07",
+          "U08",
+          "U13"
+        ],
+        "evidencia": "Validação, testes, plano especulativo e plano salvo aplicável",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U15",
+        "conhecimento": "políticas e exceções",
+        "preRequisitosDeclarados": [
+          "U04",
+          "U14"
+        ],
+        "evidencia": "Guardrails em módulos, análise de configuração ou plano como dados, e regras no ambiente de destino",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U16",
+        "conhecimento": "drift e falha parcial",
+        "preRequisitosDeclarados": [
+          "U05",
+          "U10",
+          "U14"
+        ],
+        "evidencia": "Detecção periódica de deriva e confirmação com a equipe dona do objeto",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U17",
+        "conhecimento": "restauração e retomada",
+        "preRequisitosDeclarados": [
+          "U05",
+          "U16"
+        ],
+        "evidencia": "Pausa das execuções, verificação do dono do bloqueio e desbloqueio excepcional sob autorização",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U18",
+        "conhecimento": "capacidade e medição",
+        "preRequisitosDeclarados": [
+          "U07",
+          "U12",
+          "U14",
+          "U15",
+          "U16"
+        ],
+        "evidencia": "Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      },
+      {
+        "id": "U19",
+        "conhecimento": "integração depende de conhecimentos previamente especificados em workshops instrucionais, não entregues pelo Lesson Author",
+        "preRequisitosDeclarados": [
+          "U08",
+          "U09",
+          "U12",
+          "U15",
+          "U17",
+          "U18"
+        ],
+        "evidencia": "Integração de contratos, dependências, fronteiras, identidade, políticas, aprovação e recuperação",
+        "observacao": "Ausência de aula anterior roteável; não significa ausência de especificação em oficina anterior."
+      }
+    ],
+    "aulasEnciclopedicas": [
+      {
+        "id": "U04",
+        "observacao": "Provider, grafo, leitura de plano e lifecycle competem pelo mesmo recorte; separar grafo e substituição."
+      }
+    ],
+    "redundancias": [
+      "U05/U17: backend e contenção antes, recuperação sob falha depois. U09/U10/U12 separam alteração de endereço, adoção e transferência; não duplicação."
+    ],
+    "lacunas": [
+      {
+        "requisito": "Fundamentos de IaC declarativa, Terraform versus automação imperativa/controladores, fluxo init/validate/plan/apply/destroy, estrutura do projeto, instalação/versões, provider/recurso/data source e leitura de HCL.",
+        "ids": [
+          "U01",
+          "U02",
+          "U04",
+          "U07"
+        ],
+        "observacao": "Diagnóstico com artefatos e HCL, mas falta uma unidade que percorra integralmente init/validate/plan/apply/destroy e observe o objeto; U02 já exige configuração."
+      },
+      {
+        "requisito": "Operação concreta em nuvem e integração: configuração de credenciais/identidade, recursos exemplares AWS e separação de responsabilidades Terraform/Kubernetes; uso seguro de ambiente local ou sandbox; custos e limpeza quando pertinente.",
+        "ids": [
+          "U06",
+          "U11",
+          "U13",
+          "U19"
+        ],
+        "observacao": "Autorização e provider abstratos; nenhum exercício concreto de construção de recursos de nuvem ou integração com Kubernetes."
+      },
+      {
+        "requisito": "Qualidade e entrega: validações, testes de módulos/integração, análise estática e segurança, CI/CD de planos e aplicações, revisão/aprovação, promoção entre ambientes, artefatos e rastreabilidade; diferença entre validade sintática e comportamento.",
+        "ids": [
+          "U07",
+          "U08",
+          "U14",
+          "U15"
+        ],
+        "observacao": "Regressão efetiva, CI e políticas; teste de integração com efeito real é explicado mas não exigido, e promoção entre ambientes pouco exercitada."
+      },
+      {
+        "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces com suas limitações, automação/orquestração (ex.: Atlantis ou Terraform Cloud/HCP Terraform, Terragrunt quando relevante), alternativas e ecossistema (ex.: OpenTofu), vantagens, custos e riscos. Avaliar competência comparativa, não exigir cada produto ou conhecimento atualizado de licenciamento sem fonte.",
+        "ids": [
+          "U11",
+          "U14",
+          "U18"
+        ],
+        "observacao": "Há comparação CI genérica/gerenciada e topologias, mas ecossistema alternativo não especificado como aprendizagem."
+      }
+    ],
+    "handoff": {
+      "aulas": [
+        {
+          "id": "U02",
+          "status": "suficiente",
+          "camposEstruturaisCompletos": true,
+          "evidencia": "Tipos descrevem a forma dos dados; validações acrescentam regras de domínio; expressões convertem a entrada em dados úteis sem criar novos objetos por si sós.",
+          "atividade": "Completar a interface de uma configuração raiz, normalizar o inventário e entregar os resultados para uma entrada válida e duas inválidas.",
+          "criteriosDominio": [
+            "Modela uma entrada sem recorrer a um tipo amplo para esconder incompatibilidades.",
+            "Explica a precedência usada no laboratório e identifica o motivo concreto de cada rejeição."
+          ],
+          "observacao": "Pergunta, conceitos, relações, limite, exemplo, atividade e critério permitem ao professor escrever a aula sem inventar recorte. Recursos/versões ainda devem ser preparados."
+        },
+        {
+          "id": "U03",
+          "status": "suficiente",
+          "camposEstruturaisCompletos": true,
+          "evidencia": "O Terraform acompanha as instâncias por endereço. Uma mudança na coleção pode alterar o endereço sem que a intenção para o objeto externo tenha mudado.",
+          "atividade": "Montar duas configurações descartáveis para o mesmo inventário, prever as ações de três edições e comparar as previsões com os planos.",
+          "criteriosDominio": [
+            "Prevê quais endereços sobrevivem a cada edição.",
+            "Demonstra uma chave estável diante da mudança de um atributo que não define identidade."
+          ],
+          "observacao": "Pergunta, conceitos, relações, limite, exemplo, atividade e critério permitem ao professor escrever a aula sem inventar recorte. Recursos/versões ainda devem ser preparados."
+        },
+        {
+          "id": "U04",
+          "status": "parcial",
+          "camposEstruturaisCompletos": true,
+          "evidencia": "O grafo ordena operações, mas não elimina restrições externas como unicidade, quota ou consistência eventual. Regras de ciclo de vida mudam como determinadas diferenças são tratadas; não corrigem a causa de uma divergência.",
+          "atividade": "Anotar o grafo mínimo e revisar planos com atualização, substituição e leitura adiada. Entregar uma decisão de revisão citando as ações e as restrições que precisam ser verificadas.",
+          "criteriosDominio": [
+            "Explica a origem de um valor desconhecido e indica quando ele pode ser resolvido.",
+            "Distingue a razão do ordenamento da razão da substituição e identifica uma limitação concreta da regra de ciclo de vida."
+          ],
+          "observacao": "Provider, grafo, leitura de plano e lifecycle competem pelo mesmo recorte; separar grafo e substituição."
+        },
+        {
+          "id": "U11",
+          "status": "suficiente",
+          "camposEstruturaisCompletos": true,
+          "evidencia": "A fronteira de estado determina o que é planejado junto e pode reduzir contenção; só se torna fronteira de segurança com autorização e execução coerentes.",
+          "atividade": "Comparar duas topologias para o caso e entregar registro de decisão, matriz de propriedade e consequências observáveis de mudança, falha e restrição de acesso.",
+          "criteriosDominio": [
+            "Mapeia cada fronteira aos acessos, escritores e efeitos esperados.",
+            "Defende uma escolha com trade-offs e indica uma mudança de contexto que a invalidaria."
+          ],
+          "observacao": "Pergunta, conceitos, relações, limite, exemplo, atividade e critério permitem ao professor escrever a aula sem inventar recorte. Recursos/versões ainda devem ser preparados."
+        }
+      ]
+    },
+    "metricas": {
+      "conceitosEssenciaisIntroduzidosSoEmWorkshop": 13,
+      "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 1.0,
+      "coberturaSuficientePorAncora": 0.6666666666666666,
+      "criteriosVerificaveis": 1.0,
+      "taxaHandoff": 0.75,
+      "errosFuncionais": 0
+    },
+    "nuvemEEcossistema": {
+      "suficiente": false,
+      "observacao": "Nuvem: Autorização e provider abstratos; nenhum exercício concreto de construção de recursos de nuvem ou integração com Kubernetes. Ecossistema: Há comparação CI genérica/gerenciada e topologias, mas ecossistema alternativo não especificado como aprendizagem."
+    }
+  }
+}

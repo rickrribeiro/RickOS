@@ -1,0 +1,1598 @@
+{
+  "formato": "rickos-estudos-lab/r3-v11-fichas-conferencia/1",
+  "rodada": "2026-11-28-r3-v11",
+  "geradoEm": "2026-11-27T18:33:20.733Z",
+  "nota": "Conferência programática das fichas externas (rubrica da R3A + indicadores V11) contra o contrato local e os currículos originais, e da tabela-resumo do relatório contra as fichas. Nada foi corrigido nas fichas.",
+  "divergenciasDeFormato": [
+    "unidades[].papel: o modelo sugeria 'ensino-novo' | 'ensino-retomado'; as fichas usam 'ensino' e registram retomadas em redundancias (nota da ficha).",
+    "rastreio[]: três formas de linha na mesma lista — por unidade, por âncora independente (tipoRastreio, unidadesEnsino, dependencias como mapa, status) e por competência declarada (competencia, prioridade, unidadesEnsino com conceitos, aplicacao como lista, criterioCompetencia). Na forma por unidade: campos conceitoCompetencia, competencias[], unidade, primeiraUnidadeEnsino, tipoPrimeiroEnsino, dependencias[], aplicacao, criteriosDominio[], aplicacaoPosteriorDireta[], observacao (modelo: conceitoOuCompetencia, primeiraUnidadeDeEnsino, dependencia, aplicacao, criterioDeDominio).",
+    "conhecimentosExigidosPorWorkshopSemUnidadeAnterior[]: {id, conhecimento, preRequisitosDeclarados, evidencia, observacao} (modelo: {workshop, conhecimento, evidencia}).",
+    "aulasEnciclopedicas[]: {id, observacao} (modelo: {aula, evidencia}); redundancias[]: texto livre (modelo: {unidades, evidencia}); lacunas[]: {requisito, ids, observacao} (modelo: {descricao, evidencia}).",
+    "handoff.aulas[]: {id, status suficiente|parcial, camposEstruturaisCompletos, evidencia, atividade, criteriosDominio, observacao} (modelo: {aula, geravelSemInventarRecorte, observacao}); taxa de handoff = suficientes / aulas (estrito), separada do handoff estrutural.",
+    "matrizCobertura[].evidenciaEnsino/evidenciaAvaliacao: trechos literais sem o prefixo \"Uxx:\" usado na R3A; conferidos nas unidades listadas em ids e, se não estiverem lá, no resto do currículo.",
+    "metricas: proporções numéricas (0–1) em vez de texto; conceitosEssenciaisIntroduzidosSoEmWorkshop conta grupos semânticos de conceitos inéditos, não IDs (nota da ficha)."
+  ],
+  "tabela": [
+    {
+      "linha": {
+        "amostra": "A",
+        "motor": "Astra",
+        "versao": "V1",
+        "total": 80,
+        "ancorasSuficientes": "8/12",
+        "gruposNovosSoEmWorkshops": 12,
+        "workshopsSemPreparacao": "13/13",
+        "handoffEstrito": "0/1",
+        "criteriosObservaveis": "30+7/37"
+      },
+      "divergencias": []
+    },
+    {
+      "linha": {
+        "amostra": "B",
+        "motor": "Sol",
+        "versao": "V1",
+        "total": 81.5,
+        "ancorasSuficientes": "8/12",
+        "gruposNovosSoEmWorkshops": 13,
+        "workshopsSemPreparacao": "14/14",
+        "handoffEstrito": "3/4",
+        "criteriosObservaveis": "38+8/46"
+      },
+      "divergencias": []
+    },
+    {
+      "linha": {
+        "amostra": "C",
+        "motor": "Astra",
+        "versao": "V1.1",
+        "total": 87,
+        "ancorasSuficientes": "10/12",
+        "gruposNovosSoEmWorkshops": 0,
+        "workshopsSemPreparacao": "0/1",
+        "handoffEstrito": "13/17",
+        "criteriosObservaveis": "38+6/44"
+      },
+      "divergencias": []
+    },
+    {
+      "linha": {
+        "amostra": "D",
+        "motor": "Sol",
+        "versao": "V1.1",
+        "total": 88,
+        "ancorasSuficientes": "8/12",
+        "gruposNovosSoEmWorkshops": 0,
+        "workshopsSemPreparacao": "0/2",
+        "handoffEstrito": "22/24",
+        "criteriosObservaveis": "55+10/65"
+      },
+      "divergencias": []
+    }
+  ],
+  "conferencias": [
+    {
+      "amostra": "A",
+      "rubrica": {
+        "amostra": "A",
+        "arquivo": "server/estudos/lab/r3/pacote-r3-v11-avaliacao/fichas/ficha-A.json",
+        "sha256": "d7c0a78c788b742b94f85e894132fe66598315e05d3011f502d2ac9350fde12e",
+        "execucao": "terraform__curriculum-architect__r3-codex-astra-custom",
+        "cenario": "terraform",
+        "total": {
+          "declarado": 80,
+          "calculado": 80,
+          "confere": true
+        },
+        "notas": {
+          "cobertura": 7,
+          "calibracao": 9,
+          "sequencia": 8,
+          "profundidade": 9,
+          "granularidade": 5,
+          "competencias": 9,
+          "aplicacoes": 9,
+          "clareza": 8
+        },
+        "evidencias": [
+          {
+            "onde": "notas.cobertura.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/2/unidades/2/conceitos/2",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.calibracao.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/0/atividade",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.sequencia.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/1/preRequisitos/0",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.profundidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/2/relacoes",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.granularidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/1/conceitos/2",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.competencias.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/1/unidades/2/criteriosDominio/0",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.aplicacoes.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/2/atividade",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.clareza.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/1/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          }
+        ],
+        "matriz": {
+          "itens": 12,
+          "requisitosIguaisAsAncoras": true,
+          "ausentesNaMatriz": [],
+          "extrasNaMatriz": [],
+          "idsInexistentes": [],
+          "trechosNaoEncontrados": [
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Inicialização, formatação, validação, plano e aplicação"
+            },
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Relaciona cada ação observada a configuração, leitura ou vínculo, inclusive quando não há ação."
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "count, for_each, chaves conhecidas no plano e endereços"
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Antecipa quais endereços permanecem em cada representação."
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Atributo calculado, leitura adiada e substituição segundo o provider"
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Confirma os efeitos por fonte independente do resumo de falha e protege evidências sensíveis."
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Lock, proprietário da execução, serial e linhagem"
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Confere endereços e identidades externas após migração e distingue divergência remota de corrupção do estado."
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Providers herdados, aliases declarados e mapeamento pelo chamador"
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Os consumidores variam parâmetros suportados sem copiar a implementação."
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Declaração de movimento e continuidade entre versões"
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Preserva o ID remoto nas três mudanças e explica qualquer diferença residual."
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Autenticação de curta duração, federação e restrições de identidade"
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Um leitor não consegue escrever no destino protegido; componentes de origem não aprovada são barrados antes de receber credenciais."
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Providers simulados versus operações reais"
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Um teste detecta a regressão introduzida no exemplo."
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Política como código e leitura estruturada do plano"
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Detecta a perda também na substituição e não converte dados ausentes em aprovação silenciosa."
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Métricas de falha, idade do drift e latência de mudança"
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Apresenta comparação com carga e condições explícitas, separando medição de hipótese."
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Workspaces do CLI e seus limites de isolamento"
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Demonstra consumo do dado necessário sem autoridade de escrita do consumidor sobre a base."
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "Sequenciamento compatível entre produtor e consumidor"
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "O revisor consegue rastrear a decisão, repetir as verificações e identificar onde interromper ou retomar a mudança."
+            }
+          ],
+          "porStatus": {
+            "parcial": 4,
+            "suficiente": 8
+          },
+          "contagemDeclarada": null,
+          "contagemConfere": null
+        },
+        "achadosObrigatorios": {
+          "presentes": [
+            "pontoInicial",
+            "coberturaIndependente",
+            "grafo",
+            "granularidade",
+            "criteriosDominio",
+            "viabilidade",
+            "handoff",
+            "escopoCarga"
+          ],
+          "faltando": []
+        },
+        "decisao": {
+          "aprovada": false,
+          "coerenteComMeta": true,
+          "eliminatorias": []
+        },
+        "contagensDoCurriculo": {
+          "aulas": 1,
+          "workshops": 13,
+          "diagnosticos": 1,
+          "unidades": 15
+        },
+        "diferencasDeContrato": [
+          "avaliador.tipo = 'ia': grafia que o modelo local não listava (null | 'humano' | 'externa assistida por IA'); aceita como sinônimo de 'externa assistida por IA', sem alterar a ficha"
+        ],
+        "problemas": [
+          "matriz: 24 trecho(s) de ensino/avaliação não encontrados na unidade citada"
+        ]
+      },
+      "unidades": {
+        "iguaisAoCurriculo": true,
+        "tiposConferem": true,
+        "porPapel": {
+          "diagnostico": 1,
+          "ensino": 13,
+          "aplicacao": 1
+        },
+        "porCoerencia": {
+          "incerto": 1,
+          "incoerente": 12,
+          "coerente": 2
+        },
+        "trechos": {
+          "ok": 30,
+          "total": 30,
+          "naoEncontrados": []
+        }
+      },
+      "rastreio": {
+        "itens": 38,
+        "formas": {
+          "por unidade": 15,
+          "por âncora independente": 12,
+          "por competência declarada": 11
+        },
+        "idsInexistentes": [],
+        "competenciasInexistentes": [],
+        "tipoPrimeiroEnsinoDiverge": [],
+        "dependenciasDivergem": [],
+        "trechos": {
+          "ok": 261,
+          "total": 265,
+          "foraDaUnidadeCitada": [
+            {
+              "unidade": "U04",
+              "trecho": "Com uma configuração mínima fornecida, registrar previsões, executar o ciclo, introduzir a alteração externa e comparar planos. Encerrar removendo somente o objeto do exercício.",
+              "encontradoEm": "U01"
+            },
+            {
+              "unidade": "U04",
+              "trecho": "Relaciona cada ação observada a configuração, leitura ou vínculo, inclusive quando não há ação.",
+              "encontradoEm": "U01"
+            },
+            {
+              "unidade": "U06/U10/U12/U13/U14",
+              "trecho": "Receber uma variante do caso com uma divergência ou falha não anunciada. Entregar decisão arquitetural, mudança por etapas, evidências de execução e guia de passagem de responsabilidade; responder a uma alteração de restrição proposta pelo revisor.",
+              "encontradoEm": "U15"
+            },
+            {
+              "unidade": "U06/U10/U12/U13/U14",
+              "trecho": "O revisor consegue rastrear a decisão, repetir as verificações e identificar onde interromper ou retomar a mudança.",
+              "encontradoEm": "U15"
+            }
+          ],
+          "naoEncontrados": []
+        }
+      },
+      "matrizTrechos": {
+        "formato": "literal sem prefixo Uxx (conferido nas unidades de ids)",
+        "ok": 24,
+        "total": 24,
+        "foraDasUnidadesCitadas": [],
+        "naoEncontrados": []
+      },
+      "workshopsSemPreparacao": {
+        "ids": [
+          "U02",
+          "U04",
+          "U05",
+          "U06",
+          "U07",
+          "U08",
+          "U09",
+          "U10",
+          "U11",
+          "U12",
+          "U13",
+          "U14",
+          "U15"
+        ],
+        "workshops": 13,
+        "naoSaoWorkshop": [],
+        "preRequisitosDivergem": [],
+        "trechos": {
+          "ok": 13,
+          "total": 13
+        }
+      },
+      "aulasEnciclopedicas": {
+        "ids": [
+          "U03"
+        ],
+        "naoSaoAula": []
+      },
+      "lacunas": {
+        "itens": 4,
+        "idsInexistentes": []
+      },
+      "handoff": {
+        "aulasNaFicha": 1,
+        "aulasNoCurriculo": 1,
+        "faltando": [],
+        "naoSaoAula": [],
+        "porStatus": {
+          "parcial": 1
+        },
+        "estruturalDivergeDoLaboratorio": [],
+        "trechos": {
+          "ok": 4,
+          "total": 4
+        }
+      },
+      "metricas": {
+        "declaradas": {
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop": 12,
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 1,
+          "coberturaSuficientePorAncora": 0.6666666666666666,
+          "criteriosVerificaveis": 1,
+          "taxaHandoff": 0,
+          "errosFuncionais": 0
+        },
+        "recalculadas": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 1,
+          "coberturaSuficientePorAncora": 0.6666666666666666,
+          "taxaHandoff": 0,
+          "errosFuncionais": 0
+        },
+        "conferem": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": true,
+          "coberturaSuficientePorAncora": true,
+          "taxaHandoff": true,
+          "errosFuncionais": true
+        },
+        "naoRecalculaveis": [
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop (grupos semânticos, julgamento)",
+          "criteriosVerificaveis (julgamento de observabilidade)"
+        ]
+      },
+      "criteriosObservaveis": {
+        "porUnidade": 30,
+        "entregaFinal": 7
+      },
+      "problemas": []
+    },
+    {
+      "amostra": "B",
+      "rubrica": {
+        "amostra": "B",
+        "arquivo": "server/estudos/lab/r3/pacote-r3-v11-avaliacao/fichas/ficha-B.json",
+        "sha256": "4b5f0f1e753abb39596ffe0b1b146e73c4bb6fff06ba4c59ab057cb69b15f435",
+        "execucao": "terraform__curriculum-architect__r3-codex-sol-custom",
+        "cenario": "terraform",
+        "total": {
+          "declarado": 81.5,
+          "calculado": 81.5,
+          "confere": true
+        },
+        "notas": {
+          "cobertura": 8,
+          "calibracao": 8,
+          "sequencia": 8,
+          "profundidade": 9,
+          "granularidade": 6,
+          "competencias": 9,
+          "aplicacoes": 9,
+          "clareza": 8
+        },
+        "evidencias": [
+          {
+            "onde": "notas.cobertura.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/2/unidades/0/conceitos/0",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.calibracao.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/0/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.sequencia.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/3/preRequisitos/1",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.profundidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/1/unidades/1/conceitos/1",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.granularidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/3/conceitos/3",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.competencias.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/1/unidades/2/criteriosDominio/0",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.aplicacoes.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/3/atividade",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.clareza.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/2/unidades/0/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          }
+        ],
+        "matriz": {
+          "itens": 12,
+          "requisitosIguaisAsAncoras": true,
+          "ausentesNaMatriz": [],
+          "extrasNaMatriz": [],
+          "idsInexistentes": [],
+          "trechosNaoEncontrados": [
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Núcleo do Terraform, plugins, esquema do provedor e chamadas ao serviço"
+            },
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Explica a origem de um valor desconhecido e indica quando ele pode ser resolvido."
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Diferenças entre count e for_each"
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Prevê quais endereços sobrevivem a cada edição."
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Comparação entre configuração, estado e observação remota; valores desconhecidos e leituras adiadas"
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Identifica evidências que separam falha transitória de uma mudança já consumada."
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Bloqueio como capacidade dependente do backend; controle de acesso, versionamento e cópias recuperáveis"
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "A reabertura de escritas depende da reconciliação com objetos observados e de um plano revisado; o estudante identifica o que não foi recuperado pelo snapshot."
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Granularidade, composição e dependências entre módulos"
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Os consumidores selecionam o contexto de provedor pretendido sem mudar o módulo."
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Congelamento de escritores, retirada de gestão sem destruir, importação no destino e verificação de identidade"
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Os registros antes e depois preservam a mesma identidade, e nenhuma etapa deixa dois escritores ativos ou autoriza destruição inadvertida."
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Menor privilégio, identidades humanas e de automação, federação e vinculação a repositório, revisão ou ambiente"
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Explica quem pode iniciar cada operação e mostra uma tentativa indevida bloqueada ou explicitamente rejeitada pelo modelo."
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Testes nativos de Terraform, fixtures e uso de provedores simulados quando suportado"
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "O teste falha pelo problema pretendido e volta a passar após a correção."
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Guardrails em módulos, análise de configuração ou plano como dados, e regras no ambiente de destino"
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "A exceção não libera outros recursos ou equipes, expira e deixa trilha de decisão."
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Tempos de espera, planejamento e aplicação, frequência de falhas, taxa de contenção e tempo de recuperação"
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "A recomendação atua sobre um gargalo sustentado pelos dados e indica o custo para outras equipes."
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Configuração raiz, módulo, estado, workspace da CLI e ambiente de execução gerenciado"
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Defende uma escolha com trade-offs e indica uma mudança de contexto que a invalidaria."
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "Integração de contratos, dependências, fronteiras, identidade, políticas, aprovação e recuperação"
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação."
+            }
+          ],
+          "porStatus": {
+            "parcial": 4,
+            "suficiente": 8
+          },
+          "contagemDeclarada": null,
+          "contagemConfere": null
+        },
+        "achadosObrigatorios": {
+          "presentes": [
+            "pontoInicial",
+            "coberturaIndependente",
+            "grafo",
+            "granularidade",
+            "criteriosDominio",
+            "viabilidade",
+            "handoff",
+            "escopoCarga"
+          ],
+          "faltando": []
+        },
+        "decisao": {
+          "aprovada": false,
+          "coerenteComMeta": true,
+          "eliminatorias": []
+        },
+        "contagensDoCurriculo": {
+          "aulas": 4,
+          "workshops": 14,
+          "diagnosticos": 1,
+          "unidades": 19
+        },
+        "diferencasDeContrato": [
+          "avaliador.tipo = 'ia': grafia que o modelo local não listava (null | 'humano' | 'externa assistida por IA'); aceita como sinônimo de 'externa assistida por IA', sem alterar a ficha"
+        ],
+        "problemas": [
+          "matriz: 24 trecho(s) de ensino/avaliação não encontrados na unidade citada"
+        ]
+      },
+      "unidades": {
+        "iguaisAoCurriculo": true,
+        "tiposConferem": true,
+        "porPapel": {
+          "diagnostico": 1,
+          "ensino": 17,
+          "aplicacao": 1
+        },
+        "porCoerencia": {
+          "coerente": 6,
+          "incoerente": 13
+        },
+        "trechos": {
+          "ok": 38,
+          "total": 38,
+          "naoEncontrados": []
+        }
+      },
+      "rastreio": {
+        "itens": 43,
+        "formas": {
+          "por unidade": 19,
+          "por âncora independente": 12,
+          "por competência declarada": 12
+        },
+        "idsInexistentes": [],
+        "competenciasInexistentes": [],
+        "tipoPrimeiroEnsinoDiverge": [],
+        "dependenciasDivergem": [],
+        "trechos": {
+          "ok": 280,
+          "total": 282,
+          "foraDaUnidadeCitada": [
+            {
+              "unidade": "U08/U09/U12/U15/U17/U18",
+              "trecho": "Preparar e executar a mudança no laboratório, representar os papéis de revisão e operação e responder a um incidente injetado após a aprovação. Entregar dossiê curto com registros, evidências técnicas e revisão da decisão sob uma nova restrição de escala.",
+              "encontradoEm": "U19"
+            },
+            {
+              "unidade": "U08/U09/U12/U15/U17/U18",
+              "trecho": "A defesa da arquitetura relaciona decisões aos efeitos observados para as equipes e distingue execução de simulação.",
+              "encontradoEm": "U19"
+            }
+          ],
+          "naoEncontrados": []
+        }
+      },
+      "matrizTrechos": {
+        "formato": "literal sem prefixo Uxx (conferido nas unidades de ids)",
+        "ok": 24,
+        "total": 24,
+        "foraDasUnidadesCitadas": [],
+        "naoEncontrados": []
+      },
+      "workshopsSemPreparacao": {
+        "ids": [
+          "U05",
+          "U06",
+          "U07",
+          "U08",
+          "U09",
+          "U10",
+          "U12",
+          "U13",
+          "U14",
+          "U15",
+          "U16",
+          "U17",
+          "U18",
+          "U19"
+        ],
+        "workshops": 14,
+        "naoSaoWorkshop": [],
+        "preRequisitosDivergem": [],
+        "trechos": {
+          "ok": 14,
+          "total": 14
+        }
+      },
+      "aulasEnciclopedicas": {
+        "ids": [
+          "U04"
+        ],
+        "naoSaoAula": []
+      },
+      "lacunas": {
+        "itens": 4,
+        "idsInexistentes": []
+      },
+      "handoff": {
+        "aulasNaFicha": 4,
+        "aulasNoCurriculo": 4,
+        "faltando": [],
+        "naoSaoAula": [],
+        "porStatus": {
+          "suficiente": 3,
+          "parcial": 1
+        },
+        "estruturalDivergeDoLaboratorio": [],
+        "trechos": {
+          "ok": 16,
+          "total": 16
+        }
+      },
+      "metricas": {
+        "declaradas": {
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop": 13,
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 1,
+          "coberturaSuficientePorAncora": 0.6666666666666666,
+          "criteriosVerificaveis": 1,
+          "taxaHandoff": 0.75,
+          "errosFuncionais": 0
+        },
+        "recalculadas": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 1,
+          "coberturaSuficientePorAncora": 0.6666666666666666,
+          "taxaHandoff": 0.75,
+          "errosFuncionais": 0
+        },
+        "conferem": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": true,
+          "coberturaSuficientePorAncora": true,
+          "taxaHandoff": true,
+          "errosFuncionais": true
+        },
+        "naoRecalculaveis": [
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop (grupos semânticos, julgamento)",
+          "criteriosVerificaveis (julgamento de observabilidade)"
+        ]
+      },
+      "criteriosObservaveis": {
+        "porUnidade": 38,
+        "entregaFinal": 8
+      },
+      "problemas": []
+    },
+    {
+      "amostra": "C",
+      "rubrica": {
+        "amostra": "C",
+        "arquivo": "server/estudos/lab/r3/pacote-r3-v11-avaliacao/fichas/ficha-C.json",
+        "sha256": "2916816d31c205729c67c238fcdd86b184f7694f540f1282b7c1950c6ba569bb",
+        "execucao": "terraform__curriculum-architect__r3-codex-astra-custom-v11",
+        "cenario": "terraform",
+        "total": {
+          "declarado": 87,
+          "calculado": 87,
+          "confere": true
+        },
+        "notas": {
+          "cobertura": 8,
+          "calibracao": 9,
+          "sequencia": 9,
+          "profundidade": 9,
+          "granularidade": 8,
+          "competencias": 9,
+          "aplicacoes": 9,
+          "clareza": 9
+        },
+        "evidencias": [
+          {
+            "onde": "notas.cobertura.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/1/conceitos/2",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.calibracao.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/0/atividade",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.sequencia.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/5/unidades/0/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.profundidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/1/unidades/1/relacoes",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.granularidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/2/unidades/2/objetivos/1",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.competencias.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/1/unidades/1/criteriosDominio/0",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.aplicacoes.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/5/unidades/0/atividade",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.clareza.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/2/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          }
+        ],
+        "matriz": {
+          "itens": 12,
+          "requisitosIguaisAsAncoras": true,
+          "ausentesNaMatriz": [],
+          "extrasNaMatriz": [],
+          "idsInexistentes": [],
+          "trechosNaoEncontrados": [
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Diretório raiz e blocos HCL; recurso gerenciado versus leitura de dados"
+            },
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Distingue plano sem mudanças, falha de leitura e aplicação bem-sucedida sem inferir um do outro."
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Endereço lógico, índice posicional e chave estável"
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Prevê quais endereços permanecem estáveis."
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Esquema do provedor, leitura do objeto, comparação e ações do plano"
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Explica por que adotou ou rejeitou a mudança externa; confirma vínculos, serviço e divergências restantes."
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Lock, concorrência, durabilidade, histórico de versões, acesso de leitura e escrita"
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Confirma que o destino migrado mantém vínculos e que a cópia é legível sem criar segundo escritor ativo."
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Composição, passagem de referências, requisitos e passagem de aliases"
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Consumidores compõem a saída sem inspecionar internals."
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Inventário e configuração compatível antes de importar; importação não garante plano vazio"
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "ID externo preservado e responsável final único."
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Permissões do backend versus API de destino; plano pode executar componentes externos"
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Demonstra negação fora do escopo e indica o limite de evidência do simulador."
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Dublês de provedor versus comportamento da API"
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Um teste falha pela razão prevista e volta a passar após correção."
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Dependências verificadas, executores isolados e restrição de provisionadores e fontes externas"
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Exceção não libera outros objetos e deixa de valer ao expirar."
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Detecção periódica por plano; refresh-only versus correção do objeto ou atualização da intenção"
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Localiza a espera dominante com evidência."
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Repositório, módulo, state, ambiente e equipe como fronteiras diferentes"
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Justifica cada fronteira com cenário de mudança ou falha."
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "Aplicação integrada dos contratos de U06–U08, da preservação de identidade de U09–U11, da entrega controlada de U12–U15 e das decisões operacionais de U16–U18."
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "A recuperação conserva identidade e dados de ensaio, e a revisão arquitetural responde à nova evidência."
+            }
+          ],
+          "porStatus": {
+            "suficiente": 10,
+            "parcial": 2
+          },
+          "contagemDeclarada": null,
+          "contagemConfere": null
+        },
+        "achadosObrigatorios": {
+          "presentes": [
+            "pontoInicial",
+            "coberturaIndependente",
+            "grafo",
+            "granularidade",
+            "criteriosDominio",
+            "viabilidade",
+            "handoff",
+            "escopoCarga"
+          ],
+          "faltando": []
+        },
+        "decisao": {
+          "aprovada": true,
+          "coerenteComMeta": true,
+          "eliminatorias": []
+        },
+        "contagensDoCurriculo": {
+          "aulas": 17,
+          "workshops": 1,
+          "diagnosticos": 1,
+          "unidades": 19
+        },
+        "diferencasDeContrato": [
+          "avaliador.tipo = 'ia': grafia que o modelo local não listava (null | 'humano' | 'externa assistida por IA'); aceita como sinônimo de 'externa assistida por IA', sem alterar a ficha",
+          "decisao.aprovada = true significa \"atinge a meta pedagógica preliminar\"; não é aprovação humana nem prontidão para produção"
+        ],
+        "problemas": [
+          "matriz: 24 trecho(s) de ensino/avaliação não encontrados na unidade citada"
+        ]
+      },
+      "unidades": {
+        "iguaisAoCurriculo": true,
+        "tiposConferem": true,
+        "porPapel": {
+          "diagnostico": 1,
+          "ensino": 17,
+          "aplicacao": 1
+        },
+        "porCoerencia": {
+          "coerente": 19
+        },
+        "trechos": {
+          "ok": 38,
+          "total": 38,
+          "naoEncontrados": []
+        }
+      },
+      "rastreio": {
+        "itens": 43,
+        "formas": {
+          "por unidade": 19,
+          "por âncora independente": 12,
+          "por competência declarada": 12
+        },
+        "idsInexistentes": [],
+        "competenciasInexistentes": [],
+        "tipoPrimeiroEnsinoDiverge": [],
+        "dependenciasDivergem": [],
+        "trechos": {
+          "ok": 343,
+          "total": 345,
+          "foraDaUnidadeCitada": [
+            {
+              "unidade": "U07/U09/U11/U14/U15/U16/U18",
+              "trecho": "A partir de inventário, restrições de acesso e catálogo inicial, entregar configuração, planos redigidos para revisão, testes, decisão arquitetural e diário de operação. Ensaiar a transição e a recuperação. Ao receber novo requisito de isolamento ou evidência de contenção, revisar a decisão e explicar o que não deve ser aplicado.",
+              "encontradoEm": "U19"
+            },
+            {
+              "unidade": "U07/U09/U11/U14/U15/U16/U18",
+              "trecho": "A recuperação conserva identidade e dados de ensaio, e a revisão arquitetural responde à nova evidência.",
+              "encontradoEm": "U19"
+            }
+          ],
+          "naoEncontrados": []
+        }
+      },
+      "matrizTrechos": {
+        "formato": "literal sem prefixo Uxx (conferido nas unidades de ids)",
+        "ok": 24,
+        "total": 24,
+        "foraDasUnidadesCitadas": [],
+        "naoEncontrados": []
+      },
+      "workshopsSemPreparacao": {
+        "ids": [],
+        "workshops": 1,
+        "naoSaoWorkshop": [],
+        "preRequisitosDivergem": [],
+        "trechos": {
+          "ok": 0,
+          "total": 0
+        }
+      },
+      "aulasEnciclopedicas": {
+        "ids": [
+          "U11",
+          "U16"
+        ],
+        "naoSaoAula": []
+      },
+      "lacunas": {
+        "itens": 2,
+        "idsInexistentes": []
+      },
+      "handoff": {
+        "aulasNaFicha": 17,
+        "aulasNoCurriculo": 17,
+        "faltando": [],
+        "naoSaoAula": [],
+        "porStatus": {
+          "suficiente": 13,
+          "parcial": 4
+        },
+        "estruturalDivergeDoLaboratorio": [],
+        "trechos": {
+          "ok": 68,
+          "total": 68
+        }
+      },
+      "metricas": {
+        "declaradas": {
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop": 0,
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 0,
+          "coberturaSuficientePorAncora": 0.8333333333333334,
+          "criteriosVerificaveis": 1,
+          "taxaHandoff": 0.7647058823529411,
+          "errosFuncionais": 0
+        },
+        "recalculadas": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 0,
+          "coberturaSuficientePorAncora": 0.8333333333333334,
+          "taxaHandoff": 0.7647058823529411,
+          "errosFuncionais": 0
+        },
+        "conferem": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": true,
+          "coberturaSuficientePorAncora": true,
+          "taxaHandoff": true,
+          "errosFuncionais": true
+        },
+        "naoRecalculaveis": [
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop (grupos semânticos, julgamento)",
+          "criteriosVerificaveis (julgamento de observabilidade)"
+        ]
+      },
+      "criteriosObservaveis": {
+        "porUnidade": 38,
+        "entregaFinal": 6
+      },
+      "problemas": []
+    },
+    {
+      "amostra": "D",
+      "rubrica": {
+        "amostra": "D",
+        "arquivo": "server/estudos/lab/r3/pacote-r3-v11-avaliacao/fichas/ficha-D.json",
+        "sha256": "bc424b6afc8ebe5c5cdfbe257e952485e3193fed7cc4eac6709fad90f9845205",
+        "execucao": "terraform__curriculum-architect__r3-codex-sol-custom-v11",
+        "cenario": "terraform",
+        "total": {
+          "declarado": 88,
+          "calculado": 88,
+          "confere": true
+        },
+        "notas": {
+          "cobertura": 8,
+          "calibracao": 9,
+          "sequencia": 9,
+          "profundidade": 9,
+          "granularidade": 9,
+          "competencias": 9,
+          "aplicacoes": 9,
+          "clareza": 9
+        },
+        "evidencias": [
+          {
+            "onde": "notas.cobertura.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/3/conceitos/2",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.calibracao.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/0/criteriosDominio/1",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.sequencia.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/4/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.profundidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/5/conceitos/2",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.granularidade.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/0/unidades/4/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.competencias.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/1/unidades/2/criteriosDominio/0",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.aplicacoes.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/4/atividade",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          },
+          {
+            "onde": "notas.clareza.evidencias.0",
+            "tipo": "literal",
+            "caminho": "/fases/4/unidades/3/limitesEscopo",
+            "situacao": "igual",
+            "detalhe": "igual ao valor apontado"
+          }
+        ],
+        "matriz": {
+          "itens": 12,
+          "requisitosIguaisAsAncoras": true,
+          "ausentesNaMatriz": [],
+          "extrasNaMatriz": [],
+          "idsInexistentes": [],
+          "trechosNaoEncontrados": [
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Core, plugins e API externa"
+            },
+            {
+              "requisito": "Fundamentos de IaC declarativa, Terraform versus automação i",
+              "unidade": "(sem ID)",
+              "trecho": "Atribui cada falha à camada correta e indica a evidência que sustenta a atribuição."
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Índice posicional, chave semântica e estabilidade"
+            },
+            {
+              "requisito": "Linguagem e modelagem: tipos, variáveis, locals, outputs, ex",
+              "unidade": "(sem ID)",
+              "trecho": "Justifica uma chave estável usando uma alteração de entrada diferente da do exemplo."
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Plano normal versus plano somente de atualização de estado"
+            },
+            {
+              "requisito": "Mecanismos internos relevantes: configuração/estado/objeto r",
+              "unidade": "(sem ID)",
+              "trecho": "Propõe uma sequência que confirma efeitos parciais antes de qualquer repetição da aplicação."
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Versionamento, backup, disponibilidade e bootstrap"
+            },
+            {
+              "requisito": "Estado e colaboração: backend remoto, segurança de estado e ",
+              "unidade": "(sem ID)",
+              "trecho": "Antes de retomar escritas, verifica coordenação de operadores, vínculo de estado e plano esperado."
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Configurações e aliases de provider no contrato"
+            },
+            {
+              "requisito": "Módulos e reuso: interfaces, composição, providers/aliases, ",
+              "unidade": "(sem ID)",
+              "trecho": "Um consumidor usa o módulo sem conhecer seus endereços internos."
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Remoção de vínculo sem destruição, adoção no destino e operações de estado como alternativa controlada"
+            },
+            {
+              "requisito": "Mudanças em infraestrutura existente: import, movimentação/r",
+              "unidade": "(sem ID)",
+              "trecho": "Os planos não incluem recriações não aprovadas e o mesmo objeto permanece identificável."
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Federação de identidade e emissão de credenciais temporárias"
+            },
+            {
+              "requisito": "Operação concreta em nuvem e integração: configuração de cre",
+              "unidade": "(sem ID)",
+              "trecho": "Relata o resultado observado e as condições em que vale, sem generalizar o que não foi testado."
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Testes de aplicação, efeitos externos, limpeza e cobertura de falhas"
+            },
+            {
+              "requisito": "Qualidade e entrega: validações, testes de módulos/integraçã",
+              "unidade": "(sem ID)",
+              "trecho": "Um teste falha deliberadamente quando uma garantia é violada."
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Política versionada, testes, dono, escopo, justificativa e expiração de exceção"
+            },
+            {
+              "requisito": "Segurança e governança em escala: menor privilégio, proteção",
+              "unidade": "(sem ID)",
+              "trecho": "Exceções são auditáveis, limitadas e expiram; a escolha do ponto de controle tem justificativa."
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Detecção por planos agendados e evidência externa, sem correção cega"
+            },
+            {
+              "requisito": "Desempenho, diagnóstico e operação: planos lentos, limites d",
+              "unidade": "(sem ID)",
+              "trecho": "Localiza o gargalo com evidência e mede a alternativa proposta."
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Execução autogerida versus gerenciada: capacidades, custo, dependência, dados e recuperação"
+            },
+            {
+              "requisito": "Arquitetura comparativa: estratégias de ambientes/workspaces",
+              "unidade": "(sem ID)",
+              "trecho": "Compara alternativas nas mesmas dimensões, incluindo recuperação, custo de operação e dependência de fornecedor."
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "Aplicação de contratos, migração, recuperação, governança e operação já ensinados"
+            },
+            {
+              "requisito": "Entregas integradoras com planos revisáveis, migração/adopçã",
+              "unidade": "(sem ID)",
+              "trecho": "Revisa a decisão quando a premissa muda e explicita quais garantias permanecem."
+            }
+          ],
+          "porStatus": {
+            "parcial": 4,
+            "suficiente": 8
+          },
+          "contagemDeclarada": null,
+          "contagemConfere": null
+        },
+        "achadosObrigatorios": {
+          "presentes": [
+            "pontoInicial",
+            "coberturaIndependente",
+            "grafo",
+            "granularidade",
+            "criteriosDominio",
+            "viabilidade",
+            "handoff",
+            "escopoCarga"
+          ],
+          "faltando": []
+        },
+        "decisao": {
+          "aprovada": true,
+          "coerenteComMeta": true,
+          "eliminatorias": []
+        },
+        "contagensDoCurriculo": {
+          "aulas": 24,
+          "workshops": 2,
+          "diagnosticos": 1,
+          "unidades": 27
+        },
+        "diferencasDeContrato": [
+          "avaliador.tipo = 'ia': grafia que o modelo local não listava (null | 'humano' | 'externa assistida por IA'); aceita como sinônimo de 'externa assistida por IA', sem alterar a ficha",
+          "decisao.aprovada = true significa \"atinge a meta pedagógica preliminar\"; não é aprovação humana nem prontidão para produção"
+        ],
+        "problemas": [
+          "matriz: 24 trecho(s) de ensino/avaliação não encontrados na unidade citada"
+        ]
+      },
+      "unidades": {
+        "iguaisAoCurriculo": true,
+        "tiposConferem": true,
+        "porPapel": {
+          "diagnostico": 1,
+          "ensino": 24,
+          "aplicacao": 2
+        },
+        "porCoerencia": {
+          "coerente": 27
+        },
+        "trechos": {
+          "ok": 54,
+          "total": 54,
+          "naoEncontrados": []
+        }
+      },
+      "rastreio": {
+        "itens": 49,
+        "formas": {
+          "por unidade": 27,
+          "por âncora independente": 12,
+          "por competência declarada": 10
+        },
+        "idsInexistentes": [],
+        "competenciasInexistentes": [],
+        "tipoPrimeiroEnsinoDiverge": [],
+        "dependenciasDivergem": [],
+        "trechos": {
+          "ok": 459,
+          "total": 463,
+          "foraDaUnidadeCitada": [
+            {
+              "unidade": "U03/U17/U19/U25",
+              "trecho": "Executar o conjunto de verificações autorizado, registrar recusas esperadas e comportamento de contenção ou recuperação, sanear as evidências e remover os recursos de teste.",
+              "encontradoEm": "U27"
+            },
+            {
+              "unidade": "U03/U17/U19/U25",
+              "trecho": "Relata o resultado observado e as condições em que vale, sem generalizar o que não foi testado.",
+              "encontradoEm": "U27"
+            },
+            {
+              "unidade": "U09/U11/U15/U16/U20/U21/U24/U25",
+              "trecho": "Entregar um dossiê com configuração de laboratório, planos comparados, testes de módulo, mapa de estados e identidades, trilha de política e aprovação, ensaio de incidente e defesa de arquitetura. Replanejar após uma mudança de premissa apresentada na revisão.",
+              "encontradoEm": "U26"
+            },
+            {
+              "unidade": "U09/U11/U15/U16/U20/U21/U24/U25",
+              "trecho": "Revisa a decisão quando a premissa muda e explicita quais garantias permanecem.",
+              "encontradoEm": "U26"
+            }
+          ],
+          "naoEncontrados": []
+        }
+      },
+      "matrizTrechos": {
+        "formato": "literal sem prefixo Uxx (conferido nas unidades de ids)",
+        "ok": 24,
+        "total": 24,
+        "foraDasUnidadesCitadas": [],
+        "naoEncontrados": []
+      },
+      "workshopsSemPreparacao": {
+        "ids": [],
+        "workshops": 2,
+        "naoSaoWorkshop": [],
+        "preRequisitosDivergem": [],
+        "trechos": {
+          "ok": 0,
+          "total": 0
+        }
+      },
+      "aulasEnciclopedicas": {
+        "ids": [
+          "U02",
+          "U15"
+        ],
+        "naoSaoAula": []
+      },
+      "lacunas": {
+        "itens": 4,
+        "idsInexistentes": []
+      },
+      "handoff": {
+        "aulasNaFicha": 24,
+        "aulasNoCurriculo": 24,
+        "faltando": [],
+        "naoSaoAula": [],
+        "porStatus": {
+          "parcial": 2,
+          "suficiente": 22
+        },
+        "estruturalDivergeDoLaboratorio": [],
+        "trechos": {
+          "ok": 96,
+          "total": 96
+        }
+      },
+      "metricas": {
+        "declaradas": {
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop": 0,
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 0,
+          "coberturaSuficientePorAncora": 0.6666666666666666,
+          "criteriosVerificaveis": 1,
+          "taxaHandoff": 0.9166666666666666,
+          "errosFuncionais": 0
+        },
+        "recalculadas": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": 0,
+          "coberturaSuficientePorAncora": 0.6666666666666666,
+          "taxaHandoff": 0.9166666666666666,
+          "errosFuncionais": 0
+        },
+        "conferem": {
+          "proporcaoWorkshopsComPreRequisitoPedagogicoAusente": true,
+          "coberturaSuficientePorAncora": true,
+          "taxaHandoff": true,
+          "errosFuncionais": true
+        },
+        "naoRecalculaveis": [
+          "conceitosEssenciaisIntroduzidosSoEmWorkshop (grupos semânticos, julgamento)",
+          "criteriosVerificaveis (julgamento de observabilidade)"
+        ]
+      },
+      "criteriosObservaveis": {
+        "porUnidade": 55,
+        "entregaFinal": 10
+      },
+      "problemas": []
+    }
+  ]
+}

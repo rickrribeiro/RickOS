@@ -8,7 +8,7 @@ import { executarR3, PLANOS_R3, varianteR3, VARIANTES_R3 } from './executar'
 export const AJUDA_R3 = `R3 · Curriculum Engine — \`npm run estudos:lab -- r3 <comando>\`:
   importar-pacote --origem <pasta extraída>   confere o SHA256SUMS e espelha o pacote em server/estudos/lab/r3/pacote/
   conferir                                    hashes do espelho, templates, schemas e os 5 fixtures renderizados (sem IA)
-  rodar --plano <r3a|r3a2|r3b> [--rodada nome] [--seco] [--cenario id] [--variante v1,v2] [--sobrescrever]
+  rodar --plano <r3a|r3a2|r3b|r3-v11|r3-viabilidade> [--rodada nome] [--seco] [--cenario id] [--variante v1,v2] [--sobrescrever]
         r3a2: exige --variante com os finalistas escolhidos na avaliação da R3A
         r3b:  exige --amostras <pasta gerada por "r3 mutar"> com o plano revisado externamente
   preparar-r3b --rodada-r3a <r3a> --rodada <r3b>   congela as referências D (Terraform) e A (mandarim), traduz o plano externo e gera as amostras
@@ -151,6 +151,33 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     return
   }
 
+  if (sub === 'importar-v11') {
+    // Avaliação externa do experimento V1 × V1.1 (Terraform): pacote com SHA256SUMS, quatro fichas e relatório
+    const pac = await import('./pacote')
+    const p = pac.importarPacote(path.resolve(exigir('origem')), pac.DIR_PACOTE_R3_V11_AVALIACAO, pac.gravarTextos)
+    console.log(`pacote: ${p.arquivos.filter((x) => x.ok).length}/${p.arquivos.length} conferidos · espelho em ${path.relative(process.cwd(), p.dir)}`)
+    const { importarFichasV11, registrarAvaliacaoV11 } = await import('./fichasV11')
+    const rodada = exigir('rodada')
+    const r = importarFichasV11(rodada, pastaRodada(rodada))
+    for (const c of r.conferencias)
+      console.log(
+        `${c.problemas.length ? '⚠' : '✅'} ${c.amostra} · ${c.rubrica.execucao} · total ${c.rubrica.total.declarado} (calc ${c.rubrica.total.calculado}) · evidências ${c.rubrica.evidencias.length} · âncoras ${c.rubrica.matriz.porStatus.suficiente ?? 0}/${c.rubrica.matriz.itens} · papéis ${JSON.stringify(c.unidades.porPapel)} · trechos unidades ${c.unidades.trechos.ok}/${c.unidades.trechos.total} rastreio ${c.rastreio.trechos.ok}/${c.rastreio.trechos.total} handoff ${c.handoff.trechos.ok}/${c.handoff.trechos.total} · métricas ${JSON.stringify(c.metricas.conferem)}${c.problemas.length ? `\n   - ${c.problemas.join('\n   - ')}` : ''}`
+      )
+    for (const t of r.tabela) console.log(`tabela ${t.linha.amostra}: ${t.divergencias.length ? t.divergencias.join('; ') : 'confere com ficha e currículo'}`)
+    const ext = registrarAvaliacaoV11(rodada, r.conferencias, {
+      declaradoNaMensagem: { A: 80, B: 81.5, C: 87, D: 88 },
+      substituicao: 'SUBSTITUÍDA pela mensagem de 2026-11-28 ("Simplificação dos benchmarks e transição para integração"): a bateria de quatro chamadas descrita aqui não roda; no lugar dela, três currículos V1.1 (plano r3-viabilidade). As avaliações e resultados anteriores continuam válidos.',
+      conclusoes: [
+        'O V1.1 apresentou melhora real de granularidade e roteamento nos dois motores (astra 80 → 87, sol 81,5 → 88), sem perda material de cobertura; não é só troca de rótulos.',
+        'As lacunas de nuvem concreta e ecossistema permanecem registradas (suficiente = false nas quatro fichas).',
+        'Candidatos provisórios para os próximos experimentos (escolhas experimentais, não configuração de produção): Curriculum Architect V1.1 · sol custom medium (astra como alternativa, sobretudo em objetivos de escopo curto); Lesson Author V1 · astra custom medium; Practice Designer V1 · sol custom medium; Curriculum Reviewer V1 · sol custom medium.',
+        'Não buscar diferenças marginais de pontuação entre motores. A próxima bateria de quatro chamadas do pacote foi substituída pelo plano r3-viabilidade (três currículos, um por cenário).'
+      ]
+    })
+    console.log(`${path.relative(process.cwd(), r.arquivo)}\n${path.relative(process.cwd(), ext)}`)
+    return
+  }
+
   if (sub === 'conferir') {
     const r = conferirPacote()
     let erros = 0
@@ -199,8 +226,10 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
       if (cenarios.length !== 1 || cenarios[0] !== plano.cenario) throw new Error(`As amostras são do cenário ${plano.cenario}: use --cenario ${plano.cenario}.`)
       amostras = lerEntradas(dir)
     }
-    for (const c of cenarios) {
-      for (const v of variantes) {
+    // Plano por combinações (uma variante por cenário): pares explícitos, sem produto cenário × variante
+    const pares = p.combinacoes ? p.combinacoes.filter((x) => cenarios.includes(x.cenario) && (!filtro?.length || filtro.includes(x.variante))).map((x) => ({ c: x.cenario, vs: [varianteR3(x.variante)] })) : cenarios.map((c) => ({ c, vs: variantes }))
+    for (const { c, vs } of pares) {
+      for (const v of vs) {
         for (const a of amostras ?? [null]) {
           console.log(`→ ${c} · ${p.operacao} · ${v.id}${a ? ` · ${a.id}` : ''}${o.seco ? ' (seco)' : ''}…`)
           const r = await executarR3(p.operacao, { rodada, cenario: c, variante: v, seco: !!o.seco, sobrescrever: !!o.sobrescrever, amostra: a })
