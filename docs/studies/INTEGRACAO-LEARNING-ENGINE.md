@@ -547,7 +547,7 @@ Manter a v48 **não** autoriza migrações futuras.
 2. **Não desenvolver sobre o banco real.** Para mexer no código com recarga, use sempre uma pasta isolada: `RICKOS_DATA_DIR=<pasta descartável> RICKOS_PORT=4399 npm run dev:web`.
    - Se uma mudança futura de schema for intencional, a abertura do banco real falha até haver `RICKOS_AUTORIZAR_MIGRACAO="<caminho canônico do .db>:<de>-><para>"`.
    - Com a autorização, uma cópia `pre-migracao-…` é feita antes de gravar.
-3. **Criar o tópico:** em Estudos, botão **"＋ Formação guiada (piloto)"**. O padrão continua sendo o v1.
+3. **Criar o estudo:** em Estudos, **"＋ Novo estudo" → Estudo guiado** (ver §6.10).
 4. **Montar o currículo:** gerar → revisar → aplicar correções propostas (opcional) → aprovar.
 5. **Estudar pelo "Continuar"**, que mostra o motivo e a próxima ação (abrir aula, praticar, diagnóstico, workshop):
    - Na aula: leitura com "Modo foco". O botão **💬 Tirar dúvida** abre o tutor e aceita um trecho selecionado.
@@ -575,3 +575,48 @@ Manter a v48 **não** autoriza migrações futuras.
   - F9 e migração ampla de tópicos antigos;
   - Memória Pessoal global (Estudos não consome nem produz memória pessoal);
   - novos benchmarks.
+
+### 6.10 Decisão: dois modos complementares (2026-11-28)
+
+O fluxo anterior **não** será aposentado. Ele atende um caso de uso próprio: acompanhar estudos feitos por fontes externas (cursos, livros, documentação, vídeos). Por isso o produto passa a ter dois modos, com responsabilidades distintas. Eles não são duas versões concorrentes do motor.
+
+**Estudo guiado** (Learning Engine desta integração):
+- currículo gerado e revisado pela IA;
+- diagnóstico e calibração;
+- masterclasses;
+- exercícios, workshops e flashcards;
+- tutor;
+- avaliação por critérios;
+- continuidade pedagógica.
+
+**Estudo livre** (fluxo anterior):
+- tópicos e subtópicos manuais;
+- anotações;
+- fontes e materiais;
+- flashcards com SRS;
+- quizzes e exercícios sob demanda;
+- sugestões nas notas com aprovação;
+- progresso manual.
+
+Nenhuma geração por IA é obrigatória no Estudo livre.
+
+**O que mudou:**
+- **Criação** (`b626df0`): "＋ Novo estudo" abre a escolha entre os dois modos, com a finalidade de cada um.
+  - Sem "v1/v2" nem "piloto" na interface, inclusive em Configurações → IA ("Estudo guiado: …").
+  - O cartão da biblioteca mostra "🧭 Estudo guiado".
+- **Exclusividade do motor** (`bd48231`):
+  - a IA do caderno (`startRun`) recusa tópicos guiados;
+  - o "Continuar" da home aplica as heurísticas do caderno só a estudos livres; um estudo guiado aparece com `reason: 'guided'`, e o próximo passo fica dentro do estudo;
+  - as opções por tempo ignoram nós de estudos guiados.
+- **Compartilhado:** SRS (Revisões, Testar), biblioteca e exportação.
+
+**O que não muda:**
+- o schema (v48);
+- os prompts pedagógicos validados;
+- os tópicos existentes, que continuam livres sem migração;
+- a Memória Pessoal, que fica fora das chamadas pedagógicas.
+
+**Limitação:** "Futuros" cria tópicos livres; para um estudo guiado futuro, crie-o e pause.
+
+A §1 (auditoria) e o roadmap da F9 (migração de tópicos v1) passam a ser leitura histórica: migrar tópicos livres para o modo guiado deixa de ser objetivo.
+

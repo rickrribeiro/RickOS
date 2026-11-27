@@ -1,8 +1,36 @@
 # Estudos (Learning OS)
 
 Abrir Estudos para começar ou retomar em segundos, guardar anotações do meu jeito e voltar para lembrar
-ou aplicar. Três formas que convivem no mesmo tópico: **caderno** (escrever e ler material de fora),
-**roteiro/masterclass** (o tutor desenha a trilha) e **aula conversacional**.
+ou aplicar. Há dois modos (ver abaixo). Este documento descreve sobretudo o **Estudo livre**, em que três
+formas convivem no mesmo tópico: **caderno** (escrever e ler material de fora), **roteiro/masterclass**
+(o tutor desenha a trilha, opcional) e **aula conversacional** (opcional).
+
+## Dois modos: Estudo livre e Estudo guiado
+
+São duas experiências complementares, não duas versões de um motor. A escolha acontece em
+**"＋ Novo estudo"**, que explica a finalidade de cada uma.
+
+| | **Estudo livre** | **Estudo guiado** |
+|---|---|---|
+| Para quê | acompanhar o que estudo fora (cursos, livros, documentação, vídeos, outras plataformas) | aprender pelo rickOS |
+| Estrutura | tópicos e subtópicos criados e organizados por mim | currículo gerado e revisado pela IA, aprovado por mim |
+| Conteúdo | anotações pessoais, fontes e materiais externos | diagnóstico, aulas completas, prática, workshops |
+| Prática | flashcards com SRS, quizzes e exercícios **sob demanda** | exercícios e workshops com avaliação por critérios de domínio |
+| IA | opcional: roteiro, aula, material, sugestões nas notas (sempre com aprovação). Nada é gerado sem pedir | Learning Engine (`server/estudos/v2/`): Architect, Reviewer, Lesson Author, Practice Designer, Assessor, Technical Reviewer e Tutor |
+| Progresso | marcado por mim | projeção por critério; "Continuar" com motivo e próxima ação |
+| Código | este documento (`repo.ts`, `tutor.ts`, `material.ts`…) | `server/estudos/v2/`, `src/modules/estudos/v2/`; ver [`studies/INTEGRACAO-LEARNING-ENGINE.md`](studies/INTEGRACAO-LEARNING-ENGINE.md) §6 |
+
+Regras:
+- **No banco**, `study_topics.engine = 'v2'` marca o estudo guiado; `NULL` é o estudo livre.
+  - Todos os tópicos anteriores continuam livres; nada é migrado automaticamente.
+  - A interface nunca fala em "v1/v2".
+- **Estudo guiado usa só o motor novo:**
+  - a página do tópico abre a formação, não o caderno;
+  - `startRun` (IA do caderno) recusa um tópico guiado;
+  - o "Continuar" da home não oferece ações do caderno para ele (`reason: 'guided'`; o próximo passo fica dentro do estudo).
+- **Compartilhado:** a revisão espaçada (cartões aprovados no estudo guiado entram no mesmo SRS), Revisões, Testar e a biblioteca.
+- **Memória Pessoal:** nenhum dos dois modos a recebe nas chamadas pedagógicas.
+- **Prompts pedagógicos validados:** não mudam com essa separação.
 
 ## Onde está cada coisa
 

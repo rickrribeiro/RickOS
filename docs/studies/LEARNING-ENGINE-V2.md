@@ -1,6 +1,6 @@
 # Learning Engine V2: direção e roadmap
 
-Status: **direção do produto.** O fluxo completo (currículo, diagnóstico, aula, prática com avaliação por critério, cartões, workshop, revisão técnica e tutor) está implementado atrás da opção por tópico **"Formação guiada (piloto)"**; o v1 continua o padrão. Implementação, smoke real e uso: [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md) §6.7–§6.9. O laboratório está em [`AI-BENCHMARK.md`](AI-BENCHMARK.md).
+Status: **direção do produto.** O fluxo completo (currículo, diagnóstico, aula, prática com avaliação por critério, cartões, workshop, revisão técnica e tutor) é o **Estudo guiado**. Ele convive com o **Estudo livre** (o fluxo anterior), que serve para acompanhar estudos feitos por fontes externas. São dois modos complementares, escolhidos em "＋ Novo estudo" (decisão em [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md) §6.10). Implementação, smoke real e uso: [`INTEGRACAO-LEARNING-ENGINE.md`](INTEGRACAO-LEARNING-ENGINE.md) §6.7–§6.9. O laboratório está em [`AI-BENCHMARK.md`](AI-BENCHMARK.md).
 
 O diagnóstico de partida está em [`AI-QUALITY-AUDIT.md`](AI-QUALITY-AUDIT.md). O objetivo é que estudar no rickOS seja **melhor** do que estudar direto no ChatGPT.
 
