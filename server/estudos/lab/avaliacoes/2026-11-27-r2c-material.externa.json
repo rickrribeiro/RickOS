@@ -110,8 +110,7 @@
     }
   ],
   "pendencias": [
-    "Justificativas e evidências literais por critério (rubrica original e especializada) das quatro amostras: o texto integral da avaliação externa não veio na mensagem recebida em 2026-11-28; só as notas, os totais e os achados técnicos. As fichas cegas do laboratório (cego/terraform__pratica/ficha-*.json) continuam sem preencher até esse texto chegar.",
-    "As seis observações obrigatórias dos achados e os sete pontos de atenção da prática, com as evidências do avaliador externo: pelo mesmo motivo, ainda não registrados."
+    "Justificativas e evidências literais dos 16 critérios por amostra (rubrica original e especializada), comentários gerais, as seis observações obrigatórias e os sete pontos de atenção da prática: a mensagem de 2026-11-28 cita o arquivo rickos-R2C-avaliacao-externa-integral.md como fonte, mas ele não estava disponível ao laboratório (não encontrado no repositório nem em Downloads). Nada foi preenchido por suposição; as fichas cegas da R2C continuam em branco. As notas, os totais e os achados R2C-E01..E05 já registrados não mudam."
   ],
   "decisoes": {
     "candidatosProvisorios": {

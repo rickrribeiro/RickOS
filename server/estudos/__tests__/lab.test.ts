@@ -762,7 +762,7 @@ describe('laboratório R2C: avaliação externa registrada', () => {
     assert.deepEqual(ext.errosTecnicos.map((e) => e.id), ['R2C-E01', 'R2C-E02', 'R2C-E03', 'R2C-E04', 'R2C-E05'])
     assert.ok(ext.errosTecnicos.every((e) => e.execucao === 'terraform__pratica__r2c-claude-opus-custom'))
     assert.equal(ext.semErroMaterial!.execucoes.length, 4)
-    assert.ok(ext.pendencias!.some((p) => p.includes('texto integral')))
+    assert.ok(ext.pendencias!.some((p) => p.includes('rickos-R2C-avaliacao-externa-integral.md')))
     assert.match(ext.decisoes!.candidatosProvisorios!.lessonAuthor, /astra/)
   })
 })
@@ -852,5 +852,28 @@ describe('laboratório: importação de chat registra as diferenças de ambiente
     assert.equal(reg.efetivo.modelo, 'desconhecido')
     assert.equal(reg.metricas.tokensEntrada, null)
     assert.equal(reg.metricas.duracaoMs, null)
+  })
+})
+
+describe('laboratório R2B pareada: avaliação externa registrada', () => {
+  it('notas por amostra conferem com a chave cega e as somas; sem erro material; conclusões e pendências registradas', async () => {
+    const { lerAvaliacaoExterna } = await import('../lab/relatorio')
+    const ext = lerAvaliacaoExterna('2026-11-28-r2b-pareada')!
+    const por = Object.fromEntries(ext.notas.map((n) => [n.amostra!, n]))
+    assert.equal(por.A.execucao, 'terraform__aula__r2a-codex-sol-custom-sem-busca')
+    assert.equal(por.B.execucao, 'terraform__aula__r2a-codex-astra-custom-sem-busca')
+    assert.equal(por.C.execucao, 'terraform__aula__r2b-codex-astra-custom')
+    assert.equal(por.D.execucao, 'terraform__aula__r2b-codex-sol-custom')
+    assert.deepEqual(['A', 'B', 'C', 'D'].map((l) => por[l].total), [84.5, 92, 91, 88.5])
+    assert.ok(por.A.total < ext.meta!)
+    assert.equal(ext.errosTecnicos.length, 0)
+    assert.equal(ext.aprovacaoHumanaIndependente, false)
+    assert.ok(ext.conclusoes!.serializacao.some((c) => c.includes('não valida o schema complexo antigo')))
+    assert.ok(ext.conclusoes!.buscaNaWeb.some((c) => c.includes('continua desabilitada')))
+    assert.ok(ext.pendencias!.some((p) => p.includes('rickos-R2B-avaliacao-externa-integral.md')))
+  })
+
+  it('os benchmarks controlados novos seguem com a busca desabilitada', () => {
+    for (const id of [...exp.PLANOS['r2b-pareada'].variantes, ...exp.PLANOS['r2c-material'].variantes]) assert.equal(exp.variante(id).buscaWeb, 'desabilitada', id)
   })
 })
