@@ -641,3 +641,19 @@ describe('R3B · tradução do plano externo, edição textual e conferência de
     assert.match(ex.PLANOS_R3.r3a2.aguardaSelecao!, /R3B/)
   })
 })
+
+describe('R3B · apresentação das revisões', () => {
+  it('a revisão legível traz veredito, todos os achados, evidências, propostas e incertezas', async () => {
+    const { revisaoEmMarkdown } = await import('../lab/r3/exportarR3B')
+    const r: import('../lab/r3/contrato').Revisao = {
+      veredito: 'revisar',
+      justificativa: 'justificativa x',
+      cobertura: [{ requisito: 'req', prioridade: 'essencial', situacao: 'parcial', unidades: ['U01'], justificativa: 'j' }],
+      achados: [{ id: 'A07', categoria: 'cobertura', severidade: 'importante', evidencias: [{ tipo: 'ausencia', caminho: '/fases/1', trechoLiteral: '', descricao: 'não há' }], impacto: 'impacto y', proposta: 'proposta z', unidadesAfetadas: ['U02'], comoVerificar: 'verificar w' }],
+      pontosFortes: [],
+      incertezas: ['incerteza k']
+    }
+    const md = revisaoEmMarkdown(r)
+    for (const x of ['`revisar`', 'justificativa x', 'A07', '**importante**', '`/fases/1`', 'impacto y', 'proposta z', 'verificar w', 'incerteza k', '| req | essencial | parcial | U01 |']) assert.ok(md.includes(x), x)
+  })
+})

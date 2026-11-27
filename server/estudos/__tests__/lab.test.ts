@@ -617,8 +617,13 @@ describe('laboratório R2: avaliação externa da R2A e aula de referência da R
   it('as notas por critério batem com o total ponderado em TODAS as avaliações externas', async () => {
     const { lerAvaliacaoExterna } = await import('../lab/relatorio')
     const dir = path.join(cen.DIR_LAB, 'avaliacoes')
-    const rodadas = fs.readdirSync(dir).filter((f) => f.endsWith('.externa.json')).map((f) => f.replace(/\.externa\.json$/, ''))
+    // Só o formato da R1/R2 (rubrica de aula/prática); a R3 tem rubrica própria e é conferida em lab-r3.test.ts
+    const rodadas = fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.externa.json') && JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).formato === 'rickos-estudos-lab/avaliacao-externa/1')
+      .map((f) => f.replace(/\.externa\.json$/, ''))
     assert.ok(rodadas.includes('2026-11-27-r2a-aula'))
+    assert.ok(!rodadas.includes('2026-11-28-r3a'))
     for (const rod of rodadas) {
       for (const n of lerAvaliacaoExterna(rod)!.notas.filter((x) => x.criterios)) {
         const op = n.execucao.split('__')[1] as 'aula'
