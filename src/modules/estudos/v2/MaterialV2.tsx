@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { ItemVisivelV2, MaterialV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
 import { renderMarkdown } from '../markdown'
+import { pedirTutorNoExercicio } from './TutorV2'
 
 /**
  * Itens de prática, diagnóstico e workshop. Cada item separa: enunciado → (pista, por ação) →
@@ -159,6 +160,11 @@ function Item({ n, material, item, acao, onErro }: { n: number; material: Materi
         </div>
       )}
 
+      {material.kind === 'pratica' && !item.solucao && (
+        <button className="btn btn-link btn-sm mp-revelar" title={t('mp.pistaDica')} onClick={() => pedirTutorNoExercicio({ artifactId: material.id, itemId: item.id, modo: item.tentativas.length ? 'feedback' : 'pista' })}>
+          💬 {item.tentativas.length ? t('mp.tutor.discutir') : t('mp.tutor.pistaTutor')}
+        </button>
+      )}
       {item.indisponivel ? (
         <p className="mp-dica">{t('mp.pulada')}</p>
       ) : (

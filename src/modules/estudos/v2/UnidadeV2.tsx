@@ -4,6 +4,7 @@ import { t } from '../../../i18n'
 import { renderMarkdown } from '../markdown'
 import { StatusRun } from './FormacaoV2'
 import { MaterialV2View } from './MaterialV2'
+import { RevisaoTecnicaV2, TutorV2 } from './TutorV2'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
@@ -116,7 +117,14 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
               <button className="btn btn-secondary btn-sm" onClick={() => gerar(true)}>{t('mp.gerarNovaVersao')}</button>
             </div>
           )}
-          <p className="mp-dica">{t('mp.revisaoTecnicaStatus', { status: t(STATUS_RT[unidade.revisaoTecnica]) })}</p>
+          {kind === 'aula' ? (
+            <div>
+              <span className="mp-dica">{t('mp.rt.titulo')}</span>
+              <RevisaoTecnicaV2 topicId={topicId} artifactId={artId} />
+            </div>
+          ) : (
+            <p className="mp-dica">{t('mp.revisaoTecnicaStatus', { status: t(STATUS_RT[unidade.revisaoTecnica]) })}</p>
+          )}
         </details>
       )}
 
@@ -124,12 +132,19 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
         <>
           {unidade.revisaoTecnica === 'nao-revisado' && <p className="mp-dica">{t('mp.semRevisaoTecnica')}</p>}
           {unidade.revisaoTecnica === 'bloqueado' && <p className="mp-aviso mp-aviso-forte">{t('mp.rt.bloqueadoAviso')}</p>}
+          {artId != null && <TutorV2 topicId={topicId} aulaArtifactId={artId} />}
           {slotTutor?.({ aulaArtifactId: artId, markdown })}
           <div className="mp-md mp-aula">{renderMarkdown(semTituloDuplicado(markdown, unidade.titulo))}</div>
           <section className="mp-pratica">
             <h2>{t('mp.praticar')}</h2>
             {pratica ? (
-              <MaterialV2View material={pratica} onMaterial={setPratica} onErro={setErro} />
+              <>
+                <MaterialV2View material={pratica} onMaterial={setPratica} onErro={setErro} />
+                <details className="mp-mais">
+                  <summary>⋯ {t('mp.rt.tituloPratica')}</summary>
+                  <RevisaoTecnicaV2 topicId={topicId} artifactId={pratica.id} />
+                </details>
+              </>
             ) : runPratica ? (
               <div className="mp-status"><span className="mp-spin" aria-hidden /> {t('mp.gerando')}</div>
             ) : (
