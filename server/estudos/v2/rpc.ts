@@ -2,6 +2,7 @@ import { broadcast } from '../../events'
 import { exec, nowIso, StudyError, tx } from '../sql'
 import * as fluxo from './fluxo'
 import * as fp from './fluxoPratica'
+import * as f8 from './fluxoF8'
 import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 
@@ -105,6 +106,15 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   handle('estudos:v2RecusarCartoes', async (_e, ids: number[]) => {
     await fp.recusarCartoes((Array.isArray(ids) ? ids : []).map(id))
     changed(null)
+  })
+  // ── F8: Technical Reviewer (sob demanda) e Interactive Tutor ──
+  handle('estudos:v2RevisarTecnicamente', (_e, topicId: number, artifactId: number, forcarNova?: boolean) => f8.revisarTecnicamente(id(topicId), id(artifactId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2RevisaoTecnica', (_e, artifactId: number) => f8.revisaoTecnicaDe(id(artifactId)))
+  handle('estudos:v2ConversaTutor', (_e, aulaArtifactId: number) => f8.conversaTutor(id(aulaArtifactId)))
+  handle('estudos:v2PerguntarTutor', (_e, input: { topicId: number; aulaArtifactId: number; pergunta: string; trecho?: string | null; modo?: string; atividade?: { artifactId: number; itemId: string } | null; idempotencyKey: string }) => {
+    const modo = ['leitura', 'explicacao', 'pista', 'feedback'].includes(input?.modo ?? '') ? (input.modo as 'leitura') : 'leitura'
+    const atv = input?.atividade ? { artifactId: id(input.atividade.artifactId), itemId: texto(input.atividade.itemId, 100) } : null
+    return f8.perguntarTutor({ topicId: id(input?.topicId), aulaArtifactId: id(input?.aulaArtifactId), pergunta: texto(input?.pergunta, 4000), trecho: input?.trecho == null ? null : texto(input.trecho, 4000), modo, atividade: atv, idempotencyKey: texto(input?.idempotencyKey, 120) })
   })
   handle('estudos:v2Concluir', async (_e, topicId: number, unitUid: string, concluida: boolean) => {
     await fluxo.concluirUnidade(id(topicId), texto(unitUid, 64), !!concluida)

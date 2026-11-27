@@ -219,3 +219,33 @@ export interface MaterialV2 {
   sequencial: boolean
   sequenciaAviso: string | null
 }
+
+export interface RevisaoTecnicaV2 {
+  status: 'nao-revisado' | 'em-revisao' | 'aprovavel' | 'revisar' | 'bloqueado'
+  revisaoUid: string | null
+  justificativa: string | null
+  achados: { id: string; categoria: string; severidade: string; impacto: string; correcaoProposta: string; comoVerificar: string; evidencias: { origem: string; ancora: string; tipo: string; trecho: string | null }[] }[]
+  incertezas: string[]
+  pontosFortes: string[]
+}
+
+export interface MensagemTutorV2 {
+  uid: string
+  papel: 'estudante' | 'tutor'
+  texto: string
+  trecho: string | null
+  modo: string
+  tarefaId: string | null
+  criadoEm: string
+  requerRevelacao: boolean
+  foraDoEscopo: boolean
+  sugestoes: { tipo: string; conteudo: string; criterio: string | null }[]
+  diagnostico: { dificuldade: string; competencia: string | null; criterio: string | null; evidencia: { origem: string; referenciaId: string | null; trecho: string }; proveniencia: string }[]
+}
+
+export interface ConversaTutorV2 {
+  aulaUid: string
+  versao: number
+  mensagens: MensagemTutorV2[]
+  outrasVersoes: { id: number; version: number; mensagens: number }[]
+}

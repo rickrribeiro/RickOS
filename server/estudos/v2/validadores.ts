@@ -197,3 +197,112 @@ export function validarSaidaAula(saida: unknown): ResultadoValidacao & { markdow
   const avisos = /^#\s/m.test(md) ? [] : ['a aula não começa com um título Markdown']
   return { ...fim(erros, avisos), markdown: md }
 }
+
+// ── F8: Technical Reviewer ───────────────────────────────────────────────────
+
+export interface EvidenciaRT {
+  origem: 'artefato' | 'aula-referencia' | 'fonte'
+  referenciaId: string
+  tipo: 'literal' | 'ausencia'
+  ancora: string
+  trecho: string
+  descricao: string
+}
+
+export interface SaidaRevisaoTecnica {
+  versaoId: string
+  tipoArtefato: 'aula' | 'pratica'
+  veredito: 'aprovavel' | 'revisar' | 'bloqueado'
+  justificativa: string
+  achados: { id: string; categoria: string; severidade: 'bloqueante' | 'importante' | 'menor'; evidencias: EvidenciaRT[]; impacto: string; correcaoProposta: string; comoVerificar: string; dependeDeVersao: boolean }[]
+  pontosFortes: { descricao: string; evidencia: EvidenciaRT }[]
+  incertezas: string[]
+}
+
+/**
+ * Revisão técnica: versão e tipo exatos; IDs únicos; evidência literal é substring EXATA do
+ * material indicado (artefato ou aula de referência); ausência tem trecho vazio e âncora; fonte só
+ * se houver fontes; veredito coerente com a severidade. Nunca "revisada" para outro artefato.
+ */
+export function validarSaidaRevisaoTecnica(saida: unknown, ctx: { versaoId: string; tipo: 'aula' | 'pratica'; artefato: string; aulaReferencia: { uid: string; markdown: string } | null; itens: string[]; temFontes: boolean }): ResultadoValidacao {
+  const e = validarEstrutura(saida, schema('technical-reviewer.v1'))
+  if (e.length) return fim(e.slice(0, 20), [])
+  const s = saida as SaidaRevisaoTecnica
+  const erros: string[] = []
+  const avisos: string[] = []
+  if (s.versaoId !== ctx.versaoId) erros.push(`versaoId ${s.versaoId} ≠ versão revisada ${ctx.versaoId}`)
+  if (s.tipoArtefato !== ctx.tipo) erros.push(`tipoArtefato ${s.tipoArtefato} ≠ ${ctx.tipo}`)
+  const conferir = (ev: EvidenciaRT, onde: string, alvo: string[]): void => {
+    const material = ev.origem === 'artefato' ? ctx.artefato : ev.origem === 'aula-referencia' ? ctx.aulaReferencia?.markdown ?? null : null
+    if (ev.origem === 'fonte' && !ctx.temFontes) alvo.push(`${onde}: evidência de fonte sem fontes fornecidas`)
+    if (ev.origem === 'aula-referencia' && !ctx.aulaReferencia) alvo.push(`${onde}: aula de referência citada, mas não fornecida (revisão de aula)`)
+    const refsValidas = ev.origem === 'artefato' ? [ctx.versaoId, ...ctx.itens] : ev.origem === 'aula-referencia' && ctx.aulaReferencia ? [ctx.aulaReferencia.uid] : []
+    if (ev.origem !== 'fonte' && !refsValidas.includes(ev.referenciaId)) alvo.push(`${onde}: referenciaId ${ev.referenciaId} não identifica o material (${refsValidas.slice(0, 3).join(', ')}…)`)
+    if (ev.tipo === 'literal') {
+      if (!ev.trecho) alvo.push(`${onde}: evidência literal sem trecho`)
+      else if (material != null && !material.includes(ev.trecho)) alvo.push(`${onde}: trecho não encontrado literalmente no material indicado`)
+    } else {
+      if (ev.trecho) alvo.push(`${onde}: ausência deve ter trecho vazio`)
+      if (!ev.ancora.trim()) alvo.push(`${onde}: ausência sem seção/campo examinado (âncora)`)
+    }
+  }
+  const ids = new Set<string>()
+  s.achados.forEach((a, i) => {
+    if (ids.has(a.id)) erros.push(`achados/${i}: id repetido ${a.id}`)
+    ids.add(a.id)
+    if (!a.evidencias.length) erros.push(`achados/${i}: sem evidência`)
+    a.evidencias.forEach((ev, j) => conferir(ev, `achados/${i}/evidencias/${j}`, erros))
+    for (const k of ['impacto', 'correcaoProposta', 'comoVerificar'] as const) if (!a[k].trim()) erros.push(`achados/${i}: ${k} vazio`)
+  })
+  s.pontosFortes.forEach((p, i) => conferir(p.evidencia, `pontosFortes/${i}`, avisos))
+  const sev = (x: string): number => s.achados.filter((a) => a.severidade === x).length
+  if (s.veredito === 'bloqueado' && !sev('bloqueante')) erros.push('veredito bloqueado sem achado bloqueante')
+  if (s.veredito !== 'bloqueado' && sev('bloqueante')) erros.push(`veredito ${s.veredito} com achado bloqueante`)
+  if (s.veredito === 'aprovavel' && sev('importante')) erros.push('veredito aprovavel com achado importante')
+  if (s.veredito === 'revisar' && !sev('importante') && !s.incertezas.length) avisos.push('revisar sem achado importante nem incerteza')
+  if (!s.justificativa.trim()) erros.push('justificativa vazia')
+  return fim(erros, avisos)
+}
+
+// ── F8: Interactive Tutor ────────────────────────────────────────────────────
+
+export interface SaidaTutor {
+  resposta_markdown: string
+  diagnostico: { dificuldade: string; competencia: string | null; criterio: string | null; evidencia: { origem: 'pergunta' | 'historico'; referenciaId: string | null; trecho: string }; proveniencia: 'hipotese' }[]
+  sugestoes: { tipo: 'cartao' | 'exercicio' | 'retomada' | 'nota' | 'correcao-tecnica'; conteudo: string; criterio: string | null }[]
+  foraDoEscopo: boolean
+  requerRevelacao: boolean
+}
+
+/**
+ * Tutor: a resposta é o principal e nunca se perde por um detalhe auxiliar. Hipóteses sem trecho
+ * real (da pergunta ou de uma mensagem identificada do histórico) são DESCARTADAS; referências a
+ * competência/critério inexistentes viram nulo — tudo registrado nos avisos (nada silencioso).
+ */
+export function sanearSaidaTutor(saida: unknown, ctx: { pergunta: string; historico: { id: string; texto: string }[]; competencias: string[]; criterios: string[] }): ResultadoValidacao & { saida: SaidaTutor | null } {
+  const e = validarEstrutura(saida, schema('interactive-tutor.v1'))
+  if (e.length) return { ...fim(e.slice(0, 20), []), saida: null }
+  const s = saida as SaidaTutor
+  const avisos: string[] = []
+  if (!s.resposta_markdown.trim()) return { ...fim(['resposta vazia'], []), saida: null }
+  const diagnostico = s.diagnostico.flatMap((d, i) => {
+    const fonte = d.evidencia.origem === 'pergunta' ? ctx.pergunta : ctx.historico.find((h) => h.id === d.evidencia.referenciaId)?.texto
+    if (!fonte || !d.evidencia.trecho || !fonte.includes(d.evidencia.trecho)) {
+      avisos.push(`diagnostico/${i}: hipótese sem trecho real da ${d.evidencia.origem}; descartada`)
+      return []
+    }
+    const competencia = d.competencia && ctx.competencias.includes(d.competencia) ? d.competencia : null
+    const criterio = d.criterio && ctx.criterios.includes(d.criterio) ? d.criterio : null
+    if (d.competencia && !competencia) avisos.push(`diagnostico/${i}: competência ${d.competencia} não existe nesta unidade; nulo`)
+    if (d.criterio && !criterio) avisos.push(`diagnostico/${i}: critério ${d.criterio} não existe nesta unidade; nulo`)
+    return [{ ...d, competencia, criterio }]
+  })
+  const sugestoes = s.sugestoes.map((g, i) => {
+    if (g.criterio && !ctx.criterios.includes(g.criterio)) {
+      avisos.push(`sugestoes/${i}: critério ${g.criterio} não existe nesta unidade; nulo`)
+      return { ...g, criterio: null }
+    }
+    return g
+  })
+  return { ...fim([], avisos), saida: { ...s, diagnostico, sugestoes } }
+}

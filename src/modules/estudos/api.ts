@@ -1,4 +1,4 @@
-import type { ArtefatoVisivelV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RunV2View } from '../../../shared/estudosV2'
+import type { ArtefatoVisivelV2, ConversaTutorV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RevisaoTecnicaV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
   DiagnosticoCodex,
@@ -175,6 +175,10 @@ export interface EstudosApi {
   v2Avaliar(tentativaUid: string, forcarNova?: boolean): Promise<InicioV2View>
   v2AprovarCartoes(ids: number[]): Promise<void>
   v2RecusarCartoes(ids: number[]): Promise<void>
+  v2RevisarTecnicamente(topicId: number, artifactId: number, forcarNova?: boolean): Promise<InicioV2View>
+  v2RevisaoTecnica(artifactId: number): Promise<RevisaoTecnicaV2>
+  v2ConversaTutor(aulaArtifactId: number): Promise<ConversaTutorV2>
+  v2PerguntarTutor(input: { topicId: number; aulaArtifactId: number; pergunta: string; trecho?: string | null; modo?: 'leitura' | 'explicacao' | 'pista' | 'feedback'; atividade?: { artifactId: number; itemId: string } | null; idempotencyKey: string }): Promise<InicioV2View>
   v2Concluir(topicId: number, unitUid: string, concluida: boolean): Promise<void>
   v2Cancelar(runId: number): Promise<void>
   v2Run(runId: number): Promise<RunV2View>
@@ -305,6 +309,10 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2Avaliar',
   'v2AprovarCartoes',
   'v2RecusarCartoes',
+  'v2RevisarTecnicamente',
+  'v2RevisaoTecnica',
+  'v2ConversaTutor',
+  'v2PerguntarTutor',
   'v2Concluir',
   'v2Cancelar',
   'v2Run'

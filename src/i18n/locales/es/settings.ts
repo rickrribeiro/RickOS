@@ -371,6 +371,8 @@ export const settings = {
   'settings.iaChamada.estudos.v2.pratica': 'Estudios v2: práctica de la clase (Practice Designer)',
   'settings.iaChamada.estudos.v2.avaliacao': 'Estudios v2: evaluar intento (Learning Assessor)',
   'settings.iaChamada.estudos.v2.workshop': 'Estudios v2: taller de la unidad',
+  'settings.iaChamada.estudos.v2.revisaoTecnica': 'Estudios v2: revisión técnica de clase/práctica (Technical Reviewer)',
+  'settings.iaChamada.estudos.v2.tutor': 'Estudios v2: resolver dudas (Interactive Tutor)',
   'settings.iaChamada.projetos.plano': 'Sugerir plan',
   'settings.iaChamada.projetos.proximaAcao': 'Sugerir próxima acción',
   'settings.iaChamada.projetos.ondePareiProjeto': 'Dónde me quedé (página del proyecto)',
