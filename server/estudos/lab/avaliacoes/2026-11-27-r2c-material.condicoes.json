@@ -1,0 +1,114 @@
+{
+  "formato": "rickos-estudos-lab/condicoes-rodada/1",
+  "rodada": "2026-11-27-r2c-material",
+  "nota": "Condições e métricas das quatro execuções da R2C (material-pratica V1 com a aula de referência congelada). As execuções estão preservadas em somente leitura na pasta local da rodada, com o SHA-256 de cada arquivo em preservacao-execucoes.sha256. Respostas e prompts ficam fora do git; aqui só métricas e hashes.",
+  "prompt": {
+    "template": "prompts/v1-externo/material-pratica.v1.md",
+    "versao": "1.0.0",
+    "templateSha256": "ea145fc36e124d7a8e042cac872074ef4e1512c18fd4151ce6ac77123e1eaac0",
+    "contexto": "terraform-r2"
+  },
+  "aulaReferencia": {
+    "registro": "avaliacoes/2026-11-27-r2c-aula-referencia.json",
+    "sha256": "c54c672ac8ee38502bf59c843160a286a7d7fc0106f216036f440cc59fe4069e"
+  },
+  "preservacaoSha256": "85a852c629016eea7191afb6183b17cc2cd2acc28f6372cd72a7152006666bb0",
+  "execucoes": {
+    "terraform__pratica__r2c-claude-opus-custom": {
+      "variante": "R2C-claude-opus-custom",
+      "status": "ok",
+      "cli": "2.1.332 (Claude Code)",
+      "modeloEfetivo": "claude-opus-5-5",
+      "effort": "medium",
+      "ambiente": "custom",
+      "condicaoBuscaWeb": "sem-ferramentas",
+      "buscasWeb": null,
+      "promptHash": "dffe4e426f9c",
+      "metricas": {
+        "duracaoMs": 249478,
+        "tokensEntrada": 15838,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 27532,
+        "tokensRaciocinio": null
+      },
+      "sha256": {
+        "prompt.md": "dffe4e426f9c40ddaebbf8567b871b902dfd6319d954558643c77b436c739fef",
+        "aula-referencia.md": "c54c672ac8ee38502bf59c843160a286a7d7fc0106f216036f440cc59fe4069e",
+        "resposta-bruta.txt": "347bb45b4b361d1566c61d3f2091686c6d57bf8255c9ecb57cf4b5b55277b212",
+        "resposta.md": "c196159171753998e6eb5d91a84bd340c053b53dd3805bb32177ae31c6cb1f10"
+      }
+    },
+    "terraform__pratica__r2c-codex-astra-custom": {
+      "variante": "R2C-codex-astra-custom",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-astra",
+      "effort": "medium",
+      "ambiente": "custom",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "dffe4e426f9c",
+      "metricas": {
+        "duracaoMs": 110847,
+        "tokensEntrada": 13758,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 4207,
+        "tokensRaciocinio": 0
+      },
+      "sha256": {
+        "prompt.md": "dffe4e426f9c40ddaebbf8567b871b902dfd6319d954558643c77b436c739fef",
+        "aula-referencia.md": "c54c672ac8ee38502bf59c843160a286a7d7fc0106f216036f440cc59fe4069e",
+        "resposta-bruta.txt": "b12794321fa7721556146fa688cbf913af6a9cc0c7be56859038973e14fe473e",
+        "resposta.md": "9b1f9dee107177bb8059e9be9d21bdccd3ce3fe9af66962d969ce3843c73a6a8"
+      }
+    },
+    "terraform__pratica__r2c-codex-sol-custom": {
+      "variante": "R2C-codex-sol-custom",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "ambiente": "custom",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "dffe4e426f9c",
+      "metricas": {
+        "duracaoMs": 92334,
+        "tokensEntrada": 13758,
+        "tokensEntradaCache": 0,
+        "tokensSaida": 4376,
+        "tokensRaciocinio": 209
+      },
+      "sha256": {
+        "prompt.md": "dffe4e426f9c40ddaebbf8567b871b902dfd6319d954558643c77b436c739fef",
+        "aula-referencia.md": "c54c672ac8ee38502bf59c843160a286a7d7fc0106f216036f440cc59fe4069e",
+        "resposta-bruta.txt": "5d5f02074824657f543f31ee02f2f3998658e171e023a3a8b92b26dcd5b2e8f2",
+        "resposta.md": "a2207f63d281106e8753d16a94a9aed528c89c4387b09fa05ba19a4dfe3933ed"
+      }
+    },
+    "terraform__pratica__r2c-codex-sol-native": {
+      "variante": "R2C-codex-sol-native",
+      "status": "ok",
+      "cli": "codex-cli 0.172.0",
+      "modeloEfetivo": "gpt-6.2-sol",
+      "effort": "medium",
+      "ambiente": "native",
+      "condicaoBuscaWeb": "desabilitada",
+      "buscasWeb": 0,
+      "promptHash": "dffe4e426f9c",
+      "metricas": {
+        "duracaoMs": 101180,
+        "tokensEntrada": 25645,
+        "tokensEntradaCache": 11392,
+        "tokensSaida": 4563,
+        "tokensRaciocinio": 651
+      },
+      "sha256": {
+        "prompt.md": "dffe4e426f9c40ddaebbf8567b871b902dfd6319d954558643c77b436c739fef",
+        "aula-referencia.md": "c54c672ac8ee38502bf59c843160a286a7d7fc0106f216036f440cc59fe4069e",
+        "resposta-bruta.txt": "a83c37edb3c52b9ecd56e6743925115f21c71c17682e68fd17b50ef8ef6c2f91",
+        "resposta.md": "f2b43460e6e47efce5cd220140a48352bb4767715e362149286232b754e00f16"
+      }
+    }
+  }
+}
