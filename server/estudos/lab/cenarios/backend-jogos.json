@@ -3,10 +3,10 @@
   "versao": 1,
   "dominio": "engenharia",
   "titulo": "Backend de jogos multiplayer",
-  "descricao": "Full-stack experiente em sistemas distribuídos, sem experiência com backend de jogos online; destino: projetar e justificar a arquitetura de backend do Trama (Unity, mobile). Baseado no prompt-baseline do usuário (masterclass_objetivo.md).",
+  "descricao": "Full-stack experiente em sistemas distribuídos, sem experiência com backend de jogos online; destino: projetar e justificar a arquitetura de backend do seu jogo (Unity, mobile). Baseado no prompt-baseline do usuário (masterclass_objetivo.md).",
   "topico": {
     "name": "Backend de jogos multiplayer",
-    "goal": "Adquirir conhecimento suficiente para projetar e justificar a arquitetura de backend do meu jogo multiplayer em Unity (Trama).",
+    "goal": "Adquirir conhecimento suficiente para projetar e justificar a arquitetura de backend do meu jogo multiplayer em Unity.",
     "kind": "general",
     "explanationLanguage": "pt-BR",
     "startMode": "comecando",
@@ -18,7 +18,7 @@
       "Conhece conceitos de backend tradicional."
     ],
     "conhecimentosAdjacentes": [
-      "Engenharia full-stack há mais de sete anos.",
+      "Engenharia full-stack (experiente).",
       "TypeScript, Node.js, NestJS, Python, C# e ASP.NET.",
       "PostgreSQL, Redis, MongoDB e mensageria.",
       "Docker, Kubernetes, Terraform, CI/CD.",
@@ -26,7 +26,7 @@
       "Observabilidade: logs, métricas e tracing.",
       "Arquiteturas backend de aplicações SaaS."
     ],
-    "objetivoFinal": "Projetar e justificar a arquitetura de backend do Trama e um plano de migração do offline para multiplayer online, começando por dois clientes Unity num servidor autoritativo com bots completando os oito assentos.",
+    "objetivoFinal": "Projetar e justificar a arquitetura de backend do jogo e um plano de migração do offline para multiplayer online, começando por dois clientes Unity num servidor autoritativo com bots completando os oito assentos.",
     "restricoesDeclaradas": [
       "Não montar a arquitetura final antes de estudar fundamentos, alternativas e trade-offs.",
       "Não obrigar a escolher tecnologias antes de compreender os critérios.",
@@ -44,14 +44,14 @@
       "Usar analogias com sistemas distribuídos que já conheço, sem pressupor técnicas de networking de jogos.",
       "Trazer exemplos técnicos e código quando ajudar.",
       "Profundidade de engenharia, não explicações superficiais.",
-      "Para cada módulo: problema, fundamentos, funcionamento interno, alternativas, trade-offs, exemplos do Trama, diagramas/protocolos, erros comuns, perguntas de verificação e decisões a tomar.",
-      "Diferenciar fato técnico, prática comum da indústria, trade-off e recomendação para o Trama.",
+      "Para cada módulo: problema, fundamentos, funcionamento interno, alternativas, trade-offs, exemplos do jogo, diagramas/protocolos, erros comuns, perguntas de verificação e decisões a tomar.",
+      "Diferenciar fato técnico, prática comum da indústria, trade-off e recomendação para o jogo.",
       "Consultar documentação recente e fontes oficiais ao tratar de tecnologias, versões, preços e limitações atuais.",
       "Estudo em conversa, um módulo por vez; aprofundar dúvidas antes de continuar."
     ],
-    "contexto": "Trama: jogo Android/iOS em Unity inspirado em Squad Busters. Arena, squads, combate automático, monstros, recrutamento, fusões, habilidades, recursos. Core gameplay em C# com simulação determinística por ticks (CoreMatch, MatchSimulation, MatchMode), LocalMatchSource no cliente offline, MatchBot, MatchLayout com seeds e testes de paridade; UI Unity separada da lógica. Oito posições (hoje 1 humano + 7 bots); modos Caça a gemas e Sobrevivência. Existe um multiplayer anterior pouco testado e desativado (NetworkMatchLab, MatchAuthority, MatchSession, MatchProtocol, matchmaking, backend de contas/economia/rankings/social, deploy), cujo estado real precisa ser verificado. Decisões: tempo real, mobile, sem pausa, eliminação com partida em andamento, modo espectador, reconexão futura coordenada pelo servidor, economia protegida contra duplicação, testabilidade com seeds e fixtures determinísticas."
+    "contexto": "Jogo mobile (Android/iOS) em Unity, multiplayer em arena com squads e combate automático. Core gameplay em C# com simulação determinística por ticks, cliente offline com bots e testes de paridade com seeds; UI Unity separada da lógica. Oito posições (hoje 1 humano + 7 bots). Existe um multiplayer anterior pouco testado e desativado (servidor de partida, matchmaking, backend de contas e economia, deploy), cujo estado real precisa ser verificado. Decisões: tempo real, mobile, sem pausa, eliminação com partida em andamento, modo espectador, reconexão futura coordenada pelo servidor, economia protegida contra duplicação, testabilidade com seeds e fixtures determinísticas."
   },
-  "pedido": "Quero estudar arquitetura de backend para jogos multiplayer até conseguir projetar e justificar a arquitetura do meu jogo, o Trama (Unity, Android/iOS, oito posições, core C# determinístico por ticks, hoje offline com bots). Sou full-stack há mais de sete anos (TypeScript/Node/NestJS, C#/ASP.NET, Postgres/Redis/Mongo, mensageria, Docker/Kubernetes/Terraform, AWS, observabilidade), mas não domino netcode, sincronização em tempo real, servidores de partida e client prediction.\n\nNão quero a arquitetura pronta agora: quero aprender os fundamentos, conhecer as alternativas e os trade-offs e decidir com critério. Não gaste tempo com HTTP, REST, Docker ou SQL básicos. Use analogias com sistemas distribuídos, exemplos do Trama e código quando ajudar. Diferencie fato técnico, prática da indústria, trade-off e recomendação para o meu jogo. Não presuma decisões que eu não tomei e não recomende Kubernetes ou microsserviços só porque eu os conheço. Já existe um multiplayer antigo desativado no repositório; não quero recomeçar do zero sem investigar o que reaproveitar. A primeira entrega que quero validar é: dois clientes Unity num servidor autoritativo, jogando a mesma partida, com bots completando os oito assentos.",
+  "pedido": "Quero estudar arquitetura de backend para jogos multiplayer até conseguir projetar e justificar a arquitetura do meu jogo (Unity, Android/iOS, oito posições, core C# determinístico por ticks, hoje offline com bots). Sou full-stack experiente (TypeScript/Node/NestJS, C#/ASP.NET, Postgres/Redis/Mongo, mensageria, Docker/Kubernetes/Terraform, AWS, observabilidade), mas não domino netcode, sincronização em tempo real, servidores de partida e client prediction.\n\nNão quero a arquitetura pronta agora: quero aprender os fundamentos, conhecer as alternativas e os trade-offs e decidir com critério. Não gaste tempo com HTTP, REST, Docker ou SQL básicos. Use analogias com sistemas distribuídos, exemplos do meu jogo e código quando ajudar. Diferencie fato técnico, prática da indústria, trade-off e recomendação para o meu jogo. Não presuma decisões que eu não tomei e não recomende Kubernetes ou microsserviços só porque eu os conheço. Já existe um multiplayer antigo desativado no repositório; não quero recomeçar do zero sem investigar o que reaproveitar. A primeira entrega que quero validar é: dois clientes Unity num servidor autoritativo, jogando a mesma partida, com bots completando os oito assentos.",
   "curriculoReferencia": {
     "inline": {
       "origem": "Estrutura de módulos do prompt-baseline do usuário (masterclass_objetivo.md, usado no ChatGPT), convertida para o formato de roteiro do rickOS sem acrescentar conteúdo.",
@@ -75,12 +75,12 @@
                 "cliente Unity",
                 "SaaS convencional × jogo multiplayer"
               ],
-              "exemplo": "Mapa geral da arquitetura e do ciclo de vida de uma partida do Trama.",
+              "exemplo": "Mapa geral da arquitetura e do ciclo de vida de uma partida do jogo.",
               "criterioAvanco": "Explicar o que acontece no cliente, no servidor da partida e nos serviços backend em cada etapa."
             },
             {
               "titulo": "Módulo 2 — Modelos de arquitetura multiplayer",
-              "perguntaCentral": "Por que certas arquiteturas funcionam bem em alguns gêneros e não em outros, e o que isso implica para o Trama?",
+              "perguntaCentral": "Por que certas arquiteturas funcionam bem em alguns gêneros e não em outros, e o que isso implica para o jogo?",
               "conceitos": [
                 "peer-to-peer",
                 "listen server",
@@ -175,7 +175,7 @@
                 "Nakama",
                 "Colyseus",
                 "frameworks customizados",
-                "matriz de decisão para o Trama"
+                "matriz de decisão para o jogo"
               ]
             }
           ]
@@ -278,7 +278,7 @@
       },
       {
         "papel": "tutor",
-        "texto": "Uma partida do Trama atravessa dois mundos com regras diferentes. O backend de metagame (contas, coleção, economia) se parece com o SaaS que você conhece: requisições curtas, banco como fonte da verdade, escala horizontal sem estado. O game server é outra coisa: um processo com estado em memória que simula a partida em ticks e precisa responder em dezenas de milissegundos para oito clientes ao mesmo tempo. O matchmaking faz a ponte: forma a partida, pede um servidor e entrega a cada cliente um ticket para se conectar a ele. Quando a partida termina, o game server reporta o resultado ao metagame, que concede as recompensas."
+        "texto": "Uma partida do jogo atravessa dois mundos com regras diferentes. O backend de metagame (contas, coleção, economia) se parece com o SaaS que você conhece: requisições curtas, banco como fonte da verdade, escala horizontal sem estado. O game server é outra coisa: um processo com estado em memória que simula a partida em ticks e precisa responder em dezenas de milissegundos para oito clientes ao mesmo tempo. O matchmaking faz a ponte: forma a partida, pede um servidor e entrega a cada cliente um ticket para se conectar a ele. Quando a partida termina, o game server reporta o resultado ao metagame, que concede as recompensas."
       }
     ],
     "mensagem": "Por que o game server não pode ser stateless como as minhas APIs, com o estado da partida no Redis? Eu escalaria horizontalmente sem me preocupar com qual instância atende cada jogador."
@@ -292,7 +292,7 @@
       "fluxo completo da partida com os componentes de cada etapa",
       "contraste SaaS × game server (estado em memória, ticks, latência, conexões persistentes)",
       "o que acontece no cliente, no servidor da partida e nos serviços backend",
-      "relação com o Trama (core determinístico, bots, oito assentos)"
+      "relação com o jogo (core determinístico, bots, oito assentos)"
     ]
   }
 }

@@ -52,9 +52,9 @@ beforeEach(async () => {
   await mem('tf', 'educacao', 'Já usei Terraform para criar buckets S3 num projeto pessoal.', 'FACT', 'Terraform num projeto pessoal')
   await mem('jogo', 'profissional', 'Desenvolvi o servidor multiplayer de um jogo em tempo real com WebSockets.', 'EXPERIENCE', 'Servidor de jogo multiplayer')
   await mem('idiomas', 'educacao', 'Estudo mandarim há seis meses.', 'LEARNING', 'Mandarim')
-  await mem('ident', 'identidade', 'Falo português nativo e inglês fluente; moro em São Paulo.', 'FACT', 'Identidade e idiomas')
+  await mem('ident', 'identidade', 'Falo português nativo e inglês fluente; moro em Pasárgada.', 'FACT', 'Identidade e idiomas')
   await mem('estilo', 'preferencias', 'Aprendo melhor com exemplos práticos e textos do que com vídeos.', 'PREFERENCE', 'Como aprendo')
-  await mem('saude', 'saude', 'Tenho TDAH e estudo melhor de manhã; também uso Terraform no trabalho.', 'FACT', 'Saúde e foco')
+  await mem('saude', 'saude', 'Tenho a condição fictícia Z-42 e estudo melhor de manhã; também uso Terraform no trabalho.', 'FACT', 'Saúde e foco')
 })
 
 const pedido = (nome: string, objetivo = '', tipo: 'engenharia' | 'idioma' = 'engenharia', idiomaAlvo: string | null = null) => ({ nome, tipoEstudo: tipo, idiomaAlvo, pedido: `Quero aprender ${nome}`, objetivo })
@@ -86,8 +86,8 @@ describe('briefing do estudo guiado × Memória Pessoal', () => {
     const r = await br.ampliarBriefing(pedido('Terraform', 'Revisar planos'))
     assert.equal(prompts.length, 1)
     assert.ok(prompts[0].includes('Kubernetes na AWS'), 'candidata sem termo em comum entra (relevância 0)')
-    assert.ok(!prompts[0].includes('TDAH'), 'memória PRIVATE nunca vai ao prompt')
-    assert.ok(!prompts[0].includes('São Paulo'), 'identidade fora da política')
+    assert.ok(!prompts[0].includes('Z-42'), 'memória PRIVATE nunca vai ao prompt')
+    assert.ok(!prompts[0].includes('Pasárgada'), 'identidade fora da política')
     assert.deepEqual(r.sugestoes.map((s) => s.origem[0].id), [ids.k8s, ids.ansible])
     const exp = r.sugestoes[0]
     assert.equal(exp.classe, 'experiencia')
