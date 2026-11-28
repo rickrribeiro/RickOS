@@ -202,3 +202,54 @@ O tamanho de cada aula não é fixado. A expectativa, pelas amostras, é que aul
 **Testes:** `server/estudos/__tests__/v2-granularidade.test.ts` (6 testes).
 
 **Geração real:** ver o retorno da formação focada de Terraform (fora do git, em `docs/studies/benchmark/`).
+
+## 10. Architect V1.3 e Reviewer V1.1 (2026-11-29)
+
+**Versões derivadas** (redação aprovada inserida literalmente; os diffs só acrescentam texto, e a única linha trocada é a `version` do frontmatter, que não vai ao modelo):
+
+| Versão | Arquivo | SHA-256 | Base (SHA-256) |
+|---|---|---|---|
+| Architect V1.3 | `server/estudos/lab/r3/derivados/curriculum-architect-v1.3/curriculum-architect.v1.3.md` | `2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a` | V1.2 `d86fa7d6…` |
+| Reviewer V1.1 | `server/estudos/lab/r3/derivados/curriculum-reviewer-v1.1/curriculum-reviewer.v1.1.md` | `7fcc1fdda4d0fd8509fc0096cbaa76d4ba367c1e98df56445b34a3356455ac74` | V1 `442348d1…` |
+
+**Onde as seções foram inseridas:**
+- Architect:
+  - Entrada, Prática progressiva e Continuidade, ao fim de "Percurso como experiência de ensino";
+  - Ecossistema, ao fim de "Adaptação ao domínio";
+  - Dimensionamento e Teste de separação, ao fim de "Como especificar cada unidade".
+- Reviewer: "Viabilidade pedagógica e granularidade", ao fim de "Método de revisão".
+
+**O que não mudou:** variáveis, blocos, schemas (`curriculum-architect.v1`, `curriculum-reviewer.v1`) e versões anteriores.
+
+**Uso:**
+- Catálogo: `estudos.v2.arquitetoV13` e `estudos.v2.revisorV11`, com motor, modelo e effort do Architect/Reviewer.
+- Padrão: continua V1.1 / Reviewer V1.
+- A V1.3 é escolhida no seletor do currículo. O Reviewer V1.1 acompanha a linhagem de propostas da V1.3; uma escolha explícita (`v2Revisar(id, forcar, '1.0' | '1.1')`) prevalece.
+
+**Capacidade para formações extensas** (auditoria com dados sintéticos e motor falso, sem IA):
+- O schema não tem `maxItems`/`maxLength`. O validador aceitou 40, 100 e 200 unidades sem descartar nada.
+- Com 120 unidades, a proposta foi materializada, revisada e aprovada, e a exportação levou o conteúdo inteiro.
+- O Reviewer e a correção recebem o currículo integral, byte a byte.
+- O Lesson Author continua seletivo: a lista de aprofundamentos posteriores tem limite de 6, e o restante agora é declarado ("… e mais N"), não omitido em silêncio. A aula 198 de 200 recebe menos de 40 mil caracteres de contexto.
+- Interface: 200 unidades abrem em cerca de 0,3 s, no desktop e a 390 px. Um seletor longo alargava o celular e foi corrigido.
+- Execução real: o executor aceita saída de até 64 MB; a V1.3 gerou 23 mil tokens para 43 unidades. Não houve truncamento.
+
+**Geração real** (uma só, mesmo perfil, objetivo, modelo, effort e ambiente da V1.2):
+- A entrada foi conferida: remontada com a V1.2, reproduz a `inputHash` anterior.
+- Resultado: 43 unidades (38 aulas e 5 workshops), não aprovado.
+- Revisão pelo Reviewer V1.1: "revisar", com 6 achados importantes.
+- Melhorou a decomposição da aplicação AWS, da entrega/governança e da operação. Também melhorou a cobertura: precondition/postcondition/check, Route 53, OPA, HCP Terraform e OpenTofu.
+- Não resolveu a forma uniforme: todas as aulas têm 4 conceitos.
+- A densidade migrou para dentro dos itens de conceito: 3,5 itens enumerados por conceito, contra 2,3 na V1.2.
+- HCL (U03), backend (U14) e refatoração/transferência (U16) continuam agrupados. Funções, expressões `for` e `dynamic` seguem ausentes.
+- A comparação completa está fora do git, em `docs/studies/benchmark/granularidade-v13/`.
+
+**Pendências:**
+- A entrevista pedagógica continua não implementada. O mapeamento da preferência é só a parte determinística.
+- A investigação de verbosity não foi tocada.
+
+**Implantação:**
+- Os commits são locais, sem push.
+- A instância local em 4318 roda `dev:web` (`tsx watch`) e reinicia sozinha quando `server/` muda. Por isso já executa o código local atual, inclusive a correção de segurança `449aeec`; nenhuma migração nova foi introduzida.
+- O `TimeTracker.app` só recebe as mudanças com `npm run build`.
+- A VPS não foi tocada.
