@@ -1,9 +1,6 @@
 # Proposta: granularidade pedagógica do currículo (aulas focadas com profundidade de masterclass)
 
-Status: **proposta para aprovação**. Nada foi alterado:
-- prompts congelados, schema e currículos existentes continuam iguais;
-- nenhuma chamada de IA foi feita;
-- a investigação de verbosity e a correção de segurança não foram tocadas.
+Status: **aprovada com ajustes e implementada** (2026-11-29). O estado original da proposta está abaixo; a seção 9 registra o que foi feito e onde.
 
 ## 0. Ponto de partida (fatos do código e de um currículo real)
 
@@ -167,3 +164,41 @@ O tamanho de cada aula não é fixado. A expectativa, pelas amostras, é que aul
 - **Volume de cartões no SRS:** a aprovação continua manual.
 - **Mais passos em "Continuar":** cada passo é mais curto.
 - **Fragmentação artificial:** o teste de granularidade e a regra "inseparável junto" valem.
+
+## 9. Implementação (após a aprovação)
+
+**Preferência** (`shared/granularidade.ts`):
+- Mora em `perfil.restricoes.preferencias = { granularidade?: focada|equilibrada|extensa, descricao? }`, no JSON do perfil versionado. Sem migração.
+- Formulário de criação/edição do Estudo guiado: seletor "Ritmo das aulas" e complemento livre.
+- `restricoesParaIA` monta o que vai em `restricoes_e_preferencias`: só o Architect, o Revisor, a correção e a calibração recebem. O Lesson Author não recebe.
+- Sem preferência, o objeto é idêntico ao de antes, e o hash de entrada não muda (teste).
+- A orientação de `focada` é a declaração aprovada: índice de livro técnico, 15–30 min como orientação, sem número ideal de unidades.
+
+**Entrevista pedagógica:**
+- O contrato `study-interview.v1` ainda **não existe** no código: é só proposto. O contrato da calibração não tem campo de preferência e não foi alterado.
+- `granularidadeSugerida(preferencias)` faz o mapeamento determinístico para quando a entrevista existir. Ela só sugere e devolve `null` quando a resposta é ambígua. O estudante confirma no formulário.
+- Nenhum prompt ou schema de entrevista foi mudado.
+
+**Continuidade** (`server/estudos/v2/recortes.ts`, `continuidadeDosPreRequisitos`):
+- Para a aula e para o workshop, o contexto curricular ganha os pré-requisitos **diretos**: id/título, pergunta central, conceitos e limites de escopo.
+- Cada pré-requisito vem com três situações separadas:
+  - "Previsto no currículo (especificação, não prova de ensino)";
+  - estudo registrado (concluída, aberta, sem registro);
+  - ponteiro para os critérios que são a evidência de domínio.
+- Também lista os aprofundamentos previstos depois (unidades posteriores com competências em comum, até 6).
+- Referências inexistentes ou não anteriores são marcadas como inválidas. Aulas anteriores nunca entram inteiras.
+
+**Revisar unidade / Revisar fase** (`RevisaoV2.tsx`, `server/estudos/v2/revisao.ts`):
+- Sem IA.
+- Separa leitura, atividade e evidência (critérios). Lista as lacunas (parcial, não atende, requer retomada) e os workshops integradores relacionados.
+- "Revisar N cartões" abre o SRS filtrado pelos nós das unidades (`QueueFilters.nodeIds`): não cria estado, não duplica cartão, não reinicia o histórico.
+- Vale a versão ativa do currículo. A revisão transversal por competência fica para depois.
+
+**Não mudou:**
+- prompts congelados (Architect V1.2, Lesson Author V1.1) e schemas;
+- currículos existentes;
+- motores, a investigação de verbosity e a segurança.
+
+**Testes:** `server/estudos/__tests__/v2-granularidade.test.ts` (6 testes).
+
+**Geração real:** ver o retorno da formação focada de Terraform (fora do git, em `docs/studies/benchmark/`).
