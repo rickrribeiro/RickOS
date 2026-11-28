@@ -678,3 +678,15 @@ A §1 (auditoria) e o roadmap da F9 (migração de tópicos v1) passam a ser lei
 **Limitações:**
 - Nas três chamadas `planejar` reais, o modelo escolheu `suficiente` (é o comportamento pedido). Por isso, o caminho `interpretar` só foi exercitado com motor falso.
 - Evidências anteriores de outros estudos (C5) não foram implementadas.
+
+**Esclarecimentos de planejamento** (uso real, depois do C3): a calibração concluiu `suficiente`, mas registrou incertezas que mudam o plano ("construir do zero ou assumir infraestrutura existente?", "a empresa usa AWS?"), e não havia como respondê-las antes do Architect.
+
+O contrato **já permitia** o comportamento certo (`incertezas` com `impactoNoCurriculo` em qualquer status). A correção foi só de integração, sem prompt novo:
+- as incertezas viram esclarecimentos opcionais na proposta, no painel do ponto de partida e no "Editar";
+- a resposta entra como declaração (`perfil.declarado.esclarecimentos`) e sai das residuais, sem chamada de IA (origem `calibracao` ou `esclarecimento`);
+- em branco, a incerteza segue explícita para o Architect;
+- editar o briefing preserva as respostas;
+- testes: 2 novos.
+
+Limitação: o contrato não separa incerteza de contexto de incerteza de conhecimento, então todas aparecem como esclarecimento opcional. A resposta nunca vira evidência.
+

@@ -16,6 +16,20 @@ Regras de fronteira:
 - **Sem repetição na calibração:** ela recebe o perfil aprovado (o seu contrato já diz "briefing aprovado") e não repete o que foi declarado.
 - **Calibração só se necessário:** se a entrevista deixou o ponto de partida claro, o portão recomenda ensino direto.
 
+### 1.1 Duas suficiências diferentes e esclarecimentos (já implementado)
+
+"Suficiente" na calibração quer dizer **suficiente para escolher o ponto de partida**, não suficiente para planejar a formação. O contrato `initial-calibration.v1` já devolve, em qualquer status, `incertezas: [{ id, descricao, impactoNoCurriculo }]`. Usamos isso **sem prompt novo** (commit da camada de esclarecimentos):
+
+- **Esclarecimento opcional:** cada incerteza aparece com "o que muda no plano", antes de gerar (na proposta, no painel do ponto de partida e no "Editar"). É pergunta de contexto ou objetivo, nunca teste.
+- **Responder:** a resposta entra no perfil como declaração (`perfil.declarado.esclarecimentos`: pergunta, impacto, resposta, data) e sai das incertezas residuais, **sem chamada de IA**.
+- **Em branco:** a incerteza segue **explícita** para o Architect (hipótese em aberto, não decisão escondida).
+- **Editar o briefing** preserva os esclarecimentos. Depois de existir currículo, a resposta vale para a próxima geração, e o currículo atual não muda.
+
+Na entrevista, o mesmo mecanismo evita reiniciar:
+- se a calibração deixar uma incerteza de contexto que a entrevista não resolveu, ela aparece como esclarecimento;
+- opcionalmente, "Conversar sobre isto" abre **um turno** da entrevista com essa incerteza como foco (entrada `incertezas_pendentes`, §3), e não uma entrevista nova;
+- respostas diretas não pedem chamada nenhuma.
+
 ## 2. Fluxo de interação
 
 ```
@@ -43,6 +57,7 @@ Regras de fronteira:
 - `briefing_atual`: campos já preenchidos, com proveniência; vem do turno anterior ou do formulário;
 - `base_conhecimento`: só sugestões da integração `estudos.briefing`, cada uma com `memoriaId`, categoria, classe (declarado/experiência/hipótese) e data. Vazio se o estudante não permitir;
 - `orcamento`: turnos já feitos e um teto suave.
+- `incertezas_pendentes`: incertezas de planejamento deixadas pela calibração ou por um turno anterior e ainda não respondidas; `[]` quando não houver. A entrevista não pergunta de novo o que já está no briefing, nos esclarecimentos ou na conversa.
 
 **Saída por turno** (JSON, objetos fechados):
 ```jsonc
