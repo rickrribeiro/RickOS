@@ -194,3 +194,26 @@ Duas alternativas para o dono do projeto:
    - As páginas não definem "remotely hosted", então só a OpenAI pode confirmar.
 
 Até uma das duas, a VPS (e o celular através dela) não usa o plano ChatGPT.
+
+## Amostra 7: `text.verbosity: "high"` (2026-11-28, uma geração)
+
+Mesma requisição da Amostra 5 (gpt-6.2-sol, `reasoning.effort: "high"`, prompt `f7e413d2…`, schema strict `e1cb6f74…`, fixture, contrato visual), **mais apenas** `text.verbosity: "high"`. O corpo enviado foi conferido. A sessão SIWC foi refeita no formato novo (chave no Keychain) antes da chamada.
+
+| | Amostra 5 (verbosity não enviada → eco `medium`) | Amostra 7 (verbosity `high`) |
+|---|---|---|
+| Modelo informado | gpt-6.2-sol | gpt-6.2-sol |
+| Eco do provedor | `reasoning.effort: high` · `text.verbosity: medium` | `reasoning.effort: high` · **`text.verbosity: high`** |
+| Status | completed | completed |
+| Duração | ~102 s | ~95 s |
+| Entrada / saída / raciocínio | 4.033 / 4.999 / 1.032 | 4.033 / 4.648 / 597 |
+| Tamanho | ~17,1 mil caracteres | ~17,8 mil caracteres |
+| Mermaid · comparação/simulação (study-block) · código · callout · tabelas · títulos | 1 · 0 · 4 · 1 · 1 · 11 | 1 · 0 · 3 · 1 · 2 · 16 |
+| Envelope e componentes | válidos | válidos; renderiza sem fallback (desktop e 390 px) |
+
+**Leitura técnica:**
+- A rota **aceita** `text.verbosity` e o ecoa.
+- Nesta amostra, `high` não mudou o formato de forma material (+4% de tamanho, mais seções e nenhum diagrama ou study-block a mais).
+- Continua longe da Amostra 3 (ChatGPT Web: ~52 mil caracteres, 15 diagramas, 6 blocos).
+- Uma amostra; a avaliação pedagógica é do estudante.
+
+O resultado foi importado como **Amostra 7** (U03, versão 7).
