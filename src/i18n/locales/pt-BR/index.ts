@@ -17,6 +17,7 @@ import { chats } from './chats'
 import { estudos } from './estudos'
 import { estudosV2 } from './estudosV2'
 import { motorPedagogico } from './motorPedagogico'
+import { aulaRica } from './aulaRica'
 import { finance } from './finance'
 import { projects } from './projects'
 import { travel } from './travel'
@@ -46,6 +47,7 @@ export const ptBR = {
   ...estudos,
   ...estudosV2,
   ...motorPedagogico,
+  ...aulaRica,
   ...finance,
   ...projects,
   ...travel,

@@ -1,5 +1,7 @@
 import React from 'react'
 import { authedUrl } from '../../api/transport'
+import { calloutDaLinha, LIMITES_AULA_RICA } from '../../../shared/aulaRica'
+import { BlocoCodigo, Callout, DiagramaMermaid, Solucoes, StudyBlockView, type OrcamentoAula } from './aula/AulaRica'
 
 /**
  * Resolve o src de uma imagem: `anexos/<arquivo>` (ou `../anexos/…` vindo de uma exportação) vira a
@@ -76,31 +78,62 @@ function tableCells(line: string): string[] {
  * Minimal in-house Markdown renderer (no external lib, no dangerouslySetInnerHTML).
  * Supports: #..###### headings, ``` code fences, > quotes, - / 1. lists, | tables |, and
  * paragraphs with inline formatting. Good enough for study notes.
+ *
+ * `{ rico: true }` (aulas do estudo guiado e aulas importadas, formato rickos-lesson-renderer/1):
+ * código com linguagem, realce e copiar; fences `mermaid` e `study-block`; callouts `> [!NOTE]`;
+ * citações com Markdown dentro; soluções da autoverificação recolhidas. Sem `rico`, o resultado é
+ * o de sempre (Markdown histórico e os outros módulos não mudam).
  */
-export function renderMarkdown(md: string): React.ReactNode {
+export function renderMarkdown(md: string, opts: { rico?: boolean } = {}): React.ReactNode {
   const lines = (md ?? '').replace(/\r\n/g, '\n').split('\n')
+  const rico = !!opts.rico
+  const blocks = renderBlocks(lines, rico, { mermaid: 0, blocos: 0 }, 'r')
+  return <div className={rico ? 'md-preview md-rico' : 'md-preview'}>{blocks}</div>
+}
+
+const SOLUCOES = /^(solu[cç](?:[õo]es|[aã]o)|respostas comentadas|gabarito|solutions?|soluciones?)\b/i
+
+function renderFence(info: string, body: string, rico: boolean, orc: OrcamentoAula, k: React.Key): React.ReactNode {
+  if (!rico) return <pre key={k} className="ai-output">{body}</pre>
+  const lang = info.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+  if (lang === 'mermaid') {
+    if (++orc.mermaid > LIMITES_AULA_RICA.mermaidPorAula) return <BlocoCodigo key={k} info="text" codigo={body} />
+    return <DiagramaMermaid key={k} fonte={body} />
+  }
+  if (lang === 'study-block') {
+    if (++orc.blocos > LIMITES_AULA_RICA.studyBlocksPorAula) return <BlocoCodigo key={k} info="json" codigo={body} />
+    return <StudyBlockView key={k} texto={body} />
+  }
+  return <BlocoCodigo key={k} info={info} codigo={body} />
+}
+
+function renderBlocks(lines: string[], rico: boolean, orc: OrcamentoAula, kp: string): React.ReactNode[] {
   const blocks: React.ReactNode[] = []
   let i = 0
-  let key = 0
+  let n = 0
+  const nk = (): string => `${kp}${n++}`
 
   while (i < lines.length) {
     const line = lines[i]
+    const key = nk()
 
     // imagem sozinha na linha → figura com legenda (alt)
     const im = IMAGE_LINE.exec(line)
     if (im) {
-      blocks.push(<Img key={key++} src={im[2]} alt={im[1]} block />)
+      blocks.push(<Img key={key} src={im[2]} alt={im[1]} block />)
       i++
       continue
     }
 
-    // code fence
-    if (/^```/.test(line)) {
+    // code fence (a de fechamento usa o mesmo número de crases)
+    const f = /^(`{3,})(.*)$/.exec(line)
+    if (f) {
+      const fecho = new RegExp(`^${f[1]}\\s*$`)
       const buf: string[] = []
       i++
-      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++])
+      while (i < lines.length && !(rico ? fecho.test(lines[i]) : /^```/.test(lines[i]))) buf.push(lines[i++])
       i++ // closing fence
-      blocks.push(<pre key={key++} className="ai-output">{buf.join('\n')}</pre>)
+      blocks.push(renderFence(f[2], buf.join('\n'), rico, orc, key))
       continue
     }
 
@@ -109,7 +142,15 @@ export function renderMarkdown(md: string): React.ReactNode {
     if (h) {
       const level = h[1].length
       const Tag = `h${Math.min(6, level + 1)}` as keyof JSX.IntrinsicElements
-      blocks.push(<Tag key={key++} className="md-h">{renderInline(h[2], `h${key}`)}</Tag>)
+      const titulo = renderInline(h[2], `h${key}`)
+      if (rico && SOLUCOES.test(h[2].replace(/[*_`]/g, '').trim())) {
+        const corpo: string[] = []
+        i++
+        while (i < lines.length && !(/^(#{1,6})\s+/.exec(lines[i]) && (/^(#{1,6})\s+/.exec(lines[i])![1].length <= level))) corpo.push(lines[i++])
+        blocks.push(<Solucoes key={key} titulo={<Tag className="md-h">{titulo}</Tag>}>{renderBlocks(corpo, rico, orc, `${key}s`)}</Solucoes>)
+        continue
+      }
+      blocks.push(<Tag key={key} className="md-h">{titulo}</Tag>)
       i++
       continue
     }
@@ -118,7 +159,14 @@ export function renderMarkdown(md: string): React.ReactNode {
     if (/^>\s?/.test(line)) {
       const buf: string[] = []
       while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''))
-      blocks.push(<blockquote key={key++} className="md-quote">{renderInline(buf.join(' '), `q${key}`)}</blockquote>)
+      if (rico) {
+        const c = calloutDaLinha(buf[0] ?? '')
+        const corpo = c ? buf.slice(1) : buf
+        const dentro = renderBlocks(corpo, rico, orc, `${key}q`)
+        blocks.push(c ? <Callout key={key} tipo={c.tipo} titulo={c.titulo}>{dentro}</Callout> : <blockquote key={key} className="md-quote">{dentro}</blockquote>)
+        continue
+      }
+      blocks.push(<blockquote key={key} className="md-quote">{renderInline(buf.join(' '), `q${key}`)}</blockquote>)
       continue
     }
 
@@ -127,7 +175,7 @@ export function renderMarkdown(md: string): React.ReactNode {
       const items: string[] = []
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ''))
       blocks.push(
-        <ul key={key++} className="md-list">
+        <ul key={key} className="md-list">
           {items.map((it, k) => <li key={k}>{renderInline(it, `ul${key}-${k}`)}</li>)}
         </ul>
       )
@@ -137,9 +185,10 @@ export function renderMarkdown(md: string): React.ReactNode {
     // ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = []
+      const inicio = Number(/^\s*(\d+)\./.exec(line)![1])
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+\.\s+/, ''))
       blocks.push(
-        <ol key={key++} className="md-list">
+        <ol key={key} className="md-list" start={rico && inicio !== 1 ? inicio : undefined}>
           {items.map((it, k) => <li key={k}>{renderInline(it, `ol${key}-${k}`)}</li>)}
         </ol>
       )
@@ -153,7 +202,7 @@ export function renderMarkdown(md: string): React.ReactNode {
       const rows: string[][] = []
       while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(tableCells(lines[i++]))
       blocks.push(
-        <div key={key++} className="md-table-wrap">
+        <div key={key} className="md-table-wrap">
           <table className="md-table">
             <thead>
               <tr>{head.map((c, k) => <th key={k}>{renderInline(c, `th${key}-${k}`)}</th>)}</tr>
@@ -191,7 +240,7 @@ export function renderMarkdown(md: string): React.ReactNode {
       buf.push(lines[i++])
     }
     blocks.push(
-      <p key={key++} className="md-p">
+      <p key={key} className="md-p">
         {buf.map((b, k) => (
           <React.Fragment key={k}>
             {k > 0 && <br />}
@@ -202,5 +251,5 @@ export function renderMarkdown(md: string): React.ReactNode {
     )
   }
 
-  return <div className="md-preview">{blocks}</div>
+  return blocks
 }

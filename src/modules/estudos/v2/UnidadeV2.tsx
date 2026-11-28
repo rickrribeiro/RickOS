@@ -134,7 +134,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
           {unidade.revisaoTecnica === 'bloqueado' && <p className="mp-aviso mp-aviso-forte">{t('mp.rt.bloqueadoAviso')}</p>}
           {artId != null && <TutorV2 topicId={topicId} aulaArtifactId={artId} />}
           {slotTutor?.({ aulaArtifactId: artId, markdown })}
-          <div className="mp-md mp-aula">{renderMarkdown(semTituloDuplicado(markdown, unidade.titulo))}</div>
+          <div className="mp-md mp-aula">{renderMarkdown(semTituloDuplicado(markdown, unidade.titulo), { rico: true })}</div>
           <section className="mp-pratica">
             <h2>{t('mp.praticar')}</h2>
             {pratica ? (
