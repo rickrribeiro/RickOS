@@ -100,7 +100,7 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     changed(id(topicId))
   })
   handle('estudos:v2Painel', (_e, topicId: number) => fluxo.painel(id(topicId)))
-  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.2' ? '1.2' : '1.1' }))
   handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova }))
   handle('estudos:v2DecidirAchado', async (_e, findingId: number, decisao: string, nota?: string | null) => {
     if (!['aceito', 'recusado', 'pendente'].includes(decisao)) throw new StudyError('Decisão inválida.')
@@ -126,7 +126,7 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   })
   handle('estudos:v2Diff', (_e, curriculumId: number) => fluxo.diff(id(curriculumId)))
   handle('estudos:v2GerarDiagnostico', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarDiagnostico(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
-  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
+  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: string }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000), versaoPrompt: opts?.versaoPrompt === '1.1' ? '1.1' : '1.0' }))
   handle('estudos:v2Abrir', (_e, artifactId: number) => fluxo.abrirArtefato(id(artifactId)))
   handle('estudos:v2Versoes', (_e, unitUid: string, kind: string) => fluxo.versoesDaUnidade(texto(unitUid, 64), (['diagnostico', 'aula', 'workshop', 'pratica'].includes(kind) ? kind : 'aula') as 'aula'))
   handle('estudos:v2Selecionar', async (_e, artifactId: number) => {

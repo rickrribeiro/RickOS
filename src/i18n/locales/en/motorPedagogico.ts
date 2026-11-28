@@ -341,5 +341,11 @@ export const motorPedagogico: Record<K, string> = {
   'mp.esc.muda': 'What changes in the plan',
   'mp.esc.placeholder': 'Your answer (optional)',
   'mp.esc.salvar': 'Save {count} answer|Save {count} answers',
-  'mp.esc.respondidas': 'Calibration questions already answered'
+  'mp.esc.respondidas': 'Calibration questions already answered',
+  'mp.versaoPromptArquiteto': 'Curriculum Architect prompt version',
+  'mp.arquitetoV11': 'Architect V1.1 (current)',
+  'mp.arquitetoV12': 'Architect V1.2 (candidate)',
+  'mp.versaoPromptAula': 'Lesson Author prompt version',
+  'mp.autorV10': 'Lesson Author V1.0 (current)',
+  'mp.autorV11': 'Lesson Author V1.1 (candidate, visual)'
 }

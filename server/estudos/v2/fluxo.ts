@@ -6,7 +6,7 @@ import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type Entr
 import { projetar, type Projecao } from './estado'
 import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, unidadesDeRetomada, type AchadoAceito, type PerfilV2 } from './recortes'
 import * as repo from './repo'
-import { iniciarV2, type InicioV2 } from './executor'
+import { iniciarV2, VERSOES_PROMPT_V2, type InicioV2, type VersaoArquiteto, type VersaoAula } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
 
@@ -45,7 +45,8 @@ export async function atualizarTopico(topicId: number, d: { nome: string; perfil
 // ── F3: currículo ────────────────────────────────────────────────────────────
 
 /** Gera uma PROPOSTA de currículo (Architect V1.1). A revisão automática roda em seguida. */
-export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean } = {}): Promise<InicioV2> {
+export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean; versaoPrompt?: VersaoArquiteto } = {}): Promise<InicioV2> {
+  const vp = VERSOES_PROMPT_V2.arquiteto[o.versaoPrompt ?? '1.1']
   const ctx = await read((db) => {
     const x = perfilEVersaoAtiva(db, topicId)
     const st = repo.estadoTopico(db, topicId)
@@ -55,12 +56,13 @@ export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean 
   const dados = dadosArquiteto(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj))
   return iniciarV2({
     operacao: 'arquiteto',
+    chamada: vp.chamada,
     topicId,
     requestKey: `arquiteto:${ctx.uid}`,
     alvo: null,
     dados,
     contrato: 'curriculum-architect.v1',
-    promptId: 'curriculum-architect.v1.1',
+    promptId: vp.promptId,
     timeoutMs: 45 * MIN,
     forcarNova: o.forcarNova,
     // alternativa experimental por tópico (objetivos curtos): astra no lugar de sol
@@ -275,18 +277,20 @@ export async function gerarDiagnostico(topicId: number, unitUid: string, o: { fo
 }
 
 /** Lesson Author: aula completa sob demanda (só unidades do tipo aula). */
-export async function gerarAula(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null } = {}): Promise<InicioV2> {
+export async function gerarAula(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: VersaoAula } = {}): Promise<InicioV2> {
+  const vp = VERSOES_PROMPT_V2.aula[o.versaoPrompt ?? '1.0']
   const ctx = await read((db) => contextoUnidade(db, topicId, unitUid))
   if (ctx.tipo !== 'aula') throw new StudyError('O Lesson Author só gera unidades do tipo aula (workshop e diagnóstico têm fluxo próprio).')
   const dados = dadosAula(ctx.perfil, ctx.curriculo, ctx.localId, ctx.mapa, ctx.proj, { numero: ctx.ativa.version, aprovadaEm: ctx.ativa.approvedAt }, o.pedido ?? null)
   return iniciarV2({
     operacao: 'aula',
+    chamada: vp.chamada,
     topicId,
     requestKey: `aula:${unitUid}`,
     alvo: ctx.ativa.uid,
     dados,
     contrato: 'json-markdown',
-    promptId: 'aula-completa.v1-json',
+    promptId: vp.promptId,
     timeoutMs: 30 * MIN,
     forcarNova: o.forcarNova,
     cache: cacheArtefato(unitUid, 'aula'),
@@ -294,7 +298,7 @@ export async function gerarAula(topicId: number, unitUid: string, o: { forcarNov
     materializar: (db, parsed, bruta, run) => {
       const v = validarSaidaAula(parsed)
       if (!v.ok) return { invalida: { erros: v.erros, avisos: v.avisos } }
-      const r = repo.registrarArtefato(db, { topicId, curriculumId: ctx.ativa.id, unitLocalId: ctx.localId, unitUid, kind: 'aula', content: bruta.trim(), inputHash: run.inputHash, promptId: 'aula-completa.v1-json', runId: run.id })
+      const r = repo.registrarArtefato(db, { topicId, curriculumId: ctx.ativa.id, unitLocalId: ctx.localId, unitUid, kind: 'aula', content: bruta.trim(), inputHash: run.inputHash, promptId: vp.promptId, runId: run.id })
       return { resultUid: r.artefato.uid, avisos: v.avisos, extra: { virouAtual: r.virouAtual } }
     }
   })

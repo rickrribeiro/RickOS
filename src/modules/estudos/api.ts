@@ -161,7 +161,7 @@ export interface EstudosApi {
   v2CalibrarDescartar(topicId: number, sessaoUid: string): Promise<void>
   v2SemCalibracao(topicId: number, motivo: 'nao-necessaria' | 'pulada'): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
-  v2GerarCurriculo(topicId: number, forcarNova?: boolean): Promise<InicioV2View>
+  v2GerarCurriculo(topicId: number, forcarNova?: boolean, versaoPrompt?: '1.1' | '1.2'): Promise<InicioV2View>
   v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
   v2DecidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota?: string | null): Promise<unknown>
   v2Corrigir(curriculumId: number): Promise<InicioV2View>
@@ -170,7 +170,7 @@ export interface EstudosApi {
   v2Descartar(curriculumId: number): Promise<void>
   v2Diff(curriculumId: number): Promise<DiffV2 | null>
   v2GerarDiagnostico(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
-  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
+  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: '1.0' | '1.1' }): Promise<InicioV2View>
   v2Abrir(artifactId: number): Promise<ArtefatoVisivelV2>
   v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]>
   v2Selecionar(artifactId: number): Promise<void>

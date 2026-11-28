@@ -337,5 +337,11 @@ export const motorPedagogico = {
   'mp.esc.muda': 'O que muda no plano',
   'mp.esc.placeholder': 'Sua resposta (opcional)',
   'mp.esc.salvar': 'Salvar {count} resposta|Salvar {count} respostas',
-  'mp.esc.respondidas': 'Dúvidas da calibração já respondidas'
+  'mp.esc.respondidas': 'Dúvidas da calibração já respondidas',
+  'mp.versaoPromptArquiteto': 'Versão do prompt do Curriculum Architect',
+  'mp.arquitetoV11': 'Architect V1.1 (atual)',
+  'mp.arquitetoV12': 'Architect V1.2 (candidato)',
+  'mp.versaoPromptAula': 'Versão do prompt do Lesson Author',
+  'mp.autorV10': 'Lesson Author V1.0 (atual)',
+  'mp.autorV11': 'Lesson Author V1.1 (candidato, visual)'
 }

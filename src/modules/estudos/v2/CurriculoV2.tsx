@@ -3,12 +3,14 @@ import type { Curriculo, DiffV2, PainelV2, PropostaV2 } from '../../../../shared
 import { t } from '../../../i18n'
 import { PontoDePartidaV2 } from './CalibracaoV2'
 import { rodando, StatusRun } from './FormacaoV2'
+import { definirVersaoArquiteto, versaoArquiteto, type VersaoArquitetoUi } from './versaoPrompt'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
 /** Aba Currículo: gerar, revisar, decidir achados, pedir correção, ver diferenças, aprovar. */
 export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }): React.ReactElement {
   const arq = rodando(painel, 'arquiteto')
+  const [vp, setVp] = useState<VersaoArquitetoUi>(() => versaoArquiteto(painel.topico.id))
   const ultimoArq = painel.runs.find((r) => r.operation === 'arquiteto') ?? null
   // antes da primeira geração: ponto de partida (portão sem IA + calibração opcional)
   const primeira = !painel.ativa && !painel.propostas.length && !arq && !(ultimoArq && ultimoArq.status !== 'ok' && ultimoArq.status !== 'canceled')
@@ -18,7 +20,7 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
       {primeira && <PontoDePartidaV2 painel={painel} acao={acao} />}
       <div className="mp-gerar">
         {!arq && !primeira && (
-          <button className={`btn ${painel.propostas.length || painel.ativa ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, painel.propostas.length > 0 || !!painel.ativa))}>
+          <button className={`btn ${painel.propostas.length || painel.ativa ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, painel.propostas.length > 0 || !!painel.ativa, vp))}>
             {painel.propostas.length || painel.ativa ? t('mp.gerarOutroCurriculo') : t('mp.gerarCurriculo')}
           </button>
         )}
@@ -26,8 +28,21 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
           <option value="sol">{t('mp.perfilSol')}</option>
           <option value="astra">{t('mp.perfilAstra')}</option>
         </select>
+        <select
+          value={vp}
+          onChange={(e) => {
+            const v = e.target.value as VersaoArquitetoUi
+            setVp(v)
+            definirVersaoArquiteto(painel.topico.id, v)
+          }}
+          title={t('mp.versaoPromptArquiteto')}
+          aria-label={t('mp.versaoPromptArquiteto')}
+        >
+          <option value="1.1">{t('mp.arquitetoV11')}</option>
+          <option value="1.2">{t('mp.arquitetoV12')}</option>
+        </select>
       </div>
-      <StatusRun run={arq ?? (ultimoArq && ultimoArq.status !== 'ok' ? ultimoArq : null)} onCancelar={arq ? () => acao(() => window.api.estudos.v2Cancelar(arq.id)) : undefined} onTentar={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, true))} nota={t('mp.segundoPlanoCurriculo')} />
+      <StatusRun run={arq ?? (ultimoArq && ultimoArq.status !== 'ok' ? ultimoArq : null)} onCancelar={arq ? () => acao(() => window.api.estudos.v2Cancelar(arq.id)) : undefined} onTentar={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, true, vp))} nota={t('mp.segundoPlanoCurriculo')} />
 
       {painel.propostas.map((p) => (
         <Proposta key={p.id} painel={painel} p={p} acao={acao} />

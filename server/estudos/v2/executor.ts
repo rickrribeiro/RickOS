@@ -35,6 +35,25 @@ export const CHAMADAS_V2 = {
 } as const
 export type OperacaoV2 = keyof typeof CHAMADAS_V2
 
+/**
+ * Versões de prompt por operação (masterclass vNext). A primeira de cada lista é a de produção e o
+ * padrão; as outras são CANDIDATAS e só rodam quando o estudante as escolhe ao gerar (nada troca
+ * sozinho). A operação continua a mesma (`arquiteto`, `aula`); muda só a chamada do catálogo.
+ */
+export const VERSOES_PROMPT_V2 = {
+  arquiteto: {
+    '1.1': { chamada: 'estudos.v2.arquiteto', promptId: 'curriculum-architect.v1.1' },
+    '1.2': { chamada: 'estudos.v2.arquitetoV12', promptId: 'curriculum-architect.v1.2' }
+  },
+  aula: {
+    '1.0': { chamada: 'estudos.v2.aula', promptId: 'aula-completa.v1-json' },
+    '1.1': { chamada: 'estudos.v2.aulaV11', promptId: 'aula-completa.v1.1-json' }
+  }
+} as const
+export type VersaoArquiteto = keyof typeof VERSOES_PROMPT_V2.arquiteto
+export type VersaoAula = keyof typeof VERSOES_PROMPT_V2.aula
+export type IdChamadaV2 = (typeof CHAMADAS_V2)[OperacaoV2] | 'estudos.v2.arquitetoV12' | 'estudos.v2.aulaV11'
+
 export interface RunV2 {
   id: number
   topicId: number
@@ -65,6 +84,8 @@ export type Materializacao = { resultUid: string | null; avisos?: string[]; extr
 
 export interface PedidoV2 {
   operacao: OperacaoV2
+  /** Chamada candidata do catálogo (padrão: a de produção da operação). */
+  chamada?: IdChamadaV2
   topicId: number
   requestKey: string
   /** Referência da versão alvo (ex.: currículo ativo) que precisa continuar corrente. */
@@ -103,7 +124,7 @@ export function hashDeEntrada(p: { chamada: string; sistema: string | null; prom
 }
 
 export async function iniciarV2(p: PedidoV2): Promise<InicioV2> {
-  const chamada = CHAMADAS_V2[p.operacao]
+  const chamada: IdChamadaV2 = p.chamada ?? CHAMADAS_V2[p.operacao]
   const montada = await montarChamada(chamada, p.dados)
   const modelo = p.modelo || montada.modelo
   const effort = p.effort || montada.effort
@@ -137,7 +158,7 @@ async function executar(p: PedidoV2, run: RunV2, schema: Record<string, unknown>
   let final: RunV2 | null = null
   try {
     const amb = await argsAmbienteV2()
-    const bruta = await executarChamada(CHAMADAS_V2[p.operacao], p.dados as never, {
+    const bruta = await executarChamada(p.chamada ?? CHAMADAS_V2[p.operacao], p.dados as never, {
       ferramentas: 'nenhuma',
       cwd: amb.cwd,
       codexArgs: amb.args,

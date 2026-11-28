@@ -59,6 +59,8 @@ Fora daqui (de propósito): os **prompts do usuário** (agentes, skills e jobs a
 | `subtopicos.ts` | E: subtópicos que faltam, com o pai certo (Codex, sol/low) | `server/estudos/material.ts` |
 | `laboratorio.ts` | Laboratório (só dev): repassa o prompt de produção capturado ou um prompt experimental de `server/estudos/lab/prompts/` | `server/estudos/lab/executar.ts` |
 | `recalibrar.ts` | F: "ficou avançado demais" → nova entrada do roteiro aprovado, sem duplicar a árvore (Codex, astra/high) | `server/estudos/recalibrar.ts` |
+| `v2/arquitetoV12.ts` | Estudo guiado: Curriculum Architect V1.2 **candidato** (só quando escolhido ao gerar; V1.1 segue padrão) | `server/estudos/v2/executor.ts` |
+| `v2/aulaV11.ts` | Estudo guiado: Lesson Author V1.1 **candidato**, Markdown enriquecido em `{conteudoMarkdown}` (só quando escolhido; V1.0 segue padrão) | `server/estudos/v2/executor.ts`, `server/estudos/v2/testeEsforco.ts` |
 | **github/** | | |
 | `criarIssue.ts` | Cria no GitHub (via `gh`) uma issue local | `server/services/github.ts` |
 | **home/** | | |
