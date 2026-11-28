@@ -49,14 +49,21 @@ export function RevisoesPage(): React.ReactElement {
   // escopo vindo de "Revisar unidade/fase" do estudo guiado: só os cartões desses nós (uma vez por abertura)
   const [escopo, setEscopo] = useState<{ topicId: number; nodeIds: number[]; rotulo: string } | null>(() => {
     try {
+      // leitura pura: o StrictMode chama o inicializador duas vezes; a remoção fica no efeito abaixo
       const v = sessionStorage.getItem(ESCOPO_SRS_KEY)
-      sessionStorage.removeItem(ESCOPO_SRS_KEY)
       const j = v ? (JSON.parse(v) as { topicId: number; nodeIds: number[]; rotulo: string }) : null
       return j && Array.isArray(j.nodeIds) ? j : null
     } catch {
       return null
     }
   })
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(ESCOPO_SRS_KEY)
+    } catch {
+      /* sem storage */
+    }
+  }, [])
 
   async function load(): Promise<void> {
     const q = await window.api.estudos.queue(escopo ? { topicIds: [escopo.topicId], nodeIds: escopo.nodeIds } : {
