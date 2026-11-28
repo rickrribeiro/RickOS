@@ -3,6 +3,7 @@ import type { DadosV2 } from '../../../shared/prompts/estudos/v2/base'
 import { unidadesEmOrdem, type Curriculo, type Unidade } from './contrato'
 import type { EntradaMapa } from './identidade'
 import type { Projecao } from './estado'
+import { restricoesParaIA, type PreferenciasEstudo } from '../../../shared/granularidade'
 
 /**
  * Recortadores de contexto do v2: cada chamada recebe SÓ o necessário à sua responsabilidade.
@@ -26,7 +27,8 @@ export interface PerfilV2 {
     /** estado factual da calibração inicial (metadado do sistema) */
     calibracao?: CalibracaoDoPerfil | null
   }
-  restricoes: { declaradas: string[]; decisoesReservadas: string[] }
+  /** preferencias: granularidade etc. (opcional; ausente = comportamento e hash anteriores) */
+  restricoes: { declaradas: string[]; decisoesReservadas: string[]; preferencias?: PreferenciasEstudo | null }
   fontes: string[]
 }
 
@@ -59,7 +61,7 @@ export function dadosBaseCurriculo(p: PerfilV2, estado: ReturnType<typeof estado
     pedido_original: p.pedidoOriginal,
     perfil_estudante: p.perfil,
     objetivo_formacao: p.objetivoFormacao,
-    restricoes_e_preferencias: p.restricoes,
+    restricoes_e_preferencias: restricoesParaIA(p.restricoes),
     estado_aprendizagem: estado,
     fontes_disponiveis: p.fontes
   }

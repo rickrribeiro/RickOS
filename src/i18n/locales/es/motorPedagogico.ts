@@ -382,5 +382,12 @@ export const motorPedagogico: Record<K, string> = {
   'mp.autorV10Curto': "Lesson Author 1.0",
   'mp.autorV11Curto': "Lesson Author 1.1",
   'mp.provImportada': "{versao} · importada ({origem}) · sha256 {sha}… · no generada ni revisada por rickOS",
-  'mp.provGerada': "{versao} · generada por rickOS · {prompt}"
+  'mp.provGerada': "{versao} · generada por rickOS · {prompt}",
+  'mp.gran.titulo': "Ritmo de las clases",
+  'mp.gran.naoInformar': "No indicar (el Architect decide)",
+  'mp.gran.focada': "Clases enfocadas — sesiones de ~15–30 min, con profundidad de masterclass",
+  'mp.gran.equilibrada': "Clases equilibradas — sesiones de ~30–60 min",
+  'mp.gran.extensa': "Masterclasses extensas — sesiones de inmersión",
+  'mp.gran.dica': "Solo orienta el diseño del currículo (cuántas y qué tan enfocadas son las unidades). Las duraciones son orientaciones, no límites; la profundidad de cada clase no cambia.",
+  'mp.gran.descricao': "Complemento opcional (ej.: prefiero un mecanismo por clase)"
 }

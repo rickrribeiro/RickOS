@@ -8,6 +8,7 @@ import type { PerfilV2 } from './recortes'
 import { novoUid } from './identidade'
 import * as repo from './repo'
 import { planoPublico, validarSaidaCalibracao, type RespostaSonda, type SaidaCalibracao } from './validadores'
+import { restricoesParaIA } from '../../../shared/granularidade'
 
 /**
  * Calibração inicial (Initial Calibration V1), ANTES do currículo — INTEGRACAO-E-GATES.md §C2.
@@ -84,7 +85,7 @@ export function dadosCalibracao(p: PerfilV2, operacao: 'planejar' | 'interpretar
     pedido_original: p.pedidoOriginal,
     objetivo_formacao: p.objetivoFormacao,
     perfil_estudante: perfil,
-    restricoes_e_preferencias: p.restricoes,
+    restricoes_e_preferencias: restricoesParaIA(p.restricoes),
     evidencias_anteriores: [],
     plano_sondagem: plano,
     respostas_sondagem: respostas.map((r) => ({

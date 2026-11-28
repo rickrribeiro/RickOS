@@ -4,6 +4,7 @@ import type { NivelEspecifico } from '../../../../shared/calibracaoInicial'
 import { aplicarBriefing } from '../../../../shared/briefingEstudo'
 import { BriefingMemoria } from './BriefingMemoria'
 import { EsclarecerDepois } from './CalibracaoV2'
+import { GRANULARIDADES, type Granularidade } from '../../../../shared/granularidade'
 
 /**
  * Criação (sem `topicId`) ou edição de um tópico no motor v2 (piloto). O v1 continua o padrão em "＋ Tópico".
@@ -25,6 +26,8 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
   const [adjacentes, setAdjacentes] = useState('')
   const [restricoes, setRestricoes] = useState('')
   const [decisoes, setDecisoes] = useState('')
+  const [granularidade, setGranularidade] = useState<Granularidade | ''>('')
+  const [prefDescricao, setPrefDescricao] = useState('')
   const [perfil, setPerfil] = useState<'sol' | 'astra'>('sol')
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
@@ -48,6 +51,8 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
         setAdjacentes(pf.perfil.declarado.conhecimentosAdjacentes.join('\n'))
         setRestricoes(pf.restricoes.declaradas.join('\n'))
         setDecisoes(pf.restricoes.decisoesReservadas.join('\n'))
+        setGranularidade(pf.restricoes.preferencias?.granularidade ?? '')
+        setPrefDescricao(pf.restricoes.preferencias?.descricao ?? '')
         setPerfil(p.arquitetoPerfil)
         setIncAbertas(pf.perfil.calibracao?.incertezasResiduais ?? [])
         setRespondidas((pf.perfil.declarado.esclarecimentos ?? []).map((x) => ({ pergunta: x.pergunta, resposta: x.resposta })))
@@ -72,6 +77,8 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
         conhecimentosAdjacentes: linhas(adjacentes),
         restricoes: linhas(restricoes),
         decisoesReservadas: linhas(decisoes),
+        granularidade: granularidade || null,
+        preferenciaDescricao: prefDescricao.trim() || null,
         arquitetoPerfil: perfil
       }
       if (topicId != null) {
@@ -156,6 +163,17 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
         <div className="editor-field">
           <label>{t('mp.decisoes')}</label>
           <textarea rows={2} value={decisoes} onChange={(e) => setDecisoes(e.target.value)} />
+        </div>
+        <div className="editor-field">
+          <label>{t('mp.gran.titulo')}</label>
+          <select value={granularidade} onChange={(e) => setGranularidade(e.target.value as Granularidade | '')}>
+            <option value="">{t('mp.gran.naoInformar')}</option>
+            {GRANULARIDADES.map((g) => (
+              <option key={g} value={g}>{t(`mp.gran.${g}` as 'mp.gran.focada')}</option>
+            ))}
+          </select>
+          <span className="mp-dica">{t('mp.gran.dica')}</span>
+          <input placeholder={t('mp.gran.descricao')} value={prefDescricao} maxLength={1000} onChange={(e) => setPrefDescricao(e.target.value)} />
         </div>
         <div className="editor-field">
           <label>{t('mp.perfilArquiteto')}</label>

@@ -378,5 +378,12 @@ export const motorPedagogico = {
   'mp.autorV10Curto': "Lesson Author 1.0",
   'mp.autorV11Curto': "Lesson Author 1.1",
   'mp.provImportada': "{versao} · importada ({origem}) · sha256 {sha}… · não gerada nem revisada pelo rickOS",
-  'mp.provGerada': "{versao} · gerada pelo rickOS · {prompt}"
+  'mp.provGerada': "{versao} · gerada pelo rickOS · {prompt}",
+  'mp.gran.titulo': "Ritmo das aulas",
+  'mp.gran.naoInformar': "Não informar (o Architect decide)",
+  'mp.gran.focada': "Aulas focadas — sessões de ~15–30 min, com profundidade de masterclass",
+  'mp.gran.equilibrada': "Aulas equilibradas — sessões de ~30–60 min",
+  'mp.gran.extensa': "Masterclasses extensas — sessões de imersão",
+  'mp.gran.dica': "Orienta só o desenho do currículo (quantas e quão focadas são as unidades). As durações são orientações, não limites; a profundidade de cada aula não muda.",
+  'mp.gran.descricao': "Complemento opcional (ex.: prefiro um mecanismo por aula)"
 }

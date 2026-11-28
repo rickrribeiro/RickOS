@@ -210,6 +210,9 @@ export interface V2NovoTopico {
   nivelEspecifico: NivelEspecifico | null
   restricoes: string[]
   decisoesReservadas: string[]
+  /** Ritmo das aulas (orienta só o Curriculum Architect); null = não informado. */
+  granularidade: 'focada' | 'equilibrada' | 'extensa' | null
+  preferenciaDescricao: string | null
   arquitetoPerfil: 'sol' | 'astra'
 }
 

@@ -9,6 +9,7 @@ import * as cal from './calibracao'
 import * as autoria from './autoriaExterna'
 import { MAX_AULA_IMPORTADA } from '../../../shared/autoriaExterna'
 import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
+import { GRANULARIDADES, preferenciasNormalizadas, type Granularidade, type PreferenciasEstudo } from '../../../shared/granularidade'
 
 /**
  * Canais `estudos:v2*` (Learning Engine v2, piloto opt-in por tópico). Abrir, ler, decidir achados,
@@ -32,6 +33,12 @@ const respostasEsclarecimento = (v: unknown): { incertezaId: string; resposta: s
 
 const NIVEIS: NivelEspecifico[] = ['nenhum', 'basico', 'intermediario', 'avancado']
 
+/** Preferência de granularidade: só entra no perfil quando informada (ausente = perfil idêntico ao de antes). */
+function comPreferencias(input: Record<string, unknown>): { preferencias?: PreferenciasEstudo } {
+  const p = preferenciasNormalizadas({ granularidade: GRANULARIDADES.includes(input.granularidade as Granularidade) ? (input.granularidade as Granularidade) : null, descricao: input.preferenciaDescricao == null ? null : texto(input.preferenciaDescricao, 1000) })
+  return p ? { preferencias: p } : {}
+}
+
 function perfilDe(input: Record<string, unknown>): PerfilV2 {
   const tipo = input.tipoEstudo === 'idioma' || input.tipoEstudo === 'outro' ? input.tipoEstudo : 'engenharia'
   return {
@@ -41,7 +48,7 @@ function perfilDe(input: Record<string, unknown>): PerfilV2 {
     pedidoOriginal: texto(input.pedidoOriginal).trim(),
     objetivoFormacao: texto(input.objetivoFormacao).trim(),
     perfil: { declarado: { conhecimentoEspecifico: texto(input.conhecimentoEspecifico).trim(), conhecimentosAdjacentes: lista(input.conhecimentosAdjacentes), nivelEspecifico: NIVEIS.includes(input.nivelEspecifico as NivelEspecifico) ? (input.nivelEspecifico as NivelEspecifico) : null }, evidencias: [], hipoteses: [] },
-    restricoes: { declaradas: lista(input.restricoes), decisoesReservadas: lista(input.decisoesReservadas) },
+    restricoes: { declaradas: lista(input.restricoes), decisoesReservadas: lista(input.decisoesReservadas), ...comPreferencias(input) },
     fontes: []
   }
 }

@@ -140,7 +140,7 @@ export interface PerfilV2View {
     /** estado factual da calibração inicial (metadado do sistema) */
     calibracao?: CalibracaoDoPerfil | null
   }
-  restricoes: { declaradas: string[]; decisoesReservadas: string[] }
+  restricoes: { declaradas: string[]; decisoesReservadas: string[]; preferencias?: import('./granularidade').PreferenciasEstudo | null }
   fontes: string[]
 }
 
