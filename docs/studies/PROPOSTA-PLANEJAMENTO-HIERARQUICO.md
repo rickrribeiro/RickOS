@@ -360,3 +360,226 @@ CREATE INDEX IF NOT EXISTS idx_plan_parts_cache ON study_v2_plan_parts(kind, inp
 - **Planejamento detalhado por fases:** para formações amplas ou profundas.
 - A escolha é explícita do estudante, ao criar ou ao gerar o currículo. Uma sugestão pela amplitude do objetivo pode existir, mas nunca decide nem é amarrada a uma contagem de unidades.
 - Estudos existentes não mudam de estratégia sozinhos. Estudo Livre, Estudo Guiado e importação externa ficam intactos.
+
+
+## 12. Ativação com ajustes finais, persistência e produto em ambiente isolado (2026-11-29)
+
+A direção foi aprovada (Phase Designer piloto 91, aula U20 88, contratos 94). Tudo abaixo está **ativado só na instância isolada**: no banco real nada muda enquanto a migração real não for autorizada especificamente.
+
+### 12.1 Contratos e prompts finais
+
+Os arquivos finais ficam ao lado das propostas, que estão preservadas. Os diffs vão em arquivos próprios:
+- `contratos/curriculum-planner.v1.schema.json` (diff em `curriculum-planner.v1.schema.diff`);
+- `contratos/phase-designer.v1.schema.json` (diff em `phase-designer.v1.schema.diff`);
+- `prompts/curriculum-planner.v1.md` (diff em `curriculum-planner.v1.diff`);
+- `prompts/phase-designer.v1.md` (diff em `phase-designer.v1.diff`).
+
+O que mudou:
+
+**Ensina e aplica na mesma unidade:**
+- "Ensino anterior" não exige uma unidade anterior: a aula declara `ensina` e `aplica`, e a especificação segue a ordem.
+- A base de um K de tratamento `aplicar` pode ser ensinada na mesma unidade.
+- Workshop continua impedido de introduzir um mecanismo essencial.
+
+**Prioridades:** o inventário mantém essencial, recomendado e opcional.
+- No currículo (unidades essencial/opcional), recomendado é projetado em opcional. A prioridade original fica no manifesto (`conhecimentos[].prioridade`).
+- Transitividade, verificada aresta a aresta (cobre as cadeias):
+  - K essencial com base não essencial (`essencial-com-base-dispensavel`);
+  - unidade essencial que requer K recomendado ou opcional (`essencial-requer-dispensavel`);
+  - entrega de K essencial apoiada em unidade opcional (`entrega-essencial-opcional`);
+  - na composição, `validarCurriculo` (essencial → opcional) sobre as arestas já resolvidas entre fases.
+
+**Marcos práticos:**
+- `unidades[].marcos[]` cita os IDs do mapa, e a cobertura dos marcos é derivada (`cobertura.marcos`, `manifesto.marcos`).
+- Validação:
+  - ID inexistente ou de outra fase;
+  - conhecimentos integrados ainda não previstos na unidade que realiza o marco (`marco-sem-base`);
+  - marco sem realização prevista, que é erro, ou aviso quando uma proposta de revisão do mapa o cita.
+- Realização prevista não é evidência de execução. Não há uma unidade por marco.
+
+**Entregas:**
+- Aprofundar exige ao menos uma unidade que ensine; aplicar, ao menos uma que aplique.
+- A base de um K de tratamento `aplicar` precisa estar ligada às unidades de entrega por pré-requisitos (`entrega-base-sem-dependencia`).
+- Um requisito entre fases para K só "apresentado" é recusado na composição.
+
+**Prática:** quando a atividade combina modalidades, registra-se a principal e o enunciado explicita as demais. É planejamento, não evidência.
+
+### 12.2 Persistência (SQL integral, gated)
+
+`server/database/schemaPlanejamento.ts`, aplicado por `openDb` só com `RICKOS_PLANEJAMENTO_HIERARQUICO=1` e **antes** da guarda fail-closed. Num banco existente, isso exige `RICKOS_AUTORIZAR_MIGRACAO="<arquivo real>:48->48"` e produz `pre-migracao-v48-v48-*.db`. São 14 objetos novos, nenhum `ALTER`.
+
+```sql
+RICKOS_PLANEJAMENTO_HIERARQUICO=1`. Mesmo assim passam pela guarda
+ * fail-closed de migração de `db.ts` (objetos novos num banco EXISTENTE exigem
+ * `RICKOS_AUTORIZAR_MIGRACAO` exato e geram a cópia `pre-migracao-*.db` antes de gravar). Sem a flag,
+ * nenhum banco muda — inclusive o real, enquanto a migração real não for autorizada.
+ *
+ * Desenho (docs/studies/PROPOSTA-PLANEJAMENTO-HIERARQUICO.md §12):
+ * - um plano por tópico ativo (índice único parcial); planos cancelados/publicados ficam no histórico;
+ * - cada resultado concluído (mapa, expansão de fase, composição) é uma PARTE imutável: o conteúdo, os
+ *   hashes, a origem, o prompt e os problemas não mudam (gatilho); só o status avança
+ *   (vigente → substituida | invalidada; invalida → substituida);
+ * - no máximo uma parte vigente por (plano, tipo, fase) (índice único parcial);
+ * - execuções em andamento vivem em `study_v2_runs` (cerca, cancelamento e recuperação no boot do
+ *   executor do v2); uma parte só nasce na transação que materializa uma execução ainda válida;
+ * - nada aqui é currículo: o currículo composto só existe ao ser PUBLICADO como proposta em
+ *   `study_v2_curricula` (origin = 'planejamento'), e só é aprovado pelo estudante.
+ */
+export const DDL_PLANEJAMENTO = `
+  CREATE TABLE IF NOT EXISTS study_v2_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    strategy TEXT NOT NULL DEFAULT 'por-fases' CHECK (strategy IN ('por-fases')),
+    status TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'publicado', 'cancelado', 'arquivado')),
+    plannerPromptId TEXT NOT NULL,
+    designerPromptId TEXT NOT NULL,
+    profileId INTEGER,
+    inputSha256 TEXT NOT NULL,
+    mapApprovedSha256 TEXT,
+    mapApprovedAt TEXT,
+    canceledAt TEXT,
+    curriculumId INTEGER REFERENCES study_v2_curricula(id) ON DELETE SET NULL,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_study_v2_plans_ativo ON study_v2_plans(topicId) WHERE status = 'ativo';
+  CREATE INDEX IF NOT EXISTS idx_study_v2_plans_topic ON study_v2_plans(topicId, id);
+
+  CREATE TABLE IF NOT EXISTS study_v2_plan_parts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    planId INTEGER NOT NULL REFERENCES study_v2_plans(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('mapa', 'fase', 'composicao')),
+    phaseId TEXT NOT NULL DEFAULT '',
+    seq INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('vigente', 'invalida', 'substituida', 'invalidada')),
+    origin TEXT NOT NULL CHECK (origin IN ('ia', 'cache', 'edicao', 'composicao')),
+    promptId TEXT,
+    inputHash TEXT,
+    contractSha256 TEXT,
+    content TEXT NOT NULL,
+    contentSha256 TEXT NOT NULL,
+    problems TEXT NOT NULL DEFAULT '[]',
+    runId INTEGER REFERENCES study_v2_runs(id) ON DELETE SET NULL,
+    reusesUid TEXT,
+    basedOnUid TEXT,
+    createdAt TEXT NOT NULL,
+    UNIQUE (planId, kind, phaseId, seq)
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_study_v2_plan_parts_vigente ON study_v2_plan_parts(planId, kind, phaseId) WHERE status = 'vigente';
+  CREATE INDEX IF NOT EXISTS idx_study_v2_plan_parts_cache ON study_v2_plan_parts(kind, inputHash);
+
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_imutavel BEFORE UPDATE ON study_v2_plan_parts
+  WHEN NEW.uid IS NOT OLD.uid OR NEW.planId IS NOT OLD.planId OR NEW.kind IS NOT OLD.kind OR NEW.phaseId IS NOT OLD.phaseId
+    OR NEW.seq IS NOT OLD.seq OR NEW.origin IS NOT OLD.origin OR NEW.promptId IS NOT OLD.promptId OR NEW.inputHash IS NOT OLD.inputHash
+    OR NEW.contractSha256 IS NOT OLD.contractSha256 OR NEW.content IS NOT OLD.content OR NEW.contentSha256 IS NOT OLD.contentSha256
+    OR NEW.problems IS NOT OLD.problems OR NEW.reusesUid IS NOT OLD.reusesUid OR NEW.basedOnUid IS NOT OLD.basedOnUid OR NEW.createdAt IS NOT OLD.createdAt
+    OR (NEW.runId IS NOT OLD.runId AND NEW.runId IS NOT NULL)
+  BEGIN SELECT RAISE(ABORT, 'parte do plano é imutável'); END;
+
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_status BEFORE UPDATE OF status ON study_v2_plan_parts
+  WHEN NOT (NEW.status = OLD.status OR (OLD.status = 'vigente' AND NEW.status IN ('substituida', 'invalidada')) OR (OLD.status = 'invalida' AND NEW.status = 'substituida'))
+  BEGIN SELECT RAISE(ABORT, 'transição de status inválida para parte do plano'); END;
+
+  -- Integridade referencial INDEPENDENTE do PRAGMA foreign_keys: o db.export() do sql.js (saveDb) reabre a
+  -- conexão e o pragma volta a 0, então as FKs declaradas acima não são aplicadas no banco vivo. Estes
+  -- gatilhos reproduzem a existência do pai e as ações ON DELETE (no-op quando a FK nativa já agiu).
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plans_fk BEFORE INSERT ON study_v2_plans
+  WHEN NOT EXISTS (SELECT 1 FROM study_topics WHERE id = NEW.topicId)
+  BEGIN SELECT RAISE(ABORT, 'FOREIGN KEY: tópico inexistente'); END;
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_fk BEFORE INSERT ON study_v2_plan_parts
+  WHEN NOT EXISTS (SELECT 1 FROM study_v2_plans WHERE id = NEW.planId)
+  BEGIN SELECT RAISE(ABORT, 'FOREIGN KEY: plano inexistente'); END;
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plans_cascata AFTER DELETE ON study_topics
+  BEGIN DELETE FROM study_v2_plans WHERE topicId = OLD.id; END;
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_cascata AFTER DELETE ON study_v2_plans
+  BEGIN DELETE FROM study_v2_plan_parts WHERE planId = OLD.id; END;
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_run_nulo AFTER DELETE ON study_v2_runs
+  BEGIN UPDATE study_v2_plan_parts SET runId = NULL WHERE runId = OLD.id; END;
+  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plans_curriculo_nulo AFTER DELETE ON study_v2_curricula
+  BEGIN UPDATE study_v2_plans SET curriculumId = NULL WHERE curriculumId = OLD.id; END;
+```
+
+**Garantias:**
+- **Chaves e unicidade:**
+  - FKs declaradas: topic → CASCADE, curriculum → SET NULL, plan → CASCADE, run → SET NULL;
+  - um plano ativo por tópico (índice parcial);
+  - uma parte vigente por (plano, tipo, fase) (índice parcial);
+  - `UNIQUE (plano, tipo, fase, seq)`.
+- **Achado anterior a esta mudança (todo o app):** o `PRAGMA foreign_keys = ON` volta a 0 no primeiro `saveDb()`, porque o `db.export()` do sql.js reabre a conexão. No banco vivo nenhuma FK nem `ON DELETE CASCADE` é aplicada hoje.
+  - Não mexi no comportamento global; essa decisão é sua.
+  - Para as tabelas do plano, gatilhos reproduzem a existência do pai e as ações ON DELETE.
+- **Imutabilidade:** um gatilho impede mudar conteúdo, hashes, origem, prompt, problemas e proveniência de uma parte. Só o status avança: vigente → substituida/invalidada; invalida → substituida.
+- **Transações e concorrência:**
+  - O sql.js é um único processo dono do banco; o desktop reaproveita o servidor que já está rodando.
+  - Uma parte só nasce dentro da transação de materialização do executor do v2.
+  - Execuções concorrentes com a mesma entrada compartilham o run (dedupe).
+- **Execução antiga:**
+  - Uma execução mais nova da mesma `requestKey`, ou uma mudança no mapa aprovado (cerca `alvoValido`), torna a antiga `descartada`, sem parte.
+  - Testado: o mapa é editado e reaprovado durante a expansão de FA, e a resposta tardia é descartada.
+- **Cancelamento:** o run fica `canceled`, e a resposta tardia é descartada pelo executor. A flag `canceledAt` também invalida a cerca e interrompe a sequência. Retomar é explícito.
+- **Reinício:** `recuperarRunsV2` transforma `running` em erro ("servidor reiniciado"). A fase aparece como **falhou**, e retomar repete só ela.
+- **Retomada sem repetir chamadas:** fases vigentes com o mesmo contrato não são chamadas. O cache por `inputHash` (versão do prompt + entrada) vale entre planos do mesmo tópico (origin `cache`).
+- **Proveniência:** cada parte guarda o prompt (`curriculum-planner.v1` / `phase-designer.v1`), o `inputHash`, o hash do contrato, o run, a parte reaproveitada e a parte-base (edição/regeneração).
+- **Plano incompleto:** fora de progresso e rotas de aprendizagem. Não existe currículo até a publicação, e a publicação é uma **proposta** (origin `planejamento`), que precisa de revisão e aprovação final.
+- **Testes:** `v2-planejamento-persistencia.test.ts`, com 7 casos em banco descartável:
+  - gate e guarda;
+  - backup;
+  - FKs e gatilhos;
+  - unicidade;
+  - imutabilidade;
+  - reabertura;
+  - exportação/restauração e backup avulso.
+- **Serviço:** `v2-planejamento-servico.test.ts`, com 7 casos e motor falso:
+  - fluxo completo até o Reviewer V1.1;
+  - retomada e idempotência;
+  - cancelamento sem publicação tardia;
+  - cerca;
+  - reinício;
+  - regeneração e invalidação;
+  - cache entre planos.
+
+### 12.3 Invalidação revista (`planejamento/impacto.ts`)
+
+O hash do contrato não é o único sinal. A situação de cada fase:
+
+| Situação | Quando | Efeito |
+|---|---|---|
+| `regenerar` | sem expansão vigente, ou contrato mudado (inclui os K recebidos) | nova chamada |
+| `compativel` | contrato igual e requisitos resolvidos do mesmo jeito | nada |
+| `revalidar` | contrato igual, mas o fornecedor mudou as entregas, e elas continuam satisfeitas | só a composição refeita revalida (sem IA) |
+| `aguarda-fornecedor` | contrato igual, mas a fase fornecedora precisa ser regenerada | não é regenerada; é revalidada depois do fornecedor |
+| `dependencia-quebrada` | o fornecedor deixou de entregar o K | decisão humana: corrigir o fornecedor ou regenerar esta fase |
+
+- A composição fica `refazer` quando o mapa ou qualquer expansão difere do manifesto da última composição.
+- Partes antigas ficam arquivadas (`substituida`/`invalidada`), nunca apagadas.
+- A composição continua determinística: IDs, resolução e concatenação sem IA.
+
+### 12.4 Revisão e correção
+
+**Auditoria:**
+- `corrigir` (`curriculum-revision.v1`) reescreve o currículo inteiro numa chamada. Num currículo composto, isso perderia a correspondência com mapa, inventário, expansões e manifesto.
+- Por isso a correção fica **bloqueada** para versões cuja linhagem passa por `origin = 'planejamento'`, com uma mensagem ao estudante: regenerar a fase afetada, ou editar e aprovar o mapa, e compor uma nova proposta; Editar para ajustes pontuais.
+- A edição manual continua permitida: cria versão `edicao`, não altera as partes do plano (imutáveis), e a próxima composição gera uma proposta nova.
+
+**Achados** (`planejamento/achados.ts`): cada achado do Reviewer V1.1 é associado pelo manifesto a:
+- unidade (ID definitivo → fase e ID local);
+- conhecimentos (vínculos da unidade);
+- mapa global, quando a categoria é estrutural (calibração, cobertura, dependência, progressão, viabilidade, escolha reservada), não há unidade ou o achado atravessa fases.
+
+Encaminhamentos: regenerar fase, revisar mapa ou editar unidade (fora do manifesto). Não existe agente novo de correção.
+
+**Reviewer:** a proposta do planejamento usa o Reviewer V1.1 (`versaoRevisorPara`), inalterado.
+
+### 12.5 Produto (instância isolada)
+
+- **Escolha explícita** na aba Currículo: "Planejamento direto" (Architect, o padrão) ou "Planejamento detalhado por fases". Só aparece com a flag; estudos existentes não mudam.
+- **Painel:**
+  - progresso real por etapa e fase;
+  - em andamento, com cancelamento;
+  - mapa global com versões, edição como nova versão validada e aprovação explícita pelo hash exibido;
+  - fases com falha visível, problemas, lacunas, propostas de revisão do mapa, pendências, situação de impacto e regeneração seletiva;
+  - composição, publicação como proposta e achados associados.
+- **Revisão e aprovação final:** na seção de propostas existente.
+- **IA no catálogo:** `estudos.v2.planner` e `estudos.v2.phaseDesigner` (codex, sol, medium, ambiente custom), no MANIFESTO e com i18n nos 3 idiomas. Sem Memória Pessoal.
