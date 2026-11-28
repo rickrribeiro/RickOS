@@ -1,0 +1,266 @@
+{
+  "$comment": "RASCUNHO para aprovação (phase-designer, sem versão ativa). Não é usado pelo rickOS. Cada unidade é a unidade de curriculum-architect.v1 acrescida de 'conhecimentos' e 'requisitosDeOutrasFases'; o backend remove os campos extras na composição.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "faseId": {
+      "type": "string",
+      "description": "ID da fase recebida no contrato, sem alteração"
+    },
+    "unidades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID LOCAL da unidade nesta fase, por exemplo U01; o backend atribui o ID definitivo"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título concreto"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "aula",
+              "workshop",
+              "diagnostico"
+            ],
+            "description": "Tipo da unidade"
+          },
+          "prioridade": {
+            "type": "string",
+            "enum": [
+              "essencial",
+              "opcional"
+            ],
+            "description": "Necessidade da unidade"
+          },
+          "perguntaCentral": {
+            "type": "string",
+            "description": "Pergunta que motiva e delimita a unidade"
+          },
+          "objetivos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Capacidade observável ao final da unidade"
+            }
+          },
+          "conceitos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Conceito a ensinar ou consolidar, com recorte quando necessário"
+            }
+          },
+          "relacoes": {
+            "type": "string",
+            "description": "Como os conceitos se conectam e por que importam"
+          },
+          "limitesEscopo": {
+            "type": "string",
+            "description": "O que fica fora desta unidade ou é aprofundado em outra"
+          },
+          "exemplo": {
+            "type": "string",
+            "description": "Situação ou exemplo concreto a desenvolver"
+          },
+          "atividade": {
+            "type": "string",
+            "description": "Tarefa, condições e entregável esperado; não a solução"
+          },
+          "perguntaDiagnostica": {
+            "type": "string",
+            "description": "Questão que revela uma confusão relevante"
+          },
+          "criteriosDominio": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Evidência observável de domínio nesta unidade"
+            }
+          },
+          "competencias": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de competência abordada"
+            }
+          },
+          "preRequisitos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID local de unidade ANTERIOR desta mesma fase, necessária e não mera relação útil"
+            }
+          },
+          "preRequisitosExternos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Condição externa necessária e ponte ou checagem correspondente"
+            }
+          },
+          "conhecimentos": {
+            "type": "object",
+            "properties": {
+              "ensina": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "ID de conhecimento da fase que esta unidade ensina ou aprofunda"
+                }
+              },
+              "retoma": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "ID de conhecimento já ensinado (nesta fase ou em fase anterior) retomado brevemente"
+                }
+              },
+              "apresenta": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "ID de conhecimento reservado a outra parte, apenas mencionado sem aprofundar"
+                }
+              }
+            },
+            "required": [
+              "ensina",
+              "retoma",
+              "apresenta"
+            ],
+            "additionalProperties": false
+          },
+          "requisitosDeOutrasFases": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de conhecimento recebido de fase anterior e necessário a esta unidade"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "tipo",
+          "prioridade",
+          "perguntaCentral",
+          "objetivos",
+          "conceitos",
+          "relacoes",
+          "limitesEscopo",
+          "exemplo",
+          "atividade",
+          "perguntaDiagnostica",
+          "criteriosDominio",
+          "competencias",
+          "preRequisitos",
+          "preRequisitosExternos",
+          "conhecimentos",
+          "requisitosDeOutrasFases"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "coberturaDaFase": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "conhecimento": {
+            "type": "string",
+            "description": "ID de conhecimento do inventário global, por exemplo K12"
+          },
+          "unidades": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID local de unidade"
+            }
+          },
+          "tratamento": {
+            "type": "string",
+            "enum": [
+              "aprofundado",
+              "aplicado",
+              "apresentado",
+              "retomado",
+              "nao-coberto"
+            ],
+            "description": "Como o conhecimento foi tratado"
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Justificativa, sobretudo para nao-coberto ou apresentado; vazio se não houver"
+          }
+        },
+        "required": [
+          "conhecimento",
+          "unidades",
+          "tratamento",
+          "observacao"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "propostasDeRevisaoDoMapa": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "incluir-conhecimento",
+              "mover-conhecimento",
+              "ajustar-fronteira",
+              "dividir-fase",
+              "outro"
+            ],
+            "description": "Tipo de mudança proposta ao mapa global"
+          },
+          "conhecimentos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de conhecimento do inventário global, por exemplo K12 (vazio para conhecimento ainda inexistente)"
+            }
+          },
+          "descricao": {
+            "type": "string",
+            "description": "Mudança proposta"
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "Consequência pedagógica de não mudar"
+          }
+        },
+        "required": [
+          "tipo",
+          "conhecimentos",
+          "descricao",
+          "justificativa"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pendencias": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Incerteza ou verificação necessária para esta fase"
+      }
+    }
+  },
+  "required": [
+    "faseId",
+    "unidades",
+    "coberturaDaFase",
+    "propostasDeRevisaoDoMapa",
+    "pendencias"
+  ]
+}
