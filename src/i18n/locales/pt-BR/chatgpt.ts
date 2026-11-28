@@ -26,6 +26,8 @@ export const chatgpt = {
   'cgpt.enviar': "Enviar",
   'cgpt.usandoPlano': "Usando o plano ChatGPT",
   'cgpt.formatoAntigo': "As credenciais estão no formato antigo (chave no mesmo diretório dos dados). Desconecte (revoga e apaga) e conecte de novo; nada é migrado automaticamente.",
+  'cgpt.verbosity': "Verbosidade (text.verbosity)",
+  'cgpt.verbosityPadrao': "verbosity: padrão (não enviar)",
   'cgpt.naoInformado': "não informado",
   'cgpt.naoEnviado': "não enviado",
   'cgpt.meta.status': "Status",

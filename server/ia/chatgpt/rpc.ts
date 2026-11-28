@@ -22,11 +22,12 @@ export function registerChatgptRpc(handle: Handle): void {
   handle('chatgpt:cancelarConexao', () => conta.cancelarConexao())
   handle('chatgpt:desconectar', () => conta.desconectar())
   handle('chatgpt:modelos', () => conta.listarModelos())
-  handle('chatgpt:testar', (_e, input: { modelo: string; effort?: string | null; prompt: string }) => {
+  handle('chatgpt:testar', (_e, input: { modelo: string; effort?: string | null; prompt: string; verbosity?: string | null }) => {
     const prompt = texto(input?.prompt, 200_000)
     if (!prompt.trim()) throw new Error('Escreva a mensagem.')
     const effort = input?.effort && ESFORCOS.includes(input.effort) ? input.effort : null
-    return poc.testar({ modelo: slug(input?.modelo), effort, prompt })
+    const verbosity = input?.verbosity === 'low' || input?.verbosity === 'medium' || input?.verbosity === 'high' ? input.verbosity : null
+    return poc.testar({ modelo: slug(input?.modelo), effort, prompt, verbosity })
   })
   handle('chatgpt:cancelar', (_e, runId: string) => poc.cancelar(texto(runId, 64)))
   handle('chatgpt:execucoes', () => poc.execucoes())

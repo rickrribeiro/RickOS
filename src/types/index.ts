@@ -1220,7 +1220,7 @@ declare global {
         cancelarConexao: () => Promise<void>
         desconectar: () => Promise<{ revogado: boolean }>
         modelos: () => Promise<import('../../shared/chatgpt').ModeloChatgpt[]>
-        testar: (input: { modelo: string; effort: string | null; prompt: string }) => Promise<{ runId: string }>
+        testar: (input: { modelo: string; effort: string | null; prompt: string; verbosity?: 'low' | 'medium' | 'high' | null }) => Promise<{ runId: string }>
         cancelar: (runId: string) => Promise<void>
         execucoes: () => Promise<(import('../../shared/chatgpt').MetaExecucaoChatgpt & { texto: string })[]>
         onEstado: (cb: (e: import('../../shared/chatgpt').EstadoChatgpt) => void) => () => void

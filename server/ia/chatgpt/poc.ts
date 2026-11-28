@@ -20,7 +20,7 @@ export function execucoes(): (MetaExecucaoChatgpt & { texto: string })[] {
   return [...runs.values()].reverse().map(publico)
 }
 
-export function testar(d: { modelo: string; effort: string | null; prompt: string }): { runId: string } {
+export function testar(d: { modelo: string; effort: string | null; prompt: string; verbosity?: 'low' | 'medium' | 'high' | null }): { runId: string } {
   const runId = crypto.randomUUID()
   const t0 = Date.now()
   const r: MetaExecucaoChatgpt & { texto: string } = {
@@ -48,6 +48,7 @@ export function testar(d: { modelo: string; effort: string | null; prompt: strin
     motor: 'chatgpt',
     modelo: d.modelo,
     effort: d.effort ?? '',
+    ...(d.verbosity ? { verbosity: d.verbosity } : {}),
     timeoutMs: 15 * 60_000,
     usage: { source: 'ia.chatgptPoc' },
     registerChild: (kill) => kills.set(runId, kill),

@@ -727,7 +727,7 @@ export function createApi() {
       cancelarConexao: () => invoke<void>('chatgpt:cancelarConexao'),
       desconectar: () => invoke<{ revogado: boolean }>('chatgpt:desconectar'),
       modelos: () => invoke<ModeloChatgpt[]>('chatgpt:modelos'),
-      testar: (input: { modelo: string; effort: string | null; prompt: string }) => invoke<{ runId: string }>('chatgpt:testar', input),
+      testar: (input: { modelo: string; effort: string | null; prompt: string; verbosity?: 'low' | 'medium' | 'high' | null }) => invoke<{ runId: string }>('chatgpt:testar', input),
       cancelar: (runId: string) => invoke<void>('chatgpt:cancelar', runId),
       execucoes: () => invoke<(MetaExecucaoChatgpt & { texto: string })[]>('chatgpt:execucoes'),
       onEstado: (cb: (e: EstadoChatgpt) => void) => subscribe('chatgpt:estado', (p) => cb(p as EstadoChatgpt)),

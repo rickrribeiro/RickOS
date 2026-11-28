@@ -29,6 +29,8 @@ export const chatgpt: Record<K, string> = {
   'cgpt.enviar': "Send",
   'cgpt.usandoPlano': "Using ChatGPT plan",
   'cgpt.formatoAntigo': "Credentials are in the old format (key in the same folder as the data). Disconnect (revokes and deletes) and connect again; nothing is migrated automatically.",
+  'cgpt.verbosity': "Verbosity (text.verbosity)",
+  'cgpt.verbosityPadrao': "verbosity: default (don’t send)",
   'cgpt.naoInformado': "not reported",
   'cgpt.naoEnviado': "not sent",
   'cgpt.meta.status': "Status",

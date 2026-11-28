@@ -11,8 +11,8 @@ import type { MotorExecutor } from './tipos'
  *  - sempre `store: false` e `stream: true`; `input` em array com todo o contexto;
  *  - system → `instructions` (itens role "system" são recusados);
  *  - NUNCA envia max_output_tokens, background, temperature, top_p, metadata, user, previous_response_id…;
- *  - `reasoning.effort` e `text.format` (json_schema strict) não são documentados como aceitos nem
- *    recusados nessa rota: vão só quando pedidos; se o servidor recusar, o erro (código + param) sobe
+ *  - `reasoning.effort`, `text.format` (json_schema strict) e `text.verbosity` vão só quando pedidos
+ *    (aceitos pela rota nos testes de 2026-11-28; verbosity a confirmar); se o servidor recusar, o erro (código + param) sobe
  *    sem nova tentativa com o mesmo corpo;
  *  - sucesso SÓ com `response.completed`; `response.failed`/`response.incomplete`/stream cortado = erro;
  *  - erros do plano param a inferência: nada troca de cobrança nem cai numa API paga.
@@ -50,7 +50,8 @@ export function erroDe(status: number | null, codigo: string | null, param: stri
 }
 
 /** Corpo da requisição (exportado para os testes conferirem o que vai e o que nunca vai). */
-export function corpoResponses(r: { modelo: string; prompt: string; sistema?: string; effort?: string; schemaSaida?: Record<string, unknown> }): Record<string, unknown> {
+export function corpoResponses(r: { modelo: string; prompt: string; sistema?: string; effort?: string; schemaSaida?: Record<string, unknown>; verbosity?: 'low' | 'medium' | 'high' }): Record<string, unknown> {
+  const text = { ...(r.schemaSaida ? { format: { type: 'json_schema', name: 'saida', schema: r.schemaSaida, strict: true } } : {}), ...(r.verbosity ? { verbosity: r.verbosity } : {}) }
   return {
     model: r.modelo,
     store: false,
@@ -58,7 +59,7 @@ export function corpoResponses(r: { modelo: string; prompt: string; sistema?: st
     ...(r.sistema ? { instructions: r.sistema } : {}),
     input: [{ role: 'user', content: r.prompt }],
     ...(r.effort ? { reasoning: { effort: r.effort } } : {}),
-    ...(r.schemaSaida ? { text: { format: { type: 'json_schema', name: 'saida', schema: r.schemaSaida, strict: true } } } : {})
+    ...(Object.keys(text).length ? { text } : {})
   }
 }
 
@@ -157,9 +158,9 @@ export const motorChatgpt: MotorExecutor = {
     const timer = timeout > 0 ? setTimeout(() => ctrl.abort(), timeout) : null
     const inicio = Date.now()
     try {
-      const corpo = corpoResponses({ modelo: req.modelo, prompt: req.prompt, sistema: req.sistema, effort: req.effort, schemaSaida: req.schemaSaida })
+      const corpo = corpoResponses({ modelo: req.modelo, prompt: req.prompt, sistema: req.sistema, effort: req.effort, schemaSaida: req.schemaSaida, verbosity: req.verbosity })
       const hash = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
-      const corpoAuditavel: Record<string, unknown> = { ...corpo, input: [{ role: 'user', content: { sha256: hash(req.prompt), caracteres: req.prompt.length } }], ...(req.sistema ? { instructions: { sha256: hash(req.sistema), caracteres: req.sistema.length } } : {}), ...(req.schemaSaida ? { text: { format: { type: 'json_schema', name: 'saida', strict: true, schema: { sha256: hash(JSON.stringify(req.schemaSaida)) } } } } : {}) }
+      const corpoAuditavel: Record<string, unknown> = { ...corpo, input: [{ role: 'user', content: { sha256: hash(req.prompt), caracteres: req.prompt.length } }], ...(req.sistema ? { instructions: { sha256: hash(req.sistema), caracteres: req.sistema.length } } : {}), ...(req.schemaSaida || req.verbosity ? { text: { ...(req.schemaSaida ? { format: { type: 'json_schema', name: 'saida', strict: true, schema: { sha256: hash(JSON.stringify(req.schemaSaida)) } } } : {}), ...(req.verbosity ? { verbosity: req.verbosity } : {}) } } : {}) }
       const r = await http_(`${API}/responses`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },

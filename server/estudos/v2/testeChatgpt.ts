@@ -11,7 +11,7 @@ import path from 'path'
  * Registra o usage ORIGINAL, o objeto final sem conteúdo, o corpo enviado (prompt por hash) e os
  * tipos de evento do stream. Nenhuma Memória Pessoal; nada gravado no banco (sem `usage`).
  *
- *   RICKOS_DATA_DIR=<pasta da instância isolada> npx tsx server/estudos/v2/testeChatgpt.ts <modelo>:<effort>:<rotulo> [...]
+ *   RICKOS_DATA_DIR=<pasta da instância isolada> npx tsx server/estudos/v2/testeChatgpt.ts <modelo>:<effort>:<rotulo>[:<verbosity>] [...]
  * Vários braços rodam em paralelo NO MESMO processo (um único dono da sessão: refresh serializado).
  * Pula, sem chamar, braço cujo modelo/effort não esteja no catálogo real da conta.
  */
@@ -28,9 +28,10 @@ const sha = (s: string): string => crypto.createHash('sha256').update(s).digest(
 async function main(): Promise<void> {
   // braços "modelo:effort:rotulo", ex.: gpt-6.2-sol:high:amostra-5 gpt-6.2-astra:high:amostra-6
   const bracosPedidos = process.argv.slice(2).map((a) => {
-    const [modelo, effort, rotulo] = a.split(':')
-    if (!modelo || !effort || !rotulo) throw new Error('Uso: testeChatgpt.ts <modelo>:<effort>:<rotulo> [...]')
-    return { modelo, effort, rotulo }
+    const [modelo, effort, rotulo, verbosity] = a.split(':')
+    if (!modelo || !effort || !rotulo) throw new Error('Uso: testeChatgpt.ts <modelo>:<effort>:<rotulo>[:<verbosity>] [...]')
+    if (verbosity && !['low', 'medium', 'high'].includes(verbosity)) throw new Error(`verbosity inválido: ${verbosity}`)
+    return { modelo, effort, rotulo, verbosity: (verbosity || undefined) as 'low' | 'medium' | 'high' | undefined }
   })
   if (!bracosPedidos.length) throw new Error('Uso: testeChatgpt.ts <modelo>:<effort>:<rotulo> [...]')
   const { montarChamada, executarChamada } = await import('../../ia/gateway')
@@ -64,6 +65,7 @@ async function main(): Promise<void> {
           effort: b.effort,
           timeoutMs: 40 * 60_000,
           schemaSaida: schema,
+          ...(b.verbosity ? { verbosity: b.verbosity } : {}),
           onMeta: (x) => Object.assign(meta, x)
         })
       } catch (e) {

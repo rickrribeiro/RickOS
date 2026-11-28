@@ -28,6 +28,7 @@ export function ChatgptSection(): React.ReactElement {
   const [modelos, setModelos] = useState<ModeloChatgpt[] | null>(null)
   const [modelo, setModelo] = useState('')
   const [effort, setEffort] = useState('')
+  const [verbosity, setVerbosity] = useState<'' | 'low' | 'medium' | 'high'>('')
   const [prompt, setPrompt] = useState('')
   const [runs, setRuns] = useState<Run[]>([])
   const [erro, setErro] = useState<string | null>(null)
@@ -158,6 +159,14 @@ export function ChatgptSection(): React.ReactElement {
               </select>
             )}
             {modelos && (
+              <select value={verbosity} onChange={(e) => setVerbosity(e.target.value as '' | 'low' | 'medium' | 'high')} aria-label={t('cgpt.verbosity')}>
+                <option value="">{t('cgpt.verbosityPadrao')}</option>
+                <option value="low">verbosity: low</option>
+                <option value="medium">verbosity: medium</option>
+                <option value="high">verbosity: high</option>
+              </select>
+            )}
+            {modelos && (
               <select value={effort} onChange={(e) => setEffort(e.target.value)} aria-label={t('cgpt.effort')}>
                 <option value="">{t('cgpt.effortPadrao')}</option>
                 {esforcos.map((x) => (
@@ -171,7 +180,7 @@ export function ChatgptSection(): React.ReactElement {
           {modelos && sel && <p className="hint">{sel.esforcos ? t('cgpt.esforcosDaConta', { lista: sel.esforcos.join(', ') }) : t('cgpt.esforcosNaoInformados')}</p>}
           <textarea className="cgpt-prompt" rows={4} placeholder={t('cgpt.promptPlaceholder')} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
           <div className="cgpt-linha">
-            <button className="btn btn-primary btn-sm" disabled={!modelo || !prompt.trim() || !!rodando} onClick={() => acao(() => window.api.chatgpt.testar({ modelo, effort: effort || null, prompt }))}>{t('cgpt.enviar')}</button>
+            <button className="btn btn-primary btn-sm" disabled={!modelo || !prompt.trim() || !!rodando} onClick={() => acao(() => window.api.chatgpt.testar({ modelo, effort: effort || null, prompt, verbosity: verbosity || null }))}>{t('cgpt.enviar')}</button>
             {rodando && <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.chatgpt.cancelar(rodando.runId))}>{t('cgpt.cancelar')}</button>}
             <span className="hint">{t('cgpt.usandoPlano')}</span>
           </div>
