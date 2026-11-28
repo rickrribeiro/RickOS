@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { MAX_AULA_IMPORTADA, normalizarAulaImportada, type BriefingExternoV2, type VersaoAutoriaExterna } from '../../../../shared/autoriaExterna'
 import { downloadText, pickFile } from '../../../api/files'
-import { t } from '../../../i18n'
+import { fmtNumber, t } from '../../../i18n'
 import { copiarTexto } from '../aula/copiar'
 import { renderMarkdown } from '../markdown'
 
@@ -79,7 +79,7 @@ export function AutoriaExternaV2({ topicId, unitUid, curriculoId, onImportada }:
         {briefing && (
           <div className="mp-ext-briefing">
             <p className="mp-dica">
-              {t('mp.ext.resumoBriefing', { unidade: `${briefing.meta.unidadeLocalId} · ${briefing.meta.unidadeTitulo}`, curriculo: briefing.meta.curriculoVersao, prompt: `${briefing.meta.promptId} ${briefing.meta.promptVersao}`, chars: briefing.prompt.length.toLocaleString() })}
+              {t('mp.ext.resumoBriefing', { unidade: `${briefing.meta.unidadeLocalId} · ${briefing.meta.unidadeTitulo}`, curriculo: briefing.meta.curriculoVersao, prompt: `${briefing.meta.promptId} ${briefing.meta.promptVersao}`, chars: fmtNumber(briefing.prompt.length) })}
             </p>
             <p className="mp-dica">{t('mp.ext.semMemoria')}</p>
             <details>
@@ -134,7 +134,7 @@ export function AutoriaExternaV2({ topicId, unitUid, curriculoId, onImportada }:
               {semTitulo && <li>{t('mp.ext.semTitulo')}</li>}
               {curta && <li className="mp-erro">{t('mp.ext.curta')}</li>}
               {grande && <li className="mp-erro">{t('mp.ext.grande')}</li>}
-              <li>{t('mp.ext.tamanho', { chars: normal.markdown.length.toLocaleString() })}</li>
+              <li>{t('mp.ext.tamanho', { chars: fmtNumber(normal.markdown.length) })}</li>
               <li>{briefing && briefing.meta.unidadeUid === unitUid ? t('mp.ext.comBriefing', { sha: briefing.meta.briefingSha256.slice(0, 12) }) : t('mp.ext.semBriefing')}</li>
             </ul>
             <div className="mp-ext-render">{renderMarkdown(normal.markdown, { rico: true })}</div>

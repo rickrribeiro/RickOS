@@ -30,14 +30,15 @@
 .ar-pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-family: var(--ar-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.6; color: var(--text-primary); white-space: pre; tab-size: 2; -webkit-overflow-scrolling: touch; }
 .ar-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ar-pre code { font-family: inherit; background: none; padding: 0; }
+/* tokens: matizes distintos mesmo quando a paleta usa accent = success (ex.: verde) */
 .tk-kw { color: var(--accent); font-weight: 600; }
-.tk-str { color: var(--success); }
-.tk-num { color: var(--warning); }
+.tk-str { color: color-mix(in srgb, var(--warning) 85%, var(--text-primary)); }
+.tk-num { color: color-mix(in srgb, var(--danger) 70%, var(--text-primary)); }
 .tk-com { color: var(--text-muted); font-style: italic; }
-.tk-fn { color: var(--accent-hover); }
-.tk-attr { color: color-mix(in srgb, var(--accent) 55%, var(--text-primary)); }
-.tk-type { color: var(--warning); }
-.tk-var { color: var(--accent-hover); }
+.tk-fn { color: color-mix(in srgb, var(--accent-hover) 60%, var(--text-primary)); }
+.tk-attr { color: var(--text-primary); }
+.tk-type { color: color-mix(in srgb, var(--warning) 55%, var(--accent)); }
+.tk-var { color: color-mix(in srgb, var(--danger) 55%, var(--warning)); }
 .tk-punct { color: var(--text-secondary); }
 .tk-add { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); display: inline-block; min-width: 100%; }
 .tk-del { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); display: inline-block; min-width: 100%; }
@@ -46,7 +47,7 @@
 /* ── Diagramas ──────────────────────────────────────────────────────────── */
 .ar-diagrama { margin: 1.1em 0 1.4em; padding: 14px 12px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); }
 .ar-diagrama-svg { overflow-x: auto; display: flex; justify-content: center; min-height: 60px; }
-.ar-diagrama-svg svg { max-width: 100%; height: auto; }
+.ar-diagrama-svg svg { max-width: min(100%, 760px); height: auto; max-height: 560px; }
 .ar-diagrama-carregando { align-self: center; font-size: 13px; color: var(--text-muted); }
 .ar-diagrama-acoes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
 .ar-diagrama-acoes button { font-size: 12.5px; padding: 3px 10px; min-height: 28px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; }
