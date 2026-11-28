@@ -118,7 +118,11 @@ function lerCredenciais(): Credenciais | null {
   }
 }
 const gravarCredenciais = (c: Credenciais): void => gravarAtomico(arq('credenciais.enc'), cifrarBlob(JSON.stringify(c)))
+/** Muda a cada desconexão/apagamento: um refresh iniciado antes não pode regravar a sessão. */
+let epoca = 0
+
 function apagarCredenciais(): void {
+  epoca++
   try {
     fs.rmSync(arq('credenciais.enc'), { force: true })
   } catch {
@@ -255,8 +259,11 @@ function encerrarPendente(): void {
   pendente = null
 }
 
-const pagina = (titulo: string, texto: string): string =>
-  `<!doctype html><meta charset="utf-8"><title>rickOS</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.3rem">${titulo}</h1><p>${texto}</p></body>`
+const escaparHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+
+/** Página do callback: texto sempre escapado (mensagens podem trazer códigos vindos da URL ou da OpenAI). */
+export const pagina = (titulo: string, texto: string): string =>
+  `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>rickOS</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.3rem">${escaparHtml(titulo)}</h1><p>${escaparHtml(texto)}</p></body>`
 
 /**
  * Começa a conexão: sobe o listener ANTES de devolver a URL do authorize (o front abre no navegador
@@ -293,7 +300,7 @@ export async function iniciarConexao(): Promise<{ url: string }> {
   l.servidor.on('request', (req, res) => {
     void tratarCallback(req.url ?? '/').then(
       (r) => {
-        res.writeHead(r.ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+        res.writeHead(r.ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' })
         res.end(pagina(r.ok ? tt('chatgpt.paginaOkTitulo') : tt('chatgpt.paginaErroTitulo'), r.ok ? tt('chatgpt.paginaOkTexto') : r.mensagem))
       },
       () => {
@@ -375,6 +382,34 @@ export async function tratarCallback(urlRel: string): Promise<{ ok: boolean; men
 // ── token de acesso (refresh serializado) ────────────────────────────────────
 
 let refrescando: Promise<string> | null = null
+const TRAVA = (): string => arq('refresh.lock')
+const TRAVA_VELHA_MS = 60_000
+
+/** Trava de refresh ENTRE processos (servidor e scripts no mesmo diretório): o refresh token rotaciona. */
+async function comTravaDeRefresh<T>(fn: () => Promise<T>): Promise<T> {
+  const ate = Date.now() + 15_000
+  for (;;) {
+    try {
+      const fd = fs.openSync(TRAVA(), 'wx', 0o600)
+      fs.writeSync(fd, String(process.pid))
+      fs.closeSync(fd)
+      break
+    } catch {
+      try {
+        if (Date.now() - fs.statSync(TRAVA()).mtimeMs > TRAVA_VELHA_MS) fs.rmSync(TRAVA(), { force: true })
+      } catch {
+        /* sumiu entre o stat e o rm */
+      }
+      if (Date.now() > ate) throw new Error(tt('chatgpt.reconectar'))
+      await new Promise((r) => setTimeout(r, 200))
+    }
+  }
+  try {
+    return await fn()
+  } finally {
+    fs.rmSync(TRAVA(), { force: true })
+  }
+}
 
 /** Access token válido para uma chamada (renova antes de expirar). Só para o motor; nunca sai do servidor. */
 export async function tokenDeAcesso(): Promise<string> {
@@ -386,10 +421,22 @@ export async function tokenDeAcesso(): Promise<string> {
   return refrescando
 }
 
-async function renovar(c: Credenciais): Promise<string> {
-  if (c.earliest_refresh_at && Date.now() < c.earliest_refresh_at && c.expires_at > Date.now()) return c.access_token
+async function renovar(c0: Credenciais): Promise<string> {
+  const minhaEpoca = epoca
+  return comTravaDeRefresh(async () => {
+    // outro processo pode ter renovado enquanto esperávamos a trava: relê antes de gastar o refresh token
+    const c = lerCredenciais()
+    if (!c || c.subject !== c0.subject) throw new Error(tt('chatgpt.naoConectado'))
+    if (c.expires_at - MARGEM_REFRESH_MS > Date.now()) return c.access_token
+    if (c.earliest_refresh_at && Date.now() < c.earliest_refresh_at && c.expires_at > Date.now()) return c.access_token
+    return renovarAgora(c, minhaEpoca)
+  })
+}
+
+async function renovarAgora(c: Credenciais, minhaEpoca: number): Promise<string> {
   try {
     const t = await postToken({ grant_type: 'refresh_token', client_id: c.client_id, refresh_token: c.refresh_token, resource: API })
+    if (epoca !== minhaEpoca) throw new Error(tt('chatgpt.naoConectado')) // desconectou no meio: não regrava
     const novo: Credenciais = { ...c, access_token: t.access_token, refresh_token: t.refresh_token || c.refresh_token, token_type: t.token_type || c.token_type, expires_at: Date.now() + t.expires_in * 1000, earliest_refresh_at: quando(t.earliest_refresh_at), scopes: t.scope ? t.scope.split(/\s+/).filter(Boolean) : c.scopes, id_token: t.id_token ?? c.id_token, saved_at: new Date().toISOString() }
     gravarCredenciais(novo)
     return novo.access_token
@@ -426,9 +473,19 @@ export async function listarModelos(): Promise<ModeloChatgpt[]> {
     .filter((m) => m.slug)
 }
 
+/** Catálogo como a OpenAI devolveu (auditoria): o JSON de GET /v1/models, sem nenhum token. */
+export async function catalogoBruto(): Promise<unknown> {
+  const token = await tokenDeAcesso()
+  const r = await http_(`${API}/models`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!r.ok) throw new Error(tt('chatgpt.erroModelos', { status: r.status }))
+  return r.json()
+}
+
 /** Sair: para, tenta revogar o refresh token, apaga os tokens (mantém registro e host). */
 export async function desconectar(): Promise<{ revogado: boolean }> {
   encerrarPendente()
+  epoca++ // um refresh em andamento não regrava a sessão
+  await (refrescando?.catch(() => undefined) ?? Promise.resolve())
   const c = lerCredenciais()
   let revogado = false
   if (c) {

@@ -14,6 +14,7 @@ import { registerChatAgentRoutes } from './chats/agentRelay'
 import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { loadServerLocale, tt } from './i18n'
+import { origemLocalConfiavel } from './ia/chatgpt/origem'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -78,6 +79,11 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     '/api/rpc/:channel',
     { preHandler: requireAuth },
     async (req, reply) => {
+      // Sign in with ChatGPT: sem token (modo local), só origem/host locais (ver server/ia/chatgpt/origem.ts)
+      if (req.params.channel.startsWith('chatgpt:') && !cfg.token && !origemLocalConfiavel({ host: req.headers.host, origin: req.headers.origin }, cfg.publicUrl)) {
+        reply.code(403)
+        return { ok: false, error: 'forbidden origin' }
+      }
       const args = Array.isArray(req.body?.args) ? [...req.body.args] : []
       // restore `undefined` args (JSON turns them into null) — see src/api/transport.ts
       for (const i of req.body?.undef ?? []) if (Number.isInteger(i) && i >= 0 && i < 64) args[i] = undefined
