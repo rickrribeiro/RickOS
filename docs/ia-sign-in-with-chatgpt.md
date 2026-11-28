@@ -180,3 +180,17 @@ Elegibilidade:
 | Callback OAuth | Só `127.0.0.1`, porta efêmera se 1455 estiver ocupada, `state` de 256 bits, PKCE, uma conexão pendente por vez, expiração de 10 min, caminho fixo. Defeito: a página refletia mensagens sem escapar HTML. | **Corrigido:** HTML escapado, CSP `default-src 'none'`, `no-referrer`, `nosniff`. |
 | Logs, backups e exports | Nenhum `console.log` nos módulos. Erros com código e status, sem token. O Fastify roda sem logger. Tokens nunca vão ao banco (teste), então snapshots, "Exportar banco" e bundles de Estudos não os contêm. `ai_usage` guarda só modelo e contagens. | O diretório `chatgpt/` e a `secret.key` só aparecem em cópias do **diretório de dados inteiro**. |
 | Usuários e perfis | App de um usuário. Uma sessão por instalação, presa ao `sub` registrado (outra conta é recusada). Cada diretório de dados tem host, registro e credenciais próprios. | Para trocar de conta, hoje é preciso apagar `chatgpt/registro.json`. Melhoria futura, se houver necessidade. |
+
+## VPS: decisão pendente (2026-11-29)
+
+O uso do SIWC continua **exclusivamente local**. Não há transferência de credenciais nem inferência pela VPS, e nenhuma licença foi adicionada.
+
+Duas alternativas para o dono do projeto:
+1. **Licenciar o repositório como open source**, se ele de fato quiser disponibilizar o projeto sob essa licença.
+   - O guia `self-hosted-vms` foi escrito para "an open-source app on a remote VM".
+   - Com uma licença OSI (MIT, Apache-2.0, GPL…), o rickOS se enquadra literalmente.
+   - Mesmo assim, valem as condições do guia: OAuth local, transferência do arquivo de credenciais por canal seguro, host id próprio da VM e a lacuna declarada de atribuição e revogação por host.
+2. **Consultar a OpenAI** (formulário de interesse) sobre o caso: instalação pessoal self-hosted, de um único usuário, acessível só pelos próprios dispositivos, sem serviço a terceiros nem cobrança.
+   - As páginas não definem "remotely hosted", então só a OpenAI pode confirmar.
+
+Até uma das duas, a VPS (e o celular através dela) não usa o plano ChatGPT.
