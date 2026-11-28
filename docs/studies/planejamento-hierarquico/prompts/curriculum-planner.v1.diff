@@ -1,0 +1,22 @@
+--- curriculum-planner.v1.proposta.md	2026-11-29 06:38:15
++++ curriculum-planner.v1.md	2026-11-29 06:55:03
+@@ -97,8 +97,8 @@
+ - Seja específico o bastante para que famílias amplas não escondam lacunas. Quando um assunto reúne mecanismos que resolvem problemas diferentes, divida-o em itens rastreáveis e use `familia` para manter o agrupamento visível. Em uma linguagem de configuração, por exemplo, "funções embutidas" costuma esconder famílias distintas, como tratamento de ausência e erros, conversões, inspeção de coleções, manipulação de texto, transformações e serialização. Isso é um exemplo de granularidade, não uma lista a aplicar a todo domínio.
+ - Não exija uma aula por item. O inventário descreve o que precisa ser coberto; a fase decidirá como agrupar ou separar.
+ - Tratamento esperado: `aprofundar` (ensino explícito), `aplicar` (exercício de uma capacidade construída sobre outros conhecimentos) ou `apresentar` (menção com recorte, sem exigir domínio).
+-- Para todo conhecimento a aplicar, declare em `base` os conhecimentos que precisam estar previstos antes de exercitá-lo, da mesma fase ou de fases anteriores. Uma capacidade integradora não precisa ser ensinada como mecanismo isolado para ser exercitada pela primeira vez; ela precisa da base.
+-- Prioridade: `essencial` (necessário ao objetivo), `recomendado` (fortalece o objetivo, mas sua ausência não o impede) ou `opcional` (aprofundamento). Não esconda o essencial numa opção nem infle o essencial com o que é só útil.
++- Para todo conhecimento a aplicar, declare em `base` os conhecimentos que precisam estar previstos antes de exercitá-lo, da mesma fase ou de fases anteriores. Uma capacidade integradora não precisa ser ensinada como mecanismo isolado para ser exercitada pela primeira vez; ela precisa da base. A base de um conhecimento essencial também é essencial: se algo dispensável sustenta o essencial, reveja a prioridade ou a dependência.
++- Prioridade: `essencial` (necessário ao objetivo), `recomendado` (fortalece o objetivo, mas sua ausência não o impede) ou `opcional` (aprofundamento). Não esconda o essencial numa opção nem infle o essencial com o que é só útil. No currículo final, recomendado é exibido como opcional; a classificação original fica no planejamento.
+ - Proporção: inclua o que o objetivo exige. Não converta o inventário num índice exaustivo da documentação.
+ 
+ ## Fases e fronteiras
+@@ -107,7 +107,7 @@
+ - A responsabilidade de uma fase sobre um conhecimento vem do inventário; não repita a lista na fase.
+ - `recebe`: conhecimentos de fases anteriores que a fase usa, inclusive os que servem de base aos seus conhecimentos a aplicar. Recebido significa planejado antes, não estudado nem dominado.
+ - `reservadoParaDepois`: conhecimentos de fases posteriores que esta fase poderia ser tentada a ensinar, com a fase responsável e o motivo. Eles podem ser mencionados, mas não ensinados.
+-- `marcosPraticos`: aplicações e integrações previstas, com problema e entregável, os conhecimentos que integram, a autonomia (guiada, assistida ou independente) e a natureza da evidência (execução real, simulação, análise, explicação ou produção). As duas dimensões são independentes: uma execução real pode ser guiada. Em fases extensas, distribua integrações intermediárias; não concentre toda a aplicação no fim. Não use quota de marcos.
++- `marcosPraticos`: aplicações e integrações previstas, com ID estável (as unidades que os realizarem citarão esse ID), problema e entregável, os conhecimentos que integram, a autonomia (guiada, assistida ou independente) e a natureza principal da evidência (execução real, simulação, análise, explicação ou produção). As duas dimensões são independentes: uma execução real pode ser guiada. Quando o marco combinar modalidades, indique a principal e descreva as demais. Em fases extensas, distribua integrações intermediárias; não concentre toda a aplicação no fim. Não use quota de marcos.
+ - `cenarioCumulativo`: quando um projeto didático que evolui entre as fases favorecer a continuidade, descreva-o e o que ele ganha em cada fase, sem obrigar todas as unidades a usá-lo. Deixe vazio quando não for apropriado ao domínio.
+ - `dependeDe`: fases anteriores de que esta depende de fato.
+ 

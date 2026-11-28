@@ -51,7 +51,7 @@ function mapa(): MapaPlanner {
 }
 
 const U = (id: string, o: Record<string, unknown> = {}, k: Partial<Record<'ensina' | 'retoma' | 'apresenta' | 'aplica', string[]>> = {}): ExpansaoFase['unidades'][number] =>
-  ({ id, titulo: `T ${id} ${JSON.stringify(k)}`, tipo: 'aula', prioridade: 'essencial', perguntaCentral: 'p?', objetivos: ['o'], conceitos: ['c'], relacoes: 'r', limitesEscopo: 'l', exemplo: 'e', atividade: 'a', perguntaDiagnostica: 'd?', criteriosDominio: ['k'], competencias: ['C02'], preRequisitos: [], preRequisitosExternos: [], conhecimentos: { ensina: [], retoma: [], apresenta: [], aplica: [], ...k }, requisitosDeOutrasFases: [], pratica: { autonomia: 'assistida', evidencia: 'execucao-real' }, ...o }) as never
+  ({ id, titulo: `T ${id} ${JSON.stringify(k)}`, tipo: 'aula', prioridade: 'essencial', perguntaCentral: 'p?', objetivos: ['o'], conceitos: ['c'], relacoes: 'r', limitesEscopo: 'l', exemplo: 'e', atividade: 'a', perguntaDiagnostica: 'd?', criteriosDominio: ['k'], competencias: ['C02'], preRequisitos: [], preRequisitosExternos: [], conhecimentos: { ensina: [], retoma: [], apresenta: [], aplica: [], ...k }, requisitosDeOutrasFases: [], marcos: [], pratica: { autonomia: 'assistida', evidencia: 'execucao-real' }, ...o }) as never
 
 function expansoes(): Record<string, ExpansaoFase> {
   const vazio = { naoCobertos: [], propostasDeRevisaoDoMapa: [], pendencias: [] }
@@ -63,7 +63,7 @@ function expansoes(): Record<string, ExpansaoFase> {
         U('U01', { requisitosDeOutrasFases: ['K01'] }, { ensina: ['K10'], retoma: ['K01'] }),
         U('U02', { preRequisitos: ['U01'] }, { ensina: ['K10', 'K11'], apresenta: ['K20'] }),
         // K12 (aplicar): primeira aplicação sem ensino isolado da capacidade; base K10, K11 (fase) e K01 (recebido) já previstas
-        U('U03', { tipo: 'workshop', preRequisitos: ['U02'] }, { aplica: ['K12'], retoma: ['K10', 'K11'] })
+        U('U03', { tipo: 'workshop', preRequisitos: ['U02'], marcos: ['M01'] }, { aplica: ['K12'], retoma: ['K10', 'K11'] })
       ],
       entregas: [
         { conhecimento: 'K10', unidades: ['U01', 'U02'], garante: 'g' },
@@ -101,6 +101,8 @@ describe('planejamento · contratos propostos', () => {
     const ua = arq.properties!.fases.items!.properties!.unidades.items!
     const ud = pd.properties!.unidades.items!
     const { conhecimentos, requisitosDeOutrasFases, pratica, ...resto } = ud.properties!
+    const fin = (lerJson('contratos/phase-designer.v1.schema.json') as No).properties!.unidades.items!
+    assert.deepEqual(Object.keys(fin.properties!).filter((k) => !(k in ud.properties!)), ['marcos'], 'final = proposta + marcos')
     // mesma estrutura (tipos, enums, campos); só as descrições de id e preRequisitos dizem "local"
     const forma = (v: unknown): unknown => (Array.isArray(v) ? v.map(forma) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'description').map(([k, x]) => [k, forma(x)])) : v)
     assert.deepEqual(forma(resto), forma(ua.properties))
@@ -120,7 +122,8 @@ describe('planejamento · contratos propostos', () => {
       return r
     }
     assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('contratos/curriculum-planner.v1.proposta.schema.json')) as never), [])
-    for (const e of Object.values(expansoes())) assert.deepEqual(validarEstrutura(e, strip(lerJson('contratos/phase-designer.v1.proposta.schema.json')) as never), [])
+    assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('contratos/curriculum-planner.v1.schema.json')) as never), [])
+    for (const e of Object.values(expansoes())) assert.deepEqual(validarEstrutura(e, strip(lerJson('contratos/phase-designer.v1.schema.json')) as never), [])
   })
 })
 
@@ -131,7 +134,7 @@ describe('planejamento · prompts propostos (não ativados)', () => {
     const shaTxt = (t: string): string => crypto.createHash('sha256').update(t).digest('hex')
     assert.equal(shaTxt(ler('server/estudos/lab/r3/pacote-phase-designer-piloto/prompts/phase-designer.v1-piloto.md')), '40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a')
     assert.equal(shaTxt(ler('server/estudos/lab/r3/derivados/curriculum-architect-v1.3/curriculum-architect.v1.3.md')), '2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a')
-    for (const [f, vars] of [['curriculum-planner.v1.proposta.md', 9], ['phase-designer.v1.proposta.md', 11]] as const) {
+    for (const [f, vars] of [['curriculum-planner.v1.proposta.md', 9], ['phase-designer.v1.proposta.md', 11], ['curriculum-planner.v1.md', 9], ['phase-designer.v1.md', 11]] as const) {
       const t = ler(`docs/studies/planejamento-hierarquico/prompts/${f}`)
       const { meta, variaveis, corpo } = lerFrontmatterV1(t)
       assert.deepEqual(validarTemplateV1(meta, variaveis, corpo), [], f)
@@ -142,6 +145,11 @@ describe('planejamento · prompts propostos (não ativados)', () => {
     const pd = ler('docs/studies/planejamento-hierarquico/prompts/phase-designer.v1.proposta.md')
     for (const trecho of ['`aplica`', '`entregas`', '`naoCobertos`', 'fragmentação', 'integração apenas para o fim', 'suficiência da evidência', '`propostasDeRevisaoDoMapa`']) assert.ok(pd.includes(trecho), trecho)
     assert.ok(!pd.includes('coberturaDaFase'), 'cobertura não é mais declarada')
+    const fin = ler('docs/studies/planejamento-hierarquico/prompts/phase-designer.v1.md')
+    for (const trecho of ['na mesma sessão', '`marcos`', 'modalidade principal'.replace('modalidade principal', 'registre a principal'), 'direta ou indiretamente', 'apresentação contextual nunca satisfaz']) assert.ok(fin.includes(trecho), trecho)
+    // propostas preservadas
+    assert.equal(shaTxt(pd), 'e8125c1d0ffb03fe6fc03caacb01342b90ac07b9d5b645a025a9fbe9fbcea6c1')
+    assert.equal(shaTxt(ler('docs/studies/planejamento-hierarquico/prompts/curriculum-planner.v1.proposta.md')), 'd5a480907a0de8f29d63e33db1cc3ed6bf925c266d03fc3050f0fdd94352d9e0')
   })
 })
 
@@ -472,5 +480,116 @@ describe('planejamento · orquestração incremental (motor falso)', () => {
     await assert.rejects(pl.aprovarMapa(p.uid, inv.conteudoSha!), /mapa válido/)
     assert.equal((await pl.progresso(p.uid)).etapas.find((e) => e.etapa === 'validacao-mapa')!.status, 'invalida')
     void mp
+  })
+})
+
+describe('planejamento · ajustes finais (ensina+aplica, prioridade, marcos, entregas)', () => {
+  const ctx = async () => ({ ...(await expMod()), ...(await mapaMod()) })
+  const marcosMapa = (m: MapaPlanner) => m.fases.flatMap((f) => f.marcosPraticos.map((x) => ({ id: x.id, fase: f.id })))
+  const regras = (v: { problemas: { nivel: string; regra: string }[] }): Set<string> => new Set(v.problemas.filter((p) => p.nivel === 'erro').map((p) => p.regra))
+
+  it('aula ensina e aplica o mesmo conhecimento na sessão (inclusive base de um aplicar); workshop não', async () => {
+    const { validarExpansao, contratoDaFase } = await ctx()
+    const e = expansoes().FB
+    e.unidades[1].conhecimentos = { ensina: ['K10', 'K11'], retoma: [], apresenta: ['K20'], aplica: ['K11', 'K12'] }
+    e.unidades[2].conhecimentos = { ensina: [], retoma: ['K10', 'K11'], apresenta: [], aplica: ['K12'] }
+    e.entregas[2].unidades = ['U03']
+    assert.deepEqual([...regras(validarExpansao(e, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa())))], [])
+    const w = expansoes().FB
+    w.unidades.splice(1, 1, U('U02', { tipo: 'workshop', preRequisitos: ['U01'] }, { ensina: ['K10', 'K11'], aplica: ['K11'] }))
+    assert.ok(regras(validarExpansao(w, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))).has('workshop-introduz-essencial'))
+  })
+
+  it('prioridade transitiva: essencial com base dispensável; unidade essencial que requer conhecimento recomendado; entrega essencial em unidade opcional', async () => {
+    const { validarMapa, validarExpansao, contratoDaFase } = await ctx()
+    const m = mapa()
+    m.inventario.find((k) => k.id === 'K11')!.prioridade = 'recomendado'
+    assert.ok(validarMapa(m).some((p) => p.regra === 'essencial-com-base-dispensavel' && /K12.*K11/.test(p.mensagem)))
+    const m2 = mapa()
+    m2.inventario.find((k) => k.id === 'K10')!.prioridade = 'recomendado'
+    m2.inventario.find((k) => k.id === 'K12')!.base = ['K11', 'K01']
+    assert.ok(regras(validarExpansao(expansoes().FC, contratoDaFase(m2, 'FC'), m2.inventario, marcosMapa(m2))).has('essencial-requer-dispensavel'))
+    const e = expansoes().FB
+    e.unidades[1].prioridade = 'opcional'
+    e.unidades[2].preRequisitos = ['U01']
+    assert.ok(regras(validarExpansao(e, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))).has('entrega-essencial-opcional'))
+  })
+
+  it('marcos: cobertura derivada; inexistente, de outra fase, sem base e não realizado são detectados', async () => {
+    const { validarExpansao, contratoDaFase } = await ctx()
+    const ok = validarExpansao(expansoes().FB, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))
+    assert.deepEqual(ok.cobertura.marcos, [{ marco: 'M01', unidades: ['U03'] }])
+    const m = mapa()
+    m.fases[2].marcosPraticos.push({ id: 'M02', descricao: 'x', autonomia: 'independente', evidencia: 'analise', integra: ['K20'], recursos: '' })
+    const e = expansoes().FB
+    e.unidades[2].marcos = []
+    e.unidades[0].marcos = ['M01', 'M02', 'M99']
+    const r = regras(validarExpansao(e, contratoDaFase(m, 'FB'), m.inventario, marcosMapa(m)))
+    for (const x of ['marco-sem-base', 'marco-de-outra-fase', 'marco-inexistente']) assert.ok(r.has(x), x)
+    const e2 = expansoes().FB
+    e2.unidades[2].marcos = []
+    assert.ok(regras(validarExpansao(e2, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))).has('marco-nao-realizado'))
+    e2.propostasDeRevisaoDoMapa = [{ tipo: 'outro', conhecimentos: [], descricao: 'M01 cabe melhor em FC', justificativa: 'j' }]
+    assert.ok(!regras(validarExpansao(e2, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))).has('marco-nao-realizado'))
+  })
+
+  it('entregas: aplicar exige unidade que aplica, com a base ligada por pré-requisitos; requisito só apresentado é recusado na composição', async () => {
+    const { validarExpansao, contratoDaFase } = await ctx()
+    const e = expansoes().FB
+    e.entregas[2].unidades = ['U02']
+    e.unidades[1].conhecimentos.aplica = ['K12']
+    e.unidades[1].conhecimentos.ensina = ['K10', 'K11']
+    const r = regras(validarExpansao(e, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa())))
+    assert.ok(!r.has('entrega-sem-aplicacao'))
+    const e2 = expansoes().FB
+    e2.unidades[2].preRequisitos = []
+    assert.ok(regras(validarExpansao(e2, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))).has('entrega-base-sem-dependencia'))
+    const e3 = expansoes().FB
+    e3.unidades[2].conhecimentos.aplica = []
+    e3.unidades[2].conhecimentos.retoma = ['K10', 'K11']
+    assert.ok(regras(validarExpansao(e3, contratoDaFase(mapa(), 'FB'), mapa().inventario, marcosMapa(mapa()))).has('entrega-sem-aplicacao'))
+    const { comporCurriculo } = await comporMod()
+    const m = mapa()
+    m.fases[2].recebe.push('K02')
+    m.inventario.find((k) => k.id === 'K02')!.tratamento = 'apresentar'
+    m.inventario.find((k) => k.id === 'K02')!.base = []
+    const ex = expansoes()
+    ex.FA.unidades[1].conhecimentos = { ensina: [], retoma: ['K01'], apresenta: ['K02'], aplica: [] }
+    ex.FA.entregas = [ex.FA.entregas[0]]
+    ex.FC.unidades[0].requisitosDeOutrasFases.push('K02')
+    ex.FC.unidades[0].conhecimentos.retoma.push('K02')
+    assert.ok(comporCurriculo(m, ex).problemas.some((p) => p.regra === 'requisito-apenas-apresentado'))
+  })
+})
+
+describe('planejamento · impacto de mudanças (sem regenerar tudo)', () => {
+  it('distingue regenerar, compatível, revalidar e dependência quebrada; composição a refazer', async () => {
+    const { analisarImpacto } = await import('../v2/planejamento/impacto')
+    const { comporCurriculo } = await comporMod()
+    const { contratoDaFase, shaContrato } = await mapaMod()
+    const m = mapa()
+    const ex = expansoes()
+    const vig = (e: Record<string, ExpansaoFase>, mm = m) => Object.fromEntries(mm.fases.map((f) => [f.id, { expansao: e[f.id], contratoSha: shaContrato(contratoDaFase(mm, f.id)) }]))
+    const comp = comporCurriculo(m, ex)
+    const base = analisarImpacto(m, vig(ex), comp.manifesto)
+    assert.deepEqual(base.fases.map((f) => f.situacao), ['compativel', 'compativel', 'compativel'])
+    assert.equal(base.composicao, 'vigente')
+    // FB regenerada: K10 passa a ser entregue só por U02 → FC precisa de revalidação, não de nova chamada
+    const ex2 = expansoes()
+    ex2.FB.entregas[0].unidades = ['U02']
+    const i2 = analisarImpacto(m, vig(ex2), comp.manifesto)
+    assert.deepEqual(i2.fases.map((f) => f.situacao), ['compativel', 'compativel', 'revalidar'])
+    assert.equal(i2.composicao, 'refazer')
+    assert.match(i2.fases[2].motivos[0], /K10: entrega de FB mudou/)
+    // FB deixa de entregar K12 → FC com dependência quebrada (nada é regenerado sozinho)
+    const ex3 = expansoes()
+    ex3.FB.entregas = ex3.FB.entregas.filter((e) => e.conhecimento !== 'K12')
+    assert.equal(analisarImpacto(m, vig(ex3), comp.manifesto).fases[2].situacao, 'dependencia-quebrada')
+    // K01 muda: contrato de FA e de FB (que o recebe) mudam; FC não é regenerada, aguarda FB
+    const m4 = mapa()
+    m4.inventario[0].descricao = 'nova'
+    const i4 = analisarImpacto(m4, { ...vig(ex), FA: { expansao: ex.FA, contratoSha: 'antigo' } }, comp.manifesto)
+    assert.deepEqual(i4.fases.map((f) => f.situacao), ['regenerar', 'regenerar', 'aguarda-fornecedor'], 'FB recebe K01 (mudou) → regenerar; FC só aguarda FB')
+    assert.ok(i4.motivosComposicao.includes('o mapa mudou'))
   })
 })

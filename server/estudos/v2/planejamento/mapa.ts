@@ -46,6 +46,7 @@ export function validarMapa(m: MapaPlanner): Problema[] {
     const onde = `/inventario/${i}`
     if (!posFase.has(k.fase)) add('erro', 'fase-inexistente', onde, `${k.id} atribuído a fase inexistente ${k.fase}`)
     for (const c of k.competencias) if (!comp.has(c)) add('erro', 'competencia-inexistente', onde, `${k.id} referencia competência inexistente ${c}`)
+    for (const b of k.base) if (k.prioridade === 'essencial' && K.get(b) && K.get(b)!.prioridade !== 'essencial') add('erro', 'essencial-com-base-dispensavel', onde, `${k.id} é essencial, mas sua base ${b} é ${K.get(b)!.prioridade}: reveja a prioridade ou a dependência`)
     if (k.tratamento === 'aplicar' && !k.base.length) add('erro', 'aplicar-sem-base', onde, `${k.id} tem tratamento aplicar sem conhecimentos de base explícitos`)
     for (const b of k.base) {
       const kb = K.get(b)
@@ -138,3 +139,5 @@ export function mapaCompacto(m: MapaPlanner): Record<string, unknown> {
 }
 
 export const shaContrato = (c: ContratoDaFase): string => shaCanonico(c)
+
+export const marcosDoMapa = (m: MapaPlanner): { id: string; fase: string }[] => m.fases.flatMap((f) => f.marcosPraticos.map((x) => ({ id: x.id, fase: f.id })))

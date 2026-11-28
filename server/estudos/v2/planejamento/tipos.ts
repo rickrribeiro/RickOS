@@ -72,6 +72,8 @@ export interface VinculosUnidade {
 export interface UnidadePlanejada extends Unidade {
   conhecimentos: VinculosUnidade
   requisitosDeOutrasFases: string[]
+  /** IDs dos marcos práticos do contrato da fase que a unidade realiza (previsão, não evidência) */
+  marcos: string[]
   pratica: { autonomia: Autonomia; evidencia: NaturezaEvidencia }
 }
 

@@ -1,0 +1,27 @@
+--- curriculum-planner.v1.proposta.schema.json	2026-11-29 06:26:46
++++ curriculum-planner.v1.schema.json	2026-11-29 06:54:42
+@@ -1,5 +1,5 @@
+ {
+-  "$comment": "PROPOSTA v1 para revisão externa (curriculum-planner.v1), NÃO ATIVADA. Deriva do rascunho curriculum-planner.rascunho.schema.json (preservado). Mudanças: inventario ganha familia, prioridade recomendado e base; fases perdem entrega (derivada do inventário: uma só fonte de verdade) e ganham recursos; marcosPraticos separam autonomia e natureza da evidência e absorvem marcosDeIntegracao (integra); cenarioCumulativo novo. Reaproveita sem mudança titulo, objetivoInterpretado, calibracao, competencias, entregaFinal, decisoesEmAberto e lacunasEVerificacoes de curriculum-architect.v1.",
++  "$comment": "curriculum-planner.v1 FINAL (aprovado com ajustes em 2026-11-29). Deriva de curriculum-planner.v1.proposta.schema.json (preservado). Prioridade do inventário: essencial | recomendado | opcional; ao compor no contrato atual (unidades essencial | opcional), recomendado é projetado em opcional e a classificação original fica nos artefatos do planejamento. Um conhecimento essencial não pode ter base recomendada ou opcional. Responsabilidade de fase só em inventario[].fase.",
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+@@ -209,7 +209,7 @@
+             "type": "array",
+             "items": {
+               "type": "string",
+-              "description": "ID de conhecimento necessário antes de exercitar este; obrigatório quando o tratamento for aplicar. Pertence à mesma fase ou a uma fase anterior"
++              "description": "ID de conhecimento necessário antes de exercitar este; obrigatório quando o tratamento for aplicar. Pertence à mesma fase ou a uma fase anterior. A base de um conhecimento essencial também é essencial"
+             }
+           },
+           "observacao": {
+@@ -308,7 +308,7 @@
+               "properties": {
+                 "id": {
+                   "type": "string",
+-                  "description": "ID do marco, único no mapa, por exemplo M01"
++                  "description": "ID do marco, único no mapa, por exemplo M01; as unidades que o realizam o citam pelo ID"
+                 },
+                 "descricao": {
+                   "type": "string",

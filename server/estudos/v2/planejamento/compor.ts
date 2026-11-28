@@ -25,8 +25,10 @@ export interface Manifesto {
   formato: 'rickos-planejamento/composicao/1'
   mapaSha: string
   fases: { faseId: string; contratoSha: string; expansaoSha: string; ids: Record<string, string> }[]
-  unidades: Record<string, { fase: string; idLocal: string; conhecimentos: UnidadePlanejada['conhecimentos']; requisitosDeOutrasFases: string[]; pratica: UnidadePlanejada['pratica'] }>
-  conhecimentos: Record<string, { fase: string; ensino: string[]; aplicacao: string[]; apresentacao: string[]; retomada: string[]; entrega: { unidades: string[]; garante: string } | null }>
+  unidades: Record<string, { fase: string; idLocal: string; conhecimentos: UnidadePlanejada['conhecimentos']; requisitosDeOutrasFases: string[]; marcos: string[]; pratica: UnidadePlanejada['pratica'] }>
+  /** realização prevista dos marcos práticos do mapa (não é evidência de execução) */
+  marcos: Record<string, { fase: string; unidades: string[] }>
+  conhecimentos: Record<string, { fase: string; prioridade: string; tratamento: string; ensino: string[]; aplicacao: string[]; apresentacao: string[]; retomada: string[]; entrega: { unidades: string[]; garante: string } | null }>
   requisitosResolvidos: { unidade: string; conhecimento: string; unidades: string[] }[]
   naoCobertos: { fase: string; conhecimento: string; justificativa: string | null }[]
   propostasDeRevisaoDoMapa: (ExpansaoFase['propostasDeRevisaoDoMapa'][number] & { fase: string })[]
@@ -44,12 +46,13 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
     mapaSha: shaCanonico(m),
     fases: [],
     unidades: {},
+    marcos: {},
     conhecimentos: {},
     requisitosResolvidos: [],
     naoCobertos: [],
     propostasDeRevisaoDoMapa: [],
     pendencias: [],
-    nota: 'Vínculos e cobertura são previsão curricular; dependência entre unidades é ordem de estudo, não evidência de domínio.'
+    nota: 'Vínculos e cobertura são previsão curricular; dependência entre unidades é ordem de estudo, não evidência de domínio. Prioridade "recomendado" do inventário é projetada como "opcional" no currículo; a original fica em conhecimentos[].prioridade.'
   }
 
   for (const f of m.fases) if (!expansoes[f.id]) add('erro', 'fase-sem-expansao', `/fases/${f.id}`, `fase ${f.id} ainda não expandida`)
@@ -58,7 +61,7 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
 
   // validação por fase (as mesmas regras da etapa de expansão: a composição nunca confia no estado salvo)
   for (const f of m.fases) {
-    const v = validarExpansao(expansoes[f.id], contratoDaFase(m, f.id), m.inventario)
+    const v = validarExpansao(expansoes[f.id], contratoDaFase(m, f.id), m.inventario, m.fases.flatMap((x) => x.marcosPraticos.map((mp) => ({ id: mp.id, fase: x.id }))))
     for (const p of v.problemas) P.push({ ...p, onde: `/fases/${f.id}${p.onde}` })
   }
   if (P.some((p) => p.nivel === 'erro')) return { ok: false, curriculo: null, manifesto, problemas: P }
@@ -83,6 +86,8 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
     const entrega = e.entregas.find((x) => x.conhecimento === k.id)
     manifesto.conhecimentos[k.id] = {
       fase: k.fase,
+      prioridade: k.prioridade,
+      tratamento: k.tratamento,
       ensino: daFase('ensina'),
       aplicacao: [],
       apresentacao: [],
@@ -111,15 +116,17 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
         for (const k of u.requisitosDeOutrasFases) {
           const origem = faseDeK.get(k)
           const entrega = origem ? manifesto.conhecimentos[k]?.entrega : null
-          if (!origem || (posFase.get(origem) ?? Infinity) >= (posFase.get(f.id) ?? -1)) add('erro', 'requisito-nao-anterior', `/fases/${f.id}/${u.id}`, `${id} (${f.id}/${u.id}) requer ${k}, que não pertence a fase anterior`)
+          if (m.inventario.find((x) => x.id === k)?.tratamento === 'apresentar') add('erro', 'requisito-apenas-apresentado', `/fases/${f.id}/${u.id}`, `${id} (${f.id}/${u.id}) requer ${k}, que o mapa prevê só apresentar: apresentação não satisfaz um requisito`)
+          else if (!origem || (posFase.get(origem) ?? Infinity) >= (posFase.get(f.id) ?? -1)) add('erro', 'requisito-nao-anterior', `/fases/${f.id}/${u.id}`, `${id} (${f.id}/${u.id}) requer ${k}, que não pertence a fase anterior`)
           else if (!entrega) add('erro', 'requisito-sem-entrega', `/fases/${f.id}/${u.id}`, `${id} (${f.id}/${u.id}) requer ${k}, sem contrato de entrega na fase ${origem}`)
           else {
             externos.push(...entrega.unidades)
             manifesto.requisitosResolvidos.push({ unidade: id, conhecimento: k, unidades: entrega.unidades })
           }
         }
-        const { conhecimentos, requisitosDeOutrasFases, pratica, ...base } = u
-        manifesto.unidades[id] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, pratica }
+        const { conhecimentos, requisitosDeOutrasFases, marcos, pratica, ...base } = u
+        manifesto.unidades[id] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, marcos: marcos ?? [], pratica }
+        for (const mk of marcos ?? []) manifesto.marcos[mk] = { fase: f.id, unidades: [...(manifesto.marcos[mk]?.unidades ?? []), id] }
         const pre = [...u.preRequisitos.map((r) => g(f.id, r)), ...externos]
         return { ...(base as Unidade), id, preRequisitos: pre.filter((x, i) => pre.indexOf(x) === i) }
       })

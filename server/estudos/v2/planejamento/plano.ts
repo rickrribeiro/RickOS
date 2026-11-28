@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import { validarEstrutura, validarRevisao, type Curriculo, type Revisao, type SchemaJson } from '../contrato'
 import { comporCurriculo, type Manifesto } from './compor'
 import { validarExpansao } from './expansao'
-import { contratoDaFase, mapaCompacto, sha, shaCanonico, shaContrato, validarMapa } from './mapa'
+import { contratoDaFase, mapaCompacto, marcosDoMapa, sha, shaCanonico, shaContrato, validarMapa } from './mapa'
 import type { ContratoDaFase, ExpansaoFase, MapaPlanner, Problema } from './tipos'
 
 /**
@@ -291,7 +291,7 @@ export class Planejamento {
       }
       const mapaGlobal = mapaCompacto(mapa)
       const entradaHash = shaCanonico({ tipo: 'fase', versao: p.versoes.designer, dados: p.dados, mapaGlobal, contrato })
-      const parte = await this.executar(p, { planUid, tipo: 'fase', faseId, entradaHash, contratoSha }, !!o.forcar, (s) => this.motor.expandir({ dados: p.dados, mapaGlobal, contrato, versao: p.versoes.designer }, s), (c) => this.analisar(c, this.schemas?.fase, (v) => validarExpansao(v as ExpansaoFase, contrato, mapa.inventario).problemas))
+      const parte = await this.executar(p, { planUid, tipo: 'fase', faseId, entradaHash, contratoSha }, !!o.forcar, (s) => this.motor.expandir({ dados: p.dados, mapaGlobal, contrato, versao: p.versoes.designer }, s), (c) => this.analisar(c, this.schemas?.fase, (v) => validarExpansao(v as ExpansaoFase, contrato, mapa.inventario, marcosDoMapa(mapa)).problemas))
       p = await this.plano(planUid)
       if (atual && atual.uid !== parte.uid && atual.status === 'ok') await this.a.salvarParte({ ...atual, status: 'descartada' })
       p.atual.fases[faseId] = parte.uid

@@ -59,7 +59,7 @@ export function converterPiloto(fase: { faseId: string; unidades: UnidadePiloto[
   }
   const unidades = fase.unidades.map((u) => {
     const aplica = [...(aplicadoEm.get(u.id) ?? [])]
-    return { ...u, conhecimentos: { ensina: u.conhecimentos.ensina, retoma: u.conhecimentos.retoma.filter((k) => !aplica.includes(k)), apresenta: u.conhecimentos.apresenta, aplica }, pratica: praticaIlustrativa(u.atividade) }
+    return { ...u, conhecimentos: { ensina: u.conhecimentos.ensina, retoma: u.conhecimentos.retoma.filter((k) => !aplica.includes(k)), apresenta: u.conhecimentos.apresenta, aplica }, marcos: [], pratica: praticaIlustrativa(u.atividade) }
   }) as unknown as ExpansaoFase['unidades']
   const entregas = contrato.entrega
     .filter((k) => k.tratamento !== 'apresentar')

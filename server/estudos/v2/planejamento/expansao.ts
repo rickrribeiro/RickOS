@@ -19,6 +19,8 @@ export interface CoberturaDerivada {
   aplicacao: { conhecimento: string; unidades: string[] }[]
   apresentacao: { conhecimento: string; unidades: string[] }[]
   retomada: { conhecimento: string; unidades: string[] }[]
+  /** realização PREVISTA dos marcos práticos (não é evidência de execução) */
+  marcos: { marco: string; unidades: string[] }[]
   naoCobertos: { conhecimento: string; prioridade: string; tratamento: string; declarado: boolean; justificativa: string | null }[]
   dependenciasNaoSatisfeitas: { unidade: string; conhecimento: string; motivo: string }[]
 }
@@ -31,7 +33,7 @@ export interface ValidacaoExpansao {
 
 const NOTA = 'Cobertura curricular derivada dos vínculos das unidades: o que o currículo prevê ensinar, aplicar ou apresentar. Não é aprendizagem demonstrada.'
 
-export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: { id: string }[]): ValidacaoExpansao {
+export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: { id: string; prioridade?: string }[], marcosDoMapa: { id: string; fase: string }[] = []): ValidacaoExpansao {
   const P: Problema[] = []
   const add = (nivel: Problema['nivel'], regra: string, onde: string, mensagem: string): void => void P.push({ nivel, regra, onde, mensagem })
   const deps: CoberturaDerivada['dependenciasNaoSatisfeitas'] = []
@@ -46,6 +48,10 @@ export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: 
   const existe = new Set(inventario.map((k) => k.id))
   const reservado = new Map(c.reservadoParaDepois.map((r) => [r.conhecimento, r.fase]))
   const compsFase = new Set(c.competencias.map((k) => k.id))
+  const prioridadeDe = new Map(inventario.map((k) => [k.id, k.prioridade ?? 'essencial']))
+  const marcos = new Map(c.marcosPraticos.map((m) => [m.id, m]))
+  const faseDoMarco = new Map(marcosDoMapa.map((m) => [m.id, m.fase]))
+  const realizacao = new Map<string, string[]>()
 
   const pos = new Map<string, number>()
   s.unidades.forEach((u, i) => {
@@ -111,6 +117,19 @@ export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: 
     }
 
     for (const k of v.apresenta) marca(porK.apresentacao, k, u.id)
+    // marcos práticos realizados (previsão): IDs do contrato desta fase, com os conhecimentos já previstos
+    const disponivelAqui = (k: string): boolean => ensinadoAte.has(k) || aplicadoAte.has(k) || v.ensina.includes(k) || v.aplica.includes(k) || (recebidos.has(k) && (u.requisitosDeOutrasFases.includes(k) || s.unidades.slice(0, i).some((x) => x.requisitosDeOutrasFases.includes(k))))
+    for (const id of u.marcos ?? []) {
+      const m = marcos.get(id)
+      if (!m) {
+        add('erro', faseDoMarco.has(id) ? 'marco-de-outra-fase' : 'marco-inexistente', onde, `${u.id} realiza ${id}, ${faseDoMarco.has(id) ? `marco da fase ${faseDoMarco.get(id)}` : 'inexistente no mapa'}`)
+        continue
+      }
+      for (const k of m.integra) if (!disponivelAqui(k)) dep(u.id, k, `realiza ${id}, que integra ${k}, ainda não previsto`, 'marco-sem-base')
+      realizacao.set(id, [...(realizacao.get(id) ?? []), u.id])
+    }
+    // prioridade: o essencial não depende do dispensável
+    if (u.prioridade === 'essencial') for (const k of u.requisitosDeOutrasFases) if (prioridadeDe.has(k) && prioridadeDe.get(k) !== 'essencial') add('erro', 'essencial-requer-dispensavel', onde, `${u.id} é essencial, mas requer ${k} (${prioridadeDe.get(k)}): reveja a prioridade ou a dependência`)
     for (const k of u.requisitosDeOutrasFases) if (!recebidos.has(k)) dep(u.id, k, `requisito de outra fase ${k} não consta do que a fase recebe`, 'requisito-nao-recebido')
     if (![...v.ensina, ...v.retoma, ...v.apresenta, ...v.aplica].length) add('aviso', 'unidade-sem-conhecimento', onde, `${u.id} não se vincula a nenhum conhecimento`)
 
@@ -151,14 +170,38 @@ export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: 
       else if (!u.conhecimentos.ensina.includes(e.conhecimento) && !u.conhecimentos.aplica.includes(e.conhecimento)) add('erro', 'entrega-sem-vinculo', '/entregas', `entrega de ${e.conhecimento} cita ${id}, que não o ensina nem aplica`)
     }
     if (k.tratamento === 'aprofundar' && !e.unidades.some((id) => s.unidades[pos.get(id) ?? -1]?.conhecimentos.ensina.includes(e.conhecimento))) add('erro', 'entrega-sem-ensino', '/entregas', `entrega de ${e.conhecimento} (aprofundar) sem unidade que o ensine`)
+    if (k.tratamento === 'aplicar' && !e.unidades.some((id) => s.unidades[pos.get(id) ?? -1]?.conhecimentos.aplica.includes(e.conhecimento))) add('erro', 'entrega-sem-aplicacao', '/entregas', `entrega de ${e.conhecimento} (aplicar) sem unidade que o aplique`)
+    if (k.prioridade === 'essencial') for (const id of e.unidades) if (s.unidades[pos.get(id) ?? -1]?.prioridade === 'opcional') add('erro', 'entrega-essencial-opcional', '/entregas', `entrega de ${e.conhecimento} (essencial) cita ${id}, unidade opcional`)
+    // a base de um conhecimento a aplicar precisa estar ligada às unidades de entrega por pré-requisitos
+    if (k.tratamento === 'aplicar')
+      for (const id of e.unidades) {
+        if (!pos.has(id)) continue
+        const fecho = new Set<string>([id])
+        const pilha = [id]
+        while (pilha.length) for (const r of s.unidades[pos.get(pilha.pop()!)!]?.preRequisitos ?? []) if (pos.has(r) && !fecho.has(r)) fecho.add(r), pilha.push(r)
+        for (const b of k.base) {
+          if (!daFase.has(b)) continue
+          const liga = [...fecho].some((x) => {
+            const ux = s.unidades[pos.get(x)!]
+            return ux.conhecimentos.ensina.includes(b) || ux.conhecimentos.aplica.includes(b)
+          })
+          if (!liga) add('erro', 'entrega-base-sem-dependencia', '/entregas', `entrega de ${e.conhecimento} cita ${id}, cujos pré-requisitos não chegam a nenhuma unidade que preveja a base ${b}`)
+        }
+      }
   }
   for (const k of c.entrega)
     if (k.tratamento !== 'apresentar' && !vistos.has(k.id) && !naoCobertos.some((n) => n.conhecimento === k.id)) add(k.prioridade === 'essencial' ? 'erro' : 'aviso', 'entrega-ausente', '/entregas', `${k.id} coberto sem contrato de entrega para fases posteriores`)
+
+  for (const m of c.marcosPraticos)
+    if (!realizacao.has(m.id)) {
+      const proposta = s.propostasDeRevisaoDoMapa.some((x) => `${x.descricao} ${x.justificativa}`.includes(m.id))
+      add(proposta ? 'aviso' : 'erro', 'marco-nao-realizado', '/unidades', `marco ${m.id} sem unidade que o realize${proposta ? ' (há proposta de revisão do mapa)' : ''}`)
+    }
 
   const lista = (m: Map<string, string[]>): { conhecimento: string; unidades: string[] }[] => [...m].map(([conhecimento, unidades]) => ({ conhecimento, unidades }))
   return {
     ok: !P.some((p) => p.nivel === 'erro'),
     problemas: P,
-    cobertura: { nota: NOTA, ensino: lista(porK.ensino), aplicacao: lista(porK.aplicacao), apresentacao: lista(porK.apresentacao), retomada: lista(porK.retomada), naoCobertos, dependenciasNaoSatisfeitas: deps }
+    cobertura: { nota: NOTA, ensino: lista(porK.ensino), aplicacao: lista(porK.aplicacao), apresentacao: lista(porK.apresentacao), retomada: lista(porK.retomada), marcos: [...realizacao].map(([marco, unidades]) => ({ marco, unidades })), naoCobertos, dependenciasNaoSatisfeitas: deps }
   }
 }
