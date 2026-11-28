@@ -7,6 +7,7 @@ import { abrirMaterial, artefatosSuspensos } from './fluxoPratica'
 import { parsePratica } from './pratica'
 import { contextoCurricular, especificacaoAula, recorteEstado, type PerfilV2 } from './recortes'
 import * as repo from './repo'
+import { mdParaContexto } from '../../../shared/aulaRica'
 import { sanearSaidaTutor, validarSaidaRevisaoTecnica, type SaidaRevisaoTecnica, type SaidaTutor } from './validadores'
 
 /**
@@ -25,7 +26,8 @@ function ctx(db: Database, topicId: number): { perfil: PerfilV2; ativa: repo.Cur
   return { perfil: repo.perfilVigente(db, topicId).perfil, ativa, curriculo: JSON.parse(ativa.content) as Curriculo, mapa: repo.mapaDaVersao(db, ativa.id) }
 }
 
-const mdDaAula = (a: repo.ArtifactRow): string => (JSON.parse(a.content) as { conteudoMarkdown: string }).conteudoMarkdown
+/** Aula como as chamadas de IA a leem: study-blocks descritos em texto (sem blocos = Markdown intacto). */
+const mdDaAula = (a: repo.ArtifactRow): string => mdParaContexto((JSON.parse(a.content) as { conteudoMarkdown: string }).conteudoMarkdown)
 
 // ── Technical Reviewer ───────────────────────────────────────────────────────
 

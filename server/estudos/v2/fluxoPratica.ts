@@ -1,5 +1,6 @@
 import type { Database } from 'sql.js'
 import { normalizeAnswer } from '../../../shared/estudos'
+import { mdParaContexto } from '../../../shared/aulaRica'
 import { insertCard } from '../repo'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
 import { unidadesEmOrdem, type Curriculo } from './contrato'
@@ -83,7 +84,7 @@ export async function gerarPratica(topicId: number, aulaArtifactId: number, o: {
     const cartoes = all<{ front: string; categoria: string | null }>(db, 'SELECT f.front, k.name AS categoria FROM study_flashcards f LEFT JOIN study_card_categories k ON k.id = f.categoryId WHERE f.topicId = ? ORDER BY f.id', [topicId])
     return { ...c, aula, u, nota, cartoes, proj: projecao(db, topicId) }
   })
-  const md = (JSON.parse(ctx.aula.content) as { conteudoMarkdown: string }).conteudoMarkdown
+  const md = mdParaContexto((JSON.parse(ctx.aula.content) as { conteudoMarkdown: string }).conteudoMarkdown)
   const dados = {
     idioma_explicacao: ctx.perfil.idiomaExplicacao,
     tipo_estudo: ctx.perfil.tipoEstudo,
@@ -483,7 +484,7 @@ export async function avaliarTentativa(tentativaUid: string, o: { forcarNova?: b
     guia_avaliador: ctx.it.guia,
     criterios,
     artefatos_resposta: [{ id: 'resposta', modalidade: ctx.t.modality, origem: 'texto digitado pelo estudante no rickOS', condicao: ctx.t.condition, conteudo: ctx.t.answer, limitacoes: ctx.t.modality === 'texto' ? [] : ['resposta registrada como texto: não comprova áudio, fala ou execução observada'] }],
-    aula_referencia: ctx.aula ? (JSON.parse(ctx.aula.content) as { conteudoMarkdown: string }).conteudoMarkdown : null
+    aula_referencia: ctx.aula ? mdParaContexto((JSON.parse(ctx.aula.content) as { conteudoMarkdown: string }).conteudoMarkdown) : null
   }
   const perfil = await read((db) => repo.perfilVigente(db, ctx.t.topicId).perfil)
   dados.idioma_explicacao = perfil.idiomaExplicacao
