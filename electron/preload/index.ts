@@ -6,11 +6,9 @@ import { contextBridge, ipcRenderer } from 'electron'
  * what a browser can't do: global shortcut, native notifications, system browser.
  */
 const serverUrl = ipcRenderer.sendSync('desktop:serverUrl') as string
-const token = ipcRenderer.sendSync('desktop:token') as string
 
 const desktop = {
   serverUrl,
-  token,
   onQuickCapture: (cb: () => void) => {
     const listener = (): void => cb()
     ipcRenderer.on('quick-capture:open', listener)

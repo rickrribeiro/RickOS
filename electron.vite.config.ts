@@ -28,7 +28,11 @@ export default defineConfig({
   renderer: {
     root: '.',
     server: {
-      host: '127.0.0.1'
+      host: '127.0.0.1',
+      port: 5173,
+      strictPort: true,
+      // mesma origem para a API: o cookie de sessão (HttpOnly) vale para o renderer de dev
+      proxy: { '/api': { target: `http://127.0.0.1:${process.env.RICKOS_PORT || 4318}`, changeOrigin: true } }
     },
     build: {
       outDir: 'dist',

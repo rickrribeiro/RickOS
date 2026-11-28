@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { getConfig, dataDir } from '../config'
+import { chaveDeAcesso } from '../seguranca'
 import { getProjects, getProject, getSetting, setSetting, patchProject, addProjectEvent, DbProject } from '../database/queries'
 import { gitQuiet } from './gitscan'
 import { broadcast } from '../events'
@@ -34,14 +35,18 @@ function serverUrl(): string {
   return `http://${host}:${cfg.port}`
 }
 
+/** Credencial do hook num arquivo à parte (0600), lido em tempo de execução: o script não carrega segredo. */
+const hookKeyPath = (): string => path.join(dataDir(), 'hooks', 'hook.key')
+
 function hookScript(): string {
-  const cfg = getConfig()
   return `#!/usr/bin/env node
 // Gerado pelo rickOS — hook SessionEnd do Claude Code: avisa o rickOS que a sessão terminou
 // para ele preencher o "onde parei" do projeto. Nunca bloqueia o Claude (sai sempre com 0).
+import { readFileSync } from 'node:fs'
 if (process.env.RICKOS_CLAUDE_RUN) process.exit(0)
 const URL = ${JSON.stringify(serverUrl())}
-const TOKEN = ${JSON.stringify(cfg.token || '')}
+let TOKEN = ''
+try { TOKEN = readFileSync(${JSON.stringify(hookKeyPath())}, 'utf8').trim() } catch {}
 let raw = ''
 process.stdin.on('data', (d) => (raw += d))
 process.stdin.on('end', async () => {
@@ -108,11 +113,27 @@ export async function claudeHookStatus(): Promise<ClaudeHookStatus> {
   }
 }
 
+function escreverHook(): void {
+  const script = hookScriptPath()
+  fs.mkdirSync(path.dirname(script), { recursive: true, mode: 0o700 })
+  fs.writeFileSync(hookKeyPath(), chaveDeAcesso() + '\n', { mode: 0o600 })
+  fs.chmodSync(hookKeyPath(), 0o600)
+  fs.writeFileSync(script, hookScript(), { mode: 0o755 })
+}
+
+/** No boot: um hook já instalado é regravado (script sem segredo + chave atual em hook.key). */
+export function atualizarHookSeInstalado(): void {
+  try {
+    if (fs.existsSync(hookScriptPath())) escreverHook()
+  } catch {
+    /* o hook nunca impede o servidor de subir */
+  }
+}
+
 /** Escreve o script e registra o hook SessionEnd no ~/.claude/settings.json (preservando o resto). */
 export async function installClaudeHook(): Promise<ClaudeHookStatus> {
   const script = hookScriptPath()
-  fs.mkdirSync(path.dirname(script), { recursive: true })
-  fs.writeFileSync(script, hookScript(), { mode: 0o755 })
+  escreverHook()
   const settings = readSettings()
   const hooks = settings.hooks ?? {}
   const list = (hooks.SessionEnd ?? []).filter((e) => !isOurs(e))

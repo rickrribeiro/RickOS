@@ -109,12 +109,12 @@ function keyMatches(given: string, expected: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
-type Auth = (req: FastifyRequest, reply: FastifyReply) => Promise<void>
-
-export function registerChatAgentRoutes(app: FastifyInstance, requireAuth: Auth): void {
+/**
+ * Rotas do agente local do Beeper. A guarda central (server/seguranca.ts) já validou Host/Origin;
+ * aqui a credencial é a chave própria do agente (X-RickOS-Agent-Key, aleatória, cifrada no banco).
+ */
+export function registerChatAgentRoutes(app: FastifyInstance): void {
   const agentAuth = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    await requireAuth(req, reply)
-    if (reply.sent) return
     const given = String(req.headers['x-rickos-agent-key'] || '')
     if (!keyMatches(given, await expectedKey())) {
       reply.code(401).send({ ok: false, error: tt('chats.agentKeyInvalida') })

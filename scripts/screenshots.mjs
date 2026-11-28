@@ -5,6 +5,7 @@
 //   PAGES           lista separada por vírgula (padrão abaixo)
 // Saída: docs/screenshots/<pagina>-<viewport>-<skin>.png + docs/screenshots/index.html
 import { chromium } from 'playwright'
+import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 
@@ -17,6 +18,9 @@ const VIEWPORTS = [
 const SKINS = ['classic', 'devlytics']
 const OUT = path.resolve('docs/screenshots')
 
+// sessão: a chave vem de RICKOS_TOKEN ou de `npm run chave` (access.key do diretório de dados)
+const CHAVE = process.env.RICKOS_TOKEN || execFileSync('node', ['bin/rickos-chave.mjs'], { encoding: 'utf8' }).trim()
+
 fs.mkdirSync(OUT, { recursive: true })
 const browser = await chromium.launch()
 const shots = []
@@ -24,6 +28,8 @@ try {
   for (const vp of VIEWPORTS) {
     for (const skin of SKINS) {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.scale })
+      const login = await ctx.request.post(`${BASE}/api/session`, { data: { chave: CHAVE }, headers: { Origin: BASE } })
+      if (!login.ok()) throw new Error(`login recusado (HTTP ${login.status()})`)
       const page = await ctx.newPage()
       for (const p of PAGES) {
         await page.goto(`${BASE}/?skin=${skin}&theme=dark#/${p}`, { waitUntil: 'networkidle' })

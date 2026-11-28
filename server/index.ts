@@ -1,6 +1,5 @@
-import Fastify, { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import Fastify, { FastifyInstance } from 'fastify'
 import fastifyStatic from '@fastify/static'
-import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { getConfig, setConfig, isLocalHost, ServerConfig } from './config'
@@ -11,21 +10,18 @@ import { callRpc, handlers, startScheduler } from './rpc'
 import { subscribe } from './events'
 import { finishGoogleConnect } from './services/google'
 import { registerChatAgentRoutes } from './chats/agentRelay'
+import { atualizarHookSeInstalado } from './services/claudeHook'
 import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { loadServerLocale, tt } from './i18n'
-import { origemLocalConfiavel } from './ia/chatgpt/origem'
+import { autenticado, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
 
 export interface StartedServer {
   app: FastifyInstance
   url: string
+  /** Chave de acesso (só para o processo que embute o servidor, ex.: main do Electron; nunca para o renderer). */
+  chave: string
   close: () => Promise<void>
-}
-
-function tokenMatches(given: string, expected: string): boolean {
-  const a = Buffer.from(given)
-  const b = Buffer.from(expected)
-  return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
 /**
@@ -37,9 +33,14 @@ function tokenMatches(given: string, expected: string): boolean {
  *  GET  /api/health
  *  /*                       the built web front (when staticDir exists)
  */
-export async function startServer(overrides: Partial<ServerConfig> = {}): Promise<StartedServer> {
+export async function startServer(overrides: Partial<ServerConfig> = {}, opts: { origensExtras?: string[]; /** só testes: não liga os timers do agendador */ semAgendador?: boolean } = {}): Promise<StartedServer> {
   setConfig(overrides)
   const cfg = getConfig()
+  // fail-closed: política e chave válidas antes de abrir a porta
+  definirOrigensExtras(opts.origensExtras ?? [])
+  montarPolitica()
+  const chave = chaveDeAcesso()
+  atualizarHookSeInstalado()
   if (!isLocalHost(cfg.host) && !cfg.token) {
     throw new Error(tt('rpc.rickosTokenEObrigatorioQuando', { host: cfg.host }))
   }
@@ -50,40 +51,35 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
 
   const app = Fastify({ bodyLimit: 200 * 1024 * 1024 })
 
-  // CORS: the Electron renderer (dev server on another port / file://) and the web
-  // dev server call the API cross-origin. Auth is the bearer token, not cookies.
-  app.addHook('onRequest', async (req, reply) => {
-    reply.header('Access-Control-Allow-Origin', req.headers.origin || '*')
-    reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-    reply.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-    reply.header('Vary', 'Origin')
-    if (req.method === 'OPTIONS') {
-      reply.code(204).send()
-      return reply
+  // Segurança central (server/seguranca.ts): Host, Origin/CORS, CSRF e autenticação por
+  // cookie de sessão (navegador) ou Bearer no header (fora do navegador). Nada de token em URL.
+  app.addHook('onRequest', guarda)
+
+  // Sessão do navegador: troca a chave de acesso por um cookie HttpOnly/SameSite=Strict.
+  app.get('/api/session', async (req) => ({ ok: true, autenticado: autenticado(req) }))
+  app.post<{ Body: { chave?: string } }>('/api/session', async (req, reply) => {
+    const ip = req.ip
+    if (loginBloqueado(ip)) return reply.code(429).header('Cache-Control', 'no-store').send({ ok: false, error: 'too many attempts' })
+    const chave = typeof req.body?.chave === 'string' ? req.body.chave.trim() : ''
+    if (!chave || !iguais(chave, chaveDeAcesso())) {
+      registrarFalhaLogin(ip)
+      return reply.code(401).header('Cache-Control', 'no-store').send({ ok: false, error: 'unauthorized' })
     }
+    const s = criarSessao()
+    reply.header('Set-Cookie', cabecalhoCookie(req, s.id, s.expiraEm)).header('Cache-Control', 'no-store')
+    return { ok: true }
+  })
+  app.delete('/api/session', async (req, reply) => {
+    encerrarSessao(cookieDaRequisicao(req))
+    reply.header('Set-Cookie', cabecalhoCookieApagado()).header('Cache-Control', 'no-store')
+    return { ok: true }
   })
 
-  const requireAuth = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    if (!cfg.token) return
-    const header = req.headers.authorization || ''
-    const query = (req.query as Record<string, string> | undefined)?.token || ''
-    const given = header.startsWith('Bearer ') ? header.slice(7) : query
-    if (!given || !tokenMatches(given, cfg.token)) {
-      reply.code(401).send({ ok: false, error: 'unauthorized' })
-    }
-  }
-
-  app.get('/api/health', async () => ({ ok: true, auth: !!cfg.token, channels: handlers.size, busy: !!assistedBusy() }))
+  app.get('/api/health', async () => ({ ok: true, auth: true, channels: handlers.size, busy: !!assistedBusy() }))
 
   app.post<{ Params: { channel: string }; Body: { args?: unknown[]; undef?: number[] } }>(
     '/api/rpc/:channel',
-    { preHandler: requireAuth },
     async (req, reply) => {
-      // Sign in with ChatGPT: sem token (modo local), só origem/host locais (ver server/ia/chatgpt/origem.ts)
-      if (req.params.channel.startsWith('chatgpt:') && !cfg.token && !origemLocalConfiavel({ host: req.headers.host, origin: req.headers.origin }, cfg.publicUrl)) {
-        reply.code(403)
-        return { ok: false, error: 'forbidden origin' }
-      }
       const args = Array.isArray(req.body?.args) ? [...req.body.args] : []
       // restore `undefined` args (JSON turns them into null) — see src/api/transport.ts
       for (const i of req.body?.undef ?? []) if (Number.isInteger(i) && i >= 0 && i < 64) args[i] = undefined
@@ -97,7 +93,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     }
   )
 
-  app.get('/api/events', { preHandler: requireAuth }, (req, reply) => {
+  app.get('/api/events', (req, reply) => {
     reply.hijack()
     const res = reply.raw
     res.writeHead(200, {
@@ -105,7 +101,8 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
-      'Access-Control-Allow-Origin': req.headers.origin || '*'
+      // CORS só para origem permitida (a guarda já recusou as outras)
+      ...(req.headers.origin ? { 'Access-Control-Allow-Origin': req.headers.origin, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' } : {})
     })
     res.write('retry: 3000\n\n')
     const off = subscribe((channel, payload) => {
@@ -119,8 +116,8 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   })
 
   // Central de Mensagens: agente local do Beeper (conexão de saída do Mac) e anexos.
-  registerChatAgentRoutes(app, requireAuth)
-  app.get<{ Querystring: { t?: string } }>('/api/chats/asset', { preHandler: requireAuth }, async (req, reply) => {
+  registerChatAgentRoutes(app)
+  app.get<{ Querystring: { t?: string } }>('/api/chats/asset', async (req, reply) => {
     try {
       const a = await fetchAsset(String(req.query.t || ''))
       reply.header('Content-Type', a.contentType)
@@ -134,7 +131,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   })
 
   // Estudos: imagens do caderno (link estável anexos/<arquivo>)
-  app.get<{ Params: { file: string } }>('/api/estudos/anexo/:file', { preHandler: requireAuth }, async (req, reply) => {
+  app.get<{ Params: { file: string } }>('/api/estudos/anexo/:file', async (req, reply) => {
     const a = await attachmentFile(String(req.params.file || ''))
     if (!a) return reply.code(404).send({ ok: false, error: tt('rpc.anexoIndisponivel') })
     reply.header('Content-Type', a.mime)
@@ -144,7 +141,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     return reply.send(fs.createReadStream(a.file))
   })
 
-  app.get('/api/export/db', { preHandler: requireAuth }, async (_req, reply) => {
+  app.get('/api/export/db', async (_req, reply) => {
     await getDb()
     saveDb()
     const now = new Date()
@@ -170,13 +167,14 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     })
   }
 
-  startScheduler()
+  if (!opts.semAgendador) startScheduler()
 
   await app.listen({ port: cfg.port, host: cfg.host })
   const url = `http://${cfg.host === '0.0.0.0' ? '127.0.0.1' : cfg.host}:${cfg.port}`
   return {
     app,
     url,
+    chave,
     close: async () => {
       // A conexão SSE do navegador nunca termina sozinha: sem fechá-la, o app.close() espera
       // para sempre e o processo fica vivo SEM a porta, gravando no mesmo banco que o próximo
