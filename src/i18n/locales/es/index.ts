@@ -19,6 +19,7 @@ import { estudos } from './estudos'
 import { estudosV2 } from './estudosV2'
 import { motorPedagogico } from './motorPedagogico'
 import { aulaRica } from './aulaRica'
+import { chatgpt } from './chatgpt'
 import { finance } from './finance'
 import { projects } from './projects'
 import { flights } from './flights'
@@ -48,6 +49,7 @@ export const es: Messages = {
   ...estudosV2,
   ...motorPedagogico,
   ...aulaRica,
+  ...chatgpt,
   ...finance,
   ...projects,
   ...flights,

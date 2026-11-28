@@ -1,0 +1,41 @@
+import type { Messages } from '../pt-BR'
+
+type K = Extract<keyof Messages, `cgpt.${string}`>
+
+export const chatgpt: Record<K, string> = {
+  'cgpt.intro': "Prueba de concepto: usa tu plan de ChatGPT (Plus o Pro) para llamar directamente a la Responses API con el flujo oficial \"Sign in with ChatGPT\". Los tokens quedan solo en el servidor de rickOS, cifrados; esta pantalla nunca los recibe. Nada pasa a una API de pago.",
+  'cgpt.continuar': "Continuar con ChatGPT",
+  'cgpt.aguardandoNavegador': "Termina el inicio de sesión en el navegador que se abrió…",
+  'cgpt.soNoComputador': "Conecta desde el equipo donde corre rickOS: el retorno del inicio de sesión va a 127.0.0.1. Una vez conectado, puedes usarlo desde aquí.",
+  'cgpt.cancelar': "Cancelar",
+  'cgpt.avisoTitulo': "Estás usando tu plan de ChatGPT",
+  'cgpt.avisoTexto': "El uso elegible en esta app usa tu plan de ChatGPT. Gestiona el uso en la configuración de ChatGPT.",
+  'cgpt.entendi': "Entendido",
+  'cgpt.conectadoComo': "Conectado como {email}",
+  'cgpt.planoOk': "uso del plan autorizado",
+  'cgpt.planoNao': "uso del plan NO autorizado (conecta de nuevo y acepta)",
+  'cgpt.gerenciarUso': "Gestionar uso",
+  'cgpt.desconectar': "Desconectar",
+  'cgpt.testeTitulo': "Prueba directa (Responses API)",
+  'cgpt.carregarModelos': "Cargar modelos de la cuenta",
+  'cgpt.recarregarModelos': "Recargar modelos",
+  'cgpt.modelo': "Modelo",
+  'cgpt.escolhaModelo': "Elige el modelo…",
+  'cgpt.effort': "Reasoning effort",
+  'cgpt.effortPadrao': "effort: predeterminado (no enviar)",
+  'cgpt.esforcosDaConta': "Esfuerzos informados por la cuenta: {lista}",
+  'cgpt.esforcosNaoInformados': "La cuenta no informa los esfuerzos de este modelo: se envía el valor elegido y, si no se acepta, el error aparece abajo.",
+  'cgpt.promptPlaceholder': "Mensaje de prueba (solo se envía este texto, sin contexto personal)…",
+  'cgpt.enviar': "Enviar",
+  'cgpt.usandoPlano': "Usando el plan de ChatGPT",
+  'cgpt.naoEnviado': "no enviado",
+  'cgpt.meta.status': "Estado",
+  'cgpt.meta.modeloPedido': "Modelo pedido",
+  'cgpt.meta.modeloEfetivo': "Modelo efectivo (respuesta)",
+  'cgpt.meta.effort': "Effort",
+  'cgpt.meta.duracao': "Duración",
+  'cgpt.meta.tokens': "Tokens entrada / salida",
+  'cgpt.meta.raciocinio': "razonamiento",
+  'cgpt.meta.ids': "Respuesta · request",
+  'cgpt.meta.erro': "Error"
+}

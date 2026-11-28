@@ -1216,6 +1216,19 @@ declare global {
         markRead: (url: string) => Promise<number>
         onUpdated: (cb: () => void) => () => void
       }
+      chatgpt: {
+        estado: () => Promise<import('../../shared/chatgpt').EstadoChatgpt>
+        conectar: () => Promise<{ url: string }>
+        cancelarConexao: () => Promise<void>
+        desconectar: () => Promise<{ revogado: boolean }>
+        modelos: () => Promise<import('../../shared/chatgpt').ModeloChatgpt[]>
+        testar: (input: { modelo: string; effort: string | null; prompt: string }) => Promise<{ runId: string }>
+        cancelar: (runId: string) => Promise<void>
+        execucoes: () => Promise<(import('../../shared/chatgpt').MetaExecucaoChatgpt & { texto: string })[]>
+        onEstado: (cb: (e: import('../../shared/chatgpt').EstadoChatgpt) => void) => () => void
+        onRun: (cb: (r: import('../../shared/chatgpt').MetaExecucaoChatgpt & { texto: string }) => void) => () => void
+        onDelta: (cb: (d: { runId: string; texto: string }) => void) => () => void
+      }
       tripDocs: {
         get: (tripId: number) => Promise<TripDocument[]>
         set: (tripId: number, item: string, checked: number) => Promise<void>
