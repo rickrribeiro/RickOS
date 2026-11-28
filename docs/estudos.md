@@ -174,6 +174,14 @@ abrem prontas (zero chamadas) e o briefing continua acompanhando cada aula. Cód
 (inclusive as camadas que o próprio Codex injeta), contexto, contratos e uma execução real do caso
 Terraform com evidências em `docs/studies/evidencias/`. Diagnóstico só; nada foi alterado.
 
+## Aula rica e aula gerada fora (estudo guiado)
+
+As aulas do estudo guiado usam o renderizador rico: código com realce e copiar, Mermaid local e restrito, `study-block` (comparação, quantidade), callouts e soluções recolhidas. Na unidade de aula, "⇄ Gerar fora do rickOS e importar a aula" faz duas coisas sem IA no app:
+- copia o briefing com o mesmo recorte do Lesson Author;
+- importa o Markdown gerado no ChatGPT (ou em outro modelo) como versão nova, com proveniência.
+
+O Architect V1.2 e o Lesson Author V1.1 são candidatos escolhidos ao gerar; o padrão continua a produção. Detalhes em `docs/studies/MASTERCLASS-VNEXT.md`.
+
 ## Laboratório de qualidade pedagógica
 
 `npm run estudos:lab -- <comando>` (código em `server/estudos/lab/`, resultados em
