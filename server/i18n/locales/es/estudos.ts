@@ -73,5 +73,10 @@ export const estudos: Record<K, string> = {
   'estudos.secaoInvalida': 'Sección no válida.',
   'estudos.notaVaziaParaRevisar': 'La nota de este ítem está vacía: no hay nada que revisar.',
   'estudos.sugestaoNaoEncontrada': 'Sugerencia no encontrada.',
-  'estudos.paiInvalido': 'El ítem padre elegido no existe en este tema.'
+  'estudos.paiInvalido': 'El ítem padre elegido no existe en este tema.',
+  'estudos.importAulaVazia': 'Pega o sube la clase en Markdown.',
+  'estudos.importAulaGrande': 'La clase supera el límite de {max} caracteres.',
+  'estudos.importAulaInvalida': 'La clase no se puede importar: {erros}',
+  'estudos.importCurriculoMudou': 'El currículo activo cambió desde que abriste esta unidad. Vuelve a abrirla e importa en la versión actual.',
+  'estudos.importSoAula': 'Solo las unidades de tipo clase aceptan una clase importada.'
 }

@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import type { Database } from 'sql.js'
+import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 import { all, exec, nowIso, one, StudyError } from '../sql'
 import { unidadesEmOrdem, type Curriculo } from './contrato'
 import { criteriosDoCurriculo, novoUid, type EntradaMapa } from './identidade'
@@ -408,4 +409,14 @@ export function unidadePorUid(c: Curriculo, mapa: EntradaMapa[], unitUid: string
   const u = local ? unidadesEmOrdem(c).find((x) => x.u.id === local)?.u : undefined
   if (!u || !local) throw new StudyError('Unidade não está na versão ativa do currículo.')
   return { u, localId: local }
+}
+
+// ── Proveniência da aula (gerada × importada) ────────────────────────────────
+
+/** Proveniência de uma versão de aula: gerada (promptId do artefato) ou importada (evento). */
+export function provenienciaDe(db: Database, a: ArtifactRow): ProvenienciaAulaV2 {
+  if (a.promptId !== PROMPT_ID_IMPORTACAO) return { origem: 'gerada', promptId: a.promptId, origemDeclarada: null, briefing: null, sha256: a.contentSha256 }
+  const ev = one<{ payload: string }>(db, "SELECT payload FROM study_v2_events WHERE topicId = ? AND type = 'aula-importada' AND idempotencyKey = ?", [a.topicId, `aula-importada:${a.uid}`])
+  const p = ev ? (JSON.parse(ev.payload) as { origemDeclarada: string | null; briefing: { promptId: string; sha256: string } | null }) : null
+  return { origem: 'importada', promptId: a.promptId, origemDeclarada: p?.origemDeclarada ?? null, briefing: p?.briefing ?? null, sha256: a.contentSha256 }
 }

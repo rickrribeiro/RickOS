@@ -9,6 +9,7 @@ import * as repo from './repo'
 import { iniciarV2, VERSOES_PROMPT_V2, type InicioV2, type VersaoArquiteto, type VersaoAula } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
+import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 
 /**
  * Serviços do fluxo v2 (piloto opt-in): currículo → revisão automática → achados → correção por
@@ -240,7 +241,7 @@ export async function diff(curriculumId: number): Promise<ReturnType<typeof diff
 
 // ── F4: diagnóstico e aula ───────────────────────────────────────────────────
 
-function contextoUnidade(db: Database, topicId: number, unitUid: string): { ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: EntradaMapa[]; perfil: PerfilV2; localId: string; tipo: string; proj: Projecao | null } {
+export function contextoUnidade(db: Database, topicId: number, unitUid: string): { ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: EntradaMapa[]; perfil: PerfilV2; localId: string; tipo: string; proj: Projecao | null } {
   const x = perfilEVersaoAtiva(db, topicId)
   if (!x.ativa || !x.curriculo) throw new StudyError('Aprove um currículo antes de estudar as unidades.')
   const { u, localId } = repo.unidadePorUid(x.curriculo, x.mapa, unitUid)
@@ -315,6 +316,8 @@ export interface ArtefatoVisivel {
   atual: boolean
   /** Aula: Markdown. */
   markdown: string | null
+  /** Aula: gerada (prompt) ou importada (origem declarada, briefing). */
+  proveniencia: ProvenienciaAulaV2 | null
   /** Diagnóstico/workshop: só a parte visível; o reservado de cada tarefa só depois de uma tentativa dela. */
   execucao: (ReturnType<typeof parteVisivel> & { tarefas: (ReturnType<typeof parteVisivel>['tarefas'][number] & { tentativas: { uid: string; answer: string; condition: string; createdAt: string }[]; liberado: { apoios: string[]; guiaAvaliadorMarkdown: string } | null })[]; orientacoesAposTentativaMarkdown: string | null }) | null
 }
@@ -326,7 +329,7 @@ export async function abrirArtefato(artifactId: number, registrarAbertura = true
     const atual = repo.artefatoAtual(db, a.unitUid, a.kind)?.id === a.id
     if (registrarAbertura) repo.registrarEvento(db, a.topicId, { idempotencyKey: `aberto:${a.uid}`, origem: 'estudante', payload: { tipo: 'artefato-aberto', artefatoUid: a.uid, unidadeUid: a.unitUid, tipoArtefato: a.kind } })
     const base = { id: a.id, uid: a.uid, kind: a.kind, version: a.version, unitUid: a.unitUid, unitLocalId: a.unitLocalId, createdAt: a.createdAt, atual }
-    if (a.kind === 'aula') return { ...base, markdown: (JSON.parse(a.content) as { conteudoMarkdown: string }).conteudoMarkdown, execucao: null }
+    if (a.kind === 'aula') return { ...base, markdown: (JSON.parse(a.content) as { conteudoMarkdown: string }).conteudoMarkdown, proveniencia: repo.provenienciaDe(db, a), execucao: null }
     const s = JSON.parse(a.content) as SaidaExecucao
     const tts = repo.tentativas(db, a.id)
     const vis = parteVisivel(s)
@@ -336,7 +339,7 @@ export async function abrirArtefato(artifactId: number, registrarAbertura = true
       return { ...t, tentativas: minhas.map((x) => ({ uid: x.uid, answer: x.answer, condition: x.condition, createdAt: x.createdAt })), liberado: minhas.length ? { apoios: orig.apoiosAposTentativa, guiaAvaliadorMarkdown: orig.guiaAvaliadorMarkdown } : null }
     })
     const todas = tarefas.every((t) => t.tentativas.length)
-    return { ...base, markdown: null, execucao: { ...vis, tarefas, orientacoesAposTentativaMarkdown: todas ? s.orientacoesAposTentativaMarkdown : null } }
+    return { ...base, markdown: null, proveniencia: null, execucao: { ...vis, tarefas, orientacoesAposTentativaMarkdown: todas ? s.orientacoesAposTentativaMarkdown : null } }
   })
 }
 
@@ -536,10 +539,10 @@ function resumoVersao(v: repo.CurriculoRow): { id: number; uid: string; version:
   return { id: v.id, uid: v.uid, version: v.version, status: v.status, origin: v.origin, reason: v.reason, baseId: v.baseId, createdAt: v.createdAt, approvedAt: v.approvedAt, approvedUnreviewed: !!v.approvedUnreviewed, revisionMeta: v.revisionMeta ? JSON.parse(v.revisionMeta) : null, identityNotes: v.identityNotes ? JSON.parse(v.identityNotes) : null }
 }
 
-export async function versoesDaUnidade(unitUid: string, kind: repo.ArtifactRow['kind']): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]> {
+export async function versoesDaUnidade(unitUid: string, kind: repo.ArtifactRow['kind']): Promise<{ id: number; version: number; createdAt: string; atual: boolean; promptId: string | null; importada: boolean }[]> {
   return read((db) => {
     const atual = repo.artefatoAtual(db, unitUid, kind)?.id
-    return repo.versoesDoArtefato(db, unitUid, kind).map((a) => ({ id: a.id, version: a.version, createdAt: a.createdAt, atual: a.id === atual }))
+    return repo.versoesDoArtefato(db, unitUid, kind).map((a) => ({ id: a.id, version: a.version, createdAt: a.createdAt, atual: a.id === atual, promptId: a.promptId, importada: a.promptId === PROMPT_ID_IMPORTACAO }))
   })
 }
 

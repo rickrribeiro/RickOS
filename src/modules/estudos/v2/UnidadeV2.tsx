@@ -6,6 +6,8 @@ import { StatusRun } from './FormacaoV2'
 import { MaterialV2View } from './MaterialV2'
 import { RevisaoTecnicaV2, TutorV2 } from './TutorV2'
 import { definirVersaoAula, versaoAula, type VersaoAulaUi } from './versaoPrompt'
+import { AutoriaExternaV2 } from './AutoriaExternaV2'
+import type { ProvenienciaAulaV2 } from '../../../../shared/autoriaExterna'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
@@ -24,9 +26,24 @@ const STATUS_RT: Record<UnidadePainelV2['revisaoTecnica'], 'mp.rt.naoRevisado' |
   bloqueado: 'mp.rt.bloqueado'
 }
 
+/** Rótulo curto da origem de uma versão de aula (dado real do artefato; nada inventado). */
+function rotuloOrigem(promptId: string | null): string {
+  if (promptId === 'importacao-externa') return t('mp.origemImportada')
+  if (promptId === 'aula-completa.v1.1-json') return t('mp.autorV11Curto')
+  if (promptId === 'aula-completa.v1-json') return t('mp.autorV10Curto')
+  return promptId ?? '—'
+}
+
+function textoProveniencia(p: ProvenienciaAulaV2, versao: number | null): string {
+  const v = versao != null ? t('mp.versao', { versao }) : ''
+  if (p.origem === 'importada') return t('mp.provImportada', { versao: v, origem: p.origemDeclarada ?? t('mp.origemNaoDeclarada'), sha: p.sha256.slice(0, 12) })
+  return t('mp.provGerada', { versao: v, prompt: rotuloOrigem(p.promptId) })
+}
+
 /** Unidade: aula (leitura + prática), diagnóstico ou workshop (itens protegidos). */
 export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor }: { topicId: number; unidade: UnidadePainelV2; painel: PainelV2; acao: Acao; onVoltar: () => void; slotTutor?: (ctx: { aulaArtifactId: number | null; markdown: string | null }) => React.ReactNode }): React.ReactElement {
-  const [versoes, setVersoes] = useState<{ id: number; version: number; createdAt: string; atual: boolean }[]>([])
+  const [versoes, setVersoes] = useState<{ id: number; version: number; createdAt: string; atual: boolean; promptId: string | null; importada: boolean }[]>([])
+  const [proveniencia, setProveniencia] = useState<ProvenienciaAulaV2 | null>(null)
   const [verId, setVerId] = useState<number | null>(null)
   const [markdown, setMarkdown] = useState<string | null>(null)
   const [material, setMaterial] = useState<MaterialV2 | null>(null)
@@ -57,6 +74,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
     if (kind === 'aula') {
       window.api.estudos.v2Abrir(artId).then(async (a) => {
         setMarkdown(a.markdown)
+        setProveniencia(a.proveniencia)
         const ps = await window.api.estudos.v2VersoesPratica(a.uid)
         const atual = ps.find((p) => p.atual) ?? ps[0]
         setPratica(atual ? await window.api.estudos.v2Material(atual.id) : null)
@@ -122,6 +140,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
               {versoes.map((v) => (
                 <option key={v.id} value={v.id}>
                   {t('mp.versao', { versao: v.version })}
+                  {kind === 'aula' ? ` · ${rotuloOrigem(v.promptId)}` : ''}
                   {v.atual ? ` (${t('mp.versaoAtual')})` : ''}
                 </option>
               ))}
@@ -148,8 +167,21 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
         </details>
       )}
 
+      {kind === 'aula' && painel.ativa && (
+        <AutoriaExternaV2
+          topicId={topicId}
+          unitUid={unidade.uid}
+          curriculoId={painel.ativa.id}
+          onImportada={(r) => {
+            window.api.estudos.v2Versoes(unidade.uid, kind).then(setVersoes)
+            setVerId(r.virouAtual ? null : r.artifactId)
+          }}
+        />
+      )}
+
       {kind === 'aula' && markdown != null && (
         <>
+          {proveniencia && artId != null && <p className="mp-proveniencia">{textoProveniencia(proveniencia, versoes.find((v) => v.id === artId)?.version ?? null)}</p>}
           {unidade.revisaoTecnica === 'nao-revisado' && <p className="mp-dica">{t('mp.semRevisaoTecnica')}</p>}
           {unidade.revisaoTecnica === 'bloqueado' && <p className="mp-aviso mp-aviso-forte">{t('mp.rt.bloqueadoAviso')}</p>}
           {artId != null && <TutorV2 topicId={topicId} aulaArtifactId={artId} />}

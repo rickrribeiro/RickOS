@@ -1,4 +1,5 @@
 import type { EstadoCalibracaoV2, NivelEspecifico } from '../../../shared/calibracaoInicial'
+import type { BriefingExternoV2 as BriefingExternoV2View } from '../../../shared/autoriaExterna'
 import type { ArtefatoVisivelV2, ConversaTutorV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RevisaoTecnicaV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
@@ -172,7 +173,9 @@ export interface EstudosApi {
   v2GerarDiagnostico(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
   v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: '1.0' | '1.1' }): Promise<InicioV2View>
   v2Abrir(artifactId: number): Promise<ArtefatoVisivelV2>
-  v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean }[]>
+  v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean; promptId: string | null; importada: boolean }[]>
+  v2ExportarAula(topicId: number, unitUid: string, opts?: { versao?: '1.0' | '1.1'; pedido?: string | null }): Promise<BriefingExternoV2View>
+  v2ImportarAula(input: { topicId: number; unitUid: string; markdown: string; origemDeclarada: string | null; curriculoIdEsperado: number; briefing: { promptId: string; sha256: string } | null }): Promise<{ artifactId: number; versao: number; virouAtual: boolean; duplicada: boolean; avisos: string[]; ajustes: string[] }>
   v2Selecionar(artifactId: number): Promise<void>
   v2Material(artifactId: number): Promise<MaterialV2>
   v2GerarPratica(topicId: number, aulaArtifactId: number, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
@@ -318,6 +321,8 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2GerarAula',
   'v2Abrir',
   'v2Versoes',
+  'v2ExportarAula',
+  'v2ImportarAula',
   'v2Selecionar',
   'v2Material',
   'v2GerarPratica',

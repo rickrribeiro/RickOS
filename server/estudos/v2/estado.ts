@@ -46,6 +46,8 @@ export type PayloadEvento =
   | { tipo: 'calibracao-confirmada'; sessaoUid: string; resultadoUid: string; perfilVersao: number }
   | { tipo: 'calibracao-descartada'; sessaoUid: string; motivo: string }
   | { tipo: 'revogacao'; alvoUid: string; motivo: string }
+  /** Aula gerada fora do rickOS e importada pelo estudante (proveniência; nunca evidência de domínio). */
+  | { tipo: 'aula-importada'; artefatoUid: string; unidadeUid: string; curriculoUid: string; versaoCurriculo: number; versaoArtefato: number; sha256: string; origemDeclarada: string | null; briefing: { promptId: string; sha256: string } | null; ajustes: string[] }
 
 export interface EventoAprendizagem {
   uid: string
@@ -273,6 +275,9 @@ export function validarEvento(e: Omit<EventoAprendizagem, 'uid' | 'criadoEm'>): 
       break
     case 'unidade-pulada':
       if (!p.unidadeUid) erros.push('unidade-pulada sem unidade')
+      break
+    case 'aula-importada':
+      if (!p.artefatoUid || !p.unidadeUid || !p.sha256) erros.push('aula-importada sem artefato, unidade ou hash')
       break
   }
   return erros

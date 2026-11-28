@@ -6,6 +6,8 @@ import * as f8 from './fluxoF8'
 import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 import * as cal from './calibracao'
+import * as autoria from './autoriaExterna'
+import { MAX_AULA_IMPORTADA } from '../../../shared/autoriaExterna'
 import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
 
 /**
@@ -129,6 +131,16 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: string }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000), versaoPrompt: opts?.versaoPrompt === '1.1' ? '1.1' : '1.0' }))
   handle('estudos:v2Abrir', (_e, artifactId: number) => fluxo.abrirArtefato(id(artifactId)))
   handle('estudos:v2Versoes', (_e, unitUid: string, kind: string) => fluxo.versoesDaUnidade(texto(unitUid, 64), (['diagnostico', 'aula', 'workshop', 'pratica'].includes(kind) ? kind : 'aula') as 'aula'))
+  // ── Autoria externa (sem IA): copiar o briefing da aula e importar a aula gerada fora ──
+  handle('estudos:v2ExportarAula', (_e, topicId: number, unitUid: string, opts?: { versao?: string; pedido?: string | null }) =>
+    autoria.exportarBriefingAula(id(topicId), texto(unitUid, 64), { versao: opts?.versao === '1.0' ? '1.0' : '1.1', pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) })
+  )
+  handle('estudos:v2ImportarAula', async (_e, input: { topicId: number; unitUid: string; markdown: string; origemDeclarada?: string | null; curriculoIdEsperado: number; briefing?: { promptId: string; sha256: string } | null }) => {
+    const b = input?.briefing && typeof input.briefing.sha256 === 'string' && /^[0-9a-f]{64}$/.test(input.briefing.sha256) ? { promptId: texto(input.briefing.promptId, 64), sha256: input.briefing.sha256 } : null
+    const r = await autoria.importarAulaExterna({ topicId: id(input?.topicId), unitUid: texto(input?.unitUid, 64), markdown: String(input?.markdown ?? '').slice(0, MAX_AULA_IMPORTADA + 1), origemDeclarada: input?.origemDeclarada == null ? null : texto(input.origemDeclarada, 200), curriculoIdEsperado: id(input?.curriculoIdEsperado), briefing: b })
+    changed(input.topicId)
+    return r
+  })
   handle('estudos:v2Selecionar', async (_e, artifactId: number) => {
     await fluxo.selecionarVersao(id(artifactId))
     changed(null)

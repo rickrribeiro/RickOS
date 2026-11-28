@@ -73,5 +73,10 @@ export const estudos: Record<K, string> = {
   'estudos.secaoInvalida': 'Invalid section.',
   'estudos.notaVaziaParaRevisar': 'This item\'s note is empty: nothing to review.',
   'estudos.sugestaoNaoEncontrada': 'Suggestion not found.',
-  'estudos.paiInvalido': 'The chosen parent item doesn\'t exist in this topic.'
+  'estudos.paiInvalido': 'The chosen parent item doesn\'t exist in this topic.',
+  'estudos.importAulaVazia': 'Paste or upload the lesson in Markdown.',
+  'estudos.importAulaGrande': 'The lesson exceeds the {max}-character limit.',
+  'estudos.importAulaInvalida': 'The lesson cannot be imported: {erros}',
+  'estudos.importCurriculoMudou': 'The active curriculum changed since you opened this unit. Open the unit again and import into the current version.',
+  'estudos.importSoAula': 'Only lesson units accept an imported lesson.'
 }

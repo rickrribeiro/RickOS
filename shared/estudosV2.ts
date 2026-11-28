@@ -1,4 +1,5 @@
 import type { CalibracaoDoPerfil, EsclarecimentoBriefing, EvidenciaCalibracao, NivelEspecifico } from './calibracaoInicial'
+import type { ProvenienciaAulaV2 } from './autoriaExterna'
 /**
  * Tipos do Learning Engine v2 compartilhados entre servidor e front: contratos externos
  * curriculum-architect.v1 (Curriculo/Unidade) e curriculum-reviewer.v1 (Revisao), e as visões que
@@ -178,6 +179,7 @@ export interface ArtefatoVisivelV2 {
   createdAt: string
   atual: boolean
   markdown: string | null
+  proveniencia: ProvenienciaAulaV2 | null
   execucao: { tipo: string; unidadeId: string; apresentacaoMarkdown: string; entregaMarkdown: string; pendencias: string[]; tarefas: TarefaVisivelV2[]; orientacoesAposTentativaMarkdown: string | null } | null
 }
 

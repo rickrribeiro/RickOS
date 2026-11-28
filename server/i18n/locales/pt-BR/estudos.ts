@@ -69,5 +69,10 @@ export const estudos = {
   'estudos.secaoInvalida': 'Seção inválida.',
   'estudos.notaVaziaParaRevisar': 'A nota deste item está vazia: não há o que revisar.',
   'estudos.sugestaoNaoEncontrada': 'Sugestão não encontrada.',
-  'estudos.paiInvalido': 'O item pai escolhido não existe neste tópico.'
+  'estudos.paiInvalido': 'O item pai escolhido não existe neste tópico.',
+  'estudos.importAulaVazia': 'Cole ou envie a aula em Markdown.',
+  'estudos.importAulaGrande': 'A aula passa do limite de {max} caracteres.',
+  'estudos.importAulaInvalida': 'A aula não pode ser importada: {erros}',
+  'estudos.importCurriculoMudou': 'O currículo ativo mudou desde que você abriu esta unidade. Abra a unidade de novo e importe na versão atual.',
+  'estudos.importSoAula': 'Só unidades do tipo aula recebem uma aula importada.'
 }
