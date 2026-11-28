@@ -138,11 +138,10 @@ export function continuidadeDosPreRequisitos(c: Curriculo, unidadeId: string, ma
     ].join('\n')
   })
   const comps = new Set(u.competencias)
-  const depois = ordem
-    .slice(i + 1)
-    .filter((x) => x.u.tipo !== 'diagnostico' && x.u.competencias.some((k) => comps.has(k)))
-    .slice(0, 6)
-    .map((x) => `- ${x.u.id} (${x.u.tipo}) — ${x.u.titulo}`)
+  // contexto seletivo: as 6 primeiras; o restante é declarado (nunca omitido em silêncio)
+  const posteriores = ordem.slice(i + 1).filter((x) => x.u.tipo !== 'diagnostico' && x.u.competencias.some((k) => comps.has(k)))
+  const depois = posteriores.slice(0, 6).map((x) => `- ${x.u.id} (${x.u.tipo}) — ${x.u.titulo}`)
+  if (posteriores.length > 6) depois.push(`- … e mais ${posteriores.length - 6} unidades posteriores nas mesmas competências, omitidas aqui para manter o contexto seletivo (${posteriores.slice(6).map((x) => x.u.id).join(', ')})`)
   return [
     `Pré-requisitos diretos (retome só o necessário, sem reensinar):\n${blocos.join('\n') || 'nenhum'}`,
     `Aprofundamentos previstos depois, nas mesmas competências (não antecipe; apenas sinalize quando útil):\n${depois.join('\n') || 'nenhum previsto'}`
