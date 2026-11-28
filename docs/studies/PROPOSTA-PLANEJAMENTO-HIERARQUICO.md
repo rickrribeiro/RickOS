@@ -230,3 +230,133 @@ Se algo quebrar, a proposta não é composta e o estudante vê qual fase conflit
 - integração intermediária em fases extensas.
 
 Nenhum produto, prompt ativo, currículo ou motor foi alterado.
+
+## 11. Aprovação da direção: contratos, prompts e infraestrutura (2026-11-29)
+
+A direção hierárquica foi aprovada. Nada abaixo está ativado no produto.
+
+### 11.1 Aula de validação (U20)
+
+- **Geração única:**
+  - Lesson Author V1.1 sem alteração (`estudos.v2.aulaV11`), na configuração padrão já testada da chamada: Codex, gpt-6.2-astra, effort medium, ambiente custom v2, contrato `json-markdown`.
+  - Sem verbosity, sem Responses API e sem exemplo adicional.
+- **Entrada:** recorte de produção (`dadosAula`) sobre um currículo de laboratório com só a fase HCL do piloto, mais o recorte do planejamento: posição no mapa, K ensinados, retomados e apresentados, reservados e recebidos.
+  - Sem estado: todos os critérios ficam `nao-avaliado`.
+  - Código: `server/estudos/lab/r3/aulaDaFase.ts` e `gerarAulaDaFase.ts`.
+- **Resultado:** importada na instância isolada; saídas fora do git.
+
+### 11.2 Contratos propostos (`planejamento-hierarquico/contratos/*.v1.proposta.schema.json`)
+
+Os rascunhos e o piloto ficam preservados.
+
+**Conhecimentos da unidade:** `{ensina, retoma, apresenta, aplica}`.
+- Combinações coerentes são permitidas: ensina+aplica, retoma+aplica.
+- Bloqueado:
+  - ensina+retoma do mesmo K;
+  - apresentar o que a unidade ensina, retoma ou aplica.
+
+**Base explícita:** no inventário, `base[]` é obrigatório para K de tratamento `aplicar`.
+- A primeira aplicação é válida quando a base já foi prevista, sem exigir ensino isolado da capacidade.
+- Aplicar um K de tratamento `aprofundar` exige ensino anterior ou na mesma unidade.
+- Workshop e diagnóstico não fazem o primeiro ensino de K essencial.
+
+**K26/K27 do piloto:** convertidos numa cópia (`lab/r3/pilotoNoContratoV1.ts`).
+- K26 fica aplicado em U28 e U29, com base K12–K15 e K17; K27 fica aplicado em U29, com base K10–K26.
+- O erro e os 3 avisos do piloto desaparecem: 0 erros e 0 dependências não satisfeitas.
+
+**Cobertura:**
+- Não é mais declarada (`coberturaDaFase` saiu): é derivada dos vínculos, uma fonte de verdade.
+- A validação separa ensino, aplicação, apresentação, retomada, não cobertos e dependências não satisfeitas.
+- `naoCobertos[]` só guarda a justificativa. K essencial sem cobertura continua erro, mesmo declarado.
+- A cobertura é curricular, não aprendizagem demonstrada.
+
+**Inventário:**
+- Ganha `familia`, que torna lacunas visíveis sem exigir uma aula por item.
+- Prioridade `essencial | recomendado | opcional`.
+- `fases[].entrega` saiu: a responsabilidade vem só de `inventario[].fase`.
+
+**Dependências entre fases:** a unidade declara o K (`requisitosDeOutrasFases`), nunca uma unidade de outra fase.
+- A composição resolve o K pelo **contrato de entrega** da fase responsável (`entregas[]`): as unidades que, em conjunto, satisfazem o requisito, mais o que garantem.
+- Nunca usa a primeira ou a última por conveniência.
+- É ordem curricular, não evidência de domínio.
+- Alternativa avaliada e não adotada: referências explícitas a unidades de outra fase. Exigiria expansão sequencial e acoplaria a invalidação.
+
+**Atividades:** `pratica {autonomia: guiada|assistida|independente, evidencia: execucao-real|simulacao|analise|explicacao|producao}` na unidade e nos marcos.
+- São dimensões independentes: uma execução real pode ser guiada.
+- É planejamento; não substitui a classificação do Learning State.
+
+**Mapa:**
+- `marcosDeIntegracao` foi absorvido por `marcosPraticos[].integra`.
+- Novo `cenarioCumulativo` (projeto que evolui entre fases, opcional por domínio).
+- Novo `recursos` por fase.
+
+### 11.3 Prompts propostos (`planejamento-hierarquico/prompts/`)
+
+**Phase Designer V1:** o prompt do piloto, com diff legível.
+- Leitura crítica do inventário, com propostas explícitas de revisão.
+- Contra a fragmentação: não há uma aula por função; agrupar quando o problema resolvido é o mesmo.
+- Proporção ao objetivo; integrações intermediárias em fases extensas; cenário cumulativo.
+- Critérios de domínio pela suficiência da evidência.
+- Os quatro vínculos, as entregas e os não cobertos; fases de tamanhos diferentes.
+- Sem quotas.
+
+**Curriculum Planner V1:** reaproveita literalmente as seções aprovadas da V1.3:
+- regras de trabalho;
+- percurso, entrada, prática progressiva e continuidade;
+- adaptação ao domínio;
+- ecossistema.
+
+Acrescenta inventário de conhecimentos, fases e fronteiras, e formato. O diff contra a V1.3 está em `curriculum-planner.v1.proposta.diff-vs-architect-v1.3`.
+
+Os dois passam no validador de templates do laboratório. Estão aguardando revisão externa antes de qualquer ativação, que exigiria entrada no catálogo e no MANIFESTO.
+
+### 11.4 Infraestrutura (`server/estudos/v2/planejamento/`, sem IA própria e sem banco)
+
+- `mapa.ts`: `validarMapa` (IDs, bases, ciclos de base, recebe e reservas coerentes, base de outra fase declarada em `recebe`, cobertura de competências) e `contratoDaFase` derivado do mapa, com hash.
+- `expansao.ts`: validação da fase e cobertura derivada.
+- `compor.ts`: composição determinística para `curriculum-architect.v1`, mais manifesto com vínculos, práticas, entregas, requisitos resolvidos, propostas e pendências. Mesma entrada produz a mesma saída. Passa no `validarCurriculo` atual.
+- `plano.ts`: orquestra as 8 etapas.
+  - Cada etapa vira uma parte imutável.
+  - Cache por entrada e versão de prompt.
+  - Idempotência, inclusive em chamadas concorrentes.
+  - Retomada só do que falhou.
+  - Cancelamento.
+  - Regeneração seletiva: a parte anterior fica `descartada`, e a composição é invalidada se o conteúdo mudou.
+  - Invalidação pelo hash do contrato da fase. O hash inclui os K recebidos, então mudar uma dependência invalida quem depende dela.
+  - Progresso por etapas concluídas e vigentes.
+- Motor e armazenamento são portas. Em produção, o motor seria o executor do v2 (`iniciarV2`) com Planner, Phase Designer e Reviewer V1.1.
+- Testado com fixtures sintéticas: 20 testes, incluindo 12 fases × 20 unidades.
+
+### 11.5 Migração proposta (NÃO aplicada; depende de autorização)
+
+```sql
+CREATE TABLE IF NOT EXISTS study_v2_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL UNIQUE, topic_id INTEGER NOT NULL,
+  strategy TEXT NOT NULL,              -- 'por-fases'
+  versions TEXT NOT NULL,              -- JSON {planner, designer, revisor}
+  input TEXT NOT NULL,                 -- dados do estudo (mesmos recortes do Architect)
+  current TEXT NOT NULL,               -- JSON {mapa, fases{}, composicao, revisao} → uids de partes
+  map_approved_sha TEXT, map_approved_at TEXT,
+  final_approved_sha TEXT, final_approved_at TEXT, curriculum_id INTEGER,
+  canceled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS study_v2_plan_parts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL UNIQUE, plan_uid TEXT NOT NULL,
+  kind TEXT NOT NULL,                  -- mapa | fase | composicao | revisao
+  phase_id TEXT, input_hash TEXT NOT NULL, contract_sha TEXT,
+  content TEXT, content_sha TEXT, status TEXT NOT NULL, problems TEXT NOT NULL DEFAULT '[]',
+  error TEXT, origin TEXT NOT NULL, reuses_uid TEXT, run_uid TEXT, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plan_parts_cache ON study_v2_plan_parts(kind, input_hash, status);
+```
+
+- São tabelas novas (`CREATE TABLE IF NOT EXISTS`), sem `ALTER` em tabelas existentes.
+- `run_uid` liga a parte a `study_v2_runs`.
+- Na aprovação final, o currículo entra como proposta normal em `study_v2_curricula`, com `origin = 'planejamento'` (coluna TEXT) e o manifesto em `revisionMeta`. Os currículos existentes não mudam.
+
+### 11.6 Estratégias de planejamento (futuro, nada implementado na UI)
+
+- **Planejamento direto:** o Architect V1.3 de hoje, preservado, para estudos delimitados.
+- **Planejamento detalhado por fases:** para formações amplas ou profundas.
+- A escolha é explícita do estudante, ao criar ou ao gerar o currículo. Uma sugestão pela amplitude do objetivo pode existir, mas nunca decide nem é amarrada a uma contagem de unidades.
+- Estudos existentes não mudam de estratégia sozinhos. Estudo Livre, Estudo Guiado e importação externa ficam intactos.
