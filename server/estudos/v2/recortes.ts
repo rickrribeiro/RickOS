@@ -108,7 +108,48 @@ export function unidadesDeRetomada(c: Curriculo, unidadeId: string): Unidade[] {
   return ordem.slice(i + 1).filter((u) => u.tipo === 'aula' && u.competencias.some((k) => comps.has(k)))
 }
 
-export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { numero: number; aprovadaEm: string | null }, opts: { retomada?: boolean } = {}): string {
+/**
+ * Continuidade (granularidade aprovada): pré-requisitos DIRETOS de forma compacta, separando o que o
+ * currículo PREVÊ, o que foi ESTUDADO (aberto/concluído pelo estudante), o que foi DEMONSTRADO (critérios,
+ * no estado de aprendizagem) e o que será APROFUNDADO depois. Especificação não é prova de ensino nem de
+ * domínio. Referências inválidas aparecem marcadas, nunca inventadas.
+ */
+export function continuidadeDosPreRequisitos(c: Curriculo, unidadeId: string, mapa: EntradaMapa[], proj: Projecao | null): string {
+  const ordem = unidadesEmOrdem(c)
+  const i = ordem.findIndex((x) => x.u.id === unidadeId)
+  if (i < 0) throw new Error(`Unidade inexistente: ${unidadeId}`)
+  const u = ordem[i].u
+  const pos = new Map(ordem.map((x, k) => [x.u.id, k]))
+  const uidDe = new Map(mapa.filter((e) => e.tipo === 'unidade').map((e) => [e.localId, e.uid]))
+  const abertas = new Set(proj?.progresso.unidadesAbertas ?? [])
+  const concluidas = new Set(proj?.progresso.concluidasManualmente ?? [])
+  const blocos = (u.preRequisitos ?? []).map((id) => {
+    const k = pos.get(id)
+    if (k == null) return `- ${id}: [referência inválida: unidade inexistente neste currículo]`
+    if (k >= i) return `- ${id}: [referência inválida: não é anterior a ${u.id}]`
+    const p = ordem[k].u
+    const uid = uidDe.get(id)
+    const estudo = uid && concluidas.has(uid) ? 'marcada como concluída pelo estudante (não comprova domínio)' : uid && abertas.has(uid) ? 'aberta pelo estudante (leitura não comprova domínio)' : 'sem registro de estudo'
+    return [
+      `- ${p.id} (${p.tipo}) — ${p.titulo}`,
+      `  Previsto no currículo (especificação, não prova de ensino): pergunta central "${p.perguntaCentral}"; conceitos: ${p.conceitos.join('; ')}.`,
+      `  Limites de escopo previstos: ${p.limitesEscopo}`,
+      `  Estudo registrado: ${estudo}. Evidência de domínio: ver os critérios ${p.id}/c* no estado de aprendizagem.`
+    ].join('\n')
+  })
+  const comps = new Set(u.competencias)
+  const depois = ordem
+    .slice(i + 1)
+    .filter((x) => x.u.tipo !== 'diagnostico' && x.u.competencias.some((k) => comps.has(k)))
+    .slice(0, 6)
+    .map((x) => `- ${x.u.id} (${x.u.tipo}) — ${x.u.titulo}`)
+  return [
+    `Pré-requisitos diretos (retome só o necessário, sem reensinar):\n${blocos.join('\n') || 'nenhum'}`,
+    `Aprofundamentos previstos depois, nas mesmas competências (não antecipe; apenas sinalize quando útil):\n${depois.join('\n') || 'nenhum previsto'}`
+  ].join('\n\n')
+}
+
+export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { numero: number; aprovadaEm: string | null }, opts: { retomada?: boolean; continuidade?: { mapa: EntradaMapa[]; proj: Projecao | null } } = {}): string {
   const ordem = unidadesEmOrdem(c)
   const i = ordem.findIndex((x) => x.u.id === unidadeId)
   if (i < 0) throw new Error(`Unidade inexistente: ${unidadeId}`)
@@ -130,7 +171,8 @@ export function contextoCurricular(c: Curriculo, unidadeId: string, versao: { nu
     `Próxima unidade: ${prox ? `${prox.u.id} (${prox.u.tipo}) — ${prox.u.titulo}` : 'nenhuma (esta é a última)'}`,
     ...(opts.retomada
       ? [`Unidades de retomada pertinentes (aulas posteriores que ensinam as competências desta unidade; use-as para encaminhar dificuldades, sem inventar outras):\n${unidadesDeRetomada(c, unidadeId).map((r) => `- ${r.id} — ${r.titulo} (competências ${r.competencias.join(', ')})`).join('\n') || 'nenhuma aula posterior ensina estas competências'}`]
-      : [])
+      : []),
+    ...(opts.continuidade ? [continuidadeDosPreRequisitos(c, unidadeId, opts.continuidade.mapa, opts.continuidade.proj)] : [])
   ].join('\n\n')
 }
 
@@ -186,7 +228,7 @@ export function dadosAula(p: PerfilV2, c: Curriculo, unidadeId: string, mapa: En
     idioma_alvo: p.idiomaAlvo,
     perfil_estudante: p.perfil,
     objetivo_formacao: p.objetivoFormacao,
-    contexto_curricular: contextoCurricular(c, unidadeId, versao),
+    contexto_curricular: contextoCurricular(c, unidadeId, versao, { continuidade: { mapa, proj } }),
     especificacao_aula: especificacaoAula(u),
     estado_aprendizagem: recorteEstado(c, unidadeId, mapa, proj),
     pedido_estudante: pedido?.trim() ? pedido.trim() : null,
@@ -216,7 +258,7 @@ export function dadosExecucaoUnidade(p: PerfilV2, c: Curriculo, unidadeId: strin
       tipo_estudo: p.tipoEstudo,
       idioma_alvo: p.idiomaAlvo,
       unidade,
-      contexto_curricular: contextoCurricular(c, unidadeId, versao, { retomada: unidade.tipo === 'diagnostico' }),
+      contexto_curricular: contextoCurricular(c, unidadeId, versao, { retomada: unidade.tipo === 'diagnostico', ...(unidade.tipo === 'workshop' ? { continuidade: { mapa, proj } } : {}) }),
       perfil_estudante: p.perfil,
       estado_aprendizagem: recorteEstado(c, unidadeId, mapa, proj),
       artefatos_anteriores: artefatosAnteriores,
