@@ -17,12 +17,17 @@ const LAB = 'server/estudos/lab'
 
 export const FONTES_PROMPTS: Record<string, string> = {
   'curriculum-architect.v1.1': `${LAB}/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md`,
+  'curriculum-architect.v1.2': `${LAB}/r3/pacote-masterclass-vnext/prompts/curriculum-architect.v1.2.md`,
   'curriculum-reviewer.v1': `${LAB}/r3/pacote/prompts/curriculum-reviewer.v1.md`,
   'curriculum-revision.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/curriculum-revision.v1.md`,
   'diagnostic-designer.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/diagnostic-designer.v1.md`,
   'workshop-designer.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/workshop-designer.v1.md`,
   'learning-assessor.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/learning-assessor.v1.md`,
   'aula-completa.v1-json': `${LAB}/prompts/v1-externo-json/aula-completa.v1-json.md`,
+  'aula-completa.v1.1-json': `${LAB}/r3/derivados/aula-completa-v1.1-json/aula-completa.v1.1-json.md`,
+  // Markdown puro (sem envelope): só para a autoria externa (copiar prompt e gerar fora do rickOS)
+  'aula-completa.v1': `${LAB}/prompts/v1-externo/aula-completa.v1.md`,
+  'aula-completa.v1.1': `${LAB}/r3/pacote-masterclass-vnext/prompts/aula-completa.v1.1.md`,
   'material-pratica.v1': `${LAB}/prompts/v1-externo/material-pratica.v1.md`,
   'technical-reviewer.v1': `${LAB}/r3/pacote-f8/prompts/technical-reviewer.v1.md`,
   'interactive-tutor.v1': `${LAB}/r3/pacote-f8/prompts/interactive-tutor.v1.md`,
