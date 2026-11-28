@@ -52,11 +52,13 @@ async function main(): Promise<void> {
   const bin = ((await getSetting('codex_command')) || 'codex').trim()
 
   // a entrada visível ao modelo tem que ser a mesma nos dois braços (só métricas: o conteúdo injetado pelo motor nunca é gravado)
-  const visivel = async (effort: string): Promise<{ itens: number; caracteres: number; sha256: string; skills: boolean; mcp: boolean; busca: boolean } | null> => {
+  const visivel = async (effort: string): Promise<{ itens: number; caracteres: number; sha256: string; skills: boolean; mcpServidores: boolean; busca: boolean } | null> => {
     const itens = await promptInputCodex(bin, { modelo: MODELO, effort, configArgs: amb.args, cwd: amb.cwd, prompt: montada.prompt })
     if (!itens) return null
+    // ids e create_time mudam a cada render: fora do hash (o effort é parâmetro da requisição, não texto visível)
+    const estavel = (v: unknown): unknown => (Array.isArray(v) ? v.map(estavel) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'id' && k !== 'create_time').map(([k, x]) => [k, estavel(x)])) : v)
     const txt = JSON.stringify(itens)
-    return { itens: itens.length, caracteres: txt.length, sha256: sha(JSON.stringify(canonico(itens))), skills: txt.includes('<skills_instructions>'), mcp: /mcp__|"mcp_servers"/.test(txt), busca: /web_search/.test(txt) }
+    return { itens: itens.length, caracteres: txt.length, sha256: sha(JSON.stringify(canonico(estavel(itens)))), skills: txt.includes('<skills_instructions>'), mcpServidores: !amb.args.includes('mcp_servers={}'), busca: /"web_search"/.test(txt) }
   }
 
   const ordem = Math.random() < 0.5 ? [...ESFORCOS] : [...ESFORCOS].reverse()
@@ -118,6 +120,7 @@ async function main(): Promise<void> {
     limitacoes: [
       'Uma amostra por condição: não prova superioridade de esforço nem de modelo.',
       'O stream JSON do Codex não informa o modelo efetivamente usado pelo provedor: registra-se o pedido (-m) e o catálogo local.',
+      'O Codex pode reportar reasoning_output_tokens = 0; nesse caso não há como confirmar pelo uso que o effort mudou o raciocínio.',
       'A aula de referência do ChatGPT é referência de experiência, não controle pareado (contexto e harness distintos).'
     ]
   }
@@ -125,7 +128,7 @@ async function main(): Promise<void> {
   gravar(saida, 'condicoes.json', condicoes)
   gravar(saida, 'metricas.json', metricas.map(({ effort: _e, ...x }) => x))
   gravar(saida, 'mapa-cego.json', Object.fromEntries(bracos.map((b) => [b.rotulo, b.effort])))
-  console.log(JSON.stringify({ saida: path.relative(RAIZ, saida), metricas: metricas.map(({ entradaVisivel, ...x }) => ({ ...x, entradaVisivel: entradaVisivel ? { itens: entradaVisivel.itens, sha: entradaVisivel.sha256.slice(0, 12), skills: entradaVisivel.skills, mcp: entradaVisivel.mcp, busca: entradaVisivel.busca } : null })) }, null, 2))
+  console.log(JSON.stringify({ saida: path.relative(RAIZ, saida), metricas: metricas.map(({ entradaVisivel, ...x }) => ({ ...x, entradaVisivel: entradaVisivel ? { itens: entradaVisivel.itens, sha: entradaVisivel.sha256.slice(0, 12), skills: entradaVisivel.skills, mcpServidores: entradaVisivel.mcpServidores, busca: entradaVisivel.busca } : null })) }, null, 2))
 }
 
 main().then(
