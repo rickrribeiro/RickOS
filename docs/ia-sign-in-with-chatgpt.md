@@ -49,6 +49,32 @@ Fontes lidas em 2026-11-29:
 
 O Lesson Author V1.1 (`estudos.v2.aulaV11`) ganhou o `chatgpt` como **alternativa**, não como padrão, para a Fase 3. O prompt é o mesmo e só muda o motor.
 
-## Fase 3 (aguardando autorização e conexão do usuário)
+## Fase 3: teste pedagógico focal (2026-11-28, executado)
 
-Uma geração com o Lesson Author V1.1, a mesma fixture e o mesmo envelope JSON (se `text.format` for aceito), direto na Responses API, sem Codex. Registrar o modelo pedido e o efetivo, o effort, a duração, o uso e as diferenças, e importar o resultado como Amostra 4.
+Script `server/estudos/v2/testeChatgpt.ts`:
+- uma geração com o Lesson Author V1.1;
+- a mesma fixture e o **mesmo prompt efetivo** das Amostras 1–3 (sha256 `f7e413d2…`, conferido antes de chamar);
+- Responses API direta com o plano ChatGPT, sem Codex;
+- envelope por `text.format` json_schema strict;
+- sem Memória Pessoal e sem gravar no banco (o hash do banco da instância ficou igual).
+
+| | Amostra 4 (ChatGPT direto) | Amostras 1–2 (Codex, mesmo modelo) |
+|---|---|---|
+| Modelo pedido / efetivo | gpt-6.2-astra / **gpt-6.2-astra** (informado pela resposta) | gpt-6.2-astra (só o pedido; o Codex não informa) |
+| Effort | medium (**aceito pela rota**) | medium e high |
+| `text.format` json_schema strict | **aceito**; envelope válido na primeira tentativa | `--output-schema` |
+| Duração | ~109 s | ~123–135 s |
+| Tokens de entrada / saída | 4.033 / 3.438 | 9.134 / ~4.000 |
+| Tokens de raciocínio reportados | 0 | 0 |
+| Tamanho e recursos | ~14,8 mil caracteres · 1 Mermaid, 1 callout, 3 blocos de código | ~17,5 mil caracteres · 1 Mermaid, 1 callout, 0–1 study-block |
+
+**Leitura técnica (não pedagógica):**
+- A entrada direta é ~5 mil tokens menor: é o que o Codex injeta além do prompt.
+- O formato e o tamanho da Amostra 4 ficaram próximos dos das Amostras 1–2, e longe da Amostra 3 (ChatGPT Web: ~52 mil caracteres, 15 diagramas, 6 blocos).
+- A diferença para o ChatGPT Web não parece vir do Codex. Hipóteses abertas:
+  - o modelo ou modo usado na interface web;
+  - o harness/system prompt do ChatGPT Web;
+  - o esforço efetivo.
+- Uma amostra não prova causalidade, e a avaliação pedagógica é do estudante.
+
+O resultado foi importado como **Amostra 4** (U03, versão 4) na instância isolada.
