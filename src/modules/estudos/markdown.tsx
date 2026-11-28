@@ -44,9 +44,9 @@ function renderInline(text: string, keyBase: string): React.ReactNode[] {
     if (tok.startsWith('`')) {
       out.push(<code key={key} className="md-code">{tok.slice(1, -1)}</code>)
     } else if (tok.startsWith('**')) {
-      out.push(<strong key={key}>{tok.slice(2, -2)}</strong>)
+      out.push(<strong key={key}>{renderInline(tok.slice(2, -2), key)}</strong>)
     } else if (tok.startsWith('*')) {
-      out.push(<em key={key}>{tok.slice(1, -1)}</em>)
+      out.push(<em key={key}>{renderInline(tok.slice(1, -1), key)}</em>)
     } else if (tok.startsWith('![')) {
       const mm = /!\[([^\]]*)\]\(([^)\s]+)/.exec(tok)
       out.push(mm ? <Img key={key} src={mm[2]} alt={mm[1]} /> : tok)

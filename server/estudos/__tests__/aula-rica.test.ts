@@ -241,6 +241,12 @@ describe('aula de referência renderizada (sem chamada de IA)', () => {
     assert.ok(!html.includes('ar-'))
   })
 
+  it('código e itálico dentro de negrito são formatados (sem crases literais)', async () => {
+    const html = await renderizar('**Planejar (`terraform plan`).** e *um `x` aqui*')
+    assert.ok(html.includes('<strong>Planejar (<code class="md-code">terraform plan</code>).</strong>'), html)
+    assert.ok(html.includes('<em>um <code class="md-code">x</code> aqui</em>'), html)
+  })
+
   it('orçamento: diagramas e blocos acima do limite viram texto', async () => {
     const md = Array(LIMITES_AULA_RICA.mermaidPorAula + 2).fill('```mermaid\nflowchart TD\n  A --> B\n```').join('\n\n')
     const html = await renderizar(md)
