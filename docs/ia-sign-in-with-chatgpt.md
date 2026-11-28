@@ -78,3 +78,105 @@ Script `server/estudos/v2/testeChatgpt.ts`:
 - Uma amostra não prova causalidade, e a avaliação pedagógica é do estudante.
 
 O resultado foi importado como **Amostra 4** (U03, versão 4) na instância isolada.
+
+## Investigação focal da qualidade (2026-11-28)
+
+### 1. Catálogo real (`GET /v1/models`, conta conectada)
+A resposta é `{ models: [...] }`, com 12 modelos e 57 campos por modelo. É a mesma estrutura do catálogo do Codex: tem campos como `apply_patch_tool_type`, `include_skills_usage_instructions`, `base_instructions` e `model_messages`. Os textos longos, como as instruções-base, **não** foram gravados.
+
+| slug | display_name | visibilidade | reasoning (padrão · aceitos) | `supports_reasoning_effort_updates` | contexto |
+|---|---|---|---|---|---|
+| gpt-6.2-sol | GPT-6.2-Sol | list | low · low…ultra | true | 500k |
+| gpt-6.2-astra | GPT-6.2-Astra | list | low · low…ultra | true | 272k |
+| gpt-6.1-terra | GPT-6.1 Terra | list | low · low…ultra | true | 500k |
+| gpt-reserve | GPT-Reserve | **hide** | medium · low…max | false | 272k |
+| gpt-6.1-sol | GPT-6.1-Sol | list | low · low…ultra | true | 500k |
+| gpt-6-astra | GPT-6-Astra | list | low · low…ultra | true | 272k |
+| gpt-6-sol | GPT-6-Sol | list | medium · low…ultra | true | 272k |
+| gpt-6-luna | GPT-6-Luna | list | medium · low…max | true | 272k |
+| gpt-5.6-sol | GPT-5.6-Sol | list | low · low…ultra | false | 272k |
+| gpt-5.6-terra | GPT-5.6-Terra | list | medium · low…ultra | false | 272k |
+| gpt-5.6-luna | GPT-5.6-Luna | list | medium · low…max | false | 272k |
+| codex-auto-review | Codex Auto Review | **hide** | medium · low…max | false | 272k |
+
+Capacidades comuns aos 12:
+- entrada `text` + `image`;
+- `support_verbosity: true` com **`default_verbosity: "low"`**;
+- `use_responses_lite: true`;
+- `supported_in_api: true`;
+- `supports_reasoning_summaries: true` (`default_reasoning_summary: "none"`);
+- busca na web do tipo `text_and_image`, sujeita à política da conta.
+
+### 2. Auditoria das métricas
+- **Causa do "0":** o motor convertia `reasoning_tokens` ausente em `0` (`?? 0`).
+  - Agora o `usage` original do `response.completed` é registrado íntegro: `usageBruto`, só números.
+  - A POC mostra "não informado" quando o campo falta.
+  - O motor Codex tem o mesmo padrão (`reasoning_output_tokens ?? 0`). Não foi alterado: o motor existente fica intocado nesta etapa.
+- **Corpo enviado** (prompt por hash, sem credenciais): `model`, `store: false`, `stream: true`, `input` = prompt de 18.253 caracteres (sha `f7e413d2…`), `reasoning: { effort }` e `text.format` json_schema strict. Sem `instructions` e sem `verbosity`.
+- **Eco do provedor** no objeto final:
+  - `reasoning: { effort: "high", context: "all_turns", summary: null, mode: "standard" }`;
+  - `text.verbosity: "medium"`, padrão do servidor porque não foi enviado. O catálogo diz `default_verbosity: "low"`, que é o que um cliente como o Codex aplica;
+  - `text.format` ecoado com o schema;
+  - `temperature: 1`, `top_p: 1`;
+  - `prompt_cache_retention: "24h"`.
+- **Zero × ausente × não suportado:**
+
+| Amostra | Modelo e effort | `output_tokens_details.reasoning_tokens` | Itens de raciocínio no `attribution` |
+|---|---|---|---|
+| 5 | Sol high | **1.032** (presente) | dois itens `rs_…`, 516 tokens cada |
+| 6 | Astra high | **0** (presente, informado) | nenhum |
+| 4 | Astra medium | registrada antes da correção; o `?? 0` não permite distinguir | — |
+
+  A rota aceitou o effort nas duas: não houve "não suportado".
+- **Eventos do stream:** `response.created`, `in_progress`, `output_item.added/done`, `content_part.added/done`, `output_text.delta/done`, `response.metadata` e `completed`. Não houve eventos de resumo de raciocínio, porque `summary: null`.
+
+### 3. Amostras 5 e 6 (mesma fixture, mesmo prompt `f7e413d2…`, mesmo schema strict)
+
+| | Amostra 5 | Amostra 6 |
+|---|---|---|
+| Pedido → efetivo | gpt-6.2-sol high → **gpt-6.2-sol** | gpt-6.2-astra high → **gpt-6.2-astra** |
+| Duração | ~102 s | ~113 s |
+| Entrada / saída / raciocínio | 4.033 / 4.999 / 1.032 | 4.033 / 3.802 / 0 |
+| Tamanho | ~17,1 mil caracteres | ~16,7 mil caracteres |
+| Mermaid · study-block · código · callout · tabelas | 1 · 0 · 4 · 1 · 1 | 1 · 0 · 2 · 1 · 2 |
+
+As duas foram importadas na U03 (versões 5 e 6) e renderizam sem fallback no desktop e no celular.
+
+**Leitura técnica:**
+- Effort e modelo, nas combinações testadas, não aproximaram o formato da Amostra 3 (~52 mil caracteres, 15 diagramas, 6 blocos).
+- A verbosidade `low` do catálogo (Codex) × `medium` (direto) também não explica sozinha: as Amostras 4–6 já rodaram em `medium`.
+- Hipóteses que sobram para a Amostra 3:
+  - modelo ou modo da interface web, não identificado;
+  - system prompt e harness do ChatGPT Web;
+  - `verbosity: high`.
+- A avaliação pedagógica é do estudante.
+
+### 4. VPS
+O guia oficial `self-hosted-vms` foi relido em Markdown integral:
+- **Escopo:** "run an **open-source** app on a remote virtual machine".
+- **Fluxo:** OAuth **local**, com o callback 127.0.0.1 do computador do navegador. Depois, o arquivo de credenciais protegido é transferido por canal seguro (SSH), com um `ext_agent_host_id` próprio da VM, que passa a ser dona dos refreshes.
+- **Lacuna declarada:** "host-specific usage attribution and revocation … for transferred sessions are not yet available".
+
+Elegibilidade:
+- O plano vale para "open-source projects, **personal projects that run locally**, and selected private apps".
+- "Paid or **remotely hosted** app" vai para a lista de espera.
+- Nenhuma página define "remotely hosted" nem exige licença para "open source".
+
+**Enquadramento do rickOS:**
+- **Instalação no computador do usuário:** projeto pessoal que roda localmente, elegível.
+- **VPS do próprio usuário:** não é um serviço comercial para terceiros, mas também não é "local".
+  - O guia de VM é escrito para apps **open-source**.
+  - O repositório é público **sem licença**, então juridicamente não é open source.
+  - Para enquadrar a VPS com segurança: (a) adotar uma licença open-source, decisão do dono do repositório, ou (b) perguntar à OpenAI pelo formulário de interesse.
+- **Nada foi implementado para a VPS:** nem transferência de credenciais, nem inferência remota.
+
+### 5. Revisão de segurança
+
+| Ponto | Situação | Ação |
+|---|---|---|
+| Chave das credenciais | Tokens cifrados com AES-GCM pela `secret.key` do app. A chave fica **no mesmo diretório de dados** (0600; diretório real 0700). A cifra protege contra vazamento **isolado** do arquivo (backup parcial, cópia, export), **não** contra quem lê o diretório de dados inteiro (malware do usuário, backup completo como o Time Machine). | Recomendado: no desktop, guardar a chave no Keychain via `safeStorage` do Electron. No servidor, depende da proteção do disco (FileVault/LUKS). Não implementado nesta etapa. |
+| Refresh × revogação × desconexão | Defeito encontrado: um refresh em andamento podia regravar a sessão depois de "Desconectar". Também havia risco de dois processos (servidor e script) gastarem o mesmo refresh token rotativo. | **Corrigido:** contador de época, desconexão que espera o refresh, trava `refresh.lock` entre processos com releitura. Com testes. |
+| Autorização dos RPCs | **Problema anterior, do app inteiro:** o servidor ecoa qualquer `Origin` no CORS e, em modo local, não exige token. Qualquer site aberto no navegador consegue chamar `127.0.0.1:4318/api/rpc/*` e ler as respostas, e o mesmo vale para o SSE `/api/events`. | **Mitigado só para `chatgpt:*`:** Origin ausente/`null`/loopback/URL pública e Host loopback, o que barra site externo e DNS rebinding. Resta o Origin `null` de um iframe sandbox. **Recomendado para o app todo:** token também no modo local (o desktop já recebe pelo preload) e CORS só para origens conhecidas. |
+| Callback OAuth | Só `127.0.0.1`, porta efêmera se 1455 estiver ocupada, `state` de 256 bits, PKCE, uma conexão pendente por vez, expiração de 10 min, caminho fixo. Defeito: a página refletia mensagens sem escapar HTML. | **Corrigido:** HTML escapado, CSP `default-src 'none'`, `no-referrer`, `nosniff`. |
+| Logs, backups e exports | Nenhum `console.log` nos módulos. Erros com código e status, sem token. O Fastify roda sem logger. Tokens nunca vão ao banco (teste), então snapshots, "Exportar banco" e bundles de Estudos não os contêm. `ai_usage` guarda só modelo e contagens. | O diretório `chatgpt/` e a `secret.key` só aparecem em cópias do **diretório de dados inteiro**. |
+| Usuários e perfis | App de um usuário. Uma sessão por instalação, presa ao `sub` registrado (outra conta é recusada). Cada diretório de dados tem host, registro e credenciais próprios. | Para trocar de conta, hoje é preciso apagar `chatgpt/registro.json`. Melhoria futura, se houver necessidade. |
