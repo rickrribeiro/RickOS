@@ -201,3 +201,32 @@ Se algo quebrar, a proposta não é composta e o estudante vê qual fase conflit
 3. Aprovar o mapa provisório e o contrato da fase HCL.
 4. Autorizar a única geração da prova de conceito com os parâmetros acima.
 5. Só para a implementação completa, se a prova de conceito for bem: a tabela `study_v2_plan_parts` e a origem `planejamento`.
+
+## 10. Piloto do Phase Designer: fase HCL (2026-11-29)
+
+**Preparação:**
+- O pacote `rickos-phase-designer-piloto` (prompt `phase-designer.v1-piloto`, derivado do rascunho; os schemas são os rascunhos sem mudança) foi espelhado em `server/estudos/lab/r3/pacote-phase-designer-piloto/` e conferido pelo SHA256SUMS.
+- O executor e o validador determinístico ficam em `server/estudos/lab/r3/phaseDesigner.ts` e `pilotoPhaseDesigner.ts`, com teste em `server/estudos/__tests__/lab-phase-designer.test.ts`.
+
+**Execução:** uma só, sem Planner, reparo ou integração ao currículo.
+- Configuração: gpt-6.2-sol, effort medium, ambiente custom do v2, schema estrito.
+- Tempo e tokens: 334 s, 15 mil tokens de entrada e 16,6 mil de saída.
+- Fixture: o mapa provisório e o contrato da fase foram preparados à mão a partir do V1.3, com 18 conhecimentos na fase, 4 recebidos e 9 reservados.
+- Os artefatos ficam fora do git, porque a entrada contém o perfil.
+
+**Resultado:** 29 unidades (27 aulas e 2 workshops). A forma é variada (8 combinações) e os conceitos são atômicos: 1,3 item enumerado por conceito, contra 3,5 no V1.3.
+- Ganharam aula própria: tipos, null/optional, precedência, validação, locals, outputs, operadores, templates, funções, `for`, splat, funções de coleção e `dynamic`.
+- Schema, IDs, referências e fronteiras passaram sem problema.
+- **1 erro de contrato:** o conhecimento de aplicação K27 ficou sem vínculo, porque `conhecimentos` não tem a categoria "aplica".
+
+**Fraquezas:**
+- 25 unidades têm 1 critério de domínio;
+- as oficinas só aparecem no fim da fase;
+- faltam funções como `try`/`can`/`coalesce`, porque o inventário de funções era genérico.
+
+**Ajustes sugeridos antes de produção:**
+- `conhecimentos.aplica`;
+- inventário de funções por família;
+- integração intermediária em fases extensas.
+
+Nenhum produto, prompt ativo, currículo ou motor foi alterado.
