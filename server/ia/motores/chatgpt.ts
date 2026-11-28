@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import { recordAiUsage } from '../../database/queries'
 import { tt } from '../../i18n'
 import { API, http_, tokenDeAcesso } from '../chatgpt/conta'
@@ -78,12 +79,13 @@ interface Usage {
 }
 
 /** Lê o stream SSE da Responses API. Exportado para os testes. */
-export async function lerStream(corpo: ReadableStream<Uint8Array>, aoTexto: (t: string) => void, requestId: string | null): Promise<{ texto: string; final: NonNullable<EventoSse['response']> }> {
+export async function lerStream(corpo: ReadableStream<Uint8Array>, aoTexto: (t: string) => void, requestId: string | null): Promise<{ texto: string; final: NonNullable<EventoSse['response']> & Record<string, unknown>; eventos: Record<string, number> }> {
   const leitor = corpo.getReader()
   const dec = new TextDecoder()
   let buf = ''
   let texto = ''
   let final: EventoSse['response'] | null = null
+  const eventos: Record<string, number> = {}
   const evento = (bloco: string): void => {
     const dados = bloco
       .split('\n')
@@ -97,6 +99,7 @@ export async function lerStream(corpo: ReadableStream<Uint8Array>, aoTexto: (t: 
     } catch {
       return
     }
+    if (ev.type) eventos[ev.type] = (eventos[ev.type] ?? 0) + 1
     if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
       texto += ev.delta
       aoTexto(ev.delta)
@@ -123,10 +126,21 @@ export async function lerStream(corpo: ReadableStream<Uint8Array>, aoTexto: (t: 
   }
   if (buf.trim()) evento(buf)
   if (!final) throw new ErroChatgpt(tt('chatgpt.erro.interrompida'), null, 'interrompida', null, requestId)
-  const f = final as NonNullable<EventoSse['response']>
+  const f = final as NonNullable<EventoSse['response']> & Record<string, unknown>
   if (!texto) texto = (f.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === 'output_text').map((c) => c.text ?? '').join('')
-  return { texto, final: f }
+  return { texto, final: f, eventos }
 }
+
+/** Só números/booleanos/strings curtas e objetos deles (para registrar o usage original sem conteúdo). */
+export function soMetricas(v: unknown, prof = 0): unknown {
+  if (v === null || typeof v === 'number' || typeof v === 'boolean') return v
+  if (typeof v === 'string') return v.length <= 64 ? v : `[${v.length} caracteres]`
+  if (Array.isArray(v)) return prof > 3 ? '[lista]' : v.slice(0, 20).map((x) => soMetricas(x, prof + 1))
+  if (typeof v === 'object' && prof <= 4) return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, soMetricas(x, prof + 1)]))
+  return null
+}
+
+const CAMPOS_DE_CONTEUDO = new Set(['output', 'output_text', 'instructions', 'input', 'user', 'metadata', 'prompt', 'tools'])
 
 export const motorChatgpt: MotorExecutor = {
   id: 'chatgpt',
@@ -143,10 +157,13 @@ export const motorChatgpt: MotorExecutor = {
     const timer = timeout > 0 ? setTimeout(() => ctrl.abort(), timeout) : null
     const inicio = Date.now()
     try {
+      const corpo = corpoResponses({ modelo: req.modelo, prompt: req.prompt, sistema: req.sistema, effort: req.effort, schemaSaida: req.schemaSaida })
+      const hash = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
+      const corpoAuditavel: Record<string, unknown> = { ...corpo, input: [{ role: 'user', content: { sha256: hash(req.prompt), caracteres: req.prompt.length } }], ...(req.sistema ? { instructions: { sha256: hash(req.sistema), caracteres: req.sistema.length } } : {}), ...(req.schemaSaida ? { text: { format: { type: 'json_schema', name: 'saida', strict: true, schema: { sha256: hash(JSON.stringify(req.schemaSaida)) } } } } : {}) }
       const r = await http_(`${API}/responses`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify(corpoResponses({ modelo: req.modelo, prompt: req.prompt, sistema: req.sistema, effort: req.effort, schemaSaida: req.schemaSaida })),
+        body: JSON.stringify(corpo),
         signal: ctrl.signal
       })
       const requestId = r.headers.get('x-request-id')
@@ -154,11 +171,13 @@ export const motorChatgpt: MotorExecutor = {
         const j = (await r.json().catch(() => null)) as { detail?: string; error?: { code?: string; param?: string; message?: string } } | null
         throw erroDe(r.status, j?.error?.code ?? null, j?.error?.param ?? null, j?.error?.message ?? j?.detail ?? null, requestId)
       }
-      const { texto, final } = await lerStream(r.body, (d) => req.onChunk?.(d), requestId)
+      const { texto, final, eventos } = await lerStream(r.body, (d) => req.onChunk?.(d), requestId)
       const u = final.usage
+      // onTokens exige número: ausente vira 0 AQUI; o valor original (com null/ausente) vai em usageBruto
       const tokens = { input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cached: u?.input_tokens_details?.cached_tokens ?? 0, reasoning: u?.output_tokens_details?.reasoning_tokens ?? 0 }
       req.onTokens?.(tokens)
-      req.onMeta?.({ modeloEfetivo: final.model ?? null, respostaId: final.id ?? null, requestId, status: final.status ?? null })
+      const semConteudo = Object.fromEntries(Object.entries(final).filter(([k]) => !CAMPOS_DE_CONTEUDO.has(k)).map(([k, v]) => [k, soMetricas(v)]))
+      req.onMeta?.({ modeloEfetivo: final.model ?? null, respostaId: final.id ?? null, requestId, status: final.status ?? null, usageBruto: u ? (soMetricas(u) as Record<string, unknown>) : null, respostaSemConteudo: semConteudo, corpoEnviado: corpoAuditavel, eventos })
       if (req.usage)
         recordAiUsage({ source: req.usage.source, projectId: req.usage.projectId ?? null, model: final.model ?? req.modelo, inputTokens: Math.max(0, tokens.input - tokens.cached), outputTokens: tokens.output, cacheReadTokens: tokens.cached, cacheCreationTokens: 0, costUsd: 0, durationMs: Date.now() - inicio, numTurns: 1, isError: false }).catch(() => undefined)
       return texto.trim()

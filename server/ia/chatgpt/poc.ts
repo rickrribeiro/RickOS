@@ -36,6 +36,7 @@ export function testar(d: { modelo: string; effort: string | null; prompt: strin
     inicio: new Date().toISOString(),
     duracaoMs: null,
     tokens: null,
+    usageBruto: null,
     caracteresSaida: 0,
     erro: null,
     texto: ''
@@ -56,6 +57,9 @@ export function testar(d: { modelo: string; effort: string | null; prompt: strin
     },
     onTokens: (u) => (r.tokens = { entrada: u.input, saida: u.output, cache: u.cached, raciocinio: u.reasoning }),
     onMeta: (m) => {
+      r.usageBruto = m.usageBruto
+      const det = (m.usageBruto?.output_tokens_details ?? null) as Record<string, unknown> | null
+      if (r.tokens) r.tokens.raciocinio = typeof det?.reasoning_tokens === 'number' ? det.reasoning_tokens : null
       r.modeloEfetivo = m.modeloEfetivo
       r.respostaId = m.respostaId
       r.requestId = m.requestId

@@ -28,6 +28,7 @@ export const chatgpt: Record<K, string> = {
   'cgpt.promptPlaceholder': "Test message (only this text is sent, no personal context)…",
   'cgpt.enviar': "Send",
   'cgpt.usandoPlano': "Using ChatGPT plan",
+  'cgpt.naoInformado': "not reported",
   'cgpt.naoEnviado': "not sent",
   'cgpt.meta.status': "Status",
   'cgpt.meta.modeloPedido': "Requested model",

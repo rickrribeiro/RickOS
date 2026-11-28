@@ -34,7 +34,10 @@ export interface MetaExecucaoChatgpt {
   requestId: string | null
   inicio: string
   duracaoMs: number | null
-  tokens: { entrada: number; saida: number; cache: number; raciocinio: number } | null
+  /** raciocinio: null = o provedor não informou (≠ 0 informado). */
+  tokens: { entrada: number; saida: number; cache: number; raciocinio: number | null } | null
+  /** `usage` original do response.completed (só números). */
+  usageBruto: Record<string, unknown> | null
   caracteresSaida: number
   erro: { status: number | null; codigo: string | null; param: string | null; mensagem: string } | null
 }

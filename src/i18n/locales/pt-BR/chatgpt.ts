@@ -25,6 +25,7 @@ export const chatgpt = {
   'cgpt.promptPlaceholder': "Mensagem de teste (vai só este texto, sem contexto pessoal)…",
   'cgpt.enviar': "Enviar",
   'cgpt.usandoPlano': "Usando o plano ChatGPT",
+  'cgpt.naoInformado': "não informado",
   'cgpt.naoEnviado': "não enviado",
   'cgpt.meta.status': "Status",
   'cgpt.meta.modeloPedido': "Modelo pedido",

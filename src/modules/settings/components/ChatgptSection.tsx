@@ -70,7 +70,7 @@ export function ChatgptSection(): React.ReactElement {
       [t('cgpt.meta.modeloEfetivo'), ultimo.modeloEfetivo ?? '—'],
       [t('cgpt.meta.effort'), ultimo.effort ?? t('cgpt.naoEnviado')],
       [t('cgpt.meta.duracao'), ultimo.duracaoMs != null ? `${fmtNumber(Math.round(ultimo.duracaoMs / 100) / 10)} s` : '—'],
-      [t('cgpt.meta.tokens'), tk ? `${fmtNumber(tk.entrada)} / ${fmtNumber(tk.saida)} · ${t('cgpt.meta.raciocinio')} ${fmtNumber(tk.raciocinio)} · cache ${fmtNumber(tk.cache)}` : '—'],
+      [t('cgpt.meta.tokens'), tk ? `${fmtNumber(tk.entrada)} / ${fmtNumber(tk.saida)} · ${t('cgpt.meta.raciocinio')} ${tk.raciocinio == null ? t('cgpt.naoInformado') : fmtNumber(tk.raciocinio)} · cache ${fmtNumber(tk.cache)}` : '—'],
       [t('cgpt.meta.ids'), [ultimo.respostaId, ultimo.requestId].filter(Boolean).join(' · ') || '—'],
       ...(ultimo.erro ? [[t('cgpt.meta.erro'), [ultimo.erro.codigo, ultimo.erro.param, ultimo.erro.mensagem].filter(Boolean).join(' · ')]] : [])
     ] as [string, string][]
