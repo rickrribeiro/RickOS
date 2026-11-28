@@ -276,6 +276,13 @@ describe('Sign in with ChatGPT · Responses API', () => {
     for (const [id, d] of Object.entries(DEFINICOES)) if (id !== 'ia.chatgptPoc') assert.notEqual(d.motor, 'chatgpt', `${id} não pode ter chatgpt como padrão`)
   })
 
+  it('Memória Pessoal: o motor e a POC nunca a leem (só o perfil aprovado no briefing #9 chega às aulas)', () => {
+    const raiz = path.resolve(__dirname, '../../..')
+    const MEMORIA = /from ['"][./]*(server\/)?memory\/|from ['"]\.\.\/memory|from ['"]\.\.\/\.\.\/memory|getMemoryContext|getMemoryCandidates|window\.api\.memory/
+    const alvos = ['server/ia/motores/chatgpt.ts', 'server/ia/chatgpt/conta.ts', 'server/ia/chatgpt/poc.ts', 'server/ia/chatgpt/rpc.ts', 'shared/prompts/ia/chatgptPoc.ts', 'src/modules/settings/components/ChatgptSection.tsx']
+    assert.deepEqual(alvos.filter((f) => MEMORIA.test(fs.readFileSync(path.join(raiz, f), 'utf8'))), [])
+  })
+
   it('não fica conexão pendente nem listener aberto ao fim', () => {
     conta.cancelarConexao()
     assert.equal(conta.estado().conectando, false)

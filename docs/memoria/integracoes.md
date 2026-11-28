@@ -41,6 +41,12 @@ genéricos, agentes agendados, OCR do Inbox, todas as IAs de Passagens, Mensagen
 resumos), CRM, Projetos/Central de Projetos/changelog, GitHub, Delegação, "Onde parei", Estudos,
 Briefing matinal. Ver `inventario-ia.md`.
 
+**Motor ChatGPT (Sign in with ChatGPT), aprovado pelo usuário em 2026-11-29 como extensão da #9, sem canal novo:**
+- **O que sai do app:** quando o usuário escolhe o motor `chatgpt` (alternativa, nunca padrão) para o Lesson Author V1.1, o perfil do estudo vai à OpenAI (Responses API, `store: false`). Esse perfil inclui o texto que ele aprovou no briefing #9.
+- **O que nunca sai:** o motor e a POC (`server/ia/chatgpt/`, `server/ia/motores/chatgpt.ts`) **nunca** leem a Memória Pessoal. Só vai o que já está no perfil aprovado.
+- **A POC** (`ia.chatgptPoc`, texto digitado na tela de teste) continua NONE.
+- **Teste:** `server/ia/__tests__/chatgpt.test.ts`.
+
 **Estudos:** as chamadas pedagógicas (Estudo guiado e Estudo livre) continuam NONE. A única exceção é a #9, que só preenche o briefing do estudo guiado com sugestões aprovadas pelo usuário; nenhum arquivo de `server/estudos/` importa a memória (teste `server/estudos/__tests__/briefing-memoria.test.ts`).
 
 ## Nova integração

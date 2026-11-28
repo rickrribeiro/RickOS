@@ -46,6 +46,7 @@ desabilitadas até aprovação).
 | 14 | Mensagens: sugestões de resposta, resumo | `server/chats/ai.ts` | mensagens selecionadas (terceiros) | não | NONE | — | dados de terceiros; política de privacidade própria do módulo |
 | 15 | CRM: mensagem de reconexão | `src/modules/crm/pages/CrmPage.tsx` | contexto do contato | não | NONE | — | foco no contato, não no usuário |
 | 16 | Projetos: progresso, análises JSON/texto | `src/modules/projects/lib/ai.ts`, `ProgressModal.tsx` | contexto do projeto | não | NONE | — | IAs de projeto (exigência explícita) |
+| 16b | ChatGPT pela assinatura (Sign in with ChatGPT): POC e motor `chatgpt` | `server/ia/chatgpt/*`, `server/ia/motores/chatgpt.ts` | texto digitado (POC) · prompt montado da chamada (ex.: Lesson Author V1.1) | não | NONE (direto) | — | nunca lê a memória. Memória só chega às aulas pelo perfil aprovado no briefing #9, que vai à OpenAI quando o usuário escolhe esse motor (aprovado em 2026-11-29) |
 | 17 | Central de Projetos: changelog | `server/services/projectHub.ts` | commits | não | NONE | — | técnico |
 | 18 | GitHub: criar issue | `server/services/github.ts` | issue | não | NONE | — | operacional |
 | 19 | Delegação (planejar/executar tarefa em worktree) | `server/services/delegation.ts` | repo/tarefa | não | NONE | — | código |
