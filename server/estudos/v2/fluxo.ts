@@ -9,6 +9,8 @@ import * as repo from './repo'
 import { iniciarV2, VERSOES_PROMPT_V2, versaoRevisorPara, type InicioV2, type VersaoArquiteto, type VersaoAula, type VersaoRevisor } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
+import type { Manifesto } from './planejamento/compor'
+import { tt } from '../../i18n'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 
 /**
@@ -19,7 +21,7 @@ import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/a
  */
 const MIN = 60_000
 
-function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
+export function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
   repo.exigirTopicoV2(db, topicId)
   const perfil = repo.perfilVigente(db, topicId)
   const st = repo.estadoTopico(db, topicId)
@@ -91,12 +93,31 @@ async function revisarPorUid(uid: string): Promise<void> {
  * promptId do Architect que originou a linhagem da proposta (sobe pelas correções/edições até a versão
  * gerada pelo Architect). Sem Architect na linhagem (importado), null.
  */
+/** Versão (ou ancestral) composta pelo planejamento: devolve o meta do plano. */
+export function origemPlanejamento(db: Database, curriculumId: number): { planUid: string; manifesto: Manifesto; versaoComposta: number } | null {
+  const vistos = new Set<number>()
+  let id: number | null = curriculumId
+  while (id != null && !vistos.has(id)) {
+    vistos.add(id)
+    const v: { id: number; origin: string; baseId: number | null; revisionMeta: string | null } | null = one<{ id: number; origin: string; baseId: number | null; revisionMeta: string | null }>(db, 'SELECT id, origin, baseId, revisionMeta FROM study_v2_curricula WHERE id = ?', [id])
+    if (!v) return null
+    if (v.origin === 'planejamento') {
+      const meta = JSON.parse(v.revisionMeta ?? '{}') as { planejamento?: { planUid: string; manifesto: Manifesto } }
+      return meta.planejamento ? { planUid: meta.planejamento.planUid, manifesto: meta.planejamento.manifesto, versaoComposta: v.id } : null
+    }
+    id = v.baseId
+  }
+  return null
+}
+
+
 export function promptIdDoArquiteto(db: Database, curriculumId: number): string | null {
   const vistos = new Set<number>()
   let id: number | null = curriculumId
   while (id != null && !vistos.has(id)) {
     vistos.add(id)
     const v = repo.versao(db, id)
+    if (v.origin === 'planejamento') return 'curriculum-planner.v1'
     if (v.origin === 'arquiteto') return v.runId ? (one<{ promptId: string | null }>(db, 'SELECT promptId FROM study_v2_runs WHERE id = ?', [v.runId])?.promptId ?? null) : null
     id = v.baseId
   }
@@ -158,6 +179,8 @@ export async function corrigir(curriculumId: number): Promise<InicioV2> {
     return { v, ...x, aceitos, mapaBase: repo.mapaDaVersao(db, curriculumId), proj: projecaoDoTopico(db, v.topicId) }
   })
   if (ctx.v.status !== 'proposto') throw new StudyError('Só uma proposta recebe correção (a versão aprovada muda por uma proposta nova).')
+  // correção hierárquica ainda não existe: reescrever o currículo inteiro o desligaria do plano
+  if (await read((db) => origemPlanejamento(db, curriculumId))) throw new StudyError(tt('estudos.plano.correcaoBloqueada'))
   if (!ctx.aceitos.length) throw new StudyError('Aceite pelo menos um achado antes de pedir a correção.')
   const aceitos: AchadoAceito[] = ctx.aceitos.map((f) => {
     const p = JSON.parse(f.payload) as Revisao['achados'][number]

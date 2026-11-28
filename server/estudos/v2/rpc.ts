@@ -7,6 +7,7 @@ import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 import * as cal from './calibracao'
 import * as autoria from './autoriaExterna'
+import * as plano from './planejamento/servico'
 import { cartoesPorUnidade } from './revisao'
 import { MAX_AULA_IMPORTADA } from '../../../shared/autoriaExterna'
 import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
@@ -120,6 +121,33 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     return f
   })
   handle('estudos:v2Corrigir', (_e, curriculumId: number) => fluxo.corrigir(id(curriculumId)))
+  // Planejamento detalhado por fases (só com RICKOS_PLANEJAMENTO_HIERARQUICO=1; sem a flag, estado = indisponível)
+  const uidPlano = (v: unknown): string => {
+    const s = texto(v, 80)
+    if (!/^pl_[a-z0-9]+$/.test(s)) throw new StudyError('Identificador inválido.')
+    return s
+  }
+  const hash = (v: unknown): string => {
+    const s = texto(v, 80)
+    if (!/^[a-f0-9]{64}$/.test(s)) throw new StudyError('Identificador inválido.')
+    return s
+  }
+  const fasesLista = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map((x) => texto(x, 20)).filter((x) => /^[A-Za-z0-9_-]+$/.test(x)).slice(0, 60) : undefined)
+  const comPlano = async <T>(topicId: unknown, fn: () => Promise<T>): Promise<T> => {
+    const r = await fn()
+    changed(id(topicId))
+    return r
+  }
+  handle('estudos:v2Plano', (_e, topicId: number) => plano.estado(id(topicId)))
+  handle('estudos:v2PlanoCriar', (_e, topicId: number) => comPlano(topicId, () => plano.criarPlano(id(topicId))))
+  handle('estudos:v2PlanoGerarMapa', (_e, topicId: number, planUid: string, forcarNova?: boolean) => comPlano(topicId, () => plano.gerarMapa(uidPlano(planUid), { forcarNova: !!forcarNova })))
+  handle('estudos:v2PlanoEditarMapa', (_e, topicId: number, planUid: string, conteudo: string, baseSha: string) => comPlano(topicId, () => plano.editarMapa(uidPlano(planUid), texto(conteudo, 2_000_000), hash(baseSha))))
+  handle('estudos:v2PlanoAprovarMapa', (_e, topicId: number, planUid: string, sha: string) => comPlano(topicId, () => plano.aprovarMapa(uidPlano(planUid), hash(sha))))
+  handle('estudos:v2PlanoExpandir', (_e, topicId: number, planUid: string, fases?: string[], forcar?: boolean) => comPlano(topicId, () => plano.expandir(uidPlano(planUid), { fases: fasesLista(fases), forcar: !!forcar })))
+  handle('estudos:v2PlanoCancelar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.cancelar(uidPlano(planUid))))
+  handle('estudos:v2PlanoCompor', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.compor(uidPlano(planUid))))
+  handle('estudos:v2PlanoPublicar', (_e, topicId: number, planUid: string, sha: string) => comPlano(topicId, () => plano.publicar(uidPlano(planUid), hash(sha))))
+  handle('estudos:v2PlanoArquivar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.arquivarPlano(uidPlano(planUid))))
   handle('estudos:v2Editar', async (_e, curriculumId: number, conteudo: unknown, motivo?: string | null) => {
     const v = await fluxo.editarCurriculo(id(curriculumId), conteudo, motivo == null ? null : texto(motivo, 500))
     changed(v.topicId)

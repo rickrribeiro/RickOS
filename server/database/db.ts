@@ -5,6 +5,7 @@ import fs from 'fs'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
+import { DDL_PLANEJAMENTO, planejamentoHabilitado } from './schemaPlanejamento'
 
 let db: Database | null = null
 let dbPath: string
@@ -749,6 +750,8 @@ async function openDb(): Promise<Database> {
   const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }
   fresh.run(SCHEMA)
   runMigrations(fresh)
+  // tabelas do planejamento por fases: só com a flag, e ainda sujeitas à guarda abaixo (autorização + cópia)
+  if (planejamentoHabilitado()) fresh.run(DDL_PLANEJAMENTO)
   // Guarda fail-closed: banco EXISTENTE que mudaria de schema (migração nova ou objeto novo do
   // SCHEMA) só abre com autorização explícita para este arquivo e este intervalo de versões.
   // Lança ANTES de qualquer save: o arquivo fica intacto (inclusive num hot reload do servidor).

@@ -59,7 +59,7 @@ export interface VersaoResumo {
   uid: string
   version: number
   status: StatusVersao
-  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado'
+  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado' | 'planejamento'
   reason: string | null
   baseId: number | null
   createdAt: string

@@ -31,7 +31,10 @@ export const CHAMADAS_V2 = {
   workshop: 'estudos.v2.workshop',
   revisaoTecnica: 'estudos.v2.revisaoTecnica',
   tutor: 'estudos.v2.tutor',
-  calibracao: 'estudos.v2.calibracao'
+  calibracao: 'estudos.v2.calibracao',
+  // planejamento detalhado por fases (só com RICKOS_PLANEJAMENTO_HIERARQUICO=1)
+  planejador: 'estudos.v2.planner',
+  fase: 'estudos.v2.phaseDesigner'
 } as const
 export type OperacaoV2 = keyof typeof CHAMADAS_V2
 
@@ -62,11 +65,11 @@ export type IdChamadaV2 = (typeof CHAMADAS_V2)[OperacaoV2] | 'estudos.v2.arquite
 
 /**
  * Reviewer de uma proposta quando o estudante não escolhe: o V1.1 acompanha as propostas do Architect V1.3
- * (par aprovado); as demais seguem com o V1 de produção. Escolha explícita sempre prevalece.
+ * (par aprovado) e as compostas pelo planejamento por fases; as demais seguem com o V1 de produção. Escolha explícita sempre prevalece.
  */
 export function versaoRevisorPara(promptIdDaProposta: string | null, escolhida?: VersaoRevisor): VersaoRevisor {
   if (escolhida) return escolhida
-  return promptIdDaProposta === 'curriculum-architect.v1.3' ? '1.1' : '1.0'
+  return promptIdDaProposta === 'curriculum-architect.v1.3' || promptIdDaProposta === 'curriculum-planner.v1' ? '1.1' : '1.0'
 }
 
 export interface RunV2 {

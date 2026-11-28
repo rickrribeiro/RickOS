@@ -23,7 +23,7 @@ export interface CurriculoRow {
   version: number
   baseId: number | null
   status: 'proposto' | 'aprovado' | 'substituido' | 'descartado'
-  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado'
+  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado' | 'planejamento'
   reason: string | null
   content: string
   contentSha256: string

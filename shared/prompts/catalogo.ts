@@ -26,6 +26,8 @@ import { estudosV2Arquiteto } from './estudos/v2/arquiteto'
 import { iaChatgptPoc } from './ia/chatgptPoc'
 import { estudosV2ArquitetoV12 } from './estudos/v2/arquitetoV12'
 import { estudosV2ArquitetoV13 } from './estudos/v2/arquitetoV13'
+import { estudosV2Planner } from './estudos/v2/planner'
+import { estudosV2PhaseDesigner } from './estudos/v2/phaseDesigner'
 import { estudosV2RevisorV11 } from './estudos/v2/revisorV11'
 import { estudosV2Revisor } from './estudos/v2/revisor'
 import { estudosV2Correcao } from './estudos/v2/correcao'
@@ -104,6 +106,8 @@ export const DEFINICOES = {
   'ia.chatgptPoc': iaChatgptPoc,
   'estudos.v2.arquitetoV12': estudosV2ArquitetoV12,
   'estudos.v2.arquitetoV13': estudosV2ArquitetoV13,
+  'estudos.v2.planner': estudosV2Planner,
+  'estudos.v2.phaseDesigner': estudosV2PhaseDesigner,
   'estudos.v2.revisor': estudosV2Revisor,
   'estudos.v2.revisorV11': estudosV2RevisorV11,
   'estudos.v2.correcao': estudosV2Correcao,

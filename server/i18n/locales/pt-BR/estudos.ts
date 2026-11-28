@@ -74,5 +74,16 @@ export const estudos = {
   'estudos.importAulaGrande': 'A aula passa do limite de {max} caracteres.',
   'estudos.importAulaInvalida': 'A aula não pode ser importada: {erros}',
   'estudos.importCurriculoMudou': 'O currículo ativo mudou desde que você abriu esta unidade. Abra a unidade de novo e importe na versão atual.',
-  'estudos.importSoAula': 'Só unidades do tipo aula recebem uma aula importada.'
+  'estudos.importSoAula': 'Só unidades do tipo aula recebem uma aula importada.',
+  'estudos.plano.indisponivel': 'O planejamento detalhado por fases não está habilitado nesta instância.',
+  'estudos.plano.inexistente': 'Não há plano ativo para este estudo.',
+  'estudos.plano.mapaInvalido': 'Não há mapa global válido: corrija os problemas ou gere de novo.',
+  'estudos.plano.mapaMudou': 'O mapa mudou depois de exibido; revise a versão atual.',
+  'estudos.plano.mapaNaoAprovado': 'Aprove o mapa global antes de expandir as fases.',
+  'estudos.plano.faseInexistente': 'Fase inexistente no mapa: {fase}',
+  'estudos.plano.faseSemExpansao': 'A fase {fase} ainda não tem expansão válida e vigente.',
+  'estudos.plano.composicaoInvalida': 'Não há composição válida para publicar.',
+  'estudos.plano.composicaoMudou': 'A composição mudou depois de exibida; revise a atual.',
+  'estudos.plano.edicaoInvalida': 'Edição do mapa inválida: {erros}',
+  'estudos.plano.correcaoBloqueada': 'Este currículo foi composto pelo planejamento por fases. A correção automática reescreveria o currículo inteiro e o desligaria do plano. Para corrigir, regenere a fase afetada (ou edite e aprove o mapa) e componha uma nova proposta; para ajustes pontuais, use Editar.'
 }

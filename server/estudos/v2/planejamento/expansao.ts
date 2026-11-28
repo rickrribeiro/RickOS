@@ -13,17 +13,8 @@ import type { ContratoDaFase, ExpansaoFase, Problema, UnidadePlanejada } from '.
  *   a base dele já esteja prevista (não se exige ensinar a capacidade integradora como mecanismo isolado).
  *   Para um conhecimento de tratamento `aprofundar`, aplicar exige ensino anterior ou na mesma unidade.
  */
-export interface CoberturaDerivada {
-  nota: string
-  ensino: { conhecimento: string; unidades: string[] }[]
-  aplicacao: { conhecimento: string; unidades: string[] }[]
-  apresentacao: { conhecimento: string; unidades: string[] }[]
-  retomada: { conhecimento: string; unidades: string[] }[]
-  /** realização PREVISTA dos marcos práticos (não é evidência de execução) */
-  marcos: { marco: string; unidades: string[] }[]
-  naoCobertos: { conhecimento: string; prioridade: string; tratamento: string; declarado: boolean; justificativa: string | null }[]
-  dependenciasNaoSatisfeitas: { unidade: string; conhecimento: string; motivo: string }[]
-}
+export type { CoberturaDerivada } from './tipos'
+import type { CoberturaDerivada } from './tipos'
 
 export interface ValidacaoExpansao {
   ok: boolean

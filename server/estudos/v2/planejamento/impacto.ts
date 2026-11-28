@@ -19,13 +19,9 @@ import type { ExpansaoFase, MapaPlanner } from './tipos'
  * A composição precisa ser refeita quando o mapa ou qualquer expansão difere da última composição.
  * Partes substituídas continuam arquivadas (`descartada`/`invalidada`), nunca apagadas.
  */
-export type SituacaoFase = 'regenerar' | 'compativel' | 'revalidar' | 'aguarda-fornecedor' | 'dependencia-quebrada'
+export type { SituacaoFase, ImpactoPlano } from './tipos'
+import type { ImpactoPlano } from './tipos'
 
-export interface ImpactoPlano {
-  fases: { faseId: string; situacao: SituacaoFase; motivos: string[] }[]
-  composicao: 'inexistente' | 'vigente' | 'refazer'
-  motivosComposicao: string[]
-}
 
 export function analisarImpacto(m: MapaPlanner, vigentes: Record<string, { expansao: ExpansaoFase; contratoSha: string } | undefined>, ultimaComposicao: Manifesto | null): ImpactoPlano {
   const posFase = new Map(m.fases.map((f, i) => [f.id, i]))

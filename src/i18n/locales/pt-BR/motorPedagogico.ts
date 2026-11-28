@@ -45,6 +45,7 @@ export const motorPedagogico = {
   'mp.origem.correcao': 'correção com achados aceitos',
   'mp.origem.edicao': 'edição manual',
   'mp.origem.importado': 'importada',
+  'mp.origem.planejamento': 'composta pelo planejamento por fases',
   'mp.revisaoPendente': 'Revisão pendente.',
   'mp.revisaoDesatualizada': 'A revisão anterior não vale para esta versão (ela mudou).',
   'mp.revisar': 'Revisar esta versão',

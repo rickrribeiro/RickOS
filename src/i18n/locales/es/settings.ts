@@ -368,6 +368,8 @@ export const settings = {
   'settings.iaChamada.estudos.v2.arquiteto': 'Estudio guiado: proponer currículo (Curriculum Architect)',
   'settings.iaChamada.estudos.v2.arquitetoV12': 'Estudio guiado: proponer currículo — Architect V1.2 (candidato)',
   'settings.iaChamada.estudos.v2.arquitetoV13': 'Estudio guiado: proponer currículo — Architect V1.3 (candidato)',
+  'settings.iaChamada.estudos.v2.planner': 'Estudio guiado: planificación por fases — mapa global (Curriculum Planner V1)',
+  'settings.iaChamada.estudos.v2.phaseDesigner': 'Estudio guiado: planificación por fases — expandir una fase (Phase Designer V1)',
   'settings.iaChamada.estudos.v2.revisorV11': 'Estudio guiado: revisar currículo — Reviewer V1.1 (candidato)',
   'settings.iaChamada.estudos.v2.revisor': 'Estudio guiado: revisar currículo propuesto',
   'settings.iaChamada.estudos.v2.correcao': 'Estudio guiado: corregir currículo con los hallazgos aceptados',

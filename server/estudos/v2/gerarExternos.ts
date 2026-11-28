@@ -14,6 +14,7 @@ import { blocosDelimitados, lerFrontmatterV1, validarTemplateV1 } from '../lab/p
  */
 const RAIZ = path.resolve(__dirname, '../../..')
 const LAB = 'server/estudos/lab'
+const PLAN = 'docs/studies/planejamento-hierarquico'
 
 export const FONTES_PROMPTS: Record<string, string> = {
   'curriculum-architect.v1.1': `${LAB}/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md`,
@@ -33,7 +34,10 @@ export const FONTES_PROMPTS: Record<string, string> = {
   'material-pratica.v1': `${LAB}/prompts/v1-externo/material-pratica.v1.md`,
   'technical-reviewer.v1': `${LAB}/r3/pacote-f8/prompts/technical-reviewer.v1.md`,
   'interactive-tutor.v1': `${LAB}/r3/pacote-f8/prompts/interactive-tutor.v1.md`,
-  'initial-calibration.v1': `${LAB}/r3/pacote-calibracao/prompts/initial-calibration.v1.md`
+  'initial-calibration.v1': `${LAB}/r3/pacote-calibracao/prompts/initial-calibration.v1.md`,
+  // planejamento por fases (aprovados com ajustes em 2026-11-29; propostas preservadas ao lado)
+  'curriculum-planner.v1': `${PLAN}/prompts/curriculum-planner.v1.md`,
+  'phase-designer.v1': `${PLAN}/prompts/phase-designer.v1.md`
 }
 
 export const FONTES_SCHEMAS: Record<string, string> = {
@@ -45,7 +49,9 @@ export const FONTES_SCHEMAS: Record<string, string> = {
   'json-markdown': `${LAB}/contratos/json-markdown.schema.json`,
   'technical-reviewer.v1': `${LAB}/r3/pacote-f8/contratos/technical-reviewer.v1.schema.json`,
   'interactive-tutor.v1': `${LAB}/r3/pacote-f8/contratos/interactive-tutor.v1.schema.json`,
-  'initial-calibration.v1': `${LAB}/r3/pacote-calibracao/contratos/initial-calibration.v1.schema.json`
+  'initial-calibration.v1': `${LAB}/r3/pacote-calibracao/contratos/initial-calibration.v1.schema.json`,
+  'curriculum-planner.v1': `${PLAN}/contratos/curriculum-planner.v1.schema.json`,
+  'phase-designer.v1': `${PLAN}/contratos/phase-designer.v1.schema.json`
 }
 
 const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b).digest('hex')

@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+import { isolateDb } from './helpers'
+import { expansoes, mapa } from './fixtures-planejamento'
+
+/**
+ * Planejamento por fases no produto, com MOTOR FALSO e banco descartável (flag ligada; banco novo):
+ * executor do v2 (cache, cerca, cancelamento, reinício), partes imutáveis, publicação como proposta,
+ * Reviewer V1.1, associação de achados e bloqueio da correção que reescreveria o currículo inteiro.
+ */
+isolateDb('planejamento-servico')
+process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
+process.env.RICKOS_ESTUDOS_V2_SEM_DESCOBERTA = '1'
+
+/* eslint-disable @typescript-eslint/consistent-type-imports */
+let fluxo: typeof import('../v2/fluxo')
+let ex: typeof import('../v2/executor')
+let sql: typeof import('../sql')
+let pl: typeof import('../v2/planejamento/servico')
+const chamadas: string[] = []
+const atrasos: Record<string, number> = {}
+let mapaAtual = mapa()
+const espera = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+function responder(prompt: string): string {
+  if (prompt.includes('<contrato_fase>')) {
+    const bloco = prompt.slice(prompt.indexOf('<contrato_fase>'))
+    const fase = bloco.match(/"id": "(F[A-Z])"/)![1]
+    chamadas.push(fase)
+    return JSON.stringify(expansoes()[fase])
+  }
+  if (prompt.includes('<curriculo_proposto>')) {
+    chamadas.push('revisor')
+    return JSON.stringify({ veredito: 'revisar', justificativa: 'j', cobertura: [], achados: [{ id: 'A01', categoria: 'profundidade', severidade: 'importante', evidencias: [{ tipo: 'literal', caminho: '/titulo', trechoLiteral: 'Formação', descricao: 'd' }], impacto: 'i', proposta: 'p', unidadesAfetadas: ['U005'], comoVerificar: 'v' }, { id: 'A02', categoria: 'cobertura', severidade: 'menor', evidencias: [{ tipo: 'literal', caminho: '/titulo', trechoLiteral: 'Formação', descricao: 'd' }], impacto: 'i', proposta: 'p', unidadesAfetadas: [], comoVerificar: 'v' }], pontosFortes: [], incertezas: [] })
+  }
+  if (prompt.includes('Missão: planejar uma formação por fases')) {
+    chamadas.push('mapa')
+    return JSON.stringify(mapaAtual)
+  }
+  return '{}'
+}
+
+before(async () => {
+  const { definirMotorDeTeste } = await import('../../ia/motores')
+  definirMotorDeTeste((motor) => ({
+    id: motor,
+    async executar(req) {
+      const fase = req.prompt.includes('<contrato_fase>') ? req.prompt.slice(req.prompt.indexOf('<contrato_fase>')).match(/"id": "(F[A-Z])"/)?.[1] : 'mapa'
+      if (fase && atrasos[fase]) await espera(atrasos[fase])
+      return responder(req.prompt)
+    }
+  }))
+  fluxo = await import('../v2/fluxo')
+  ex = await import('../v2/executor')
+  sql = await import('../sql')
+  pl = await import('../v2/planejamento/servico')
+})
+after(async () => (await import('../../ia/motores')).definirMotorDeTeste(null))
+
+async function ocioso(topicId: number): Promise<void> {
+  for (let i = 0; i < 600; i++) {
+    const n = await sql.read((db) => sql.one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM study_v2_runs WHERE topicId = ? AND status = 'running'", [topicId])!.n)
+    if (!n) return
+    await espera(10)
+  }
+  throw new Error('execuções não terminaram')
+}
+const perfil = (): import('../v2/recortes').PerfilV2 => ({ idiomaExplicacao: 'pt-BR', tipoEstudo: 'engenharia', idiomaAlvo: null, pedidoOriginal: 'p', objetivoFormacao: 'o', perfil: { declarado: { conhecimentoEspecifico: 'zero', conhecimentosAdjacentes: [] }, evidencias: [], hipoteses: [] }, restricoes: { declaradas: [], decisoesReservadas: [] }, fontes: [] })
+
+async function planoComMapaAprovado(): Promise<{ topicId: number; planUid: string }> {
+  const topicId = await fluxo.criarTopico({ nome: `t${Math.random()}`, perfil: perfil() })
+  const planUid = await pl.criarPlano(topicId)
+  await pl.gerarMapa(planUid)
+  await ocioso(topicId)
+  const e = await pl.estado(topicId)
+  await pl.aprovarMapa(planUid, e.mapa!.sha)
+  return { topicId, planUid }
+}
+
+describe('planejamento por fases · serviço (motor falso)', () => {
+  it('fluxo completo: mapa → aprovação → fases em sequência → composição → proposta → Reviewer V1.1 → achados associados', async () => {
+    chamadas.length = 0
+    const topicId = await fluxo.criarTopico({ nome: 'completo', perfil: perfil() })
+    const planUid = await pl.criarPlano(topicId)
+    assert.equal(await pl.criarPlano(topicId), planUid, 'um plano ativo por tópico')
+    await pl.gerarMapa(planUid)
+    await ocioso(topicId)
+    let e = await pl.estado(topicId)
+    assert.equal(e.mapa?.status, 'vigente')
+    assert.equal(e.etapas.find((x) => x.etapa === 'aprovacao-mapa')?.status, 'pendente')
+    assert.ok(e.fases.every((f) => f.etapa === 'bloqueada'))
+    await assert.rejects(pl.expandir(planUid), /Aprove o mapa/)
+    await pl.aprovarMapa(planUid, e.mapa!.sha)
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    e = await pl.estado(topicId)
+    assert.deepEqual(e.fases.map((f) => f.etapa), ['concluida', 'concluida', 'concluida'])
+    assert.deepEqual(chamadas, ['mapa', 'FA', 'FB', 'FC'])
+    // plano incompleto não vira currículo: nada ativo, nenhuma proposta
+    assert.equal(((await fluxo.painel(topicId)) as { ativa: unknown }).ativa, null)
+    const c = await pl.compor(planUid)
+    assert.equal(c.status, 'vigente', JSON.stringify(c.problemas))
+    assert.equal((await pl.compor(planUid)).uid, c.uid, 'composição idempotente')
+    const { curriculumId } = await pl.publicar(planUid, c.sha)
+    await ocioso(topicId)
+    e = await pl.estado(topicId)
+    assert.equal(e.proposta?.status, 'proposto')
+    const rr = await sql.read((db) => sql.all<{ status: string; error: string | null; validation: string | null }>(db, "SELECT status, error, validation FROM study_v2_runs WHERE operation = 'revisor' AND topicId = ?", [topicId]))
+    assert.ok(e.proposta?.revisada, JSON.stringify(rr))
+    const run = await sql.read((db) => sql.one<{ chamada: string }>(db, "SELECT chamada FROM study_v2_runs WHERE operation = 'revisor' AND topicId = ?", [topicId]))
+    assert.equal(run?.chamada, 'estudos.v2.revisorV11', 'proposta do planejamento é revisada pelo Reviewer V1.1')
+    assert.deepEqual(e.achados.map((a) => [a.id, a.fases, a.conhecimentos, a.encaminhamento]), [['A01', ['FB'], ['K10', 'K11', 'K12'], 'regenerar-fase'], ['A02', [], [], 'revisar-mapa']])
+    const v = await sql.read((db) => sql.one<{ origin: string; revisionMeta: string }>(db, 'SELECT origin, revisionMeta FROM study_v2_curricula WHERE id = ?', [curriculumId]))
+    assert.equal(v?.origin, 'planejamento')
+    assert.equal(JSON.parse(v!.revisionMeta).planejamento.manifesto.unidades.U005.idLocal, 'U03')
+    assert.equal((await pl.publicar(planUid, c.sha)).curriculumId, curriculumId, 'publicar de novo a mesma composição não duplica')
+    await assert.rejects(fluxo.corrigir(curriculumId), /composto pelo planejamento por fases/)
+    assert.equal(e.progresso.concluidas, e.progresso.total - 1, 'falta só a aprovação final do estudante')
+  })
+
+  it('retomada e idempotência: expandir de novo não chama fases concluídas', async () => {
+    const { topicId, planUid } = await planoComMapaAprovado()
+    await pl.expandir(planUid, { fases: ['FA'] })
+    await ocioso(topicId)
+    chamadas.length = 0
+    const r = await pl.expandir(planUid)
+    await ocioso(topicId)
+    assert.deepEqual(r.fila, ['FB', 'FC'])
+    assert.deepEqual(chamadas.filter((x) => x.startsWith('F')), ['FB', 'FC'], 'FA concluída não é chamada de novo')
+    chamadas.length = 0
+    assert.deepEqual((await pl.expandir(planUid)).fila, [])
+    await ocioso(topicId)
+    assert.deepEqual(chamadas, [])
+  })
+
+  it('cancelamento impede publicação tardia e interrompe a sequência; retomar continua do ponto', async () => {
+    const topicId = await fluxo.criarTopico({ nome: 'cancelar', perfil: { ...perfil(), objetivoFormacao: 'objetivo único para não usar cache' } })
+    const planUid = await pl.criarPlano(topicId)
+    await pl.gerarMapa(planUid)
+    await ocioso(topicId)
+    await pl.aprovarMapa(planUid, (await pl.estado(topicId)).mapa!.sha)
+    chamadas.length = 0
+    atrasos.FB = 150
+    await pl.expandir(planUid)
+    for (let i = 0; i < 100 && !chamadas.includes('FA'); i++) await espera(5)
+    await espera(30)
+    assert.equal(await pl.cancelar(planUid), 1)
+    await espera(250)
+    await ocioso(topicId)
+    delete atrasos.FB
+    let e = await pl.estado(topicId)
+    assert.deepEqual(e.fases.map((f) => f.etapa), ['concluida', 'cancelada', 'pendente'])
+    assert.equal(e.fases[1].parte, null, 'resposta tardia de FB descartada')
+    assert.ok(e.plano?.cancelado)
+    chamadas.length = 0
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    e = await pl.estado(topicId)
+    assert.deepEqual(e.fases.map((f) => f.etapa), ['concluida', 'concluida', 'concluida'])
+    assert.ok(!chamadas.includes('FA'))
+  })
+
+  it('execução antiga não sobrescreve versão mais recente: mapa aprovado mudou durante a geração → descartada', async () => {
+    const topicId = await fluxo.criarTopico({ nome: 'cerca', perfil: { ...perfil(), objetivoFormacao: 'cerca' } })
+    const planUid = await pl.criarPlano(topicId)
+    await pl.gerarMapa(planUid)
+    await ocioso(topicId)
+    const e0 = await pl.estado(topicId)
+    await pl.aprovarMapa(planUid, e0.mapa!.sha)
+    atrasos.FA = 120
+    await pl.expandir(planUid, { fases: ['FA'] })
+    await espera(20)
+    const m2 = mapa()
+    m2.titulo = 'Formação sintética revista'
+    const ed = await pl.editarMapa(planUid, JSON.stringify(m2), e0.mapa!.sha)
+    const e1 = await pl.estado(topicId)
+    await pl.aprovarMapa(planUid, e1.mapa!.sha)
+    await espera(200)
+    await ocioso(topicId)
+    delete atrasos.FA
+    const st = await sql.read((db) => sql.one<{ status: string; error: string }>(db, "SELECT status, error FROM study_v2_runs WHERE requestKey = ? ORDER BY id DESC LIMIT 1", [`plano:${planUid}:fase:FA`]))
+    assert.equal(st?.status, 'descartada')
+    assert.equal((await pl.estado(topicId)).fases[0].parte, null)
+    assert.equal(ed.status, 'vigente')
+    assert.deepEqual((await pl.estado(topicId)).mapa?.versoes.map((v) => [v.seq, v.status, v.origem]), [[1, 'substituida', 'ia'], [2, 'vigente', 'edicao']])
+  })
+
+  it('reinício do servidor: execução em andamento vira falha visível; retomar repete só ela', async () => {
+    const topicId = await fluxo.criarTopico({ nome: 'reinicio', perfil: { ...perfil(), objetivoFormacao: 'reinicio' } })
+    const planUid = await pl.criarPlano(topicId)
+    await pl.gerarMapa(planUid)
+    await ocioso(topicId)
+    await pl.aprovarMapa(planUid, (await pl.estado(topicId)).mapa!.sha)
+    await pl.expandir(planUid, { fases: ['FA'] })
+    await ocioso(topicId)
+    // simula um run de FB de um processo anterior que morreu
+    await sql.tx((db) => sql.exec(db, "INSERT INTO study_v2_runs (topicId, operation, chamada, requestKey, inputHash, status, startedAt) VALUES (?, 'fase', 'estudos.v2.phaseDesigner', ?, 'h', 'running', ?)", [topicId, `plano:${planUid}:fase:FB`, sql.nowIso()]))
+    assert.equal((await pl.estado(topicId)).fases[1].etapa, 'em-andamento')
+    await ex.recuperarRunsV2()
+    const e = await pl.estado(topicId)
+    assert.equal(e.fases[1].etapa, 'falhou')
+    assert.equal(e.fases[1].erro, 'servidor reiniciado')
+    chamadas.length = 0
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    assert.deepEqual((await pl.estado(topicId)).fases.map((f) => f.etapa), ['concluida', 'concluida', 'concluida'])
+  })
+
+  it('regeneração seletiva e invalidação: só a fase pedida; mapa novo invalida só contratos mudados', async () => {
+    const topicId = await fluxo.criarTopico({ nome: 'regen', perfil: { ...perfil(), objetivoFormacao: 'regen' } })
+    const planUid = await pl.criarPlano(topicId)
+    await pl.gerarMapa(planUid)
+    await ocioso(topicId)
+    const e0 = await pl.estado(topicId)
+    await pl.aprovarMapa(planUid, e0.mapa!.sha)
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    await pl.compor(planUid)
+    chamadas.length = 0
+    await pl.expandir(planUid, { fases: ['FB'], forcar: true })
+    await ocioso(topicId)
+    assert.deepEqual(chamadas, ['FB'])
+    let e = await pl.estado(topicId)
+    assert.equal(e.fases[1].versoes, 2)
+    assert.equal(e.composicao?.situacao, 'vigente', 'mesmo conteúdo: composição continua vigente')
+    const m2 = mapa()
+    m2.inventario.find((k) => k.id === 'K12')!.descricao = 'aplicação revista'
+    await pl.editarMapa(planUid, JSON.stringify(m2), e.mapa!.sha)
+    e = await pl.estado(topicId)
+    assert.deepEqual(await pl.aprovarMapa(planUid, e.mapa!.sha), { invalidadas: ['FB', 'FC'], vigentes: ['FA'] })
+    e = await pl.estado(topicId)
+    assert.deepEqual(e.fases.map((f) => f.etapa), ['concluida', 'pendente', 'pendente'])
+    assert.equal(e.composicao, null, 'composição anterior arquivada (invalidada), não é mais a corrente')
+    assert.equal(e.etapas.find((x) => x.etapa === 'composicao')?.status, 'pendente')
+    chamadas.length = 0
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    assert.deepEqual(chamadas, ['FB', 'FC'])
+  })
+
+  it('cache entre planos do mesmo tópico: plano novo reaproveita mapa e fases sem chamada', async () => {
+    const { topicId, planUid } = await planoComMapaAprovado()
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    await pl.arquivarPlano(planUid)
+    chamadas.length = 0
+    const novo = await pl.criarPlano(topicId)
+    assert.notEqual(novo, planUid)
+    await pl.gerarMapa(novo)
+    await ocioso(topicId)
+    const e = await pl.estado(topicId)
+    assert.equal(e.mapa?.origem, 'cache')
+    await pl.aprovarMapa(novo, e.mapa!.sha)
+    await pl.expandir(novo)
+    await ocioso(topicId)
+    assert.deepEqual(chamadas, [])
+    assert.ok((await pl.estado(topicId)).fases.every((f) => f.etapa === 'concluida'))
+  })
+})

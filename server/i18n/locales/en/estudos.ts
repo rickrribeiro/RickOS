@@ -78,5 +78,16 @@ export const estudos: Record<K, string> = {
   'estudos.importAulaGrande': 'The lesson exceeds the {max}-character limit.',
   'estudos.importAulaInvalida': 'The lesson cannot be imported: {erros}',
   'estudos.importCurriculoMudou': 'The active curriculum changed since you opened this unit. Open the unit again and import into the current version.',
-  'estudos.importSoAula': 'Only lesson units accept an imported lesson.'
+  'estudos.importSoAula': 'Only lesson units accept an imported lesson.',
+  'estudos.plano.indisponivel': 'Phased planning is not enabled on this instance.',
+  'estudos.plano.inexistente': 'There is no active plan for this study.',
+  'estudos.plano.mapaInvalido': 'There is no valid global map: fix the problems or generate it again.',
+  'estudos.plano.mapaMudou': 'The map changed after it was shown; review the current version.',
+  'estudos.plano.mapaNaoAprovado': 'Approve the global map before expanding the phases.',
+  'estudos.plano.faseInexistente': 'Phase not in the map: {fase}',
+  'estudos.plano.faseSemExpansao': 'Phase {fase} has no valid, current expansion yet.',
+  'estudos.plano.composicaoInvalida': 'There is no valid composition to publish.',
+  'estudos.plano.composicaoMudou': 'The composition changed after it was shown; review the current one.',
+  'estudos.plano.edicaoInvalida': 'Invalid map edit: {erros}',
+  'estudos.plano.correcaoBloqueada': 'This curriculum was composed by phased planning. Automatic correction would rewrite the whole curriculum and detach it from the plan. To fix it, regenerate the affected phase (or edit and approve the map) and compose a new proposal; for small adjustments, use Edit.'
 }

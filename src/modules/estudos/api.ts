@@ -1,5 +1,6 @@
 import type { EstadoCalibracaoV2, NivelEspecifico } from '../../../shared/calibracaoInicial'
 import type { BriefingExternoV2 as BriefingExternoV2View } from '../../../shared/autoriaExterna'
+import type { EstadoPlanoV2, ProblemaPlano } from '../../../shared/planejamentoV2'
 import type { ArtefatoVisivelV2, ConversaTutorV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RevisaoTecnicaV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
@@ -167,6 +168,16 @@ export interface EstudosApi {
   v2Revisar(curriculumId: number, forcarNova?: boolean, versaoPrompt?: '1.0' | '1.1'): Promise<InicioV2View>
   v2DecidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota?: string | null): Promise<unknown>
   v2Corrigir(curriculumId: number): Promise<InicioV2View>
+  v2Plano(topicId: number): Promise<EstadoPlanoV2>
+  v2PlanoCriar(topicId: number): Promise<string>
+  v2PlanoGerarMapa(topicId: number, planUid: string, forcarNova?: boolean): Promise<InicioV2View>
+  v2PlanoEditarMapa(topicId: number, planUid: string, conteudo: string, baseSha: string): Promise<{ uid: string; status: string; problemas: ProblemaPlano[] }>
+  v2PlanoAprovarMapa(topicId: number, planUid: string, sha: string): Promise<{ invalidadas: string[]; vigentes: string[] }>
+  v2PlanoExpandir(topicId: number, planUid: string, fases?: string[], forcar?: boolean): Promise<{ fila: string[]; iniciada: string | null }>
+  v2PlanoCancelar(topicId: number, planUid: string): Promise<number>
+  v2PlanoCompor(topicId: number, planUid: string): Promise<{ uid: string; status: string; sha: string; problemas: ProblemaPlano[] }>
+  v2PlanoPublicar(topicId: number, planUid: string, sha: string): Promise<{ curriculumId: number }>
+  v2PlanoArquivar(topicId: number, planUid: string): Promise<void>
   v2Editar(curriculumId: number, conteudo: unknown, motivo?: string | null): Promise<number>
   v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean): Promise<number>
   v2Descartar(curriculumId: number): Promise<void>
@@ -318,6 +329,16 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2Revisar',
   'v2DecidirAchado',
   'v2Corrigir',
+  'v2Plano',
+  'v2PlanoCriar',
+  'v2PlanoGerarMapa',
+  'v2PlanoEditarMapa',
+  'v2PlanoAprovarMapa',
+  'v2PlanoExpandir',
+  'v2PlanoCancelar',
+  'v2PlanoCompor',
+  'v2PlanoPublicar',
+  'v2PlanoArquivar',
   'v2Editar',
   'v2Aprovar',
   'v2Descartar',

@@ -78,5 +78,16 @@ export const estudos: Record<K, string> = {
   'estudos.importAulaGrande': 'La clase supera el límite de {max} caracteres.',
   'estudos.importAulaInvalida': 'La clase no se puede importar: {erros}',
   'estudos.importCurriculoMudou': 'El currículo activo cambió desde que abriste esta unidad. Vuelve a abrirla e importa en la versión actual.',
-  'estudos.importSoAula': 'Solo las unidades de tipo clase aceptan una clase importada.'
+  'estudos.importSoAula': 'Solo las unidades de tipo clase aceptan una clase importada.',
+  'estudos.plano.indisponivel': 'La planificación detallada por fases no está habilitada en esta instancia.',
+  'estudos.plano.inexistente': 'No hay un plan activo para este estudio.',
+  'estudos.plano.mapaInvalido': 'No hay un mapa global válido: corrige los problemas o genéralo de nuevo.',
+  'estudos.plano.mapaMudou': 'El mapa cambió después de mostrarse; revisa la versión actual.',
+  'estudos.plano.mapaNaoAprovado': 'Aprueba el mapa global antes de expandir las fases.',
+  'estudos.plano.faseInexistente': 'Fase inexistente en el mapa: {fase}',
+  'estudos.plano.faseSemExpansao': 'La fase {fase} aún no tiene una expansión válida y vigente.',
+  'estudos.plano.composicaoInvalida': 'No hay una composición válida para publicar.',
+  'estudos.plano.composicaoMudou': 'La composición cambió después de mostrarse; revisa la actual.',
+  'estudos.plano.edicaoInvalida': 'Edición del mapa inválida: {erros}',
+  'estudos.plano.correcaoBloqueada': 'Este currículo fue compuesto por la planificación por fases. La corrección automática reescribiría todo el currículo y lo desvincularía del plan. Para corregirlo, regenera la fase afectada (o edita y aprueba el mapa) y compón una nueva propuesta; para ajustes puntuales, usa Editar.'
 }

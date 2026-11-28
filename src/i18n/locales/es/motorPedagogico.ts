@@ -49,6 +49,7 @@ export const motorPedagogico: Record<K, string> = {
   'mp.origem.correcao': 'corrección con hallazgos aceptados',
   'mp.origem.edicao': 'edición manual',
   'mp.origem.importado': 'importada',
+  'mp.origem.planejamento': 'compuesta por la planificación por fases',
   'mp.revisaoPendente': 'Revisión pendiente.',
   'mp.revisaoDesatualizada': 'La revisión anterior no vale para esta versión (cambió).',
   'mp.revisar': 'Revisar esta versión',
