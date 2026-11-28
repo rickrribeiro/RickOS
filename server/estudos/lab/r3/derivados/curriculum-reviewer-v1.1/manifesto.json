@@ -1,0 +1,17 @@
+{
+  "versao": "curriculum-reviewer-v1.1",
+  "operacao": "curriculum-reviewer",
+  "origem": "Derivada do Reviewer V1 (pacote R3) com a redação aprovada pelo estudante em 'Curriculum Architect V1.3 e Curriculum Reviewer V1.1' (2026-11-29), inserida literalmente. O V1 e o manifesto do pacote R3 não mudam.",
+  "criadoEm": "2026-11-29",
+  "arquivo": "curriculum-reviewer.v1.1.md",
+  "sha256": "7fcc1fdda4d0fd8509fc0096cbaa76d4ba367c1e98df56445b34a3356455ac74",
+  "derivadoDe": {
+    "arquivo": "pacote/prompts/curriculum-reviewer.v1.md",
+    "sha256": "442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c"
+  },
+  "diff": {
+    "arquivo": "curriculum-reviewer.v1.1.diff",
+    "sha256": "d8ab5b41973d7d014bb173dd8da6eb9db8b390d774380933faabccb5006f35d4"
+  },
+  "mudanca": "Frontmatter version 1.0.0 → 1.1.0 (não enviado ao modelo). Só acréscimo: subseção 'Viabilidade pedagógica e granularidade' ao fim de 'Método de revisão', antes de 'Severidade e decisão'. Variáveis, placeholders, schema (curriculum-reviewer.v1), severidades e veredito inalterados."
+}
