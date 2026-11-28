@@ -35,6 +35,8 @@
 .mp-voltar { display: none; align-self: flex-start; }
 .mp-versoes, .mp-gerar, .mp-acoes, .mp-achado-acoes, .mp-opcoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mp-gerar input, .mp-achado-acoes input { flex: 1; min-width: 160px; }
+/* rótulos longos de versão não alargam a página no celular */
+.mp-gerar select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .mp-md { font-size: 16px; line-height: 1.7; }
 /* o painel de Markdown do caderno tem altura mínima de editor; aqui é leitura */
 .mp-page .md-preview-pane.mp-md { min-height: 0; height: auto; max-height: none; flex: none; overflow: visible; }
