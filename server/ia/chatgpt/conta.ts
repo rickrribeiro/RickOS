@@ -6,6 +6,7 @@ import { dataDir } from '../../config'
 import { broadcast } from '../../events'
 import { tt } from '../../i18n'
 import { cifrarBlob, decifrarBlob } from '../../services/secrets'
+import { chaveEmArquivoPermitida, cofreDoSistema } from './cofre'
 import type { EstadoChatgpt, ModeloChatgpt } from '../../../shared/chatgpt'
 
 /**
@@ -108,25 +109,89 @@ export function hostId(): string {
 const lerRegistro = (): Registro | null => lerJson<Registro>(arq('registro.json'))
 const gravarRegistro = (r: Registro): void => gravarAtomico(arq('registro.json'), JSON.stringify(r, null, 2))
 
-function lerCredenciais(): Credenciais | null {
+/**
+ * Credenciais (v2): `credenciais.v2.enc`, AES-256-GCM com uma chave que mora no COFRE DO SISTEMA
+ * (Keychain/Secret Service; ver cofre.ts), não no diretório de dados. Sem cofre: fail-closed, salvo
+ * RICKOS_SIWC_CHAVE_EM_ARQUIVO=1 (usa a chave do app; risco documentado).
+ * v1 (`credenciais.enc`, chave do app no mesmo diretório) NÃO é migrada em silêncio: o estado avisa
+ * e só "Desconectar" (que revoga e apaga) ou uma nova conexão resolvem.
+ */
+const ARQ_V2 = 'credenciais.v2.enc'
+const ARQ_V1 = 'credenciais.enc'
+const PREFIXO_COFRE = 'kc1:'
+
+function chaveDoCofre(criar: boolean): Buffer | null {
+  const cofre = cofreDoSistema()
+  if (!cofre) return null
+  let k = cofre.ler()
+  if (!k && criar) {
+    k = crypto.randomBytes(32).toString('base64url')
+    cofre.gravar(k)
+  }
+  return k ? Buffer.from(k, 'base64url') : null
+}
+
+function cifrarCredenciais(txt: string): string {
+  const chave = chaveDoCofre(true)
+  if (!chave) {
+    if (!chaveEmArquivoPermitida()) throw new Error(tt('chatgpt.semCofre'))
+    return cifrarBlob(txt)
+  }
+  const iv = crypto.randomBytes(12)
+  const c = crypto.createCipheriv('aes-256-gcm', chave, iv)
+  const enc = Buffer.concat([c.update(txt, 'utf8'), c.final()])
+  return PREFIXO_COFRE + Buffer.concat([iv, c.getAuthTag(), enc]).toString('base64')
+}
+
+function decifrarCredenciais(bruto: string): string | null {
+  if (bruto.startsWith(PREFIXO_COFRE)) {
+    const chave = chaveDoCofre(false)
+    if (!chave) return null
+    try {
+      const raw = Buffer.from(bruto.slice(PREFIXO_COFRE.length), 'base64')
+      const d = crypto.createDecipheriv('aes-256-gcm', chave, raw.subarray(0, 12))
+      d.setAuthTag(raw.subarray(12, 28))
+      return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8')
+    } catch {
+      return null
+    }
+  }
+  return chaveEmArquivoPermitida() ? decifrarBlob(bruto) : null
+}
+
+function lerArquivo(nome: string, decifrar: (b: string) => string | null): Credenciais | null {
   try {
-    const bruto = fs.readFileSync(arq('credenciais.enc'), 'utf8')
-    const txt = decifrarBlob(bruto)
+    const txt = decifrar(fs.readFileSync(arq(nome), 'utf8'))
     return txt ? (JSON.parse(txt) as Credenciais) : null
   } catch {
     return null
   }
 }
-const gravarCredenciais = (c: Credenciais): void => gravarAtomico(arq('credenciais.enc'), cifrarBlob(JSON.stringify(c)))
+
+function lerCredenciais(): Credenciais | null {
+  return lerArquivo(ARQ_V2, decifrarCredenciais)
+}
+
+/** Credenciais no formato antigo (chave do app no mesmo diretório). Só para revogar e apagar. */
+const lerCredenciaisV1 = (): Credenciais | null => lerArquivo(ARQ_V1, decifrarBlob)
+const temFormatoAntigo = (): boolean => fs.existsSync(arq(ARQ_V1))
+
+const gravarCredenciais = (c: Credenciais): void => gravarAtomico(arq(ARQ_V2), cifrarCredenciais(JSON.stringify(c)))
+
+/** Só testes: ler/regravar as credenciais (ex.: forçar expiração) sem expor a cifra. */
+export const credenciaisDeTeste = { ler: lerCredenciais, gravar: (c: Record<string, unknown>): void => gravarCredenciais(c as unknown as Credenciais), arquivo: (): string => arq(ARQ_V2) }
+
 /** Muda a cada desconexão/apagamento: um refresh iniciado antes não pode regravar a sessão. */
 let epoca = 0
 
 function apagarCredenciais(): void {
   epoca++
-  try {
-    fs.rmSync(arq('credenciais.enc'), { force: true })
-  } catch {
-    /* já não existe */
+  for (const n of [ARQ_V2, ARQ_V1]) {
+    try {
+      fs.rmSync(arq(n), { force: true })
+    } catch {
+      /* já não existe */
+    }
   }
 }
 
@@ -143,6 +208,7 @@ export function estado(): EstadoChatgpt {
     conectando: !!pendente,
     email: c?.email ?? r?.email ?? null,
     planoAutorizado: !!c?.scopes.includes(ESCOPO_PLANO),
+    formatoAntigo: !c && temFormatoAntigo(),
     clienteRegistrado: !!r?.client_id,
     acessoExpiraEm: c ? new Date(c.expires_at).toISOString() : null,
     erro: ultimoErro
@@ -271,6 +337,8 @@ export const pagina = (titulo: string, texto: string): string =>
  * 127.0.0.1 só chega aqui.
  */
 export async function iniciarConexao(): Promise<{ url: string }> {
+  // fail-closed: sem cofre do sistema (e sem opt-in explícito), nem começa
+  if (!cofreDoSistema() && !chaveEmArquivoPermitida()) throw new Error(tt('chatgpt.semCofre'))
   encerrarPendente()
   ultimoErro = null
   const reg = lerRegistro()
@@ -355,6 +423,7 @@ export async function tratarCallback(urlRel: string): Promise<{ ok: boolean; men
       apagarCredenciais()
       return falhar(tt('chatgpt.semEscopoPlano'))
     }
+    if (pendente !== p) return { ok: false, mensagem: tt('chatgpt.callbackInesperado') } // cancelado/desconectado durante a troca
     gravarCredenciais({
       client_id: clientId,
       subject: id.sub,
@@ -414,7 +483,7 @@ async function comTravaDeRefresh<T>(fn: () => Promise<T>): Promise<T> {
 /** Access token válido para uma chamada (renova antes de expirar). Só para o motor; nunca sai do servidor. */
 export async function tokenDeAcesso(): Promise<string> {
   const c = lerCredenciais()
-  if (!c) throw new Error(tt('chatgpt.naoConectado'))
+  if (!c) throw new Error(temFormatoAntigo() ? tt('chatgpt.formatoAntigo') : tt('chatgpt.naoConectado'))
   if (!c.scopes.includes(ESCOPO_PLANO)) throw new Error(tt('chatgpt.semEscopoPlano'))
   if (c.expires_at - MARGEM_REFRESH_MS > Date.now()) return c.access_token
   refrescando ??= renovar(c).finally(() => (refrescando = null))
@@ -486,21 +555,25 @@ export async function desconectar(): Promise<{ revogado: boolean }> {
   encerrarPendente()
   epoca++ // um refresh em andamento não regrava a sessão
   await (refrescando?.catch(() => undefined) ?? Promise.resolve())
-  const c = lerCredenciais()
-  let revogado = false
-  if (c) {
-    try {
-      const d = await discovery()
-      if (d.revocation_endpoint) {
-        const r = await http_(d.revocation_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: c.refresh_token, token_type_hint: 'refresh_token', client_id: c.client_id }).toString() })
-        revogado = r.ok
+  // revoga com o que houver (formato atual ou o antigo), dentro da trava de refresh entre processos
+  return comTravaDeRefresh(async () => {
+    const c = lerCredenciais() ?? lerCredenciaisV1()
+    let revogado = false
+    if (c) {
+      try {
+        const d = await discovery()
+        if (d.revocation_endpoint) {
+          const r = await http_(d.revocation_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: c.refresh_token, token_type_hint: 'refresh_token', client_id: c.client_id }).toString() })
+          revogado = r.ok
+        }
+      } catch {
+        revogado = false
       }
-    } catch {
-      revogado = false
     }
-  }
-  apagarCredenciais()
-  ultimoErro = c && !revogado ? tt('chatgpt.revogacaoNaoConfirmada') : null
-  avisar()
-  return { revogado }
+    apagarCredenciais()
+    cofreDoSistema()?.apagar()
+    ultimoErro = c && !revogado ? tt('chatgpt.revogacaoNaoConfirmada') : null
+    avisar()
+    return { revogado }
+  })
 }

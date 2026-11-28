@@ -8,6 +8,8 @@ export interface EstadoChatgpt {
   email: string | null
   /** O escopo `chatgpt.tokens.use.direct` foi concedido (sem ele, nenhuma inferência). */
   planoAutorizado: boolean
+  /** Há credenciais no formato antigo (chave no mesmo diretório): reconectar; nada é migrado em silêncio. */
+  formatoAntigo: boolean
   clienteRegistrado: boolean
   acessoExpiraEm: string | null
   erro: string | null

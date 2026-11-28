@@ -28,6 +28,7 @@ export const chatgpt: Record<K, string> = {
   'cgpt.promptPlaceholder': "Mensaje de prueba (solo se envía este texto, sin contexto personal)…",
   'cgpt.enviar': "Enviar",
   'cgpt.usandoPlano': "Usando el plan de ChatGPT",
+  'cgpt.formatoAntigo': "Las credenciales están en el formato antiguo (clave en la misma carpeta de los datos). Desconecta (revoca y borra) y vuelve a conectar; no se migra nada automáticamente.",
   'cgpt.naoInformado': "no informado",
   'cgpt.naoEnviado': "no enviado",
   'cgpt.meta.status': "Estado",

@@ -30,5 +30,7 @@ export const chatgpt = {
   'chatgpt.erro.incompleta': "A resposta veio incompleta ({motivo}).",
   'chatgpt.erro.interrompida': "O stream terminou sem response.completed (resposta interrompida).",
   'chatgpt.erro.cancelada': "Execução cancelada.",
-  'chatgpt.erro.tempo': "Sem resposta em {s} s."
+  'chatgpt.erro.tempo': "Sem resposta em {s} s.",
+  'chatgpt.semCofre': "Nenhum cofre do sistema (Keychain/Secret Service) disponível para proteger as credenciais do ChatGPT. Conexão recusada.",
+  'chatgpt.formatoAntigo': "As credenciais do ChatGPT estão no formato antigo (chave no mesmo diretório dos dados). Desconecte e conecte de novo; nada foi migrado automaticamente."
 }

@@ -82,6 +82,12 @@ export function ChatgptSection(): React.ReactElement {
       {erro && <p className="cgpt-erro">{erro}</p>}
       {estado?.erro && <p className="cgpt-erro">{estado.erro}</p>}
 
+      {estado?.formatoAntigo && (
+        <div className="cgpt-aviso">
+          <p>{t('cgpt.formatoAntigo')}</p>
+          <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.chatgpt.desconectar())}>{t('cgpt.desconectar')}</button>
+        </div>
+      )}
       {!estado?.conectado ? (
         <div className="cgpt-linha">
           {estado?.conectando ? (

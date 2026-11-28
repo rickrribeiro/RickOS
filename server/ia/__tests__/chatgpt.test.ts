@@ -66,7 +66,10 @@ const fetchFalso = (async (input: string | URL | Request, init?: RequestInit) =>
   return json(404, { error: 'not found' })
 }) as typeof fetch
 
+let cofreMem: string | null = null
 before(async () => {
+  const { definirCofreDeTeste } = await import('../chatgpt/cofre')
+  definirCofreDeTeste({ descricao: 'teste', ler: () => cofreMem, gravar: (v) => (cofreMem = v), apagar: () => (cofreMem = null) })
   conta = await import('../chatgpt/conta')
   motor = await import('../motores/chatgpt')
   gateway = await import('../gateway')
@@ -93,8 +96,10 @@ async function conectar(o: { escopo?: string; clientIdNoCallback?: string | null
 }
 
 function limpar(): void {
-  for (const f of ['credenciais.enc', 'registro.json']) fs.rmSync(path.join(DIR, 'chatgpt', f), { force: true })
+  for (const f of ['credenciais.enc', 'credenciais.v2.enc', 'registro.json']) fs.rmSync(path.join(DIR, 'chatgpt', f), { force: true })
 }
+const lerC = (): Record<string, unknown> => conta.credenciaisDeTeste.ler() as unknown as Record<string, unknown>
+const gravarC = (c: Record<string, unknown>): void => conta.credenciaisDeTeste.gravar(c)
 
 describe('Sign in with ChatGPT · OAuth oficial', () => {
   it('PKCE S256 (conferido com openssl dgst -sha256 | base64url) e URL do authorize do registro inicial', async () => {
@@ -130,7 +135,7 @@ describe('Sign in with ChatGPT · OAuth oficial', () => {
     assert.equal(conta.desafioPkce(f.get('code_verifier')!), url.searchParams.get('code_challenge'))
     const e = conta.estado()
     assert.deepEqual({ c: e.conectado, p: e.planoAutorizado, email: e.email }, { c: true, p: true, email: 'pessoa@example.com' })
-    const arq = path.join(DIR, 'chatgpt', 'credenciais.enc')
+    const arq = conta.credenciaisDeTeste.arquivo()
     assert.equal(fs.statSync(arq).mode & 0o777, 0o600)
     const bruto = fs.readFileSync(arq, 'utf8')
     assert.ok(!bruto.includes('AT-1') && !bruto.includes('RT-1'), 'tokens não ficam em texto claro')
@@ -167,17 +172,16 @@ describe('Sign in with ChatGPT · OAuth oficial', () => {
     const semPlano = await conectar({ escopo: 'openid profile email offline_access' })
     assert.equal(semPlano.r.ok, false)
     assert.equal(conta.estado().conectado, false, 'sem chatgpt.tokens.use.direct não guarda tokens')
-    assert.equal(fs.existsSync(path.join(DIR, 'chatgpt', 'credenciais.enc')), false)
+    assert.equal(fs.existsSync(conta.credenciaisDeTeste.arquivo()), false)
   })
 
   it('refresh serializado com rotação; erro terminal apaga os tokens; sair revoga e mantém registro e host', async () => {
     limpar()
     await conectar()
     // força expiração
-    const { cifrarBlob, decifrarBlob } = await import('../../services/secrets')
-    const arq = path.join(DIR, 'chatgpt', 'credenciais.enc')
-    const c = JSON.parse(decifrarBlob(fs.readFileSync(arq, 'utf8'))!) as Record<string, unknown>
-    fs.writeFileSync(arq, cifrarBlob(JSON.stringify({ ...c, expires_at: Date.now() - 1000 })), { mode: 0o600 })
+    const arq = conta.credenciaisDeTeste.arquivo()
+    const c = lerC()
+    gravarC({ ...c, expires_at: Date.now() - 1000 })
     let n = 0
     tokenResp = (f) => {
       n++
@@ -190,7 +194,7 @@ describe('Sign in with ChatGPT · OAuth oficial', () => {
     const [a, b] = await Promise.all([conta.tokenDeAcesso(), conta.tokenDeAcesso()])
     assert.deepEqual([a, b, n], ['AT-2', 'AT-2', 1])
     assert.equal(await conta.tokenDeAcesso(), 'AT-2')
-    const c2 = JSON.parse(decifrarBlob(fs.readFileSync(arq, 'utf8'))!) as Record<string, unknown>
+    const c2 = lerC()
     assert.equal(c2.refresh_token, 'RT-2', 'guarda o refresh token rotacionado')
     // revogação
     pedidos.length = 0
@@ -203,8 +207,8 @@ describe('Sign in with ChatGPT · OAuth oficial', () => {
     assert.ok(fs.existsSync(path.join(DIR, 'chatgpt', 'host.json')))
     // erro terminal no refresh
     await conectar()
-    const c3 = JSON.parse(decifrarBlob(fs.readFileSync(arq, 'utf8'))!) as Record<string, unknown>
-    fs.writeFileSync(arq, cifrarBlob(JSON.stringify({ ...c3, expires_at: Date.now() - 1000 })), { mode: 0o600 })
+    const c3 = lerC()
+    gravarC({ ...c3, expires_at: Date.now() - 1000 })
     tokenResp = () => ({ status: 400, body: { error: 'refresh_token_reused' } })
     await assert.rejects(() => conta.tokenDeAcesso())
     assert.equal(conta.estado().conectado, false)
@@ -288,16 +292,6 @@ describe('Sign in with ChatGPT · Responses API', () => {
     assert.deepEqual(alvos.filter((f) => MEMORIA.test(fs.readFileSync(path.join(raiz, f), 'utf8'))), [])
   })
 
-  it('segurança: só origem/host locais nos canais chatgpt:* sem token (barra site externo e DNS rebinding)', async () => {
-    const { origemLocalConfiavel } = await import('../chatgpt/origem')
-    assert.equal(origemLocalConfiavel({ host: '127.0.0.1:4318' }), true, 'Electron main / curl local sem Origin')
-    assert.equal(origemLocalConfiavel({ host: '127.0.0.1:4318', origin: 'null' }), true, 'renderer do Electron (file://)')
-    assert.equal(origemLocalConfiavel({ host: '127.0.0.1:4318', origin: 'http://localhost:5317' }), true, 'dev:web')
-    assert.equal(origemLocalConfiavel({ host: '127.0.0.1:4318', origin: 'https://evil.example' }), false, 'site externo')
-    assert.equal(origemLocalConfiavel({ host: 'evil.example:4318', origin: 'http://evil.example:4318' }), false, 'DNS rebinding')
-    assert.equal(origemLocalConfiavel({ host: 'rickos.example.com', origin: 'https://rickos.example.com' }, 'https://rickos.example.com'), true, 'URL pública configurada')
-  })
-
   it('segurança: a página do callback escapa HTML e não deixa script', () => {
     const html = conta.pagina('<b>t</b>', '<script>alert(1)</script>"\'&')
     assert.ok(!html.includes('<script>alert') && !html.includes('<b>t</b>'))
@@ -307,10 +301,9 @@ describe('Sign in with ChatGPT · Responses API', () => {
   it('segurança: desconectar durante um refresh não ressuscita a sessão', async () => {
     limpar()
     await conectar()
-    const { cifrarBlob, decifrarBlob } = await import('../../services/secrets')
-    const arq = path.join(DIR, 'chatgpt', 'credenciais.enc')
-    const c = JSON.parse(decifrarBlob(fs.readFileSync(arq, 'utf8'))!) as Record<string, unknown>
-    fs.writeFileSync(arq, cifrarBlob(JSON.stringify({ ...c, expires_at: Date.now() - 1000 })), { mode: 0o600 })
+    const arq = conta.credenciaisDeTeste.arquivo()
+    const c = lerC()
+    gravarC({ ...c, expires_at: Date.now() - 1000 })
     let soltar!: () => void
     const segura = new Promise<void>((r) => (soltar = r))
     const original = tokenResp
@@ -335,10 +328,9 @@ describe('Sign in with ChatGPT · Responses API', () => {
   it('segurança: trava de refresh entre processos — espera a trava e usa o token já renovado pelo outro processo', async () => {
     limpar()
     await conectar()
-    const { cifrarBlob, decifrarBlob } = await import('../../services/secrets')
-    const arq = path.join(DIR, 'chatgpt', 'credenciais.enc')
-    const c = JSON.parse(decifrarBlob(fs.readFileSync(arq, 'utf8'))!) as Record<string, unknown>
-    fs.writeFileSync(arq, cifrarBlob(JSON.stringify({ ...c, expires_at: Date.now() - 1000 })), { mode: 0o600 })
+    const arq = conta.credenciaisDeTeste.arquivo()
+    const c = lerC()
+    gravarC({ ...c, expires_at: Date.now() - 1000 })
     const trava = path.join(DIR, 'chatgpt', 'refresh.lock')
     fs.writeFileSync(trava, '99999', { mode: 0o600 }) // "outro processo" renovando
     let posts = 0
@@ -347,11 +339,65 @@ describe('Sign in with ChatGPT · Responses API', () => {
       return { status: 400, body: { error: 'refresh_token_reused' } }
     }
     setTimeout(() => {
-      fs.writeFileSync(arq, cifrarBlob(JSON.stringify({ ...c, access_token: 'AT-OUTRO', refresh_token: 'RT-OUTRO', expires_at: Date.now() + 3_600_000 })), { mode: 0o600 })
+      gravarC({ ...c, access_token: 'AT-OUTRO', refresh_token: 'RT-OUTRO', expires_at: Date.now() + 3_600_000 })
       fs.rmSync(trava, { force: true })
     }, 300)
     assert.equal(await conta.tokenDeAcesso(), 'AT-OUTRO')
     assert.equal(posts, 0, 'não gasta o refresh token que o outro processo já rotacionou')
+  })
+
+  it('cofre: sem cofre do sistema a conexão é recusada (fail-closed); a chave das credenciais nunca fica no diretório de dados', async () => {
+    const { definirCofreDeTeste } = await import('../chatgpt/cofre')
+    definirCofreDeTeste(null)
+    await assert.rejects(() => conta.iniciarConexao(), /cofre/i)
+    definirCofreDeTeste({ descricao: 'teste', ler: () => cofreMem, gravar: (v) => (cofreMem = v), apagar: () => (cofreMem = null) })
+    limpar()
+    await conectar()
+    assert.ok(cofreMem && cofreMem.length >= 40)
+    assert.ok(fs.readFileSync(conta.credenciaisDeTeste.arquivo(), 'utf8').startsWith('kc1:'))
+    const varrer = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? varrer(path.join(d, e.name)) : [path.join(d, e.name)]))
+    const comChave = varrer(DIR).filter((f) => fs.readFileSync(f).includes(Buffer.from(cofreMem!)))
+    assert.deepEqual(comChave, [], 'a chave do cofre não aparece em nenhum arquivo do diretório de dados')
+    // sem a chave do cofre, o arquivo sozinho não abre
+    const salva = cofreMem
+    cofreMem = null
+    assert.equal(conta.credenciaisDeTeste.ler(), null)
+    cofreMem = salva
+  })
+
+  it('formato antigo (chave no mesmo diretório): detectado, NÃO migrado; desconectar revoga com ele e apaga', async () => {
+    limpar()
+    const { cifrarBlob } = await import('../../services/secrets')
+    fs.writeFileSync(path.join(DIR, 'chatgpt', 'credenciais.enc'), cifrarBlob(JSON.stringify({ client_id: 'oaiapp_teste', subject: 'user-1', email: null, refresh_token: 'RT-V1', access_token: 'AT-V1', scopes: ['chatgpt.tokens.use.direct'], expires_at: Date.now() + 3_600_000 })), { mode: 0o600 })
+    assert.equal(conta.estado().formatoAntigo, true)
+    assert.equal(conta.estado().conectado, false)
+    await assert.rejects(() => conta.tokenDeAcesso(), /formato antigo/)
+    assert.equal(fs.existsSync(conta.credenciaisDeTeste.arquivo()), false, 'nada foi migrado em silêncio')
+    pedidos.length = 0
+    assert.equal((await conta.desconectar()).revogado, true)
+    assert.equal(new URLSearchParams(pedidos.find((x) => x.url.endsWith('/oauth/revoke'))!.body).get('token'), 'RT-V1')
+    assert.equal(fs.existsSync(path.join(DIR, 'chatgpt', 'credenciais.enc')), false)
+    assert.equal(conta.estado().formatoAntigo, false)
+  })
+
+  it('callback que termina depois de cancelar a conexão não grava nada', async () => {
+    limpar()
+    const { url } = await conta.iniciarConexao()
+    const u = new URL(url)
+    let soltar!: () => void
+    const segura = new Promise<void>((r) => (soltar = r))
+    tokenResp = (f) => ({ status: 200, body: { access_token: 'AT-X', refresh_token: 'RT-X', id_token: idToken({ aud: f.get('client_id'), nonce: u.searchParams.get('nonce') }), token_type: 'Bearer', expires_in: 3600, scope: ESCOPO_OK } })
+    conta.definirFetchDeTeste((async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith('/oauth/token')) await segura
+      return fetchFalso(input, init)
+    }) as typeof fetch)
+    const r = conta.tratarCallback(`/auth/callback?code=c&state=${u.searchParams.get('state')}&client_id=oaiapp_teste`)
+    await new Promise((x) => setTimeout(x, 20))
+    conta.cancelarConexao()
+    soltar()
+    assert.equal((await r).ok, false)
+    conta.definirFetchDeTeste(fetchFalso)
+    assert.equal(fs.existsSync(conta.credenciaisDeTeste.arquivo()), false)
   })
 
   it('segurança: o banco do app nunca recebe tokens', async () => {

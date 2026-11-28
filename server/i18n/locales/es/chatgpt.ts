@@ -33,5 +33,7 @@ export const chatgpt: Record<K, string> = {
   'chatgpt.erro.incompleta': "La respuesta llegó incompleta ({motivo}).",
   'chatgpt.erro.interrompida': "El stream terminó sin response.completed (respuesta interrumpida).",
   'chatgpt.erro.cancelada': "Ejecución cancelada.",
-  'chatgpt.erro.tempo': "Sin respuesta en {s} s."
+  'chatgpt.erro.tempo': "Sin respuesta en {s} s.",
+  'chatgpt.semCofre': "No hay un almacén seguro del sistema (Keychain/Secret Service) para proteger las credenciales de ChatGPT. Conexión rechazada.",
+  'chatgpt.formatoAntigo': "Las credenciales de ChatGPT están en el formato antiguo (clave en la misma carpeta de los datos). Desconecta y vuelve a conectar; no se migró nada automáticamente."
 }

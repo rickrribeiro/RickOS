@@ -28,6 +28,7 @@ export const chatgpt: Record<K, string> = {
   'cgpt.promptPlaceholder': "Test message (only this text is sent, no personal context)…",
   'cgpt.enviar': "Send",
   'cgpt.usandoPlano': "Using ChatGPT plan",
+  'cgpt.formatoAntigo': "Credentials are in the old format (key in the same folder as the data). Disconnect (revokes and deletes) and connect again; nothing is migrated automatically.",
   'cgpt.naoInformado': "not reported",
   'cgpt.naoEnviado': "not sent",
   'cgpt.meta.status': "Status",
