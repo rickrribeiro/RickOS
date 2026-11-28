@@ -40,6 +40,7 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
         >
           <option value="1.1">{t('mp.arquitetoV11')}</option>
           <option value="1.2">{t('mp.arquitetoV12')}</option>
+          <option value="1.3">{t('mp.arquitetoV13')}</option>
         </select>
       </div>
       <StatusRun run={arq ?? (ultimoArq && ultimoArq.status !== 'ok' ? ultimoArq : null)} onCancelar={arq ? () => acao(() => window.api.estudos.v2Cancelar(arq.id)) : undefined} onTentar={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, true, vp))} nota={t('mp.segundoPlanoCurriculo')} />

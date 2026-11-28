@@ -60,7 +60,7 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'server/estudos/material.ts': ['estudos.pacoteNo', 'estudos.secaoNo', 'estudos.revisaoEditorial', 'estudos.subtopicos'],
   'server/estudos/recalibrar.ts': ['estudos.recalibrar'],
   'server/estudos/lab/executar.ts': ['estudos.laboratorio'],
-  'server/estudos/v2/executor.ts': ['estudos.v2.arquiteto', 'estudos.v2.arquitetoV12', 'estudos.v2.revisor', 'estudos.v2.correcao', 'estudos.v2.diagnostico', 'estudos.v2.aula', 'estudos.v2.aulaV11', 'estudos.v2.pratica', 'estudos.v2.avaliacao', 'estudos.v2.workshop', 'estudos.v2.revisaoTecnica', 'estudos.v2.tutor', 'estudos.v2.calibracao'],
+  'server/estudos/v2/executor.ts': ['estudos.v2.arquiteto', 'estudos.v2.arquitetoV12', 'estudos.v2.arquitetoV13', 'estudos.v2.revisor', 'estudos.v2.revisorV11', 'estudos.v2.correcao', 'estudos.v2.diagnostico', 'estudos.v2.aula', 'estudos.v2.aulaV11', 'estudos.v2.pratica', 'estudos.v2.avaliacao', 'estudos.v2.workshop', 'estudos.v2.revisaoTecnica', 'estudos.v2.tutor', 'estudos.v2.calibracao'],
   'server/estudos/v2/testeEsforco.ts': ['estudos.v2.aulaV11'],
   'server/estudos/v2/testeChatgpt.ts': ['estudos.v2.aulaV11'],
   'server/ia/chatgpt/poc.ts': ['ia.chatgptPoc'],

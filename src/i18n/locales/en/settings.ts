@@ -367,6 +367,8 @@ export const settings = {
   'settings.iaChamada.ia.chatgptPoc': 'AI: ChatGPT subscription test (Sign in with ChatGPT)',
   'settings.iaChamada.estudos.v2.arquiteto': 'Guided study: propose curriculum (Curriculum Architect)',
   'settings.iaChamada.estudos.v2.arquitetoV12': 'Guided study: propose curriculum — Architect V1.2 (candidate)',
+  'settings.iaChamada.estudos.v2.arquitetoV13': 'Guided study: propose curriculum — Architect V1.3 (candidate)',
+  'settings.iaChamada.estudos.v2.revisorV11': 'Guided study: review curriculum — Reviewer V1.1 (candidate)',
   'settings.iaChamada.estudos.v2.revisor': 'Guided study: review proposed curriculum',
   'settings.iaChamada.estudos.v2.correcao': 'Guided study: revise curriculum with accepted findings',
   'settings.iaChamada.estudos.v2.diagnostico': 'Guided study: unit diagnostic',

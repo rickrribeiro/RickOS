@@ -341,6 +341,7 @@ export const motorPedagogico = {
   'mp.versaoPromptArquiteto': 'Versão do prompt do Curriculum Architect',
   'mp.arquitetoV11': 'Architect V1.1 (atual)',
   'mp.arquitetoV12': 'Architect V1.2 (candidato)',
+  'mp.arquitetoV13': 'Architect V1.3 (candidato, revisado pelo Reviewer V1.1)',
   'mp.versaoPromptAula': 'Versão do prompt do Lesson Author',
   'mp.autorV10': 'Lesson Author V1.0 (atual)',
   'mp.autorV11': 'Lesson Author V1.1 (candidato, visual)',

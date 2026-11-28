@@ -111,8 +111,8 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   })
   handle('estudos:v2Painel', (_e, topicId: number) => fluxo.painel(id(topicId)))
   handle('estudos:v2CartoesPorUnidade', (_e, topicId: number) => cartoesPorUnidade(id(topicId)))
-  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.2' ? '1.2' : '1.1' }))
-  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.2' || versaoPrompt === '1.3' ? versaoPrompt : '1.1' }))
+  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.0' || versaoPrompt === '1.1' ? versaoPrompt : undefined }))
   handle('estudos:v2DecidirAchado', async (_e, findingId: number, decisao: string, nota?: string | null) => {
     if (!['aceito', 'recusado', 'pendente'].includes(decisao)) throw new StudyError('Decisão inválida.')
     const f = await fluxo.decidirAchado(id(findingId), decisao as 'aceito' | 'recusado' | 'pendente', nota == null ? null : texto(nota, 2000))

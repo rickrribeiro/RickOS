@@ -6,7 +6,7 @@ import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type Entr
 import { projetar, type Projecao } from './estado'
 import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, unidadesDeRetomada, type AchadoAceito, type PerfilV2 } from './recortes'
 import * as repo from './repo'
-import { iniciarV2, VERSOES_PROMPT_V2, type InicioV2, type VersaoArquiteto, type VersaoAula } from './executor'
+import { iniciarV2, VERSOES_PROMPT_V2, versaoRevisorPara, type InicioV2, type VersaoArquiteto, type VersaoAula, type VersaoRevisor } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
@@ -45,7 +45,7 @@ export async function atualizarTopico(topicId: number, d: { nome: string; perfil
 
 // ── F3: currículo ────────────────────────────────────────────────────────────
 
-/** Gera uma PROPOSTA de currículo (Architect V1.1). A revisão automática roda em seguida. */
+/** Gera uma PROPOSTA de currículo (Architect V1.1 por padrão; V1.2/V1.3 quando escolhidas). A revisão automática roda em seguida. */
 export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean; versaoPrompt?: VersaoArquiteto } = {}): Promise<InicioV2> {
   const vp = VERSOES_PROMPT_V2.arquiteto[o.versaoPrompt ?? '1.1']
   const ctx = await read((db) => {
@@ -87,23 +87,44 @@ async function revisarPorUid(uid: string): Promise<void> {
   if (v) await revisar(v.id)
 }
 
-/** Revisão (Curriculum Reviewer V1) da versão EXATA. Achados viram pendências. */
-export async function revisar(curriculumId: number, o: { forcarNova?: boolean } = {}): Promise<InicioV2> {
+/**
+ * promptId do Architect que originou a linhagem da proposta (sobe pelas correções/edições até a versão
+ * gerada pelo Architect). Sem Architect na linhagem (importado), null.
+ */
+export function promptIdDoArquiteto(db: Database, curriculumId: number): string | null {
+  const vistos = new Set<number>()
+  let id: number | null = curriculumId
+  while (id != null && !vistos.has(id)) {
+    vistos.add(id)
+    const v = repo.versao(db, id)
+    if (v.origin === 'arquiteto') return v.runId ? (one<{ promptId: string | null }>(db, 'SELECT promptId FROM study_v2_runs WHERE id = ?', [v.runId])?.promptId ?? null) : null
+    id = v.baseId
+  }
+  return null
+}
+
+/**
+ * Revisão da versão EXATA. Achados viram pendências. Reviewer V1 por padrão; o V1.1 acompanha as propostas
+ * do Architect V1.3 (ou quando escolhido).
+ */
+export async function revisar(curriculumId: number, o: { forcarNova?: boolean; versaoPrompt?: VersaoRevisor } = {}): Promise<InicioV2> {
   const ctx = await read((db) => {
     const v = repo.versao(db, curriculumId)
     const x = perfilEVersaoAtiva(db, v.topicId)
-    return { v, ...x, proj: projecaoDoTopico(db, v.topicId) }
+    return { v, ...x, proj: projecaoDoTopico(db, v.topicId), arquitetoPromptId: promptIdDoArquiteto(db, curriculumId) }
   })
   if (ctx.v.status !== 'proposto') throw new StudyError('Só uma proposta é revisada.')
+  const vr = VERSOES_PROMPT_V2.revisor[versaoRevisorPara(ctx.arquitetoPromptId, o.versaoPrompt)]
   const revisado = JSON.parse(ctx.v.content) as Curriculo
   return iniciarV2({
     operacao: 'revisor',
+    chamada: vr.chamada,
     topicId: ctx.v.topicId,
     requestKey: `revisor:${ctx.v.uid}`,
     alvo: `${ctx.v.uid}@${ctx.v.contentSha256}`,
     dados: dadosRevisor(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj), ctx.v.content),
     contrato: 'curriculum-reviewer.v1',
-    promptId: 'curriculum-reviewer.v1',
+    promptId: vr.promptId,
     timeoutMs: 45 * MIN,
     forcarNova: o.forcarNova,
     cache: (db, h) => one<{ uid: string }>(db, 'SELECT rv.uid FROM study_v2_reviews rv JOIN study_v2_runs r ON r.id = rv.runId WHERE rv.curriculumId = ? AND r.inputHash = ? ORDER BY rv.id DESC LIMIT 1', [curriculumId, h])?.uid ?? null,

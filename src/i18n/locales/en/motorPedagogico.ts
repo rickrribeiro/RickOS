@@ -345,6 +345,7 @@ export const motorPedagogico: Record<K, string> = {
   'mp.versaoPromptArquiteto': 'Curriculum Architect prompt version',
   'mp.arquitetoV11': 'Architect V1.1 (current)',
   'mp.arquitetoV12': 'Architect V1.2 (candidate)',
+  'mp.arquitetoV13': 'Architect V1.3 (candidate, reviewed by Reviewer V1.1)',
   'mp.versaoPromptAula': 'Lesson Author prompt version',
   'mp.autorV10': 'Lesson Author V1.0 (current)',
   'mp.autorV11': 'Lesson Author V1.1 (candidate, visual)',

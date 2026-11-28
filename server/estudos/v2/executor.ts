@@ -43,7 +43,12 @@ export type OperacaoV2 = keyof typeof CHAMADAS_V2
 export const VERSOES_PROMPT_V2 = {
   arquiteto: {
     '1.1': { chamada: 'estudos.v2.arquiteto', promptId: 'curriculum-architect.v1.1' },
-    '1.2': { chamada: 'estudos.v2.arquitetoV12', promptId: 'curriculum-architect.v1.2' }
+    '1.2': { chamada: 'estudos.v2.arquitetoV12', promptId: 'curriculum-architect.v1.2' },
+    '1.3': { chamada: 'estudos.v2.arquitetoV13', promptId: 'curriculum-architect.v1.3' }
+  },
+  revisor: {
+    '1.0': { chamada: 'estudos.v2.revisor', promptId: 'curriculum-reviewer.v1' },
+    '1.1': { chamada: 'estudos.v2.revisorV11', promptId: 'curriculum-reviewer.v1.1' }
   },
   aula: {
     '1.0': { chamada: 'estudos.v2.aula', promptId: 'aula-completa.v1-json' },
@@ -52,7 +57,17 @@ export const VERSOES_PROMPT_V2 = {
 } as const
 export type VersaoArquiteto = keyof typeof VERSOES_PROMPT_V2.arquiteto
 export type VersaoAula = keyof typeof VERSOES_PROMPT_V2.aula
-export type IdChamadaV2 = (typeof CHAMADAS_V2)[OperacaoV2] | 'estudos.v2.arquitetoV12' | 'estudos.v2.aulaV11'
+export type VersaoRevisor = keyof typeof VERSOES_PROMPT_V2.revisor
+export type IdChamadaV2 = (typeof CHAMADAS_V2)[OperacaoV2] | 'estudos.v2.arquitetoV12' | 'estudos.v2.arquitetoV13' | 'estudos.v2.aulaV11' | 'estudos.v2.revisorV11'
+
+/**
+ * Reviewer de uma proposta quando o estudante não escolhe: o V1.1 acompanha as propostas do Architect V1.3
+ * (par aprovado); as demais seguem com o V1 de produção. Escolha explícita sempre prevalece.
+ */
+export function versaoRevisorPara(promptIdDaProposta: string | null, escolhida?: VersaoRevisor): VersaoRevisor {
+  if (escolhida) return escolhida
+  return promptIdDaProposta === 'curriculum-architect.v1.3' ? '1.1' : '1.0'
+}
 
 export interface RunV2 {
   id: number
