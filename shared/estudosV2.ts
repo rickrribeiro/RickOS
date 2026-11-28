@@ -1,4 +1,4 @@
-import type { CalibracaoDoPerfil, EvidenciaCalibracao, NivelEspecifico } from './calibracaoInicial'
+import type { CalibracaoDoPerfil, EsclarecimentoBriefing, EvidenciaCalibracao, NivelEspecifico } from './calibracaoInicial'
 /**
  * Tipos do Learning Engine v2 compartilhados entre servidor e front: contratos externos
  * curriculum-architect.v1 (Curriculo/Unidade) e curriculum-reviewer.v1 (Revisao), e as visões que
@@ -130,7 +130,7 @@ export interface PerfilV2View {
   pedidoOriginal: string
   objetivoFormacao: string
   perfil: {
-    declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[]; /** escolha estruturada opcional; ausente/null = não informado */ nivelEspecifico?: NivelEspecifico | null }
+    declarado: { conhecimentoEspecifico: string; conhecimentosAdjacentes: string[]; /** escolha estruturada opcional; ausente/null = não informado */ nivelEspecifico?: NivelEspecifico | null; /** respostas a incertezas de planejamento (declarações) */ esclarecimentos?: EsclarecimentoBriefing[] }
     /** strings = legado; objetos = observações da calibração inicial (nunca domínio) */
     evidencias: (string | EvidenciaCalibracao)[]
     hipoteses: string[]

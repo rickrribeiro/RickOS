@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import type { Database } from 'sql.js'
-import { LIMITE_CALIBRACAO, portaoCalibracao, type CalibracaoDoPerfil, type EstadoCalibracaoV2, type EvidenciaCalibracao, type FaseCalibracao, type StatusCalibracao } from '../../../shared/calibracaoInicial'
+import { LIMITE_CALIBRACAO, portaoCalibracao, type CalibracaoDoPerfil, type EsclarecimentoBriefing, type EstadoCalibracaoV2, type EvidenciaCalibracao, type FaseCalibracao, type StatusCalibracao } from '../../../shared/calibracaoInicial'
 import { canonico, type DadosV2 } from '../../../shared/prompts/estudos/v2/base'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
 import { cancelarV2, iniciarV2, type RunV2 } from './executor'
@@ -215,13 +215,15 @@ export async function enviarRespostas(topicId: number, sessaoUid: string): Promi
 }
 
 /** Confirmação explícita: grava a nova versão do perfil (declarações intactas). */
-export async function confirmarCalibracao(topicId: number, sessaoUid: string): Promise<{ perfilVersao: number }> {
+export async function confirmarCalibracao(topicId: number, sessaoUid: string, respostas: { incertezaId: string; resposta: string }[] = []): Promise<{ perfilVersao: number }> {
   return tx((db) => {
     const s = exigirSessaoAberta(db, topicId, sessaoUid)
     if (!s.resultado) throw new StudyError('Ainda não há resultado para confirmar.')
     const atual = repo.perfilVigente(db, topicId)
-    const r = s.resultado.saida
     const data = hoje()
+    // incertezas respondidas viram declarações e saem das residuais; as não respondidas ficam explícitas
+    const esc = esclarecimentos(s.resultado.saida.incertezas, respostas, sessaoUid, data)
+    const r = { ...s.resultado.saida, incertezas: s.resultado.saida.incertezas.filter((i) => !esc.some((e) => e.incertezaId === i.id)) }
     const novas: EvidenciaCalibracao[] = r.evidencias.map((e) => ({ origem: 'calibracao-inicial', sessaoUid, sondaId: e.sondaId, area: e.area, observacao: e.observacao, trechoLiteral: e.trechoLiteral, natureza: e.natureza, forca: e.forca, modalidade: 'texto', limites: e.limites, impactoNoCurriculo: e.impactoNoCurriculo, data }))
     const anteriores = atual.perfil.perfil.evidencias.filter((e) => typeof e === 'string' || e.origem !== 'calibracao-inicial')
     const calibracao: CalibracaoDoPerfil = {
@@ -233,10 +235,49 @@ export async function confirmarCalibracao(topicId: number, sessaoUid: string): P
       incertezasResiduais: r.incertezas,
       limite: LIMITE_CALIBRACAO
     }
-    const novo: PerfilV2 = { ...atual.perfil, perfil: { ...atual.perfil.perfil, evidencias: [...anteriores, ...novas], hipoteses: r.hipotesesDeTrabalho, ausencias: r.ausencias, calibracao } }
+    const declarado = esc.length ? { ...atual.perfil.perfil.declarado, esclarecimentos: [...(atual.perfil.perfil.declarado.esclarecimentos ?? []), ...esc] } : atual.perfil.perfil.declarado
+    const novo: PerfilV2 = { ...atual.perfil, perfil: { ...atual.perfil.perfil, declarado, evidencias: [...anteriores, ...novas], hipoteses: r.hipotesesDeTrabalho, ausencias: r.ausencias, calibracao } }
     const versao = gravarPerfil(db, topicId, atual.version, novo)
     evento(db, topicId, `cal-conf:${sessaoUid}`, { tipo: 'calibracao-confirmada', sessaoUid, resultadoUid: s.resultado.uid, perfilVersao: versao }, 'estudante')
     return { perfilVersao: versao }
+  })
+}
+
+/** Respostas válidas a incertezas conhecidas (vazias são ignoradas: deixar em aberto é escolha válida). */
+function esclarecimentos(incertezas: { id: string; descricao: string; impactoNoCurriculo: string }[], respostas: { incertezaId: string; resposta: string }[], sessaoUid: string | null, data: string): EsclarecimentoBriefing[] {
+  const out: EsclarecimentoBriefing[] = []
+  for (const r of respostas) {
+    const texto = String(r.resposta ?? '').trim().slice(0, 1000)
+    if (!texto) continue
+    const i = incertezas.find((x) => x.id === r.incertezaId)
+    if (!i) throw new StudyError('Incerteza inexistente nesta calibração.')
+    if (out.some((e) => e.incertezaId === i.id)) continue
+    out.push({ origem: 'calibracao-inicial', incertezaId: i.id, sessaoUid, pergunta: i.descricao, impactoNoCurriculo: i.impactoNoCurriculo, resposta: texto, data })
+  }
+  return out
+}
+
+/**
+ * Depois de confirmada a calibração: responder incertezas residuais (contexto, aplicação, escopo)
+ * SEM nova chamada de IA. A resposta entra como declaração e vale para as próximas gerações; o
+ * currículo existente não muda.
+ */
+export async function esclarecerIncertezas(topicId: number, respostas: { incertezaId: string; resposta: string }[]): Promise<{ perfilVersao: number }> {
+  return tx((db) => {
+    const atual = repo.perfilVigente(db, topicId)
+    const cal = atual.perfil.perfil.calibracao
+    if (!cal?.incertezasResiduais.length) throw new StudyError('Não há incertezas abertas na calibração.')
+    const esc = esclarecimentos(cal.incertezasResiduais, respostas, cal.sessaoUid, hoje())
+    if (!esc.length) throw new StudyError('Escreva uma resposta (ou deixe a incerteza em aberto).')
+    const novo: PerfilV2 = {
+      ...atual.perfil,
+      perfil: {
+        ...atual.perfil.perfil,
+        declarado: { ...atual.perfil.perfil.declarado, esclarecimentos: [...(atual.perfil.perfil.declarado.esclarecimentos ?? []), ...esc] },
+        calibracao: { ...cal, incertezasResiduais: cal.incertezasResiduais.filter((i) => !esc.some((e) => e.incertezaId === i.id)) }
+      }
+    }
+    return { perfilVersao: gravarPerfil(db, topicId, atual.version, novo, 'esclarecimento') }
   })
 }
 
@@ -278,10 +319,10 @@ export async function semCalibracao(topicId: number, motivo: 'nao-necessaria' | 
   for (const r of cancelar) await cancelarV2(r.id)
 }
 
-function gravarPerfil(db: Database, topicId: number, versaoBase: number, perfil: PerfilV2): number {
+function gravarPerfil(db: Database, topicId: number, versaoBase: number, perfil: PerfilV2, origem: 'calibracao' | 'esclarecimento' = 'calibracao'): number {
   const atual = repo.perfilVigente(db, topicId)
   if (atual.version !== versaoBase) throw new StudyError('O perfil mudou; reabra a calibração.')
-  exec(db, 'INSERT INTO study_v2_profiles (topicId, version, content, origin, createdAt) VALUES (?, ?, ?, ?, ?)', [topicId, versaoBase + 1, JSON.stringify(perfil), 'calibracao', nowIso()])
+  exec(db, 'INSERT INTO study_v2_profiles (topicId, version, content, origin, createdAt) VALUES (?, ?, ?, ?, ?)', [topicId, versaoBase + 1, JSON.stringify(perfil), origem, nowIso()])
   return versaoBase + 1
 }
 

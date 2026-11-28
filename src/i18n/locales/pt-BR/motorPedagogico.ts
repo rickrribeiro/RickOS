@@ -331,5 +331,11 @@ export const motorPedagogico = {
   'mp.cal.nat.declaracao': 'relato',
   'mp.cal.nat.amostra-textual': 'amostra em texto',
   'mp.cal.forca.fraca': 'força fraca',
-  'mp.cal.forca.moderada': 'força moderada'
+  'mp.cal.forca.moderada': 'força moderada',
+  'mp.esc.titulo': 'Antes de gerar: dúvidas sobre o seu plano',
+  'mp.esc.dica': 'Opcional. São dúvidas de contexto e objetivo, não perguntas de conhecimento. Responda as que quiser; a resposta entra no seu briefing sem nova chamada de IA. Em branco, o currículo trata o ponto como incerteza.',
+  'mp.esc.muda': 'O que muda no plano',
+  'mp.esc.placeholder': 'Sua resposta (opcional)',
+  'mp.esc.salvar': 'Salvar {count} resposta|Salvar {count} respostas',
+  'mp.esc.respondidas': 'Dúvidas da calibração já respondidas'
 }

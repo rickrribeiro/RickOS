@@ -15,6 +15,7 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
   const topicId = painel.topico.id
   const [e, setE] = useState<EstadoCalibracaoV2 | null>(null)
   const [rascunho, setRascunho] = useState<Record<string, string>>({})
+  const [esc, setEsc] = useState<Record<string, string>>({})
   const carregar = useCallback(() => {
     window.api.estudos.v2Calibracao(topicId).then(setE).catch(() => setE(null))
   }, [topicId])
@@ -45,6 +46,7 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
       <h3>{t('mp.cal.titulo')}</h3>
       <p className="mp-dica">{t(`mp.cal.motivo.${e.portao.motivo}` as 'mp.cal.motivo.basico')}</p>
       {e.calibracao && <ResumoCalibracao status={e.calibracao.status} resumo={e.calibracao.pontoDePartida?.resumo ?? null} />}
+      {e.calibracao && <EsclarecerDepois topicId={topicId} incertezas={e.calibracao.incertezasResiduais} acao={acao} />}
 
       {!ocupado && (
         <div className="mp-acoes">
@@ -99,19 +101,20 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
           {s.fase === 'proposta' && s.proposta && (
             <>
               <Proposta saida={s.proposta.saida} origem={s.proposta.origem} />
+              <EsclarecimentosV2 incertezas={s.proposta.saida.incertezas} respostas={esc} onMudar={setEsc} />
               <div className="mp-acoes">
                 <button
                   className="btn btn-primary btn-sm"
                   onClick={() =>
                     acao(async () => {
-                      await window.api.estudos.v2CalibrarConfirmar(topicId, s.uid)
+                      await window.api.estudos.v2CalibrarConfirmar(topicId, s.uid, respostasPreenchidas(esc))
                       await window.api.estudos.v2GerarCurriculo(topicId, false)
                     })
                   }
                 >
                   {t('mp.cal.confirmarEGerar')}
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2CalibrarConfirmar(topicId, s.uid))}>{t('mp.cal.confirmar')}</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2CalibrarConfirmar(topicId, s.uid, respostasPreenchidas(esc)))}>{t('mp.cal.confirmar')}</button>
                 <button className="btn btn-link btn-sm" onClick={() => acao(() => window.api.estudos.v2CalibrarDescartar(topicId, s.uid))}>{t('mp.cal.descartar')}</button>
               </div>
             </>
@@ -169,7 +172,6 @@ function Proposta({ saida, origem }: { saida: SaidaCalibracaoPublica; origem: st
       )}
       {saida.hipotesesDeTrabalho.length > 0 && <Lista titulo={t('mp.cal.hipoteses')} itens={saida.hipotesesDeTrabalho} />}
       {saida.ausencias.length > 0 && <Lista titulo={t('mp.cal.ausencias')} itens={saida.ausencias} />}
-      {saida.incertezas.length > 0 && <Lista titulo={t('mp.cal.incertezas')} itens={saida.incertezas.map((x) => x.descricao)} />}
       <p className="mp-dica">{origem === 'sistema' ? t('mp.cal.semInterpretacao') : t('mp.cal.naoDominio')}</p>
     </div>
   )
@@ -184,6 +186,47 @@ function Lista({ titulo, itens }: { titulo: string; itens: string[] }): React.Re
           <li key={i}>{x}</li>
         ))}
       </ul>
+    </>
+  )
+}
+
+/**
+ * Incertezas de PLANEJAMENTO (contexto, aplicação, escopo) que a calibração deixou em aberto.
+ * Responder é opcional: a resposta entra no perfil como declaração, sem chamada de IA; em branco,
+ * a incerteza segue explícita para o Architect. Não é teste de conhecimento.
+ */
+export function EsclarecimentosV2({ incertezas, respostas, onMudar }: { incertezas: { id: string; descricao: string; impactoNoCurriculo: string }[]; respostas: Record<string, string>; onMudar: (r: Record<string, string>) => void }): React.ReactElement | null {
+  if (!incertezas.length) return null
+  return (
+    <div className="mp-esclarecer">
+      <strong>{t('mp.esc.titulo')}</strong>
+      <span className="mp-dica">{t('mp.esc.dica')}</span>
+      {incertezas.map((i) => (
+        <div key={i.id} className="mp-esc-item">
+          <p>{i.descricao}</p>
+          <span className="mp-dica">{t('mp.esc.muda')}: {i.impactoNoCurriculo}</span>
+          <textarea rows={2} value={respostas[i.id] ?? ''} onChange={(e) => onMudar({ ...respostas, [i.id]: e.target.value })} placeholder={t('mp.esc.placeholder')} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export const respostasPreenchidas = (r: Record<string, string>): { incertezaId: string; resposta: string }[] => Object.entries(r).filter(([, v]) => v.trim()).map(([incertezaId, resposta]) => ({ incertezaId, resposta }))
+
+/** Depois de confirmada a calibração: responder incertezas residuais (sem IA). */
+export function EsclarecerDepois({ topicId, incertezas, acao }: { topicId: number; incertezas: { id: string; descricao: string; impactoNoCurriculo: string }[]; acao: Acao }): React.ReactElement | null {
+  const [r, setR] = useState<Record<string, string>>({})
+  if (!incertezas.length) return null
+  const preenchidas = respostasPreenchidas(r)
+  return (
+    <>
+      <EsclarecimentosV2 incertezas={incertezas} respostas={r} onMudar={setR} />
+      <div className="mp-acoes">
+        <button className="btn btn-secondary btn-sm" disabled={!preenchidas.length} onClick={() => acao(() => window.api.estudos.v2Esclarecer(topicId, preenchidas)).then(() => setR({}))}>
+          {t('mp.esc.salvar', { count: preenchidas.length })}
+        </button>
+      </div>
     </>
   )
 }

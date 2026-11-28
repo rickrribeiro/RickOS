@@ -335,5 +335,11 @@ export const motorPedagogico: Record<K, string> = {
   'mp.cal.nat.declaracao': 'relato',
   'mp.cal.nat.amostra-textual': 'muestra en texto',
   'mp.cal.forca.fraca': 'fuerza débil',
-  'mp.cal.forca.moderada': 'fuerza moderada'
+  'mp.cal.forca.moderada': 'fuerza moderada',
+  'mp.esc.titulo': 'Antes de generar: dudas sobre tu plan',
+  'mp.esc.dica': 'Opcional. Son dudas de contexto y objetivo, no preguntas de conocimiento. Responde las que quieras; la respuesta entra en tu briefing sin nueva llamada de IA. En blanco, el currículo trata el punto como incertidumbre.',
+  'mp.esc.muda': 'Qué cambia en el plan',
+  'mp.esc.placeholder': 'Tu respuesta (opcional)',
+  'mp.esc.salvar': 'Guardar {count} respuesta|Guardar {count} respuestas',
+  'mp.esc.respondidas': 'Dudas de la calibración ya respondidas'
 }

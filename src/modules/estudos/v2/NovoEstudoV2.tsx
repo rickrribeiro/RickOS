@@ -3,6 +3,7 @@ import { t } from '../../../i18n'
 import type { NivelEspecifico } from '../../../../shared/calibracaoInicial'
 import { aplicarBriefing } from '../../../../shared/briefingEstudo'
 import { BriefingMemoria } from './BriefingMemoria'
+import { EsclarecerDepois } from './CalibracaoV2'
 
 /**
  * Criação (sem `topicId`) ou edição de um tópico no motor v2 (piloto). O v1 continua o padrão em "＋ Tópico".
@@ -11,6 +12,8 @@ import { BriefingMemoria } from './BriefingMemoria'
 export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?: number; onClose: () => void; onCriado?: (topicId: number) => void; onSalvo?: () => void }): React.ReactElement {
   const editando = topicId != null
   const [carregado, setCarregado] = useState(!editando)
+  const [incAbertas, setIncAbertas] = useState<{ id: string; descricao: string; impactoNoCurriculo: string }[]>([])
+  const [respondidas, setRespondidas] = useState<{ pergunta: string; resposta: string }[]>([])
   const [nome, setNome] = useState('')
   const [tipoEstudo, setTipo] = useState<'engenharia' | 'idioma' | 'outro'>('engenharia')
   const [idiomaAlvo, setIdiomaAlvo] = useState('')
@@ -46,6 +49,8 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
         setRestricoes(pf.restricoes.declaradas.join('\n'))
         setDecisoes(pf.restricoes.decisoesReservadas.join('\n'))
         setPerfil(p.arquitetoPerfil)
+        setIncAbertas(pf.perfil.calibracao?.incertezasResiduais ?? [])
+        setRespondidas((pf.perfil.declarado.esclarecimentos ?? []).map((x) => ({ pergunta: x.pergunta, resposta: x.resposta })))
         setCarregado(true)
       })
       .catch((e: unknown) => setErro(e instanceof Error ? e.message : String(e)))
@@ -159,6 +164,30 @@ export function NovoEstudoV2({ topicId, onClose, onCriado, onSalvo }: { topicId?
             <option value="astra">{t('mp.perfilAstra')}</option>
           </select>
         </div>
+        {editando && topicId != null && (respondidas.length > 0 || incAbertas.length > 0) && (
+          <div className="editor-field">
+            {respondidas.length > 0 && (
+              <>
+                <label>{t('mp.esc.respondidas')}</label>
+                <ul className="mp-dica">{respondidas.map((x, i) => <li key={i}>{x.pergunta} → {x.resposta}</li>)}</ul>
+              </>
+            )}
+            <EsclarecerDepois
+              topicId={topicId}
+              incertezas={incAbertas}
+              acao={async (fn) => {
+                try {
+                  await fn()
+                  const p = await window.api.estudos.v2Painel(topicId)
+                  setIncAbertas(p.perfil.perfil.calibracao?.incertezasResiduais ?? [])
+                  setRespondidas((p.perfil.perfil.declarado.esclarecimentos ?? []).map((x) => ({ pergunta: x.pergunta, resposta: x.resposta })))
+                } catch (e) {
+                  setErro(e instanceof Error ? e.message : String(e))
+                }
+              }}
+            />
+          </div>
+        )}
         {erro && <p className="mp-erro">{erro}</p>}
         <div className="modal-actions">
           <button className="btn btn-secondary" onClick={onClose}>{t('mp.cancelar')}</button>

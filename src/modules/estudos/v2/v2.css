@@ -186,3 +186,7 @@
 .mp-cal-proposta { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--bg-tertiary); display: flex; flex-direction: column; gap: 4px; }
 .mp-cal-proposta ul { margin: 0 0 4px; padding-left: 20px; }
 .mp-ponto .btn { white-space: normal; }
+.mp-esclarecer { border: 1px dashed var(--accent); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.mp-esc-item { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.mp-esc-item p { margin: 0; }
+.mp-esc-item textarea { width: 100%; }

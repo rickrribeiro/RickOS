@@ -156,7 +156,8 @@ export interface EstudosApi {
   v2CalibrarIniciar(topicId: number): Promise<void>
   v2CalibrarResponder(topicId: number, sessaoUid: string, sondaId: string, status: 'respondida' | 'pulada' | 'indisponivel', resposta: string | null): Promise<void>
   v2CalibrarEnviar(topicId: number, sessaoUid: string): Promise<void>
-  v2CalibrarConfirmar(topicId: number, sessaoUid: string): Promise<{ perfilVersao: number }>
+  v2CalibrarConfirmar(topicId: number, sessaoUid: string, respostas?: { incertezaId: string; resposta: string }[]): Promise<{ perfilVersao: number }>
+  v2Esclarecer(topicId: number, respostas: { incertezaId: string; resposta: string }[]): Promise<{ perfilVersao: number }>
   v2CalibrarDescartar(topicId: number, sessaoUid: string): Promise<void>
   v2SemCalibracao(topicId: number, motivo: 'nao-necessaria' | 'pulada'): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
@@ -303,6 +304,7 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2CalibrarConfirmar',
   'v2CalibrarDescartar',
   'v2SemCalibracao',
+  'v2Esclarecer',
   'v2Painel',
   'v2GerarCurriculo',
   'v2Revisar',

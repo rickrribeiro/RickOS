@@ -257,3 +257,45 @@ descrever('calibração inicial · validação semântica', () => {
     assert.ok(x.avisos.some((a) => /sem áudio/.test(a)))
   })
 })
+
+descrever('calibração inicial · esclarecimentos de planejamento (sem IA)', () => {
+  caso('suficiente com incerteza: responder na confirmação vira declaração, sai das residuais e não chama IA', async () => {
+    modo = 'suficiente'
+    const id = await fluxo.criarTopico({ nome: 'esc1', perfil: perfil('basico') })
+    await cal.iniciarCalibracao(id)
+    await aguardar()
+    const e = await cal.estadoCalibracao(id)
+    assert.deepEqual(e.sessao?.proposta?.saida.incertezas.map((i) => i.id), ['I1'])
+    const n = chamadas.length
+    await assert.rejects(cal.confirmarCalibracao(id, e.sessao!.uid, [{ incertezaId: 'I9', resposta: 'x' }]), /inexistente/)
+    await cal.confirmarCalibracao(id, e.sessao!.uid, [{ incertezaId: 'I1', resposta: 'Vou assumir uma infraestrutura existente na AWS.' }])
+    assert.equal(chamadas.length, n, 'nenhuma chamada de IA para incorporar a resposta')
+    const pf = JSON.parse((await sql.read((db) => sql.one<{ content: string }>(db, 'SELECT content FROM study_v2_profiles WHERE topicId = ? ORDER BY version DESC LIMIT 1', [id])!)).content) as PerfilV2
+    assert.equal(pf.perfil.declarado.esclarecimentos?.[0].resposta, 'Vou assumir uma infraestrutura existente na AWS.')
+    assert.equal(pf.perfil.declarado.esclarecimentos?.[0].pergunta, 'usa for_each?')
+    assert.deepEqual(pf.perfil.calibracao?.incertezasResiduais, [])
+    assert.equal(pf.perfil.evidencias.length, 0, 'resposta de contexto não é evidência')
+    assert.match(JSON.stringify(rec.dadosArquiteto(pf, { competenciasDemonstradas: [], unidadesConcluidas: [], duvidasRegistradas: [], errosRegistrados: [] }).perfil_estudante), /infraestrutura existente na AWS/)
+  })
+
+  caso('em branco a incerteza fica explícita; responder depois (sem IA) e editar o briefing preserva a resposta', async () => {
+    modo = 'suficiente'
+    const id = await fluxo.criarTopico({ nome: 'esc2', perfil: perfil('basico') })
+    await cal.iniciarCalibracao(id)
+    await aguardar()
+    const s = (await cal.estadoCalibracao(id)).sessao!.uid
+    await cal.confirmarCalibracao(id, s, [{ incertezaId: 'I1', resposta: '   ' }])
+    assert.deepEqual((await cal.estadoCalibracao(id)).calibracao?.incertezasResiduais.map((i) => i.id), ['I1'], 'em branco = continua incerteza para o Architect')
+    const n = chamadas.length
+    await assert.rejects(cal.esclarecerIncertezas(id, [{ incertezaId: 'I1', resposta: '' }]), /Escreva uma resposta/)
+    await cal.esclarecerIncertezas(id, [{ incertezaId: 'I1', resposta: 'Do zero, num projeto novo.' }])
+    assert.equal(chamadas.length, n)
+    const origem = await sql.read((db) => sql.one<{ origin: string }>(db, 'SELECT origin FROM study_v2_profiles WHERE topicId = ? ORDER BY version DESC LIMIT 1', [id])!.origin)
+    assert.equal(origem, 'esclarecimento')
+    assert.deepEqual((await cal.estadoCalibracao(id)).calibracao?.incertezasResiduais, [])
+    await assert.rejects(cal.esclarecerIncertezas(id, [{ incertezaId: 'I1', resposta: 'outra' }]), /Não há incertezas abertas/)
+    await fluxo.atualizarTopico(id, { nome: 'esc2', perfil: { ...perfil('basico'), objetivoFormacao: 'Objetivo revisto' }, arquitetoPerfil: 'sol' })
+    const pf = JSON.parse((await sql.read((db) => sql.one<{ content: string }>(db, 'SELECT content FROM study_v2_profiles WHERE topicId = ? ORDER BY version DESC LIMIT 1', [id])!)).content) as PerfilV2
+    assert.equal(pf.perfil.declarado.esclarecimentos?.[0].resposta, 'Do zero, num projeto novo.', 'editar o briefing não apaga o esclarecimento')
+  })
+})

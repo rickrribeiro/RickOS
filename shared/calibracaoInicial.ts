@@ -34,6 +34,22 @@ export interface EvidenciaCalibracao {
   data: string
 }
 
+/**
+ * Resposta do estudante a uma incerteza de PLANEJAMENTO registrada pela calibração (contexto,
+ * aplicação, escopo). É declaração — nunca evidência de conhecimento — e entra no perfil sem IA.
+ */
+export interface EsclarecimentoBriefing {
+  origem: 'calibracao-inicial'
+  incertezaId: string
+  sessaoUid: string | null
+  /** A incerteza como a calibração a descreveu (a "pergunta"). */
+  pergunta: string
+  /** O que muda no plano conforme a resposta (da calibração). */
+  impactoNoCurriculo: string
+  resposta: string
+  data: string
+}
+
 export interface CalibracaoDoPerfil {
   status: StatusCalibracao
   sessaoUid: string | null

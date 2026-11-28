@@ -25,6 +25,9 @@ const id = (v: unknown): number => {
 const texto = (v: unknown, max = 4000): string => String(v ?? '').slice(0, max)
 const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => texto(x, 1000).trim()).filter(Boolean).slice(0, 50) : [])
 
+const respostasEsclarecimento = (v: unknown): { incertezaId: string; resposta: string }[] =>
+  (Array.isArray(v) ? v : []).slice(0, 20).map((x) => ({ incertezaId: texto((x as Record<string, unknown>)?.incertezaId, 40), resposta: texto((x as Record<string, unknown>)?.resposta, 1000) }))
+
 const NIVEIS: NivelEspecifico[] = ['nenhum', 'basico', 'intermediario', 'avancado']
 
 function perfilDe(input: Record<string, unknown>): PerfilV2 {
@@ -70,14 +73,19 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     await cal.enviarRespostas(id(topicId), texto(sessaoUid, 80))
     changed(id(topicId))
   })
-  handle('estudos:v2CalibrarConfirmar', async (_e, topicId: number, sessaoUid: string) => {
-    const r = await cal.confirmarCalibracao(id(topicId), texto(sessaoUid, 80))
+  handle('estudos:v2CalibrarConfirmar', async (_e, topicId: number, sessaoUid: string, respostas?: unknown) => {
+    const r = await cal.confirmarCalibracao(id(topicId), texto(sessaoUid, 80), respostasEsclarecimento(respostas))
     changed(id(topicId))
     return r
   })
   handle('estudos:v2CalibrarDescartar', async (_e, topicId: number, sessaoUid: string) => {
     await cal.descartarCalibracao(id(topicId), texto(sessaoUid, 80))
     changed(id(topicId))
+  })
+  handle('estudos:v2Esclarecer', async (_e, topicId: number, respostas: unknown) => {
+    const r = await cal.esclarecerIncertezas(id(topicId), respostasEsclarecimento(respostas))
+    changed(id(topicId))
+    return r
   })
   handle('estudos:v2SemCalibracao', async (_e, topicId: number, motivo: string) => {
     await cal.semCalibracao(id(topicId), motivo === 'nao-necessaria' ? 'nao-necessaria' : 'pulada')

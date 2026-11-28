@@ -335,5 +335,11 @@ export const motorPedagogico: Record<K, string> = {
   'mp.cal.nat.declaracao': 'report',
   'mp.cal.nat.amostra-textual': 'text sample',
   'mp.cal.forca.fraca': 'weak',
-  'mp.cal.forca.moderada': 'moderate'
+  'mp.cal.forca.moderada': 'moderate',
+  'mp.esc.titulo': 'Before generating: questions about your plan',
+  'mp.esc.dica': 'Optional. These are questions about context and goals, not knowledge questions. Answer the ones you want; the answer goes into your briefing with no new AI call. Left blank, the curriculum treats the point as an uncertainty.',
+  'mp.esc.muda': 'What changes in the plan',
+  'mp.esc.placeholder': 'Your answer (optional)',
+  'mp.esc.salvar': 'Save {count} answer|Save {count} answers',
+  'mp.esc.respondidas': 'Calibration questions already answered'
 }
