@@ -31,3 +31,12 @@ export const versaoArquiteto = (topicId: number): VersaoArquitetoUi => {
 export const definirVersaoArquiteto = (topicId: number, v: VersaoArquitetoUi): void => gravar(chave('arquiteto', topicId), v)
 export const versaoAula = (topicId: number): VersaoAulaUi => (ler(chave('aula', topicId)) === '1.1' ? '1.1' : '1.0')
 export const definirVersaoAula = (topicId: number, v: VersaoAulaUi): void => gravar(chave('aula', topicId), v)
+
+/** Estratégia de planejamento escolhida explicitamente (direto = Architect; fases = Planner + Phase Designer). */
+export type EstrategiaPlanejamento = 'direto' | 'fases'
+const chaveEstrategia = (topicId: number): string => `estudos.v2.estrategia.${topicId}`
+export const estrategiaPlanejamento = (topicId: number): EstrategiaPlanejamento | null => {
+  const v = ler(chaveEstrategia(topicId))
+  return v === 'direto' || v === 'fases' ? v : null
+}
+export const definirEstrategiaPlanejamento = (topicId: number, v: EstrategiaPlanejamento): void => gravar(chaveEstrategia(topicId), v)

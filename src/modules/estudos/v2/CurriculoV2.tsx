@@ -1,9 +1,10 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { Curriculo, DiffV2, PainelV2, PropostaV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
 import { PontoDePartidaV2 } from './CalibracaoV2'
 import { rodando, StatusRun } from './FormacaoV2'
-import { definirVersaoArquiteto, versaoArquiteto, type VersaoArquitetoUi } from './versaoPrompt'
+import { definirEstrategiaPlanejamento, definirVersaoArquiteto, estrategiaPlanejamento, versaoArquiteto, type EstrategiaPlanejamento, type VersaoArquitetoUi } from './versaoPrompt'
+import { PlanejamentoV2 } from './PlanejamentoV2'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
@@ -14,10 +15,48 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
   const ultimoArq = painel.runs.find((r) => r.operation === 'arquiteto') ?? null
   // antes da primeira geração: ponto de partida (portão sem IA + calibração opcional)
   const primeira = !painel.ativa && !painel.propostas.length && !arq && !(ultimoArq && ultimoArq.status !== 'ok' && ultimoArq.status !== 'canceled')
+  // estratégia: escolha explícita; o planejamento por fases só aparece quando a instância o habilita
+  const [fasesHabilitado, setFasesHabilitado] = useState(false)
+  const [estrategia, setEstrategia] = useState<EstrategiaPlanejamento>(() => estrategiaPlanejamento(painel.topico.id) ?? 'direto')
+  useEffect(() => {
+    let vivo = true
+    window.api.estudos
+      .v2Plano(painel.topico.id)
+      .then((e) => {
+        if (!vivo) return
+        setFasesHabilitado(e.habilitado)
+        if (e.plano?.status === 'ativo' && !estrategiaPlanejamento(painel.topico.id)) setEstrategia('fases')
+      })
+      .catch(() => vivo && setFasesHabilitado(false))
+    return () => {
+      vivo = false
+    }
+  }, [painel.topico.id])
+  const porFases = fasesHabilitado && estrategia === 'fases'
+  const escolher = (v: EstrategiaPlanejamento): void => {
+    setEstrategia(v)
+    definirEstrategiaPlanejamento(painel.topico.id, v)
+  }
   return (
     <div className="mp-curriculo">
-      {!painel.ativa && !painel.propostas.length && !primeira && <p className="empty-hint">{t('mp.semCurriculo')}</p>}
+      {!painel.ativa && !painel.propostas.length && !primeira && !porFases && <p className="empty-hint">{t('mp.semCurriculo')}</p>}
       {primeira && <PontoDePartidaV2 painel={painel} acao={acao} />}
+      {fasesHabilitado && (
+        <fieldset className="mp-estrategia">
+          <legend>{t('mp.estrategia.titulo')}</legend>
+          <label>
+            <input type="radio" name={`estrategia-${painel.topico.id}`} checked={estrategia === 'direto'} onChange={() => escolher('direto')} /> <strong>{t('mp.estrategia.direto')}</strong>
+            <span className="mp-dica"> — {t('mp.estrategia.diretoDica')}</span>
+          </label>
+          <label>
+            <input type="radio" name={`estrategia-${painel.topico.id}`} checked={estrategia === 'fases'} onChange={() => escolher('fases')} /> <strong>{t('mp.estrategia.fases')}</strong>
+            <span className="mp-dica"> — {t('mp.estrategia.fasesDica')}</span>
+          </label>
+        </fieldset>
+      )}
+      {porFases && <PlanejamentoV2 painel={painel} acao={acao} />}
+      {!porFases && (
+      <>
       <div className="mp-gerar">
         {!arq && !primeira && (
           <button className={`btn ${painel.propostas.length || painel.ativa ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, painel.propostas.length > 0 || !!painel.ativa, vp))}>
@@ -44,6 +83,8 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
         </select>
       </div>
       <StatusRun run={arq ?? (ultimoArq && ultimoArq.status !== 'ok' ? ultimoArq : null)} onCancelar={arq ? () => acao(() => window.api.estudos.v2Cancelar(arq.id)) : undefined} onTentar={() => acao(() => window.api.estudos.v2GerarCurriculo(painel.topico.id, true, vp))} nota={t('mp.segundoPlanoCurriculo')} />
+      </>
+      )}
 
       {painel.propostas.map((p) => (
         <Proposta key={p.id} painel={painel} p={p} acao={acao} />
