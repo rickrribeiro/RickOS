@@ -41,7 +41,7 @@ function textoProveniencia(p: ProvenienciaAulaV2, versao: number | null): string
 }
 
 /** Unidade: aula (leitura + prática), diagnóstico ou workshop (itens protegidos). */
-export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor }: { topicId: number; unidade: UnidadePainelV2; painel: PainelV2; acao: Acao; onVoltar: () => void; slotTutor?: (ctx: { aulaArtifactId: number | null; markdown: string | null }) => React.ReactNode }): React.ReactElement {
+export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar, slotTutor }: { topicId: number; unidade: UnidadePainelV2; painel: PainelV2; acao: Acao; onVoltar: () => void; onRevisar?: () => void; slotTutor?: (ctx: { aulaArtifactId: number | null; markdown: string | null }) => React.ReactNode }): React.ReactElement {
   const [versoes, setVersoes] = useState<{ id: number; version: number; createdAt: string; atual: boolean; promptId: string | null; importada: boolean }[]>([])
   const [proveniencia, setProveniencia] = useState<ProvenienciaAulaV2 | null>(null)
   const [verId, setVerId] = useState<number | null>(null)
@@ -218,6 +218,9 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, slotTutor 
       )}
 
       <footer className="mp-rodape">
+        {onRevisar && (
+          <button className="btn btn-secondary btn-sm" onClick={onRevisar}>{t('mp.rev.revisarUnidade')}</button>
+        )}
         {kind === 'diagnostico' && !unidade.concluida && (
           <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2PularUnidade(topicId, unidade.uid, !unidade.pulada))}>
             {unidade.pulada ? t('mp.desfazerPular') : t('mp.pularSondagem')}

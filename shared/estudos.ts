@@ -424,6 +424,8 @@ export interface QueueFilters {
   language?: string | null
   /** Inclui tópicos arquivados (pausados/concluídos) mesmo sem "revisar quando arquivado". */
   topicIds?: number[] | null
+  /** Só cartões destes nós (ex.: unidades de uma fase do estudo guiado); não muda o histórico nem a agenda. */
+  nodeIds?: number[] | null
 }
 
 export interface SourceInput {

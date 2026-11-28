@@ -4,6 +4,7 @@ import { t } from '../../../i18n'
 import { CurriculoV2 } from './CurriculoV2'
 import { NovoEstudoV2 } from './NovoEstudoV2'
 import { UnidadeV2 } from './UnidadeV2'
+import { RevisaoV2, type EscopoRevisao } from './RevisaoV2'
 import './v2.css'
 
 /**
@@ -81,7 +82,12 @@ export function StatusRun({ run, onCancelar, onTentar, nota }: { run: RunV2View 
 export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: () => void }): React.ReactElement {
   const { painel, erro, recarregar } = usePainelV2(topicId)
   const [abaEscolhida, setAba] = useState<'estudar' | 'curriculo'>('estudar')
-  const [unidadeUid, setUnidadeUid] = useState<string | null>(null)
+  const [unidadeUid, setUnidadeUidBruto] = useState<string | null>(null)
+  const [revisao, setRevisao] = useState<EscopoRevisao | null>(null)
+  const setUnidadeUid = (uid: string | null): void => {
+    setRevisao(null)
+    setUnidadeUidBruto(uid)
+  }
   const [erroAcao, setErroAcao] = useState<string | null>(null)
   const [editando, setEditando] = useState(false)
   // modo foco: recolhe a trilha e o painel de continuidade; a leitura ocupa a largura
@@ -182,11 +188,16 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
       {aba === 'curriculo' && <CurriculoV2 painel={painel} acao={acao} />}
 
       {aba === 'estudar' && painel.ativa && (
-        <div className={`mp-estudo ${unidade ? 'com-unidade' : ''} ${foco ? 'foco' : ''}`}>
+        <div className={`mp-estudo ${unidade || revisao ? 'com-unidade' : ''} ${foco ? 'foco' : ''}`}>
           <nav className="mp-lista" aria-label={t('mp.unidades')}>
             {fases.map((f) => (
               <div key={f.fase} className="mp-fase">
-                <div className="mp-fase-titulo">{f.fase}</div>
+                <div className="mp-fase-titulo">
+                  <span>{f.fase}</span>
+                  <button className="link-btn mp-fase-revisar" onClick={() => setRevisao({ tipo: 'fase', fase: f.fase })} title={t('mp.rev.revisarFase')}>
+                    {t('mp.rev.revisarFase')}
+                  </button>
+                </div>
                 {f.unidades.map((u) => (
                   <button key={u.uid} className={`mp-item ${u.uid === unidadeUid ? 'ativo' : ''}`} onClick={() => setUnidadeUid(u.uid)}>
                     <span className={`mp-tipo mp-tipo-${u.tipo}`}>{t(`mp.tipoU.${u.tipo}` as 'mp.tipoU.aula')}</span>
@@ -202,8 +213,10 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
             ))}
           </nav>
           <section className="mp-leitura">
-            {unidade ? (
-              <UnidadeV2 key={unidade.uid} topicId={topicId} unidade={unidade} painel={painel} acao={acao} onVoltar={() => setUnidadeUid(null)} />
+            {revisao ? (
+              <RevisaoV2 topicId={topicId} painel={painel} escopo={revisao} onAbrir={(uid) => setUnidadeUid(uid)} onFechar={() => setRevisao(null)} />
+            ) : unidade ? (
+              <UnidadeV2 key={unidade.uid} topicId={topicId} unidade={unidade} painel={painel} acao={acao} onVoltar={() => setUnidadeUid(null)} onRevisar={() => setRevisao({ tipo: 'unidade', uid: unidade.uid })} />
             ) : (
               <AberturaV2 painel={painel} onComecar={() => painel.continuar.unidadeUid && setUnidadeUid(painel.continuar.unidadeUid)} />
             )}

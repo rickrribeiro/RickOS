@@ -635,6 +635,11 @@ export async function getReviewQueue(f: QueueFilters = {}, now: Date = new Date(
       where.push('c.nodeId = ?')
       params.push(f.nodeId)
     }
+    if (f.nodeIds) {
+      // escopo explícito (lista vazia = nenhum cartão, nunca "todos")
+      where.push(f.nodeIds.length ? `c.nodeId IN (${f.nodeIds.map(() => '?').join(',')})` : '0')
+      params.push(...f.nodeIds)
+    }
     if (f.categoryId === 'none') where.push('c.categoryId IS NULL')
     else if (f.categoryId != null) {
       where.push('c.categoryId = ?')

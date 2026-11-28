@@ -124,4 +124,38 @@ describe('granularidade · preferência estruturada', () => {
     assert.ok(!String(diag.dados.contexto_curricular).includes('Pré-requisitos diretos'))
     assert.ok(t.length < 3000, 'compacto: nada de aulas integrais')
   })
+
+  it('revisão: cartões por unidade (ativos × sugeridos) e SRS filtrado pelos nós das unidades, sem criar nem reagendar', async () => {
+    const { fluxo, sql } = await imp()
+    const repoV1 = await import('../repo')
+    const { cartoesPorUnidade } = await import('../v2/revisao')
+    const topicId = await fluxo.criarTopico({ nome: `gr${Math.random()}`, perfil: perfil({ declaradas: [], decisoesReservadas: [] }) })
+    const v = await fluxo.importarCurriculo(topicId, B, 'congelado')
+    await fluxo.aprovar(topicId, v.id, null, true)
+    const no = async (local: string): Promise<{ uid: string; id: number }> =>
+      sql.read((db) => {
+        const repo = require('../v2/repo') as typeof import('../v2/repo')
+        const uid = repo.mapaDaVersao(db, v.id).find((e) => e.tipo === 'unidade' && e.localId === local)!.uid
+        return { uid, id: sql.one<{ id: number }>(db, 'SELECT id FROM study_nodes WHERE topicId = ? AND v2EntityUid = ?', [topicId, uid])!.id }
+      })
+    const u2 = await no('U02')
+    const u3 = await no('U03')
+    await sql.tx((db) => {
+      repoV1.insertCard(db, { topicId, nodeId: u2.id, front: 'A2', back: 'x' } as never)
+      repoV1.insertCard(db, { topicId, nodeId: u2.id, front: 'B2', back: 'x', status: 'suggested' } as never)
+      repoV1.insertCard(db, { topicId, nodeId: u3.id, front: 'A3', back: 'x' } as never)
+    })
+    const cs = await cartoesPorUnidade(topicId)
+    const c2 = cs.find((c) => c.unidadeUid === u2.uid)!
+    assert.deepEqual({ a: c2.ativos, s: c2.sugeridos, n: c2.novos }, { a: 1, s: 1, n: 1 })
+    assert.equal(cs.find((c) => c.unidadeUid === u3.uid)!.ativos, 1)
+    const estados = async (): Promise<number> => sql.read((db) => sql.one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM study_card_states')!.n)
+    const antes = await estados()
+    const so2 = await repoV1.getReviewQueue({ topicIds: [topicId], nodeIds: [u2.id] })
+    assert.deepEqual([...new Set(so2.items.map((i) => i.card.front))], ['A2'], 'só os cartões aprovados da unidade escolhida')
+    const fase = await repoV1.getReviewQueue({ topicIds: [topicId], nodeIds: [u2.id, u3.id] })
+    assert.deepEqual([...new Set(fase.items.map((i) => i.card.front))].sort(), ['A2', 'A3'])
+    assert.equal((await repoV1.getReviewQueue({ topicIds: [topicId], nodeIds: [] })).items.length, 0, 'escopo vazio = nenhum cartão, nunca todos')
+    assert.equal(await estados(), antes, 'montar a fila filtrada não cria estado nem reagenda')
+  })
 })

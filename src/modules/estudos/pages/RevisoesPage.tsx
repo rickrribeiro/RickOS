@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { ESCOPO_SRS_KEY } from '../v2/RevisaoV2'
 import { useUIStore } from '../../../store/uiStore'
 import type { CategoryRow, LibraryTopic, Rating, ReviewItem } from '../../../../shared/estudos'
 import { clozeHide, clozeReveal, matchesAnswer } from '../../../../shared/estudos'
@@ -45,9 +46,20 @@ export function RevisoesPage(): React.ReactElement {
   const [ended, setEnded] = useState(false)
   const [done, setDone] = useState<Record<Rating, number>>({ again: 0, hard: 0, good: 0, easy: 0 })
   const [busy, setBusy] = useState(false)
+  // escopo vindo de "Revisar unidade/fase" do estudo guiado: só os cartões desses nós (uma vez por abertura)
+  const [escopo, setEscopo] = useState<{ topicId: number; nodeIds: number[]; rotulo: string } | null>(() => {
+    try {
+      const v = sessionStorage.getItem(ESCOPO_SRS_KEY)
+      sessionStorage.removeItem(ESCOPO_SRS_KEY)
+      const j = v ? (JSON.parse(v) as { topicId: number; nodeIds: number[]; rotulo: string }) : null
+      return j && Array.isArray(j.nodeIds) ? j : null
+    } catch {
+      return null
+    }
+  })
 
   async function load(): Promise<void> {
-    const q = await window.api.estudos.queue({
+    const q = await window.api.estudos.queue(escopo ? { topicIds: [escopo.topicId], nodeIds: escopo.nodeIds } : {
       topicIds: filter.topicId ? [Number(filter.topicId)] : null,
       categoryId: filter.categoryId === 'none' ? 'none' : filter.categoryId ? Number(filter.categoryId) : null,
       language: filter.language || null
@@ -69,7 +81,7 @@ export function RevisoesPage(): React.ReactElement {
     } catch { /* sem storage */ }
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter])
+  }, [filter, escopo])
 
   const item = ended ? undefined : items[0]
 
@@ -155,7 +167,13 @@ export function RevisoesPage(): React.ReactElement {
         {!ended && items.length > 0 && <button className="btn btn-secondary btn-sm" onClick={() => setEnded(true)}>{tr('est.encerrarHoje')}</button>}
       </div>
 
-      <div className="study-time">
+      {escopo && (
+        <div className="mp-aviso" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', margin: '0 0 10px' }}>
+          <span>{tr('mp.rev.escopoSrs', { rotulo: escopo.rotulo })}</span>
+          <button className="btn btn-secondary btn-sm" onClick={() => setEscopo(null)}>{tr('mp.rev.sairEscopo')}</button>
+        </div>
+      )}
+      <div className="study-time" style={escopo ? { display: 'none' } : undefined}>
         <select value={filter.topicId} onChange={(e) => setFilter({ ...filter, topicId: e.target.value })}>
           <option value="">{tr('est.topicosDaFila')}</option>
           {topics.filter((x) => x.cards > 0).map((x) => (

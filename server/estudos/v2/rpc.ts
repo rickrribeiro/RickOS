@@ -7,6 +7,7 @@ import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 import * as cal from './calibracao'
 import * as autoria from './autoriaExterna'
+import { cartoesPorUnidade } from './revisao'
 import { MAX_AULA_IMPORTADA } from '../../../shared/autoriaExterna'
 import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
 import { GRANULARIDADES, preferenciasNormalizadas, type Granularidade, type PreferenciasEstudo } from '../../../shared/granularidade'
@@ -109,6 +110,7 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     changed(id(topicId))
   })
   handle('estudos:v2Painel', (_e, topicId: number) => fluxo.painel(id(topicId)))
+  handle('estudos:v2CartoesPorUnidade', (_e, topicId: number) => cartoesPorUnidade(id(topicId)))
   handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.2' ? '1.2' : '1.1' }))
   handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova }))
   handle('estudos:v2DecidirAchado', async (_e, findingId: number, decisao: string, nota?: string | null) => {

@@ -162,6 +162,7 @@ export interface EstudosApi {
   v2CalibrarDescartar(topicId: number, sessaoUid: string): Promise<void>
   v2SemCalibracao(topicId: number, motivo: 'nao-necessaria' | 'pulada'): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
+  v2CartoesPorUnidade(topicId: number): Promise<{ unidadeUid: string; nodeId: number; ativos: number; sugeridos: number; vencidos: number; novos: number }[]>
   v2GerarCurriculo(topicId: number, forcarNova?: boolean, versaoPrompt?: '1.1' | '1.2'): Promise<InicioV2View>
   v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
   v2DecidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota?: string | null): Promise<unknown>
@@ -312,6 +313,7 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2SemCalibracao',
   'v2Esclarecer',
   'v2Painel',
+  'v2CartoesPorUnidade',
   'v2GerarCurriculo',
   'v2Revisar',
   'v2DecidirAchado',

@@ -118,7 +118,10 @@ export function registerEstudosRpc(handle: Handle): void {
     await repo.deleteCard(id(cardId))
     changed('cards')
   })
-  handle('estudos:queue', (_e, f?: repo.QueueFilters) => repo.getReviewQueue(f ?? {}))
+  handle('estudos:queue', (_e, f?: repo.QueueFilters) => {
+    const nodeIds = Array.isArray(f?.nodeIds) ? f!.nodeIds.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500) : null
+    return repo.getReviewQueue({ ...(f ?? {}), nodeIds })
+  })
   handle('estudos:review', async (_e, stateId: number, rating: Rating) => {
     if (!RATINGS.includes(rating)) throw new StudyError(tt('estudos.avaliacaoInvalida'))
     const s = await repo.reviewState(id(stateId), rating)
