@@ -22,6 +22,9 @@ export const estudosV2AulaV11 = definirChamada<DadosV2>({
   motor: 'codex',
   modelo: PERFIL_AULA_V11.modelo,
   effort: PERFIL_AULA_V11.effort,
+  // ALTERNATIVA (nunca padrão): inferência direta na Responses API com o plano ChatGPT (Sign in with ChatGPT).
+  // Mesmo prompt; só muda o motor. Modelo vem da conta conectada.
+  alternativas: { chatgpt: { modelo: { setting: 'study_v2_aula_v11_chatgpt_model', padrao: '' }, effort: { setting: 'study_v2_aula_v11_chatgpt_effort', padrao: '' } } },
   arquivo: 'estudos/v2/aulaV11.ts + estudos/v2/externos.gerado.ts',
   usadoEm: 'server/estudos/v2/executor.ts (pedidos de server/estudos/v2/fluxo.ts) e server/estudos/v2/testeEsforco.ts',
   template: corpoDoPrompt('aula-completa.v1.1-json'),

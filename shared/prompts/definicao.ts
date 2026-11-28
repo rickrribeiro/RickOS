@@ -5,7 +5,7 @@
  * variáveis. Assim o mesmo template serve para o prompt padrão e para o prompt
  * sobrescrito pelo usuário (Configurações → IA), que fica salvo no banco.
  */
-export type MotorIa = 'claude-code' | 'codex' | 'gemini'
+export type MotorIa = 'claude-code' | 'codex' | 'gemini' | 'chatgpt'
 
 export type ModuloIa =
   | 'assistente'
@@ -24,6 +24,7 @@ export type ModuloIa =
   | 'crm'
   | 'financas'
   | 'noticias'
+  | 'ia'
 
 /** Valor configurável: lido de `setting` (Configurações) e, se vazio, `padrao`. `padrao: ''` = padrão do CLI/conta. */
 export interface ConfigIa {

@@ -1,0 +1,173 @@
+import { recordAiUsage } from '../../database/queries'
+import { tt } from '../../i18n'
+import { API, http_, tokenDeAcesso } from '../chatgpt/conta'
+import type { MotorExecutor } from './tipos'
+
+/**
+ * Motor ChatGPT: inferência DIRETA na Responses API (`POST https://api.openai.com/v1/responses`)
+ * com o access token do "Sign in with ChatGPT" (uso do plano, sem API key e sem Codex).
+ * Regras da rota (preview-limitations / models-and-inference):
+ *  - sempre `store: false` e `stream: true`; `input` em array com todo o contexto;
+ *  - system → `instructions` (itens role "system" são recusados);
+ *  - NUNCA envia max_output_tokens, background, temperature, top_p, metadata, user, previous_response_id…;
+ *  - `reasoning.effort` e `text.format` (json_schema strict) não são documentados como aceitos nem
+ *    recusados nessa rota: vão só quando pedidos; se o servidor recusar, o erro (código + param) sobe
+ *    sem nova tentativa com o mesmo corpo;
+ *  - sucesso SÓ com `response.completed`; `response.failed`/`response.incomplete`/stream cortado = erro;
+ *  - erros do plano param a inferência: nada troca de cobrança nem cai numa API paga.
+ * O token nunca entra em log, erro ou metadado.
+ */
+export class ErroChatgpt extends Error {
+  constructor(
+    mensagem: string,
+    readonly status: number | null,
+    readonly codigo: string | null,
+    readonly param: string | null,
+    readonly requestId: string | null
+  ) {
+    super(mensagem)
+  }
+}
+
+const MENSAGENS: Record<string, string> = {
+  subscription_sharing_user_not_eligible: 'chatgpt.erro.naoElegivel',
+  subscription_sharing_usage_limit_exceeded: 'chatgpt.erro.limite',
+  subscription_sharing_usage_unavailable: 'chatgpt.erro.indisponivel',
+  subscription_sharing_unsupported_capability: 'chatgpt.erro.naoSuportado',
+  subscription_sharing_route_not_supported: 'chatgpt.erro.rota',
+  subscription_sharing_invalid_user: 'chatgpt.erro.credencial',
+  subscription_sharing_user_unavailable: 'chatgpt.erro.indisponivel',
+  chatpass_v2_scope_not_authorized: 'chatgpt.erro.escopo',
+  chatpass_v2_invalid_authorization_context: 'chatgpt.erro.escopo'
+}
+
+export function erroDe(status: number | null, codigo: string | null, param: string | null, detalhe: string | null, requestId: string | null): ErroChatgpt {
+  const chave = (codigo && MENSAGENS[codigo]) || null
+  const base = chave ? tt(chave as 'chatgpt.erro.limite') : tt('chatgpt.erro.generico', { status: status ?? '—' })
+  const extra = [codigo, param ? `param=${param}` : null, detalhe && !chave ? detalhe.slice(0, 300) : null].filter(Boolean).join(' · ')
+  return new ErroChatgpt(extra ? `${base} (${extra})` : base, status, codigo, param, requestId)
+}
+
+/** Corpo da requisição (exportado para os testes conferirem o que vai e o que nunca vai). */
+export function corpoResponses(r: { modelo: string; prompt: string; sistema?: string; effort?: string; schemaSaida?: Record<string, unknown> }): Record<string, unknown> {
+  return {
+    model: r.modelo,
+    store: false,
+    stream: true,
+    ...(r.sistema ? { instructions: r.sistema } : {}),
+    input: [{ role: 'user', content: r.prompt }],
+    ...(r.effort ? { reasoning: { effort: r.effort } } : {}),
+    ...(r.schemaSaida ? { text: { format: { type: 'json_schema', name: 'saida', schema: r.schemaSaida, strict: true } } } : {})
+  }
+}
+
+interface EventoSse {
+  type?: string
+  delta?: string
+  response?: { id?: string; model?: string; status?: string; error?: { code?: string; message?: string; param?: string } | null; incomplete_details?: { reason?: string } | null; usage?: Usage; output?: { type?: string; content?: { type?: string; text?: string }[] }[] }
+  error?: { code?: string; message?: string; param?: string }
+  code?: string
+  message?: string
+  param?: string
+}
+interface Usage {
+  input_tokens?: number
+  output_tokens?: number
+  input_tokens_details?: { cached_tokens?: number }
+  output_tokens_details?: { reasoning_tokens?: number }
+}
+
+/** Lê o stream SSE da Responses API. Exportado para os testes. */
+export async function lerStream(corpo: ReadableStream<Uint8Array>, aoTexto: (t: string) => void, requestId: string | null): Promise<{ texto: string; final: NonNullable<EventoSse['response']> }> {
+  const leitor = corpo.getReader()
+  const dec = new TextDecoder()
+  let buf = ''
+  let texto = ''
+  let final: EventoSse['response'] | null = null
+  const evento = (bloco: string): void => {
+    const dados = bloco
+      .split('\n')
+      .filter((l) => l.startsWith('data:'))
+      .map((l) => l.slice(5).trimStart())
+      .join('\n')
+    if (!dados || dados === '[DONE]') return
+    let ev: EventoSse
+    try {
+      ev = JSON.parse(dados) as EventoSse
+    } catch {
+      return
+    }
+    if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
+      texto += ev.delta
+      aoTexto(ev.delta)
+    } else if (ev.type === 'response.completed' && ev.response) final = ev.response
+    else if (ev.type === 'response.failed') {
+      const e = ev.response?.error
+      throw erroDe(null, e?.code ?? null, e?.param ?? null, e?.message ?? null, requestId)
+    } else if (ev.type === 'response.incomplete') {
+      throw new ErroChatgpt(tt('chatgpt.erro.incompleta', { motivo: ev.response?.incomplete_details?.reason ?? '—' }), null, 'incomplete', null, requestId)
+    } else if (ev.type === 'error') {
+      const e = ev.error ?? ev
+      throw erroDe(null, e.code ?? null, e.param ?? null, e.message ?? null, requestId)
+    }
+  }
+  for (;;) {
+    const { value, done } = await leitor.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n')
+    let i: number
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      evento(buf.slice(0, i))
+      buf = buf.slice(i + 2)
+    }
+  }
+  if (buf.trim()) evento(buf)
+  if (!final) throw new ErroChatgpt(tt('chatgpt.erro.interrompida'), null, 'interrompida', null, requestId)
+  const f = final as NonNullable<EventoSse['response']>
+  if (!texto) texto = (f.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === 'output_text').map((c) => c.text ?? '').join('')
+  return { texto, final: f }
+}
+
+export const motorChatgpt: MotorExecutor = {
+  id: 'chatgpt',
+  async executar(req) {
+    if (!req.modelo) throw new Error(tt('chatgpt.escolhaModelo'))
+    const token = await tokenDeAcesso()
+    const ctrl = new AbortController()
+    let cancelada = false
+    req.registerChild?.(() => {
+      cancelada = true
+      ctrl.abort()
+    })
+    const timeout = req.timeoutMs ?? 120_000
+    const timer = timeout > 0 ? setTimeout(() => ctrl.abort(), timeout) : null
+    const inicio = Date.now()
+    try {
+      const r = await http_(`${API}/responses`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify(corpoResponses({ modelo: req.modelo, prompt: req.prompt, sistema: req.sistema, effort: req.effort, schemaSaida: req.schemaSaida })),
+        signal: ctrl.signal
+      })
+      const requestId = r.headers.get('x-request-id')
+      if (!r.ok || !r.body) {
+        const j = (await r.json().catch(() => null)) as { detail?: string; error?: { code?: string; param?: string; message?: string } } | null
+        throw erroDe(r.status, j?.error?.code ?? null, j?.error?.param ?? null, j?.error?.message ?? j?.detail ?? null, requestId)
+      }
+      const { texto, final } = await lerStream(r.body, (d) => req.onChunk?.(d), requestId)
+      const u = final.usage
+      const tokens = { input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cached: u?.input_tokens_details?.cached_tokens ?? 0, reasoning: u?.output_tokens_details?.reasoning_tokens ?? 0 }
+      req.onTokens?.(tokens)
+      req.onMeta?.({ modeloEfetivo: final.model ?? null, respostaId: final.id ?? null, requestId, status: final.status ?? null })
+      if (req.usage)
+        recordAiUsage({ source: req.usage.source, projectId: req.usage.projectId ?? null, model: final.model ?? req.modelo, inputTokens: Math.max(0, tokens.input - tokens.cached), outputTokens: tokens.output, cacheReadTokens: tokens.cached, cacheCreationTokens: 0, costUsd: 0, durationMs: Date.now() - inicio, numTurns: 1, isError: false }).catch(() => undefined)
+      return texto.trim()
+    } catch (e) {
+      if (cancelada) throw new ErroChatgpt(tt('chatgpt.erro.cancelada'), null, 'cancelada', null, null)
+      if ((e as Error).name === 'AbortError') throw new ErroChatgpt(tt('chatgpt.erro.tempo', { s: Math.round(timeout / 1000) }), null, 'timeout', null, null)
+      throw e
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+}

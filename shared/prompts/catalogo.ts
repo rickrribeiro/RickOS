@@ -23,6 +23,7 @@ import { estudosSubtopicos } from './estudos/subtopicos'
 import { estudosRecalibrar } from './estudos/recalibrar'
 import { estudosLaboratorio } from './estudos/laboratorio'
 import { estudosV2Arquiteto } from './estudos/v2/arquiteto'
+import { iaChatgptPoc } from './ia/chatgptPoc'
 import { estudosV2ArquitetoV12 } from './estudos/v2/arquitetoV12'
 import { estudosV2Revisor } from './estudos/v2/revisor'
 import { estudosV2Correcao } from './estudos/v2/correcao'
@@ -98,6 +99,7 @@ export const DEFINICOES = {
   'estudos.recalibrar': estudosRecalibrar,
   'estudos.laboratorio': estudosLaboratorio,
   'estudos.v2.arquiteto': estudosV2Arquiteto,
+  'ia.chatgptPoc': iaChatgptPoc,
   'estudos.v2.arquitetoV12': estudosV2ArquitetoV12,
   'estudos.v2.revisor': estudosV2Revisor,
   'estudos.v2.correcao': estudosV2Correcao,

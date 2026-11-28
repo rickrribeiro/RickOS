@@ -56,6 +56,21 @@ export function encodeSecret(key: string, value: string): string {
   return AES_PREFIX + Buffer.concat([iv, tag, enc]).toString('base64')
 }
 
+/** Cifra um blob qualquer com a mesma chave (AES-GCM) — para arquivos sensíveis fora da tabela settings. */
+export function cifrarBlob(valor: string): string {
+  const iv = crypto.randomBytes(12)
+  const cipher = crypto.createCipheriv('aes-256-gcm', secretKey(), iv)
+  const enc = Buffer.concat([cipher.update(valor, 'utf8'), cipher.final()])
+  return AES_PREFIX + Buffer.concat([iv, cipher.getAuthTag(), enc]).toString('base64')
+}
+
+/** Decifra um blob de `cifrarBlob`; null se a chave mudou ou o conteúdo está corrompido. */
+export function decifrarBlob(valor: string): string | null {
+  if (!valor.startsWith(AES_PREFIX)) return null
+  const v = decodeSecret(valor)
+  return v ? v : null
+}
+
 /** Decrypt a stored value; plaintext passes through (backward compat). */
 export function decodeSecret(value: string | null): string | null {
   if (value == null) return value

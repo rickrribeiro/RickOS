@@ -47,6 +47,8 @@ export interface ExecucaoIa {
   schemaSaida?: Record<string, unknown>
   /** Só Codex: tokens reportados pelo CLI no fim do turno. */
   onTokens?: (t: { input: number; output: number; cached: number; reasoning: number }) => void
+  /** Só ChatGPT (Responses API): modelo efetivo, ids e status da resposta final (sem conteúdo nem token). */
+  onMeta?: (m: { modeloEfetivo: string | null; respostaId: string | null; requestId: string | null; status: string | null }) => void
 }
 
 export interface MotorExecutor {

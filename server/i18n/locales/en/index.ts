@@ -6,6 +6,7 @@ import { chats } from './chats'
 import { aiconv } from './aiconv'
 import { db } from './db'
 import { estudos } from './estudos'
+import { chatgpt } from './chatgpt'
 import { rpc } from './rpc'
 
 export const en: ServerMessages = {
@@ -16,5 +17,6 @@ export const en: ServerMessages = {
   ...aiconv,
   ...db,
   ...rpc,
-  ...estudos
+  ...estudos,
+  ...chatgpt
 }
