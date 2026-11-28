@@ -1,0 +1,2 @@
+# Referência de apresentação
+`terraform-introducao.md` é uma adaptação portátil da aula que o estudante aprovou nesta conversa, não uma exportação byte a byte da resposta original. Os SVGs/controles da interface do ChatGPT foram reexpressos em Mermaid e study-block; a autoverificação usa Markdown. Não afirmar que a referência foi gerada pelo Codex ou que foi executada. Use-a para testar renderer e comunicar o estilo desejado, não como resposta esperada a ser injetada no prompt do experimento.

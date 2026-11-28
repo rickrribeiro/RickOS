@@ -27,6 +27,8 @@ export const DIR_PACOTE_VIABILIDADE = path.join(DIR_R3, 'pacote-viabilidade-inte
 export const DIR_PACOTE_F8 = path.join(DIR_R3, 'pacote-f8')
 /** Oitavo pacote (calibração inicial antes do currículo: prompt, contrato e gates C1–C3). */
 export const DIR_PACOTE_CALIBRACAO = path.join(DIR_R3, 'pacote-calibracao')
+/** Nono pacote (masterclass vNext: renderizador, study-block, autoria externa, Architect 1.2 e Lesson Author 1.1 candidatos, aula de referência). */
+export const DIR_PACOTE_MASTERCLASS = path.join(DIR_R3, 'pacote-masterclass-vnext')
 /** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
 export const gravarTextos = (a: string): boolean => TEXTO.test(a)
 
