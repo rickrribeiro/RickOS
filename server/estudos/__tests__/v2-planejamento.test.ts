@@ -124,6 +124,27 @@ describe('planejamento · contratos propostos', () => {
   })
 })
 
+describe('planejamento · prompts propostos (não ativados)', () => {
+  it('Planner V1 e Phase Designer V1 válidos como template; fontes (piloto e Architect V1.3) intactas; sem quotas', async () => {
+    const { lerFrontmatterV1, validarTemplateV1 } = await import('../lab/prompts')
+    const ler = (p: string): string => fs.readFileSync(path.join(RAIZ, p), 'utf8')
+    const shaTxt = (t: string): string => crypto.createHash('sha256').update(t).digest('hex')
+    assert.equal(shaTxt(ler('server/estudos/lab/r3/pacote-phase-designer-piloto/prompts/phase-designer.v1-piloto.md')), '40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a')
+    assert.equal(shaTxt(ler('server/estudos/lab/r3/derivados/curriculum-architect-v1.3/curriculum-architect.v1.3.md')), '2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a')
+    for (const [f, vars] of [['curriculum-planner.v1.proposta.md', 9], ['phase-designer.v1.proposta.md', 11]] as const) {
+      const t = ler(`docs/studies/planejamento-hierarquico/prompts/${f}`)
+      const { meta, variaveis, corpo } = lerFrontmatterV1(t)
+      assert.deepEqual(validarTemplateV1(meta, variaveis, corpo), [], f)
+      assert.equal(Object.keys(variaveis).length, vars, f)
+      assert.equal(meta.version, '1.0.0')
+      assert.ok(!/\b(no máximo|no mínimo|pelo menos) \d/i.test(corpo), `${f}: sem quotas numéricas`)
+    }
+    const pd = ler('docs/studies/planejamento-hierarquico/prompts/phase-designer.v1.proposta.md')
+    for (const trecho of ['`aplica`', '`entregas`', '`naoCobertos`', 'fragmentação', 'integração apenas para o fim', 'suficiência da evidência', '`propostasDeRevisaoDoMapa`']) assert.ok(pd.includes(trecho), trecho)
+    assert.ok(!pd.includes('coberturaDaFase'), 'cobertura não é mais declarada')
+  })
+})
+
 describe('planejamento · mapa', () => {
   it('mapa coerente: sem erros; contrato da fase derivado do inventário', async () => {
     const m = await mapaMod()
