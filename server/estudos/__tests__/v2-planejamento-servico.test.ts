@@ -402,3 +402,53 @@ describe('planejamento por fases · serviço (motor falso)', () => {
   })
 })
 
+
+describe('planejamento por fases · emenda versionada (serviço)', () => {
+  it('nova parte (edicao, basedOnUid), base arquivada e imutável, idempotente, recusa base mudada, leva as decisões e não publica sozinha', async () => {
+    propostaEmFB = 'melhoria'
+    try {
+      const { topicId, planUid } = await planoComMapaAprovado()
+      await pl.expandir(planUid)
+      await ocioso(topicId)
+      let e = await pl.estado(topicId)
+      const fb = e.fases.find((f) => f.faseId === 'FB')!.parte!
+      await pl.decidirProposta(planUid, fb.uid, fb.propostas[0].chave, 'resolvida', 'já contemplada')
+      await ocioso(topicId)
+      const revisoes = chamadas.filter((c) => c === 'revisor').length
+      const { U } = await import('./fixtures-planejamento')
+      const emenda = {
+        id: 'A99-FB',
+        faseId: 'FB',
+        base: { parteUid: fb.uid, conteudoSha: fb.sha },
+        achados: ['A99'],
+        motivo: 'prática antes da integração',
+        insercoes: [{ depoisDe: 'U02', antesDe: ['U03'], unidade: U('U09', { tipo: 'workshop', preRequisitos: ['U02'] }, { aplica: ['K10'], retoma: ['K10', 'K11'] }) }],
+        vinculos: [],
+        lacunas: []
+      }
+      const r = await pl.emendarFase(planUid, emenda)
+      assert.equal(r.aplicada, true)
+      const partes = await sql.read((db) => sql.all<{ uid: string; status: string; origin: string; basedOnUid: string | null; contractSha256: string }>(db, "SELECT uid, status, origin, basedOnUid, contractSha256 FROM study_v2_plan_parts WHERE phaseId = 'FB' AND planId = (SELECT id FROM study_v2_plans WHERE uid = ?) ORDER BY seq", [planUid]))
+      assert.deepEqual(partes.map((p) => [p.uid === fb.uid ? 'base' : p.uid === r.uid ? 'emenda' : '?', p.status, p.origin, p.basedOnUid === fb.uid]), [['base', 'substituida', 'ia', false], ['emenda', 'vigente', 'edicao', true]])
+      assert.equal(partes[0].contractSha256, partes[1].contractSha256, 'contrato da fase não muda')
+      assert.deepEqual(await pl.emendarFase(planUid, emenda), { uid: r.uid, aplicada: false, problemas: [] }, 'reexecução não aplica de novo')
+      await assert.rejects(pl.emendarFase(planUid, { ...emenda, id: 'outra' }), /mudou desde a aprovação/)
+      e = await pl.estado(topicId)
+      const nova = e.fases.find((f) => f.faseId === 'FB')!.parte!
+      assert.equal(nova.origem, 'edicao')
+      assert.deepEqual(nova.unidades.map((u) => u.id), ['U01', 'U02', 'U09', 'U03'])
+      assert.equal(nova.propostas[0].decisao?.decisao, 'resolvida', 'decisão sobre a proposta acompanha a parte nova')
+      assert.equal(e.composicao, null, 'nenhuma composição vigente depois da emenda')
+      const comps = await sql.read((db) => sql.all<{ status: string }>(db, "SELECT status FROM study_v2_plan_parts WHERE kind = 'composicao' AND planId = (SELECT id FROM study_v2_plans WHERE uid = ?)", [planUid]))
+      assert.ok(comps.length && comps.every((x) => x.status === 'invalidada'), 'composição anterior fica como histórico, invalidada')
+      assert.equal(chamadas.filter((c) => c === 'revisor').length, revisoes, 'a emenda não publica nem revisa por conta própria')
+      const c = await pl.compor(planUid)
+      assert.equal(c.status, 'vigente', JSON.stringify(c.problemas))
+      const comp = await sql.read((db) => sql.one<{ content: string }>(db, 'SELECT content FROM study_v2_plan_parts WHERE uid = ?', [c.uid]))
+      const man = JSON.parse(comp!.content).manifesto
+      assert.deepEqual(man.emendas.map((x: { id: string; base: { parteUid: string } }) => [x.id, x.base.parteUid]), [['A99-FB', fb.uid]])
+    } finally {
+      propostaEmFB = false
+    }
+  })
+})

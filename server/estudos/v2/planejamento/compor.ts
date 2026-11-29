@@ -2,7 +2,8 @@ import { validarCurriculo, type Curriculo, type Unidade } from '../contrato'
 import { contratoDaFase, ehUltimaFase, shaCanonico, shaContrato } from './mapa'
 import { validarExpansao } from './expansao'
 import { projetarUnidade, type DerivacaoConceitos } from './projecao'
-import type { ExpansaoFase, MapaPlanner, Problema, UnidadePlanejada } from './tipos'
+import { resolverUnidade, type ContextoReferencias, type Referencia } from './referencias'
+import type { EmendaFase, ExpansaoFase, MapaPlanner, Problema, UnidadePlanejada } from './tipos'
 
 /**
  * Composição DETERMINÍSTICA (sem IA): mapa aprovado + uma expansão válida por fase → currículo no contrato
@@ -26,7 +27,8 @@ export interface Manifesto {
   formato: 'rickos-planejamento/composicao/1'
   mapaSha: string
   fases: { faseId: string; contratoSha: string; expansaoSha: string; ids: Record<string, string> }[]
-  unidades: Record<string, { fase: string; idLocal: string; conhecimentos: UnidadePlanejada['conhecimentos']; requisitosDeOutrasFases: string[]; marcos: string[]; pratica: UnidadePlanejada['pratica'] }>
+  /** identidade estável de cada unidade = (fase, idLocal); o ID global muda quando a ordem muda (por exemplo, por emenda) */
+  unidades: Record<string, { fase: string; idLocal: string; conhecimentos: UnidadePlanejada['conhecimentos']; requisitosDeOutrasFases: string[]; marcos: string[]; pratica: UnidadePlanejada['pratica']; emenda?: string }>
   /** realização prevista dos marcos práticos do mapa (não é evidência de execução) */
   marcos: Record<string, { fase: string; unidades: string[] }>
   conhecimentos: Record<string, { fase: string; prioridade: string; tratamento: string; ensino: string[]; aplicacao: string[]; apresentacao: string[]; retomada: string[]; entrega: { unidades: string[]; garante: string } | null }>
@@ -36,6 +38,12 @@ export interface Manifesto {
   pendencias: { fase: string; texto: string }[]
   /** campos do currículo derivados deterministicamente na projeção (proveniência; ver projecao.ts), por unidade */
   derivacoes: Record<string, DerivacaoConceitos & { fase: string; idLocal: string }>
+  /** emendas versionadas presentes nas expansões (emenda.ts): inserções, vínculos e achados que as motivaram */
+  emendas: { id: string; fase: string; base: EmendaFase['base']; achados: string[]; motivo: string; insercoes: { idLocal: string; unidade: string; depoisDe: string; antesDe: string[] }[]; vinculos: { unidade: string; idLocal: string; requer: string; requerLocal: string; motivo: string }[]; lacunas: string[] }[]
+  /** lacunas declaradas pelas emendas (tratadas por retomada, sem mudar o contrato da fase) */
+  lacunasConhecidas: { fase: string; emenda: string; texto: string }[]
+  /** referências narrativas resolvidas (ou não) no texto de cada unidade: original → resolvido (referencias.ts) */
+  referencias: Record<string, Referencia[]>
   nota: string
 }
 
@@ -43,8 +51,9 @@ export interface Manifesto {
  * Versão das regras de composição. Entra na chave do cache da composição salva: mudou a regra (por exemplo, a
  * projeção no contrato curricular), as mesmas expansões são compostas de novo em vez de reaproveitar o resultado antigo.
  * 2: projeção de workshop sem conceitos (projecao.ts).
+ * 3: referências narrativas resolvidas (referencias.ts) e emendas de fase (emenda.ts) no manifesto.
  */
-export const VERSAO_COMPOSICAO = 2
+export const VERSAO_COMPOSICAO = 3
 
 const largura = (n: number): number => Math.max(3, String(n).length)
 
@@ -63,6 +72,9 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
     propostasDeRevisaoDoMapa: [],
     pendencias: [],
     derivacoes: {},
+    emendas: [],
+    lacunasConhecidas: [],
+    referencias: {},
     nota: 'Vínculos e cobertura são previsão curricular; dependência entre unidades é ordem de estudo, não evidência de domínio. Prioridade "recomendado" do inventário é projetada como "opcional" no currículo; a original fica em conhecimentos[].prioridade.'
   }
 
@@ -112,6 +124,34 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
       for (const [papel, campo] of [['aplica', 'aplicacao'], ['apresenta', 'apresentacao'], ['retoma', 'retomada']] as const)
         for (const k of u.conhecimentos[papel]) manifesto.conhecimentos[k]?.[campo].push(g(f.id, u.id))
 
+  // contexto das referências narrativas: IDs locais só da fase de origem, inventário aprovado e marcos do mapa
+  const marcosDoMapa = new Map(m.fases.flatMap((f) => f.marcosPraticos.map((mp) => [mp.id, { fase: f.id, descricao: mp.descricao }] as const)))
+  const conhecimentosRef = new Map(m.inventario.map((k) => [k.id, { nome: k.nome, ensino: manifesto.conhecimentos[k.id]?.ensino ?? [] }]))
+  const ctxRef = (fase: string): ContextoReferencias => ({ fase, ids: global.get(fase)!, idsDe: (x) => global.get(x), conhecimentos: conhecimentosRef, marcos: marcosDoMapa })
+  // emendas: unidade inserida → emenda; vínculos formais declarados → unidade global exigida
+  const inseridaPor = new Map<string, string>()
+  const vinculosDe = new Map<string, string[]>()
+  for (const f of m.fases)
+    for (const em of expansoes[f.id].emendas ?? []) {
+      for (const ins of em.insercoes) inseridaPor.set(`${f.id}/${ins.unidade.id}`, em.id)
+      const reg: Manifesto['emendas'][number] = { id: em.id, fase: f.id, base: em.base, achados: em.achados, motivo: em.motivo, insercoes: em.insercoes.map((x) => ({ idLocal: x.unidade.id, unidade: global.get(f.id)!.get(x.unidade.id) ?? '', depoisDe: x.depoisDe, antesDe: x.antesDe })), vinculos: [], lacunas: em.lacunas }
+      for (const v of em.vinculos) {
+        const alvo = global.get(v.requer.fase)?.get(v.requer.unidade)
+        const origem = global.get(f.id)!.get(v.unidade)
+        const req = expansoes[v.requer.fase]?.unidades.find((x) => x.id === v.requer.unidade)
+        const dono = expansoes[f.id].unidades.find((x) => x.id === v.unidade)
+        if (!alvo || !origem || !req || !dono) add('erro', 'vinculo-inexistente', `/fases/${f.id}/${v.unidade}`, `emenda ${em.id}: vínculo ${f.id}/${v.unidade} → ${v.requer.fase}/${v.requer.unidade} aponta para unidade inexistente`)
+        else if ((posFase.get(v.requer.fase) ?? Infinity) >= (posFase.get(f.id) ?? -1)) add('erro', 'vinculo-nao-anterior', `/fases/${f.id}/${v.unidade}`, `emenda ${em.id}: ${v.requer.fase} não é anterior a ${f.id}`)
+        else if (dono.prioridade === 'essencial' && req.prioridade === 'opcional') add('erro', 'vinculo-essencial-opcional', `/fases/${f.id}/${v.unidade}`, `emenda ${em.id}: unidade essencial ${origem} não pode depender da opcional ${alvo}`)
+        else {
+          vinculosDe.set(`${f.id}/${v.unidade}`, [...(vinculosDe.get(`${f.id}/${v.unidade}`) ?? []), alvo])
+          reg.vinculos.push({ unidade: origem, idLocal: v.unidade, requer: alvo, requerLocal: `${v.requer.fase}/${v.requer.unidade}`, motivo: v.motivo })
+        }
+      }
+      for (const t of em.lacunas) manifesto.lacunasConhecidas.push({ fase: f.id, emenda: em.id, texto: t })
+      manifesto.emendas.push(reg)
+    }
+
   const fases: Curriculo['fases'] = m.fases.map((f) => {
     const e = expansoes[f.id]
     for (const x of e.naoCobertos) manifesto.naoCobertos.push({ fase: f.id, conhecimento: x.conhecimento, justificativa: x.justificativa })
@@ -136,11 +176,16 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
           }
         }
         const { conhecimentos, requisitosDeOutrasFases, marcos, pratica } = u
-        manifesto.unidades[id] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, marcos: marcos ?? [], pratica }
-        const { unidade: base, derivacao } = projetarUnidade(u, m.inventario)
+        const emenda = inseridaPor.get(`${f.id}/${u.id}`)
+        manifesto.unidades[id] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, marcos: marcos ?? [], pratica, ...(emenda ? { emenda } : {}) }
+        const { unidade: projetada, derivacao } = projetarUnidade(u, m.inventario)
         if (derivacao) manifesto.derivacoes[id] = { ...derivacao, fase: f.id, idLocal: u.id }
+        // referências narrativas: sempre a partir do texto ORIGINAL da expansão; campo derivado não é tocado
+        const { unidade: base, referencias } = resolverUnidade(u, projetada, ctxRef(f.id), derivacao ? [derivacao.campo] : [])
+        if (referencias.length) manifesto.referencias[id] = referencias
+        for (const r of referencias.filter((x) => x.tipo === 'ambigua' || x.tipo === 'inexistente')) add('aviso', `referencia-${r.tipo}`, `/fases/${f.id}/${u.id}/${r.campo}`, `${id}: referência "${r.original}" ${r.tipo === 'ambigua' ? 'ambígua' : 'inexistente'} mantida como está`)
         for (const mk of marcos ?? []) manifesto.marcos[mk] = { fase: f.id, unidades: [...(manifesto.marcos[mk]?.unidades ?? []), id] }
-        const pre = [...u.preRequisitos.map((r) => g(f.id, r)), ...externos]
+        const pre = [...u.preRequisitos.map((r) => g(f.id, r)), ...externos, ...(vinculosDe.get(`${f.id}/${u.id}`) ?? [])]
         return { ...base, id, preRequisitos: pre.filter((x, i) => pre.indexOf(x) === i) }
       })
     }
