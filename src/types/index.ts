@@ -798,7 +798,7 @@ export type Page =
   | 'automations'
   // Pessoal
   | 'memory'
-  | 'cinema'
+  | 'entretenimento'
   // Social
   | 'crm'
   | 'chats'

@@ -21,7 +21,7 @@ export const nav = {
   'nav.page.habits': 'Hábitos',
   'nav.page.automations': 'Automatizaciones',
   'nav.page.memory': 'Memoria personal',
-  'nav.page.cinema': 'Cine',
+  'nav.page.entretenimento': 'Entretenimiento',
   'nav.page.crm': 'Personas',
   'nav.page.chats': 'Chats',
   'nav.page.estudos': 'Panel',

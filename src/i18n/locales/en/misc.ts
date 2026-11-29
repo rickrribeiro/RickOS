@@ -69,6 +69,5 @@ export const misc = {
   'misc.abertoHa': 'opened {p0} ago',
   'misc.nuncaAberto': 'never opened',
   'misc.abrir2': 'Open',
-  'misc.editar': 'Edit',
-  'misc.cinemaEmBreve': 'Coming soon: movies and shows.'
+  'misc.editar': 'Edit'
 }

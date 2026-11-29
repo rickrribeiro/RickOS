@@ -30,7 +30,7 @@ export const DEFAULT_ICONS = {
   // Pessoal
   personal: '🪪',
   memory: '🧬',
-  cinema: '🎬',
+  entertainment: '🎬',
   // Social
   social: '👥',
   people: '🤝',

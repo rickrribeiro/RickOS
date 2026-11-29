@@ -51,7 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     groupIcon: 'personal',
     items: [
       { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' },
-      { id: 'cinema', labelKey: 'nav.page.cinema', icon: 'cinema' }
+      { id: 'entretenimento', labelKey: 'nav.page.entretenimento', icon: 'entertainment' }
     ]
   },
   {
