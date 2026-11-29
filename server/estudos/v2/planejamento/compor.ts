@@ -39,6 +39,13 @@ export interface Manifesto {
   nota: string
 }
 
+/**
+ * Versão das regras de composição. Entra na chave do cache da composição salva: mudou a regra (por exemplo, a
+ * projeção no contrato curricular), as mesmas expansões são compostas de novo em vez de reaproveitar o resultado antigo.
+ * 2: projeção de workshop sem conceitos (projecao.ts).
+ */
+export const VERSAO_COMPOSICAO = 2
+
 const largura = (n: number): number => Math.max(3, String(n).length)
 
 export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, ExpansaoFase>): Composicao {

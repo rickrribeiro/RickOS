@@ -12,7 +12,7 @@ import { dadosArquiteto, estadoResumido } from '../recortes'
 import * as repo from '../repo'
 import { associarAchados } from './achados'
 import type { AchadoAssociado } from './tipos'
-import { comporCurriculo, type Manifesto } from './compor'
+import { comporCurriculo, VERSAO_COMPOSICAO, type Manifesto } from './compor'
 import { validarExpansao } from './expansao'
 import { analisarImpacto } from './impacto'
 import { contratoDaFase, ehUltimaFase, mapaCompacto, marcosDoMapa, shaCanonico, shaContrato, validarMapa } from './mapa'
@@ -446,7 +446,7 @@ export async function compor(planUid: string): Promise<{ uid: string; status: st
       if (!v || v.contratoSha !== shaContrato(contratoDaFase(m.mapa, f.id))) throw new StudyError(tt('estudos.plano.faseSemExpansao', { fase: f.id }))
       expansoes[f.id] = v.expansao
     }
-    const entrada = shaCanonico({ mapa: m.parte.contentSha256, fases: Object.fromEntries(m.mapa.fases.map((f) => [f.id, vig[f.id]!.parte.contentSha256])) })
+    const entrada = shaCanonico({ versao: VERSAO_COMPOSICAO, mapa: m.parte.contentSha256, fases: Object.fromEntries(m.mapa.fases.map((f) => [f.id, vig[f.id]!.parte.contentSha256])) })
     const atual = parteAtual(db, p.id, 'composicao')
     if (atual && atual.inputHash === entrada) return { uid: atual.uid, status: atual.status, sha: atual.contentSha256, problemas: JSON.parse(atual.problems) as Problema[] }
     const c = comporCurriculo(m.mapa, expansoes)

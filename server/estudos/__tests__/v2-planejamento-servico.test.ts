@@ -136,6 +136,19 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     assert.equal((await pl.publicar(planUid, c.sha)).curriculumId, curriculumId, 'publicar de novo a mesma composição não duplica')
     await assert.rejects(fluxo.corrigir(curriculumId), /composto pelo planejamento por fases/)
     assert.equal(e.progresso.concluidas, e.progresso.total - 1, 'falta só a aprovação final do estudante')
+
+    // a chave do cache da composição inclui a versão das regras do compositor: composição salva por regras
+    // anteriores (chave sem a versão) não é reaproveitada depois que a regra muda
+    const { shaCanonico } = await import('../v2/planejamento/mapa')
+    const { VERSAO_COMPOSICAO } = await import('../v2/planejamento/compor')
+    const chave = await sql.read((db) => {
+      const pid = sql.one<{ id: number; mapApprovedSha256: string }>(db, 'SELECT id, mapApprovedSha256 FROM study_v2_plans WHERE uid = ?', [planUid])!
+      const fases = Object.fromEntries(sql.all<{ phaseId: string; contentSha256: string }>(db, "SELECT phaseId, contentSha256 FROM study_v2_plan_parts WHERE planId = ? AND kind = 'fase' AND status = 'vigente'", [pid.id]).map((f) => [f.phaseId, f.contentSha256]))
+      const salva = sql.one<{ inputHash: string }>(db, 'SELECT inputHash FROM study_v2_plan_parts WHERE uid = ?', [c.uid])!.inputHash
+      return { salva, comVersao: shaCanonico({ versao: VERSAO_COMPOSICAO, mapa: pid.mapApprovedSha256, fases }), semVersao: shaCanonico({ mapa: pid.mapApprovedSha256, fases }) }
+    })
+    assert.equal(chave.salva, chave.comVersao)
+    assert.notEqual(chave.salva, chave.semVersao)
   })
 
   it('retomada e idempotência: expandir de novo não chama fases concluídas', async () => {
