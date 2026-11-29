@@ -149,9 +149,9 @@ de método e de escala.
 há anos) e B (mantém módulos em produção) com o mesmo destino: primeiras duas aulas, o que a 1ª aula exige
 e o caminho até especialista; e o caso sem o campo (hipótese + pergunta prática) seguido da recalibração.
 
-**Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda o briefing do Trama e o
+**Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda um briefing de jogo multiplayer fictício e o
 de mandarim: masterclass → aprovar → abertura → uma dúvida → um follow-up que cita o fim da resposta
-anterior, com rubricas e o tamanho do contexto de cada turno (`evals/ultimo-relatorio-continuidade.md`).
+anterior, com rubricas e o tamanho do contexto de cada turno (relatório local em `evals/ultimo-relatorio-continuidade.md`, fora do git).
 
 ## Modelo de roadmap (exportar/importar a trilha)
 

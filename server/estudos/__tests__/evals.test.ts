@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { MASTERCLASS_BACKEND, MASTERCLASS_MANDARIM, pacoteMandarim } from './fixtures'
 import { rubricaAbertura, rubricaCalibracao, rubricaEditorial, rubricaMasterclass, rubricaSubtopicos, rubricaTurno, type Masterclass } from '../evals/rubricas'
-import { CASO_TRAMA } from '../evals/casos'
+import { CASO_JOGO } from '../evals/casos'
 import { CASO_EDITORIAL } from '../evals/casos'
 
 /** As rubricas dos evals funcionam (sem tokens): aprovam o bom e reprovam o ruim. */
@@ -52,8 +52,8 @@ describe('rubricas dos evals', () => {
 
   it('turno: precisa tocar cada grupo e terminar retomando a pergunta; follow-up responde ao detalhe citado', () => {
     const boa = 'No seu SaaS a transação no Postgres resolve a disputa: só um commit vence. Mas a tela de cada jogador já mostrou a gema pela predição. Então: quem confirma para os outros sete?'
-    assert.ok(rubricaTurno(boa, CASO_TRAMA.deve).every((c) => c.ok))
-    const ruim = rubricaTurno('Use uma fila.', CASO_TRAMA.deve)
+    assert.ok(rubricaTurno(boa, CASO_JOGO.deve).every((c) => c.ok))
+    const ruim = rubricaTurno('Use uma fila.', CASO_JOGO.deve)
     assert.ok(ruim.filter((c) => !c.ok).length >= 3)
     const fu = rubricaTurno('O estado pendente dura até o snapshot chegar.', {}, { citado: 'o cliente mostra a gema como pendente até o snapshot confirmar' })
     assert.ok(fu.at(-1)!.ok)
