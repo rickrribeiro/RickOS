@@ -447,7 +447,7 @@ export const motorPedagogico = {
   "mp.plano.expandir": "Expandir fases ({n})",
   "mp.plano.retomar": "Retomar: {n} fase(s) pendente(s)",
   "mp.plano.composicao": "Composição e proposta",
-  "mp.plano.composicaoEspera": "A composição só é possível com todas as fases concluídas e válidas.",
+  "mp.plano.composicaoEspera": "Quando todas as fases estiverem concluídas e válidas, sem propostas de revisão do mapa, o currículo é composto, publicado como proposta e revisado sozinho; a aprovação final é sua.",
   "mp.plano.compor": "Compor currículo",
   "mp.plano.composta": "Composição válida: {n} unidades (sem IA, determinística).",
   "mp.plano.composicaoInvalida": "Composição inválida: veja os problemas.",
@@ -527,5 +527,6 @@ export const motorPedagogico = {
   "mp.plano.confirmarRegenerar": "Regenerar a fase {fase}? A versão atual fica arquivada; as outras fases não são chamadas.",
   "mp.plano.regenerarFase": "Regenerar esta fase",
   "mp.plano.expandirFase": "Expandir esta fase",
-  "mp.plano.versoesFase": "{n} versões desta fase (as anteriores ficam arquivadas)"
+  "mp.plano.versoesFase": "{n} versões desta fase (as anteriores ficam arquivadas)",
+  "mp.plano.bloqueioPropostas": "A composição automática parou: há propostas de revisão do mapa que pedem sua decisão. Edite e aprove o mapa (as fases afetadas serão refeitas) ou componha mesmo assim."
 }

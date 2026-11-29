@@ -325,7 +325,36 @@ async function proxima(planUid: string, fila: string[], forcar: boolean): Promis
     }
     return faseId
   }
+  await finalizarSeSaudavel(planUid)
   return null
+}
+
+/**
+ * Fim da sequência de fases sem intervenção: se TODAS as fases estão vigentes, válidas e sem propostas de
+ * revisão do mapa, compõe (determinístico) e publica como proposta — o que dispara o Reviewer V1.1; a aprovação
+ * final continua do estudante. Para (e deixa visível no painel) se houver fase pendente, inválida (lacunas
+ * essenciais, dependências quebradas, falha de validação), proposta de revisão do mapa que exija decisão
+ * humana, ou composição inválida.
+ */
+export async function finalizarSeSaudavel(planUid: string): Promise<{ publicado: boolean; motivo: string | null }> {
+  const bloqueio = await read((db) => {
+    const p = plano(db, planUid)
+    if (p.status !== 'ativo' || p.canceledAt) return 'plano cancelado ou inativo'
+    const m = mapaDoPlano(db, p)
+    if (!m || p.mapApprovedSha256 !== m.parte.contentSha256) return 'mapa não aprovado'
+    for (const f of m.mapa.fases) {
+      const a = parteAtual(db, p.id, 'fase', f.id)
+      if (!a || a.status !== 'vigente' || a.contractSha256 !== shaContrato(contratoDaFase(m.mapa, f.id))) return `fase ${f.id} sem expansão válida`
+      if ((JSON.parse(a.content) as ExpansaoFase).propostasDeRevisaoDoMapa?.length) return `fase ${f.id} propõe revisão do mapa`
+    }
+    if (one(db, "SELECT 1 FROM study_v2_runs WHERE requestKey LIKE ? AND status = 'running'", [`plano:${planUid}:%`])) return 'execução em andamento'
+    return null
+  })
+  if (bloqueio) return { publicado: false, motivo: bloqueio }
+  const c = await compor(planUid)
+  if (c.status !== 'vigente') return { publicado: false, motivo: 'composição inválida' }
+  await publicar(planUid, c.sha)
+  return { publicado: true, motivo: null }
 }
 
 /** Cancela as execuções do plano em andamento; respostas tardias são descartadas pelo executor. */

@@ -451,7 +451,7 @@ export const motorPedagogico: Record<K, string> = {
   "mp.plano.expandir": "Expand phases ({n})",
   "mp.plano.retomar": "Resume: {n} pending phase(s)",
   "mp.plano.composicao": "Composition and proposal",
-  "mp.plano.composicaoEspera": "Composition is only possible with all phases finished and valid.",
+  "mp.plano.composicaoEspera": "When all phases are done and valid, with no map revision proposals, the curriculum is composed, published as a proposal and reviewed on its own; final approval is yours.",
   "mp.plano.compor": "Compose curriculum",
   "mp.plano.composta": "Valid composition: {n} units (no AI, deterministic).",
   "mp.plano.composicaoInvalida": "Invalid composition: see the problems.",
@@ -531,5 +531,6 @@ export const motorPedagogico: Record<K, string> = {
   "mp.plano.confirmarRegenerar": "Regenerate phase {fase}? The current version is archived; other phases are not called.",
   "mp.plano.regenerarFase": "Regenerate this phase",
   "mp.plano.expandirFase": "Expand this phase",
-  "mp.plano.versoesFase": "{n} versions of this phase (earlier ones are archived)"
+  "mp.plano.versoesFase": "{n} versions of this phase (earlier ones are archived)",
+  "mp.plano.bloqueioPropostas": "Automatic composition stopped: there are map revision proposals awaiting your decision. Edit and approve the map (affected phases will be redone) or compose anyway."
 }

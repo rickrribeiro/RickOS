@@ -141,6 +141,7 @@ export function PlanejamentoV2({ painel, acao }: { painel: PainelV2; acao: Acao 
         <div className="mp-plano-secao">
           <h4>{t('mp.plano.composicao')}</h4>
           {!todasConcluidas && <p className="mp-dica">{t('mp.plano.composicaoEspera')}</p>}
+          {todasConcluidas && !e.composicao && e.fases.some((f) => (f.parte?.propostas.length ?? 0) > 0) && <p className="mp-aviso">{t('mp.plano.bloqueioPropostas')}</p>}
           {todasConcluidas && !rodando && (!e.composicao || e.composicao.situacao === 'refazer') && (
             <button className="btn btn-primary btn-sm" onClick={() => acao(() => window.api.estudos.v2PlanoCompor(topicId, p.uid))}>
               {t('mp.plano.compor')}

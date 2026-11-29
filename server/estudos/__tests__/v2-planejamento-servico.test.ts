@@ -21,6 +21,7 @@ let pl: typeof import('../v2/planejamento/servico')
 const chamadas: string[] = []
 const atrasos: Record<string, number> = {}
 let mapaAtual = mapa()
+let propostaEmFB = false
 const espera = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 function responder(prompt: string): string {
@@ -28,7 +29,9 @@ function responder(prompt: string): string {
     const bloco = prompt.slice(prompt.indexOf('<contrato_fase>'))
     const fase = bloco.match(/"id": "(F[A-Z])"/)![1]
     chamadas.push(fase)
-    return JSON.stringify(expansoes()[fase])
+    const e = expansoes()[fase]
+    if (propostaEmFB && fase === 'FB') e.propostasDeRevisaoDoMapa = [{ tipo: 'dividir-conhecimento', conhecimentos: ['K10'], descricao: 'dividir', justificativa: 'j' }]
+    return JSON.stringify(e)
   }
   if (prompt.includes('<curriculo_proposto>')) {
     chamadas.push('revisor')
@@ -96,8 +99,9 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     await ocioso(topicId)
     e = await pl.estado(topicId)
     assert.deepEqual(e.fases.map((f) => f.etapa), ['concluida', 'concluida', 'concluida'])
-    assert.deepEqual(chamadas, ['mapa', 'FA', 'FB', 'FC'])
-    // plano incompleto não vira currículo: nada ativo, nenhuma proposta
+    // fases saudáveis, sem propostas de revisão do mapa: composição, publicação e Reviewer V1.1 sem intervenção
+    assert.deepEqual(chamadas, ['mapa', 'FA', 'FB', 'FC', 'revisor'])
+    // nada fica ativo sem a aprovação final do estudante
     assert.equal(((await fluxo.painel(topicId)) as { ativa: unknown }).ativa, null)
     const c = await pl.compor(planUid)
     assert.equal(c.status, 'vigente', JSON.stringify(c.problemas))
@@ -220,7 +224,7 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     chamadas.length = 0
     await pl.expandir(planUid, { fases: ['FB'], forcar: true })
     await ocioso(topicId)
-    assert.deepEqual(chamadas, ['FB'])
+    assert.deepEqual(chamadas, ['FB'], 'mesmo conteúdo: mesma composição e mesma proposta, sem nova revisão')
     let e = await pl.estado(topicId)
     assert.equal(e.fases[1].versoes, 2)
     assert.equal(e.composicao?.situacao, 'vigente', 'mesmo conteúdo: composição continua vigente')
@@ -236,7 +240,7 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     chamadas.length = 0
     await pl.expandir(planUid)
     await ocioso(topicId)
-    assert.deepEqual(chamadas, ['FB', 'FC'])
+    assert.deepEqual(chamadas, ['FB', 'FC', 'revisor'], 'fases invalidadas regeneradas; nova composição publicada e revisada')
   })
 
   it('cache entre planos do mesmo tópico: plano novo reaproveita mapa e fases sem chamada', async () => {
@@ -254,7 +258,28 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     await pl.aprovarMapa(novo, e.mapa!.sha)
     await pl.expandir(novo)
     await ocioso(topicId)
-    assert.deepEqual(chamadas, [])
+    assert.deepEqual(chamadas, ['revisor'], 'mapa e fases do cache; só a revisão da nova proposta')
     assert.ok((await pl.estado(topicId)).fases.every((f) => f.etapa === 'concluida'))
+  })
+
+  it('finalização automática para quando uma fase propõe revisão do mapa (decisão humana)', async () => {
+    const original = expansoes
+    const topicId = await fluxo.criarTopico({ nome: 'bloqueio', perfil: { ...perfil(), objetivoFormacao: 'bloqueio' } })
+    const planUid = await pl.criarPlano(topicId)
+    await pl.gerarMapa(planUid)
+    await ocioso(topicId)
+    await pl.aprovarMapa(planUid, (await pl.estado(topicId)).mapa!.sha)
+    propostaEmFB = true
+    chamadas.length = 0
+    await pl.expandir(planUid)
+    await ocioso(topicId)
+    propostaEmFB = false
+    const e = await pl.estado(topicId)
+    assert.ok(e.fases.every((f) => f.etapa === 'concluida'))
+    assert.equal(e.composicao, null, 'não compôs sozinho')
+    assert.equal(e.proposta, null)
+    assert.ok(!chamadas.includes('revisor'))
+    assert.deepEqual(await pl.finalizarSeSaudavel(planUid), { publicado: false, motivo: 'fase FB propõe revisão do mapa' })
+    void original
   })
 })

@@ -451,7 +451,7 @@ export const motorPedagogico: Record<K, string> = {
   "mp.plano.expandir": "Expandir fases ({n})",
   "mp.plano.retomar": "Reanudar: {n} fase(s) pendiente(s)",
   "mp.plano.composicao": "Composición y propuesta",
-  "mp.plano.composicaoEspera": "La composición solo es posible con todas las fases terminadas y válidas.",
+  "mp.plano.composicaoEspera": "Cuando todas las fases estén terminadas y válidas, sin propuestas de revisión del mapa, el currículo se compone, se publica como propuesta y se revisa solo; la aprobación final es tuya.",
   "mp.plano.compor": "Componer currículo",
   "mp.plano.composta": "Composición válida: {n} unidades (sin IA, determinista).",
   "mp.plano.composicaoInvalida": "Composición inválida: mira los problemas.",
@@ -531,5 +531,6 @@ export const motorPedagogico: Record<K, string> = {
   "mp.plano.confirmarRegenerar": "¿Regenerar la fase {fase}? La versión actual queda archivada; las otras fases no se llaman.",
   "mp.plano.regenerarFase": "Regenerar esta fase",
   "mp.plano.expandirFase": "Expandir esta fase",
-  "mp.plano.versoesFase": "{n} versiones de esta fase (las anteriores quedan archivadas)"
+  "mp.plano.versoesFase": "{n} versiones de esta fase (las anteriores quedan archivadas)",
+  "mp.plano.bloqueioPropostas": "La composición automática se detuvo: hay propuestas de revisión del mapa que esperan tu decisión. Edita y aprueba el mapa (las fases afectadas se rehacen) o compón de todos modos."
 }
