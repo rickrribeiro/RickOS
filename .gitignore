@@ -108,3 +108,30 @@ PERSONALMEMORY
 # -----------------------------
 docs/studies/benchmark/
 docs/studies/evidencias/**/entrada-visivel-ao-modelo.json
+
+# -----------------------------
+# Saídas locais que nunca vão ao repositório (limpeza pré-merge)
+# -----------------------------
+# evidências de execuções reais de IA (prompts, respostas, contexto injetado pelos motores)
+docs/studies/evidencias/
+# relatórios gerados por `npm run estudos:evals -- <caso>` (o ultimo-relatorio.md geral continua versionado)
+server/estudos/evals/ultimo-relatorio-*.md
+# banco: trava, temporários de gravação atômica, journal e cópias de segurança automáticas
+*.db.lock
+*.db.tmp-*
+*.db-journal
+*.pre-orfaos-*
+# arquivos de recuperação do reparo de órfãos (linhas integrais do banco)
+recuperacao-*.json
+recuperacao-*.json.sha256
+# credenciais e chaves locais
+*.pem
+*.p12
+secret.key
+access.key
+hook.key
+credenciais*.enc
+# material pessoal de estudo e pacotes recebidos, na raiz do repositório
+/masterclass_objetivo.md
+/*-chatgpt.md
+/rickos-*.zip
