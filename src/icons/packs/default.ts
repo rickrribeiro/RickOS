@@ -27,7 +27,10 @@ export const DEFAULT_ICONS = {
   goals: '🎯',
   habits: '🔥',
   automations: '⚡',
+  // Pessoal
+  personal: '🪪',
   memory: '🧬',
+  cinema: '🎬',
   // Social
   social: '👥',
   people: '🤝',

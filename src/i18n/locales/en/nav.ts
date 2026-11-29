@@ -1,6 +1,7 @@
 export const nav = {
   'nav.group.timetracker': 'Time Tracker',
   'nav.group.organization': 'Organization',
+  'nav.group.personal': 'Personal',
   'nav.group.social': 'Social',
   'nav.group.studies': 'Studies',
   'nav.group.finance': 'Finance',
@@ -20,6 +21,7 @@ export const nav = {
   'nav.page.habits': 'Habits',
   'nav.page.automations': 'Automations',
   'nav.page.memory': 'Personal Memory',
+  'nav.page.cinema': 'Cinema',
   'nav.page.crm': 'People',
   'nav.page.chats': 'Chats',
   'nav.page.estudos': 'Dashboard',

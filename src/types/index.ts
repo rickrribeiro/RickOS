@@ -794,9 +794,11 @@ export type Page =
   | 'todo'
   | 'braindump'
   | 'habits'
-  | 'memory'
   | 'goals'
   | 'automations'
+  // Pessoal
+  | 'memory'
+  | 'cinema'
   // Social
   | 'crm'
   | 'chats'
