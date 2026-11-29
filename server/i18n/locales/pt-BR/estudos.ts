@@ -84,6 +84,8 @@ export const estudos = {
   'estudos.plano.faseSemExpansao': 'A fase {fase} ainda não tem expansão válida e vigente.',
   'estudos.plano.composicaoInvalida': 'Não há composição válida para publicar.',
   'estudos.plano.composicaoMudou': 'A composição mudou depois de exibida; revise a atual.',
+  'estudos.plano.propostaInexistente': 'A proposta de revisão do mapa não existe mais (a fase foi regenerada?).',
+  'estudos.plano.revisorGrandeDemais': 'O currículo composto tem {tamanho} caracteres, acima do limite de revisão integral ({limite}). Nada foi publicado nem truncado: revise a limitação antes de escolher uma alternativa.',
   'estudos.plano.edicaoInvalida': 'Edição do mapa inválida: {erros}',
   'estudos.plano.correcaoBloqueada': 'Este currículo foi composto pelo planejamento por fases. A correção automática reescreveria o currículo inteiro e o desligaria do plano. Para corrigir, regenere a fase afetada (ou edite e aprove o mapa) e componha uma nova proposta; para ajustes pontuais, use Editar.'
 }

@@ -178,6 +178,7 @@ export interface EstudosApi {
   v2PlanoCompor(topicId: number, planUid: string): Promise<{ uid: string; status: string; sha: string; problemas: ProblemaPlano[] }>
   v2PlanoPublicar(topicId: number, planUid: string, sha: string): Promise<{ curriculumId: number }>
   v2PlanoArquivar(topicId: number, planUid: string): Promise<void>
+  v2PlanoDecidirProposta(topicId: number, planUid: string, parteUid: string, chave: string, decisao: 'resolvida' | 'rejeitada' | null, nota?: string | null): Promise<{ publicado: boolean; motivo: string | null }>
   v2Editar(curriculumId: number, conteudo: unknown, motivo?: string | null): Promise<number>
   v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean): Promise<number>
   v2Descartar(curriculumId: number): Promise<void>
@@ -339,6 +340,7 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2PlanoCompor',
   'v2PlanoPublicar',
   'v2PlanoArquivar',
+  'v2PlanoDecidirProposta',
   'v2Editar',
   'v2Aprovar',
   'v2Descartar',

@@ -53,6 +53,8 @@ export function validarMapa(m: MapaPlanner): Problema[] {
       if (b === k.id) add('erro', 'base-autorreferente', onde, `${k.id} é base de si mesmo`)
       else if (!kb) add('erro', 'base-inexistente', onde, `${k.id} tem base inexistente ${b}`)
       else if ((posFase.get(kb.fase) ?? -1) > (posFase.get(k.fase) ?? -1)) add('erro', 'base-posterior', onde, `${k.id} (fase ${k.fase}) depende de ${b}, que pertence à fase posterior ${kb.fase}`)
+      // apresentação contextual não exige domínio: não pode satisfazer uma dependência curricular
+      else if (kb.tratamento === 'apresentar') add('erro', 'base-apresentada', onde, `${k.id} depende de ${b}, cujo tratamento é apenas apresentar: aprofunde ${b} (com recorte) ou retire a dependência`)
     }
   })
   const arestasBase = new Map(m.inventario.map((k) => [k.id, k.base.filter((b) => K.has(b))]))
@@ -81,6 +83,7 @@ export function validarMapa(m: MapaPlanner): Problema[] {
         const k = K.get(x)
         if (!k) add('erro', 'conhecimento-inexistente', onde, `marco ${mp.id} integra conhecimento inexistente ${x}`)
         else if ((posFase.get(k.fase) ?? Infinity) > i) add('erro', 'marco-usa-posterior', onde, `marco ${mp.id} integra ${x}, de fase posterior ${k.fase}`)
+        else if (k.tratamento === 'apresentar') add('aviso', 'marco-integra-apresentado', onde, `marco ${mp.id} integra ${x}, cujo tratamento é apenas apresentar (o marco não pode exigir domínio dele)`)
       }
     const proprios = entregaDaFase(m, f.id)
     // base de outra fase precisa chegar declarada: é o que liga a fase ao que ela recebe

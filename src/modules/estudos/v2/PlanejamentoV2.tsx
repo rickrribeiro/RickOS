@@ -141,7 +141,12 @@ export function PlanejamentoV2({ painel, acao }: { painel: PainelV2; acao: Acao 
         <div className="mp-plano-secao">
           <h4>{t('mp.plano.composicao')}</h4>
           {!todasConcluidas && <p className="mp-dica">{t('mp.plano.composicaoEspera')}</p>}
-          {todasConcluidas && !e.composicao && e.fases.some((f) => (f.parte?.propostas.length ?? 0) > 0) && <p className="mp-aviso">{t('mp.plano.bloqueioPropostas')}</p>}
+          {todasConcluidas && !rodando && e.bloqueio && <p className="mp-aviso">{t('mp.plano.sequenciaParou', { motivo: e.bloqueio })}</p>}
+          {e.propostas.total > 0 && (
+            <p className="mp-dica">
+              {[t('mp.plano.resumoPropostas', { count: e.propostas.total }), e.propostas.bloqueantes > 0 ? t('mp.plano.resumoBloqueantes', { count: e.propostas.bloqueantes }) : '', e.propostas.pendentes > 0 ? t('mp.plano.resumoPendentes', { count: e.propostas.pendentes }) : ''].filter(Boolean).join(' · ')}
+            </p>
+          )}
           {todasConcluidas && !rodando && (!e.composicao || e.composicao.situacao === 'refazer') && (
             <button className="btn btn-primary btn-sm" onClick={() => acao(() => window.api.estudos.v2PlanoCompor(topicId, p.uid))}>
               {t('mp.plano.compor')}
@@ -378,7 +383,7 @@ function EditarMapa({ topicId, planUid, mapa, sha, acao }: { topicId: number; pl
 
 function FaseView({ f, topicId, planUid, rodando, acao }: { f: EstadoPlanoV2['fases'][number]; topicId: number; planUid: string; rodando: boolean; acao: Acao }): React.ReactElement {
   const c = f.parte?.cobertura
-  const lacunas = (c?.naoCobertos.length ?? 0) + (c?.dependenciasNaoSatisfeitas.length ?? 0) + (f.parte?.propostas.length ?? 0)
+  const lacunas = (c?.naoCobertos.length ?? 0) + (c?.dependenciasNaoSatisfeitas.length ?? 0) + (f.parte?.propostas.filter((x) => x.classe === 'bloqueante' && x.decisao?.decisao !== 'resolvida').length ?? 0)
   return (
     <details className={`mp-plano-fase mp-plano-${f.etapa}`} open={f.etapa === 'falhou' || f.etapa === 'invalida'}>
       <summary>
@@ -428,9 +433,32 @@ function FaseView({ f, topicId, planUid, rodando, acao }: { f: EstadoPlanoV2['fa
         <div>
           <h5>{t('mp.plano.propostasMapa')}</h5>
           <ul className="mp-plano-lista">
-            {f.parte.propostas.map((pr, i) => (
-              <li key={i}>
-                <strong>{pr.tipo}</strong> {pr.conhecimentos.join(', ')} — {pr.descricao} <span className="mp-dica">{pr.justificativa}</span>
+            {f.parte.propostas.map((pr) => (
+              <li key={pr.chave}>
+                <span className={`mp-plano-chip mp-plano-proposta-${pr.classe}`}>{t(`mp.plano.classeProposta.${pr.classe}` as 'mp.plano.classeProposta.bloqueante')}</span> <strong>{pr.tipo}</strong> {pr.conhecimentos.join(', ')} — {pr.descricao} <span className="mp-dica">{pr.justificativa}</span>
+                <div className="mp-dica">{pr.motivo}</div>
+                {pr.decisao ? (
+                  <div className="mp-dica">
+                    {t(`mp.plano.decisao.${pr.decisao.decisao}` as 'mp.plano.decisao.resolvida')}
+                    {pr.decisao.nota ? ` — ${pr.decisao.nota}` : ''}{' '}
+                    {!rodando && (
+                      <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2PlanoDecidirProposta(topicId, planUid, pr.parteUid, pr.chave, null))}>
+                        {t('mp.plano.desfazerDecisao')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  !rodando && (
+                    <div className="mp-plano-acoes">
+                      <button className="btn btn-secondary btn-sm" onClick={() => { const nota = window.prompt(t('mp.plano.notaResolvida')); if (nota !== null) void acao(() => window.api.estudos.v2PlanoDecidirProposta(topicId, planUid, pr.parteUid, pr.chave, 'resolvida', nota)) }}>
+                        {t('mp.plano.marcarResolvida')}
+                      </button>
+                      <button className="btn btn-secondary btn-sm" onClick={() => { const nota = window.prompt(t('mp.plano.notaRejeitada')); if (nota !== null) void acao(() => window.api.estudos.v2PlanoDecidirProposta(topicId, planUid, pr.parteUid, pr.chave, 'rejeitada', nota)) }}>
+                        {t('mp.plano.rejeitarProposta')}
+                      </button>
+                    </div>
+                  )
+                )}
               </li>
             ))}
           </ul>

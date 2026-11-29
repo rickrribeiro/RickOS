@@ -74,6 +74,20 @@ export const DDL_PLANEJAMENTO = `
   WHEN NOT (NEW.status = OLD.status OR (OLD.status = 'vigente' AND NEW.status IN ('substituida', 'invalidada')) OR (OLD.status = 'invalida' AND NEW.status = 'substituida'))
   BEGIN SELECT RAISE(ABORT, 'transição de status inválida para parte do plano'); END;
 
+  -- Decisão humana sobre uma proposta de revisão do mapa (o mapa aprovado nunca muda sozinho). Chave =
+  -- conteúdo da parte + índice: regenerar a fase gera propostas novas, sem herdar decisões.
+  CREATE TABLE IF NOT EXISTS study_v2_plan_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    planId INTEGER NOT NULL REFERENCES study_v2_plans(id) ON DELETE CASCADE,
+    partId INTEGER NOT NULL REFERENCES study_v2_plan_parts(id) ON DELETE CASCADE,
+    proposalKey TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('resolvida', 'rejeitada')),
+    note TEXT,
+    mapSha256 TEXT,
+    createdAt TEXT NOT NULL,
+    UNIQUE (planId, proposalKey)
+  );
+
   -- Integridade referencial pelas FKs NATIVAS (com o PRAGMA foreign_keys reaplicado depois de cada export em
   -- db.ts). Os gatilhos que emulavam FK na primeira versão deste DDL só cobriam INSERT e duplicavam as ações
   -- ON DELETE; saem para não haver dois mecanismos divergentes.

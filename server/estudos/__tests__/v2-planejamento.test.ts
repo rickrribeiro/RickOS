@@ -125,6 +125,18 @@ describe('planejamento · mapa', () => {
     for (const r of ['aplicar-sem-base', 'base-posterior', 'base-nao-recebida', 'reserva-incoerente', 'recebe-nao-anterior', 'ciclo-de-base']) assert.ok(regras.has(r), r)
   })
 
+  it('apresentação contextual não satisfaz dependência: base apresentada é erro; marco que integra apresentado é aviso', async () => {
+    const m = await mapaMod()
+    const x = mapa()
+    x.inventario.push(K('K22', 'FC', 'aprofundar', ['K21']))
+    x.fases[2].marcosPraticos.push({ id: 'M02', descricao: 'd', autonomia: 'assistida', evidencia: 'simulacao', integra: ['K21'], recursos: '' })
+    const ps = m.validarMapa(x)
+    assert.ok(ps.some((p) => p.nivel === 'erro' && p.regra === 'base-apresentada' && p.mensagem.includes('K22 depende de K21')))
+    assert.ok(ps.some((p) => p.nivel === 'aviso' && p.regra === 'marco-integra-apresentado'))
+    x.inventario.find((k) => k.id === 'K21')!.tratamento = 'aprofundar'
+    assert.ok(!m.validarMapa(x).some((p) => p.regra === 'base-apresentada'))
+  })
+
   it('o hash do contrato só muda quando muda algo que a fase usa', async () => {
     const m = await mapaMod()
     const a = mapa()
@@ -542,5 +554,29 @@ describe('planejamento · impacto de mudanças (sem regenerar tudo)', () => {
     const i4 = analisarImpacto(m4, { ...vig(ex), FA: { expansao: ex.FA, contratoSha: 'antigo' } }, comp.manifesto)
     assert.deepEqual(i4.fases.map((f) => f.situacao), ['regenerar', 'regenerar', 'aguarda-fornecedor'], 'FB recebe K01 (mudou) → regenerar; FC só aguarda FB')
     assert.ok(i4.motivosComposicao.includes('o mapa mudou'))
+  })
+})
+
+describe('planejamento · propostas de revisão do mapa (classificação determinística)', () => {
+  it('bloqueante quando encobre lacuna (marco sem unidade, conhecimento sem cobertura); complementar para conteúdo novo ou não essencial; melhoria no resto', async () => {
+    const { classificarPropostas, bloqueiaComposicao } = await import('../v2/planejamento/propostas')
+    const m = await mapaMod()
+    const c = m.contratoDaFase(mapa(), 'FB')
+    const v = { problemas: [{ nivel: 'aviso' as const, regra: 'marco-nao-realizado', onde: '', mensagem: 'marco M01 sem unidade que o realize (há proposta de revisão do mapa)' }], cobertura: { nota: '', ensino: [], aplicacao: [], apresentacao: [], retomada: [], marcos: [], naoCobertos: [{ conhecimento: 'K11', prioridade: 'essencial' as const, tratamento: 'aprofundar' as const, declarado: true, justificativa: 'j' }], dependenciasNaoSatisfeitas: [] } }
+    const exp = { ...expansoes().FB, propostasDeRevisaoDoMapa: [
+      { tipo: 'mover-conhecimento', conhecimentos: ['K12'], descricao: 'mover M01 para FC', justificativa: 'j' },
+      { tipo: 'dividir-conhecimento', conhecimentos: ['K11'], descricao: 'dividir', justificativa: 'j' },
+      { tipo: 'incluir-conhecimento', conhecimentos: [], descricao: 'incluir tema extra', justificativa: 'j' },
+      { tipo: 'ajustar-base', conhecimentos: ['K21'], descricao: 'ajustar', justificativa: 'j' },
+      { tipo: 'agrupar-conhecimentos', conhecimentos: ['K10'], descricao: 'agrupar', justificativa: 'j' }
+    ] }
+    const r = classificarPropostas(exp, v, c, mapa().inventario, { id: 1, uid: 'pp_x', sha: 'a'.repeat(64) })
+    assert.deepEqual(r.map((x) => x.classe), ['bloqueante', 'bloqueante', 'complementar', 'complementar', 'melhoria'])
+    assert.deepEqual(r.map((x) => x.chave), [0, 1, 2, 3, 4].map((i) => `${'a'.repeat(16)}:${i}`))
+    const com = (classe: 'bloqueante' | 'melhoria', decisao: 'resolvida' | 'rejeitada' | null) => ({ ...r[0], classe, decisao: decisao && { decisao, nota: null, em: 'x' } })
+    assert.equal(bloqueiaComposicao(com('bloqueante', null)), true)
+    assert.equal(bloqueiaComposicao(com('bloqueante', 'rejeitada')), true)
+    assert.equal(bloqueiaComposicao(com('bloqueante', 'resolvida')), false)
+    assert.equal(bloqueiaComposicao(com('melhoria', null)), false)
   })
 })

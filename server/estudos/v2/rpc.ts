@@ -147,6 +147,15 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   handle('estudos:v2PlanoCancelar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.cancelar(uidPlano(planUid))))
   handle('estudos:v2PlanoCompor', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.compor(uidPlano(planUid))))
   handle('estudos:v2PlanoPublicar', (_e, topicId: number, planUid: string, sha: string) => comPlano(topicId, () => plano.publicar(uidPlano(planUid), hash(sha))))
+  handle('estudos:v2PlanoDecidirProposta', (_e, topicId: number, planUid: string, parteUid: string, chave: string, decisao: unknown, nota?: unknown) =>
+    comPlano(topicId, () => {
+      const u = texto(parteUid, 80)
+      const k = texto(chave, 40)
+      if (!/^pp_[a-z0-9]+$/.test(u) || !/^[a-f0-9]{16}:\d{1,3}$/.test(k)) throw new StudyError('Identificador inválido.')
+      if (decisao != null && decisao !== 'resolvida' && decisao !== 'rejeitada') throw new StudyError('Decisão inválida.')
+      return plano.decidirProposta(uidPlano(planUid), u, k, decisao ?? null, nota == null || nota === '' ? null : texto(nota, 2000))
+    })
+  )
   handle('estudos:v2PlanoArquivar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.arquivarPlano(uidPlano(planUid))))
   handle('estudos:v2Editar', async (_e, curriculumId: number, conteudo: unknown, motivo?: string | null) => {
     const v = await fluxo.editarCurriculo(id(curriculumId), conteudo, motivo == null ? null : texto(motivo, 500))

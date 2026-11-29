@@ -16,7 +16,8 @@ import { comporCurriculo, type Manifesto } from './compor'
 import { validarExpansao } from './expansao'
 import { analisarImpacto } from './impacto'
 import { contratoDaFase, mapaCompacto, marcosDoMapa, shaCanonico, shaContrato, validarMapa } from './mapa'
-import type { EstadoPlanoV2, ExpansaoFase, MapaPlanner, Problema, StatusEtapaPlano } from './tipos'
+import { bloqueiaComposicao, classificarPropostas } from './propostas'
+import type { DecisaoProposta, EstadoPlanoV2, ExpansaoFase, MapaPlanner, Problema, PropostaClassificada, StatusEtapaPlano } from './tipos'
 
 /**
  * Planejamento detalhado por fases no PRODUTO (Estudo guiado), atrás de `RICKOS_PLANEJAMENTO_HIERARQUICO=1`.
@@ -34,6 +35,13 @@ export const PROMPT_PLANNER = 'curriculum-planner.v1'
 export const PROMPT_DESIGNER = 'phase-designer.v1'
 const sha = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
 const uid = (p: string): string => `${p}_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+
+/**
+ * Teto do currículo (caracteres do JSON) para a revisão INTEGRAL pelo Reviewer V1.1. Acima disso o plano não
+ * publica nem revisa por conta própria: a limitação é documentada antes de qualquer alternativa (revisão
+ * por partes, outro motor). Ajustável por RICKOS_REVISOR_MAX_CARACTERES.
+ */
+export const limiteRevisor = (): number => Number(process.env.RICKOS_REVISOR_MAX_CARACTERES) || 1_200_000
 
 export function exigirHabilitado(): void {
   if (!planejamentoHabilitado()) throw new StudyError(tt('estudos.plano.indisponivel'))
@@ -240,6 +248,41 @@ export async function aprovarMapa(planUid: string, shaExibido: string): Promise<
   })
 }
 
+// ── propostas de revisão do mapa (classificadas; decisão humana) ────────────────
+
+/** Propostas da parte corrente de uma fase, classificadas e com a decisão registrada (se houver). */
+function propostasDaParte(db: Database, p: PlanoRow, mapa: MapaPlanner, a: ParteRow): PropostaClassificada[] {
+  const exp = JSON.parse(a.content) as ExpansaoFase
+  if (!exp.propostasDeRevisaoDoMapa?.length) return []
+  const contrato = contratoDaFase(mapa, a.phaseId)
+  const v = validarExpansao(exp, contrato, mapa.inventario, marcosDoMapa(mapa))
+  const decisoes = new Map(all<{ proposalKey: string; decision: DecisaoProposta; note: string | null; createdAt: string }>(db, 'SELECT proposalKey, decision, note, createdAt FROM study_v2_plan_decisions WHERE planId = ? AND partId = ?', [p.id, a.id]).map((d) => [d.proposalKey, d]))
+  return classificarPropostas(exp, v, contrato, mapa.inventario, { id: a.id, uid: a.uid, sha: a.contentSha256 }).map((x) => {
+    const d = decisoes.get(x.chave)
+    return { ...x, decisao: d ? { decisao: d.decision, nota: d.note, em: d.createdAt } : null }
+  })
+}
+
+/**
+ * Decisão humana sobre uma proposta (null desfaz). Não muda o mapa: resolver de fato é editar o mapa
+ * (nova versão) e aprová-lo — só as fases cujo contrato mudou são invalidadas. Depois de decidir, a
+ * sequência automática é retomada se nada mais bloquear.
+ */
+export async function decidirProposta(planUid: string, parteUid: string, chave: string, decisao: DecisaoProposta | null, nota: string | null): Promise<{ publicado: boolean; motivo: string | null }> {
+  exigirHabilitado()
+  await tx((db) => {
+    const p = plano(db, planUid)
+    const a = one<ParteRow>(db, "SELECT * FROM study_v2_plan_parts WHERE uid = ? AND planId = ? AND kind = 'fase'", [parteUid, p.id])
+    if (!a || (a.status !== 'vigente' && a.status !== 'invalida')) throw new StudyError(tt('estudos.plano.propostaInexistente'))
+    const m = mapaDoPlano(db, p)
+    if (!m || !propostasDaParte(db, p, m.mapa, a).some((x) => x.chave === chave)) throw new StudyError(tt('estudos.plano.propostaInexistente'))
+    exec(db, 'DELETE FROM study_v2_plan_decisions WHERE planId = ? AND proposalKey = ?', [p.id, chave])
+    if (decisao) exec(db, 'INSERT INTO study_v2_plan_decisions (planId, partId, proposalKey, decision, note, mapSha256, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [p.id, a.id, chave, decisao, nota, m.parte.contentSha256, nowIso()])
+    exec(db, 'UPDATE study_v2_plans SET updatedAt = ? WHERE id = ?', [nowIso(), p.id])
+  })
+  return finalizarSeSaudavel(planUid)
+}
+
 // ── 4–5: fases ─────────────────────────────────────────────────────────────────
 
 function vigentesDoPlano(db: Database, p: PlanoRow): Record<string, { expansao: ExpansaoFase; contratoSha: string; parte: ParteRow } | undefined> {
@@ -336,24 +379,40 @@ async function proxima(planUid: string, fila: string[], forcar: boolean): Promis
  * essenciais, dependências quebradas, falha de validação), proposta de revisão do mapa que exija decisão
  * humana, ou composição inválida.
  */
+/** Por que a sequência automática não pode compor e publicar agora (null: pode). Mesma regra no painel. */
+function motivoBloqueio(db: Database, planUid: string): string | null {
+  const p = plano(db, planUid)
+  if (p.status !== 'ativo' || p.canceledAt) return 'plano cancelado ou inativo'
+  const m = mapaDoPlano(db, p)
+  if (!m || p.mapApprovedSha256 !== m.parte.contentSha256) return 'mapa não aprovado'
+  for (const f of m.mapa.fases) {
+    const a = parteAtual(db, p.id, 'fase', f.id)
+    if (!a || a.status !== 'vigente' || a.contractSha256 !== shaContrato(contratoDaFase(m.mapa, f.id))) return `fase ${f.id} sem expansão válida`
+    const b = propostasDaParte(db, p, m.mapa, a).filter(bloqueiaComposicao)
+    if (b.length) return `fase ${f.id}: ${b.length} proposta(s) de revisão do mapa bloqueante(s) aguardando decisão (${b.map((x) => x.motivo).join('; ')})`
+  }
+  if (one(db, "SELECT 1 FROM study_v2_runs WHERE requestKey LIKE ? AND status = 'running'", [`plano:${planUid}:%`])) return 'execução em andamento'
+  return null
+}
+
+/**
+ * Fim da sequência de fases sem intervenção: se TODAS as fases estão vigentes e válidas e nenhuma proposta
+ * BLOQUEANTE aguarda decisão, compõe (determinístico) e publica como proposta — o que dispara o Reviewer
+ * V1.1; a aprovação final continua do estudante. Propostas não bloqueantes (melhoria, complementar) não
+ * param a sequência: seguem visíveis até a decisão humana. Para (e deixa visível no painel) se houver fase
+ * pendente ou inválida (lacunas essenciais, dependências quebradas, falha de validação), proposta
+ * bloqueante sem decisão, composição inválida ou entrada do Reviewer grande demais para revisão integral.
+ */
 export async function finalizarSeSaudavel(planUid: string): Promise<{ publicado: boolean; motivo: string | null }> {
-  const bloqueio = await read((db) => {
-    const p = plano(db, planUid)
-    if (p.status !== 'ativo' || p.canceledAt) return 'plano cancelado ou inativo'
-    const m = mapaDoPlano(db, p)
-    if (!m || p.mapApprovedSha256 !== m.parte.contentSha256) return 'mapa não aprovado'
-    for (const f of m.mapa.fases) {
-      const a = parteAtual(db, p.id, 'fase', f.id)
-      if (!a || a.status !== 'vigente' || a.contractSha256 !== shaContrato(contratoDaFase(m.mapa, f.id))) return `fase ${f.id} sem expansão válida`
-      if ((JSON.parse(a.content) as ExpansaoFase).propostasDeRevisaoDoMapa?.length) return `fase ${f.id} propõe revisão do mapa`
-    }
-    if (one(db, "SELECT 1 FROM study_v2_runs WHERE requestKey LIKE ? AND status = 'running'", [`plano:${planUid}:%`])) return 'execução em andamento'
-    return null
-  })
+  const bloqueio = await read((db) => motivoBloqueio(db, planUid))
   if (bloqueio) return { publicado: false, motivo: bloqueio }
   const c = await compor(planUid)
   if (c.status !== 'vigente') return { publicado: false, motivo: 'composição inválida' }
-  await publicar(planUid, c.sha)
+  try {
+    await publicar(planUid, c.sha)
+  } catch (e) {
+    return { publicado: false, motivo: e instanceof Error ? e.message : String(e) }
+  }
   return { publicado: true, motivo: null }
 }
 
@@ -405,6 +464,9 @@ export async function publicar(planUid: string, composicaoSha: string): Promise<
     if (comp.contentSha256 !== composicaoSha) throw new StudyError(tt('estudos.plano.composicaoMudou'))
     const m = mapaAprovado(db, p)
     const { curriculo, manifesto } = JSON.parse(comp.content) as { curriculo: Parameters<typeof identidadePrimeiraVersao>[0]; manifesto: Manifesto }
+    // o Reviewer recebe o currículo INTEIRO (nunca truncado); grande demais para revisão integral → não publica
+    const tamanho = JSON.stringify(curriculo, null, 2).length
+    if (tamanho > limiteRevisor()) throw new StudyError(tt('estudos.plano.revisorGrandeDemais', { tamanho: String(tamanho), limite: String(limiteRevisor()) }))
     const ja = p.curriculumId ? one<{ id: number; revisionMeta: string | null }>(db, 'SELECT id, revisionMeta FROM study_v2_curricula WHERE id = ?', [p.curriculumId]) : null
     if (ja && (JSON.parse(ja.revisionMeta ?? '{}') as { planejamento?: { composicaoUid?: string } }).planejamento?.composicaoUid === comp.uid) return ja.id
     const nova = repo.registrarVersao(db, {
@@ -433,7 +495,7 @@ export async function publicar(planUid: string, composicaoSha: string): Promise<
 // ── estado para a interface ────────────────────────────────────────────────────
 
 export async function estado(topicId: number): Promise<EstadoPlanoV2> {
-  const vazio: EstadoPlanoV2 = { habilitado: planejamentoHabilitado(), plano: null, mapa: null, fases: [], composicao: null, proposta: null, achados: [], etapas: [], progresso: { concluidas: 0, total: 0 }, emAndamento: [] }
+  const vazio: EstadoPlanoV2 = { habilitado: planejamentoHabilitado(), plano: null, mapa: null, fases: [], composicao: null, proposta: null, achados: [], propostas: { total: 0, bloqueantes: 0, pendentes: 0 }, bloqueio: null, etapas: [], progresso: { concluidas: 0, total: 0 }, emAndamento: [] }
   if (!planejamentoHabilitado()) return vazio
   return read((db) => {
     const p = planoAtivo(db, topicId) ?? one<PlanoRow>(db, 'SELECT * FROM study_v2_plans WHERE topicId = ? ORDER BY id DESC LIMIT 1', [topicId])
@@ -481,11 +543,13 @@ export async function estado(topicId: number): Promise<EstadoPlanoV2> {
         situacao: im?.situacao ?? null,
         motivos: im?.motivos ?? [],
         erro: sr.erro,
-        parte: a && exp ? { uid: a.uid, seq: a.seq, status: a.status, origem: a.origin, sha: a.contentSha256, problemas: JSON.parse(a.problems) as Problema[], unidades: (exp.unidades ?? []).map((u) => ({ id: u.id, titulo: u.titulo, tipo: u.tipo, prioridade: u.prioridade })), cobertura, propostas: exp.propostasDeRevisaoDoMapa ?? [], pendencias: exp.pendencias ?? [], naoCobertos: exp.naoCobertos ?? [] } : null,
+        parte: a && exp ? { uid: a.uid, seq: a.seq, status: a.status, origem: a.origin, sha: a.contentSha256, problemas: JSON.parse(a.problems) as Problema[], unidades: (exp.unidades ?? []).map((u) => ({ id: u.id, titulo: u.titulo, tipo: u.tipo, prioridade: u.prioridade })), cobertura, propostas: propostasDaParte(db, p, mapa!, a), pendencias: exp.pendencias ?? [], naoCobertos: exp.naoCobertos ?? [] } : null,
         versoes: one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM study_v2_plan_parts WHERE planId = ? AND kind = 'fase' AND phaseId = ?", [p.id, f.id])?.n ?? 0
       }
     })
 
+    const todas = fases.flatMap((f) => f.parte?.propostas ?? [])
+    const propostas = { total: todas.length, bloqueantes: todas.filter(bloqueiaComposicao).length, pendentes: todas.filter((x) => !x.decisao).length }
     const prop = p.curriculumId ? one<{ id: number; status: string; version: number }>(db, 'SELECT id, status, version FROM study_v2_curricula WHERE id = ?', [p.curriculumId]) : null
     const revisada = prop ? !!one(db, 'SELECT 1 FROM study_v2_reviews WHERE curriculumId = ?', [prop.id]) : false
     let achados: AchadoAssociado[] = []
@@ -512,6 +576,8 @@ export async function estado(topicId: number): Promise<EstadoPlanoV2> {
       composicao: compRow ? { uid: compRow.uid, status: compRow.status, sha: compRow.contentSha256, problemas: JSON.parse(compRow.problems) as Problema[], unidades: compRow.status === 'vigente' ? ((JSON.parse(compRow.content) as { curriculo: { fases: { unidades: unknown[] }[] } }).curriculo?.fases ?? []).reduce((n, f) => n + f.unidades.length, 0) : 0, situacao: impacto?.composicao ?? 'inexistente' } : null,
       proposta: prop ? { curriculumId: prop.id, status: prop.status, versao: prop.version, revisada, aprovada: prop.status === 'aprovado' } : null,
       achados,
+      propostas,
+      bloqueio: aprovado && !prop && p.status === 'ativo' ? motivoBloqueio(db, p.uid) : null,
       etapas,
       progresso: { concluidas: etapas.filter((e) => e.status === 'concluida').length, total: etapas.length },
       emAndamento

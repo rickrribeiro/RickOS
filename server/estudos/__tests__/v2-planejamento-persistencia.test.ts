@@ -43,7 +43,7 @@ describe('planejamento · migração gated (banco descartável)', () => {
   it('com a flag num banco EXISTENTE: a guarda recusa sem autorização e não grava o arquivo', async () => {
     process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
     const antes = shaArq()
-    await assert.rejects(dbm.getDb(), /Migração não autorizada: .*:(\d+)->\1 \(8 objeto\(s\) novo\(s\)\)/)
+    await assert.rejects(dbm.getDb(), /Migração não autorizada: .*:(\d+)->\1 \(9 objeto\(s\) novo\(s\)\)/)
     assert.equal(shaArq(), antes)
   })
 
@@ -51,11 +51,12 @@ describe('planejamento · migração gated (banco descartável)', () => {
     process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, dbm.VERSAO_ALVO, dbm.VERSAO_ALVO)
     const db = await dbm.getDb()
     delete process.env.RICKOS_AUTORIZAR_MIGRACAO
-    assert.deepEqual(await tabelas(), ['idx_study_v2_plan_parts_cache', 'idx_study_v2_plans_topic', 'study_v2_plan_parts', 'study_v2_plans', 'trg_study_v2_plan_parts_imutavel', 'trg_study_v2_plan_parts_status', 'ux_study_v2_plan_parts_vigente', 'ux_study_v2_plans_ativo'].filter((n) => !n.startsWith('sqlite_')))
+    assert.deepEqual(await tabelas(), ['idx_study_v2_plan_parts_cache', 'idx_study_v2_plans_topic', 'study_v2_plan_decisions', 'study_v2_plan_parts', 'study_v2_plans', 'trg_study_v2_plan_parts_imutavel', 'trg_study_v2_plan_parts_status', 'ux_study_v2_plan_parts_vigente', 'ux_study_v2_plans_ativo'].filter((n) => !n.startsWith('sqlite_')))
     assert.ok(fs.readdirSync(fs.realpathSync(dir)).some((f) => new RegExp(`^pre-migracao-v${dbm.VERSAO_ALVO}-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f)))
     const fks = (t: string): string[] => (db.exec(`PRAGMA foreign_key_list(${t})`)[0]?.values ?? []).map((v) => `${v[3]}→${v[2]}.${v[4]} ${v[6]}`).sort()
     assert.deepEqual(fks('study_v2_plans'), ['curriculumId→study_v2_curricula.id SET NULL', 'profileId→study_v2_profiles.id SET NULL', 'topicId→study_topics.id CASCADE'])
     assert.deepEqual(fks('study_v2_plan_parts'), ['planId→study_v2_plans.id CASCADE', 'runId→study_v2_runs.id SET NULL'])
+    assert.deepEqual(fks('study_v2_plan_decisions'), ['partId→study_v2_plan_parts.id CASCADE', 'planId→study_v2_plans.id CASCADE'])
   })
 
   it('unicidade: um plano ativo por tópico; uma parte vigente por (plano, tipo, fase); seq único', async () => {

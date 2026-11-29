@@ -152,6 +152,25 @@ export interface ImpactoPlano {
   motivosComposicao: string[]
 }
 
+export type ClasseProposta = 'bloqueante' | 'melhoria' | 'complementar'
+export type DecisaoProposta = 'resolvida' | 'rejeitada'
+
+/** Proposta de revisão do mapa de uma fase, com a classificação determinística e a decisão humana (se houver). */
+export interface PropostaClassificada {
+  chave: string
+  faseId: string
+  parteId: number
+  parteUid: string
+  indice: number
+  tipo: string
+  conhecimentos: string[]
+  descricao: string
+  justificativa: string
+  classe: ClasseProposta
+  motivo: string
+  decisao: { decisao: DecisaoProposta; nota: string | null; em: string } | null
+}
+
 export type StatusEtapaPlano = 'pendente' | 'em-andamento' | 'concluida' | 'invalida' | 'falhou' | 'cancelada' | 'bloqueada' | 'invalidada'
 
 export interface EstadoPlanoV2 {
@@ -165,12 +184,16 @@ export interface EstadoPlanoV2 {
     situacao: ImpactoPlano['fases'][number]['situacao'] | null
     motivos: string[]
     erro: string | null
-    parte: { uid: string; seq: number; status: string; origem: string; sha: string; problemas: Problema[]; unidades: { id: string; titulo: string; tipo: string; prioridade: string }[]; cobertura: CoberturaDerivada | null; propostas: ExpansaoFase['propostasDeRevisaoDoMapa']; pendencias: string[]; naoCobertos: ExpansaoFase['naoCobertos'] } | null
+    parte: { uid: string; seq: number; status: string; origem: string; sha: string; problemas: Problema[]; unidades: { id: string; titulo: string; tipo: string; prioridade: string }[]; cobertura: CoberturaDerivada | null; propostas: PropostaClassificada[]; pendencias: string[]; naoCobertos: ExpansaoFase['naoCobertos'] } | null
     versoes: number
   }[]
   composicao: { uid: string; status: string; sha: string; problemas: Problema[]; unidades: number; situacao: ImpactoPlano['composicao'] } | null
   proposta: { curriculumId: number; status: string; versao: number; revisada: boolean; aprovada: boolean } | null
   achados: AchadoAssociado[]
+  /** Propostas de revisão do mapa: o que ainda bloqueia a composição e o que só aguarda decisão. */
+  propostas: { total: number; bloqueantes: number; pendentes: number }
+  /** Por que a sequência automática parou antes de publicar (null: não parou ou ainda não chegou lá). */
+  bloqueio: string | null
   etapas: { etapa: string; status: StatusEtapaPlano }[]
   progresso: { concluidas: number; total: number }
   emAndamento: { runId: number; etapa: string; desde: string }[]

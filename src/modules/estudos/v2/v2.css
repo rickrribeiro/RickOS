@@ -236,6 +236,9 @@
 .mp-plano-etapa.mp-plano-falhou, .mp-plano-chip.mp-plano-falhou,
 .mp-plano-etapa.mp-plano-invalida, .mp-plano-chip.mp-plano-invalida,
 .mp-plano-etapa.mp-plano-cancelada, .mp-plano-chip.mp-plano-cancelada { border-color: var(--danger); color: var(--danger); }
+.mp-plano-chip.mp-plano-proposta-bloqueante { border-color: var(--danger); color: var(--danger); }
+.mp-plano-chip.mp-plano-proposta-melhoria { border-color: var(--accent); color: var(--accent); }
+.mp-plano-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .mp-plano-fase { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin: 6px 0; min-width: 0; }
 .mp-plano-fase > summary { cursor: pointer; }
 .mp-plano-fase h5 { margin: 8px 0 4px; }

@@ -21,7 +21,7 @@ let pl: typeof import('../v2/planejamento/servico')
 const chamadas: string[] = []
 const atrasos: Record<string, number> = {}
 let mapaAtual = mapa()
-let propostaEmFB = false
+let propostaEmFB: false | 'melhoria' | 'bloqueante' = false
 const espera = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 function responder(prompt: string): string {
@@ -30,7 +30,12 @@ function responder(prompt: string): string {
     const fase = bloco.match(/"id": "(F[A-Z])"/)![1]
     chamadas.push(fase)
     const e = expansoes()[fase]
-    if (propostaEmFB && fase === 'FB') e.propostasDeRevisaoDoMapa = [{ tipo: 'dividir-conhecimento', conhecimentos: ['K10'], descricao: 'dividir', justificativa: 'j' }]
+    if (propostaEmFB === 'melhoria' && fase === 'FB') e.propostasDeRevisaoDoMapa = [{ tipo: 'dividir-conhecimento', conhecimentos: ['K10'], descricao: 'dividir', justificativa: 'j' }]
+    if (propostaEmFB === 'bloqueante' && fase === 'FB') {
+      // o marco M01 deixa de ser realizado e a fase propõe movê-lo: a validação só aceita (aviso) por causa da proposta
+      for (const u of e.unidades) u.marcos = []
+      e.propostasDeRevisaoDoMapa = [{ tipo: 'ajustar-fronteira', conhecimentos: ['K12'], descricao: 'mover o marco M01 para FC', justificativa: 'M01 exige o que FC ensina' }]
+    }
     return JSON.stringify(e)
   }
   if (prompt.includes('<curriculo_proposto>')) {
@@ -262,24 +267,83 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     assert.ok((await pl.estado(topicId)).fases.every((f) => f.etapa === 'concluida'))
   })
 
-  it('finalização automática para quando uma fase propõe revisão do mapa (decisão humana)', async () => {
-    const original = expansoes
-    const topicId = await fluxo.criarTopico({ nome: 'bloqueio', perfil: { ...perfil(), objetivoFormacao: 'bloqueio' } })
+  async function planoComPropostas(nome: string, modo: 'melhoria' | 'bloqueante'): Promise<{ topicId: number; planUid: string }> {
+    const topicId = await fluxo.criarTopico({ nome, perfil: { ...perfil(), objetivoFormacao: nome } })
     const planUid = await pl.criarPlano(topicId)
     await pl.gerarMapa(planUid)
     await ocioso(topicId)
     await pl.aprovarMapa(planUid, (await pl.estado(topicId)).mapa!.sha)
-    propostaEmFB = true
+    propostaEmFB = modo
     chamadas.length = 0
     await pl.expandir(planUid)
     await ocioso(topicId)
     propostaEmFB = false
+    return { topicId, planUid }
+  }
+
+  it('proposta NÃO bloqueante (melhoria): a sequência segue até o Reviewer; a proposta fica visível e pendente', async () => {
+    const { topicId, planUid } = await planoComPropostas('melhoria', 'melhoria')
+    await ocioso(topicId)
     const e = await pl.estado(topicId)
     assert.ok(e.fases.every((f) => f.etapa === 'concluida'))
+    assert.ok(e.proposta, 'publicou sem intervenção')
+    assert.ok(chamadas.includes('revisor'))
+    const [pr] = e.fases.find((f) => f.faseId === 'FB')!.parte!.propostas
+    assert.equal(pr.classe, 'melhoria')
+    assert.equal(pr.decisao, null)
+    assert.deepEqual(e.propostas, { total: 1, bloqueantes: 0, pendentes: 1 })
+    // decisão humana posterior: registrada, mapa intocado
+    const mapaAntes = e.mapa!.sha
+    await pl.decidirProposta(planUid, pr.parteUid, pr.chave, 'rejeitada', 'fora do objetivo')
+    const e2 = await pl.estado(topicId)
+    assert.equal(e2.fases.find((f) => f.faseId === 'FB')!.parte!.propostas[0].decisao?.decisao, 'rejeitada')
+    assert.equal(e2.mapa!.sha, mapaAntes)
+    assert.deepEqual(e2.propostas, { total: 1, bloqueantes: 0, pendentes: 0 })
+  })
+
+  it('proposta BLOQUEANTE (marco sem unidade): para antes de compor; rejeitar mantém o bloqueio; resolvida retoma até o Reviewer', async () => {
+    const { topicId, planUid } = await planoComPropostas('bloqueante', 'bloqueante')
+    const e = await pl.estado(topicId)
+    assert.ok(e.fases.every((f) => f.etapa === 'concluida'), 'a fase é válida (aviso), mas a proposta bloqueia')
     assert.equal(e.composicao, null, 'não compôs sozinho')
     assert.equal(e.proposta, null)
     assert.ok(!chamadas.includes('revisor'))
-    assert.deepEqual(await pl.finalizarSeSaudavel(planUid), { publicado: false, motivo: 'fase FB propõe revisão do mapa' })
-    void original
+    const [pr] = e.fases.find((f) => f.faseId === 'FB')!.parte!.propostas
+    assert.equal(pr.classe, 'bloqueante')
+    assert.match(pr.motivo, /M01/)
+    assert.match(e.bloqueio ?? '', /fase FB: 1 proposta\(s\) de revisão do mapa bloqueante/)
+    assert.deepEqual(e.propostas, { total: 1, bloqueantes: 1, pendentes: 1 })
+    // rejeitar não resolve a lacuna: continua parado (a saída é regenerar a fase)
+    assert.equal((await pl.decidirProposta(planUid, pr.parteUid, pr.chave, 'rejeitada', null)).publicado, false)
+    assert.equal((await pl.estado(topicId)).proposta, null)
+    // decisão desfeita e dada como resolvida (lacuna aceita): a sequência retoma e publica sem nova chamada de fase
+    await pl.decidirProposta(planUid, pr.parteUid, pr.chave, null, null)
+    chamadas.length = 0
+    const r = await pl.decidirProposta(planUid, pr.parteUid, pr.chave, 'resolvida', 'marco aceito em FC')
+    await ocioso(topicId)
+    assert.equal(r.publicado, true)
+    assert.deepEqual(chamadas, ['revisor'])
+    const e2 = await pl.estado(topicId)
+    assert.ok(e2.proposta)
+    assert.equal(e2.mapa!.sha, e.mapa!.sha, 'o mapa aprovado não mudou sozinho')
+    // chave de outra parte (ou inexistente) é recusada
+    await assert.rejects(pl.decidirProposta(planUid, pr.parteUid, '0000000000000000:9', 'resolvida', null), /não existe mais/)
+  })
+
+  it('entrada do Reviewer acima do limite: não publica, não trunca, e diz por quê', async () => {
+    process.env.RICKOS_REVISOR_MAX_CARACTERES = '100'
+    try {
+      const { topicId, planUid } = await planoComMapaAprovado()
+      chamadas.length = 0
+      await pl.expandir(planUid)
+      await ocioso(topicId)
+      assert.equal((await pl.estado(topicId)).proposta, null)
+      assert.ok(!chamadas.includes('revisor'))
+      const r = await pl.finalizarSeSaudavel(planUid)
+      assert.equal(r.publicado, false)
+      assert.match(r.motivo ?? '', /acima do limite de revisão integral/)
+    } finally {
+      delete process.env.RICKOS_REVISOR_MAX_CARACTERES
+    }
   })
 })

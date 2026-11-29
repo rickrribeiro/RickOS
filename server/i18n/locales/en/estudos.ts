@@ -88,6 +88,8 @@ export const estudos: Record<K, string> = {
   'estudos.plano.faseSemExpansao': 'Phase {fase} has no valid, current expansion yet.',
   'estudos.plano.composicaoInvalida': 'There is no valid composition to publish.',
   'estudos.plano.composicaoMudou': 'The composition changed after it was shown; review the current one.',
+  'estudos.plano.propostaInexistente': 'The map revision proposal no longer exists (was the phase regenerated?).',
+  'estudos.plano.revisorGrandeDemais': 'The composed curriculum has {tamanho} characters, above the full-review limit ({limite}). Nothing was published or truncated: review the limitation before choosing an alternative.',
   'estudos.plano.edicaoInvalida': 'Invalid map edit: {erros}',
   'estudos.plano.correcaoBloqueada': 'This curriculum was composed by phased planning. Automatic correction would rewrite the whole curriculum and detach it from the plan. To fix it, regenerate the affected phase (or edit and approve the map) and compose a new proposal; for small adjustments, use Edit.'
 }
