@@ -132,18 +132,41 @@ describe('integridade referencial · correção central', () => {
     ;(await dbm.getDb()).run("INSERT INTO study_topics (name, status, createdAt) VALUES ('so-em-memoria', 'studying', 'x')")
     fs.chmodSync(dir, 0o500) // diretório sem escrita: o temporário não pode ser criado
     try {
-      assert.throws(() => dbm.saveDb(), /EACCES|EPERM/)
+      assert.throws(() => dbm.saveDb(), /Persistência interrompida: .*(EACCES|EPERM).*NÃO foram salvas/)
     } finally {
       fs.chmodSync(dir, 0o700)
     }
-    assert.equal(await fk(), 1, 'PRAGMA foreign_keys continua ativo depois da falha')
-    assert.equal((await dbm.getDb()).exec("SELECT ulower('É')")[0].values[0][0], 'é', 'funções registradas de novo')
     assert.deepEqual(fs.readFileSync(arquivo), antes, 'o arquivo bom não foi truncado')
-    dbm.saveDb() // com a permissão de volta, grava normalmente
-    assert.notDeepEqual(fs.readFileSync(arquivo), antes)
+    // nada continua em silêncio: leitura e gravação seguintes falham com a mesma mensagem, sem sobrescrever
+    await assert.rejects(dbm.getDb(), /Persistência interrompida/)
+    assert.throws(() => dbm.saveDb(), /Persistência interrompida/)
+    assert.equal(dbm.estadoPersistencia().ok, false)
+    assert.deepEqual(fs.readFileSync(arquivo), antes)
+    // reinício (aqui: recarregar do arquivo) volta ao último estado salvo; a operação não salva não aparece
+    dbm.recarregarDoArquivo()
+    assert.equal(await fk(), 1, 'PRAGMA foreign_keys ativo na conexão reaberta')
+    assert.equal((await dbm.getDb()).exec("SELECT ulower('É')")[0].values[0][0], 'é', 'funções registradas')
+    assert.equal(await sql.read((d) => sql.one<{ n: number }>(d, "SELECT COUNT(*) AS n FROM study_topics WHERE name = 'so-em-memoria'")!.n), 0)
+    assert.equal(await sql.read((d) => sql.one<{ n: number }>(d, "SELECT COUNT(*) AS n FROM study_topics WHERE name = 'gravado'")!.n), 1)
+    dbm.saveDb()
+  })
+
+  it('a configuração da conexão é reaplicada mesmo quando a gravação falha depois do export', async () => {
+    const db = await dbm.getDb()
+    fs.chmodSync(dir, 0o500)
+    try {
+      assert.throws(() => dbm.saveDb(), /Persistência interrompida/)
+    } finally {
+      fs.chmodSync(dir, 0o700)
+    }
+    // a mesma conexão (que o export reabriu) segue com FKs e funções — nada de conexão "crua" por trás
+    assert.equal(db.exec('PRAGMA foreign_keys')[0].values[0][0], 1)
+    assert.equal(db.exec("SELECT ulower('Ç')")[0].values[0][0], 'ç')
+    dbm.recarregarDoArquivo()
   })
 
   it('escritor único: outro processo vivo com a trava → abrir é recusado; trava de processo morto é retomada', async () => {
+    await dbm.getDb()
     dbm.closeDb()
     assert.ok(!fs.existsSync(trava()), 'fechar libera a trava')
     fs.writeFileSync(trava(), JSON.stringify({ pid: process.ppid }))
@@ -153,11 +176,14 @@ describe('integridade referencial · correção central', () => {
     assert.equal(donoTrava(), process.pid)
   })
 
-  it('trava tomada por outro processo durante a execução: gravar é recusado (nada é sobrescrito)', async () => {
+  it('trava tomada por outro processo durante a execução: gravar é recusado e o banco fica interrompido', async () => {
     await dbm.getDb()
     fs.writeFileSync(trava(), JSON.stringify({ pid: process.ppid }))
-    assert.throws(() => dbm.saveDb(), /não detém mais a trava/)
+    assert.throws(() => dbm.saveDb(), /Persistência interrompida: este processo não detém mais a trava/)
+    await assert.rejects(dbm.getDb(), /Persistência interrompida/)
     fs.writeFileSync(trava(), JSON.stringify({ pid: process.pid }))
+    dbm.recarregarDoArquivo()
+    await dbm.getDb()
     dbm.saveDb()
   })
 
@@ -167,8 +193,26 @@ describe('integridade referencial · correção central', () => {
     const externo = fs.readFileSync(arquivo)
     fs.writeFileSync(arquivo, Buffer.concat([externo, Buffer.alloc(0)]))
     fs.utimesSync(arquivo, new Date(), new Date(Date.now() + 5000))
-    assert.throws(() => dbm.saveDb(), /mudou fora deste processo/)
+    assert.throws(() => dbm.saveDb(), /Persistência interrompida: o arquivo do banco mudou fora deste processo/)
     assert.deepEqual(fs.readFileSync(arquivo), externo, 'o arquivo de fora ficou como estava')
+    await assert.rejects(dbm.getDb(), /Persistência interrompida/)
+    dbm.recarregarDoArquivo()
+    await dbm.getDb() // recarrega o arquivo de fora
+  })
+
+  it('marca no banco: ativada pela variável com foreign_key_check = 0, vale sem a variável; = 0 desliga (rollback)', async () => {
+    const db = await dbm.getDb()
+    assert.equal(db.exec("SELECT value FROM settings WHERE key = 'rickos_integridade_referencial'")[0]?.values[0][0], '1')
+    dbm.closeDb()
+    delete process.env.RICKOS_INTEGRIDADE_REFERENCIAL
+    assert.equal(dbm.integridadeReferencial(), true, 'vale sem a variável (dev:web, Electron, servidor embutido)')
+    dbm.saveDb()
+    assert.equal(await fk(), 1)
+    for (let i = 0; i < 2; i++) dbm.saveDb()
+    assert.equal(await fk(), 1, 'FKs continuam depois de saves, sem a variável')
+    process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '0'
+    assert.equal(dbm.integridadeReferencial(), false, 'rollback explícito')
+    process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
   })
 })
 

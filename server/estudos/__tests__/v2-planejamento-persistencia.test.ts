@@ -43,12 +43,12 @@ describe('planejamento · migração gated (banco descartável)', () => {
   it('com a flag num banco EXISTENTE: a guarda recusa sem autorização e não grava o arquivo', async () => {
     process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
     const antes = shaArq()
-    await assert.rejects(dbm.getDb(), /Migração não autorizada: .*:(\d+)->\1 \(9 objeto\(s\) novo\(s\)\)/)
+    await assert.rejects(dbm.getDb(), /Migração não autorizada: .*:(\d+)->\1#[0-9a-f]{12} \(9 objeto\(s\) novo\(s\): index:idx_study_v2_plan_parts_cache, /)
     assert.equal(shaArq(), antes)
   })
 
   it('autorização exata: cria tabelas, índices e gatilhos; faz a cópia pré-migração; preserva os dados', async () => {
-    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, dbm.VERSAO_ALVO, dbm.VERSAO_ALVO)
+    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, (await dbm.previsaoDeMigracao(arquivo))!)
     const db = await dbm.getDb()
     delete process.env.RICKOS_AUTORIZAR_MIGRACAO
     assert.deepEqual(await tabelas(), ['idx_study_v2_plan_parts_cache', 'idx_study_v2_plans_topic', 'study_v2_plan_decisions', 'study_v2_plan_parts', 'study_v2_plans', 'trg_study_v2_plan_parts_imutavel', 'trg_study_v2_plan_parts_status', 'ux_study_v2_plan_parts_vigente', 'ux_study_v2_plans_ativo'].filter((n) => !n.startsWith('sqlite_')))

@@ -60,7 +60,13 @@ async function importar(): Promise<void> {
   process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
   process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
   const db = await import('../server/database/db')
-  if (process.argv.includes('--autorizar-migracao') && fs.existsSync(db.dbFilePath())) process.env.RICKOS_AUTORIZAR_MIGRACAO = db.autorizacaoMigracao(db.dbFilePath(), db.VERSAO_ALVO, db.VERSAO_ALVO)
+  if (process.argv.includes('--autorizar-migracao') && fs.existsSync(db.dbFilePath())) {
+    const m = await db.previsaoDeMigracao(db.dbFilePath())
+    if (m) {
+      console.error(`[transferir-topico] migração autorizada só para: ${m.de}->${m.para} · ${m.objetosNovos.join(', ')}`)
+      process.env.RICKOS_AUTORIZAR_MIGRACAO = db.autorizacaoMigracao(db.dbFilePath(), m)
+    }
+  }
   const { restoreFromFolder } = await import('../server/estudos/bundle')
   const r = await restoreFromFolder(pasta)
   const d = await db.getDb()

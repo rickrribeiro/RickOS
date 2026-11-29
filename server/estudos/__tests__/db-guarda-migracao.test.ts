@@ -53,7 +53,7 @@ describe('guarda de migração (fail-closed)', () => {
   })
 
   it('autorização exata: migra, faz cópia pré-migração e preserva os dados', async () => {
-    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, 47, dbm.VERSAO_ALVO)
+    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, (await dbm.previsaoDeMigracao(arquivo))!)
     const db = await dbm.getDb()
     assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
     assert.equal(db.exec("SELECT name FROM study_topics")[0].values[0][0], 'legado')

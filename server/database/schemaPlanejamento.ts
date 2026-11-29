@@ -99,7 +99,11 @@ export const DDL_PLANEJAMENTO = `
   DROP TRIGGER IF EXISTS trg_study_v2_plans_curriculo_nulo;
 `
 
-export const planejamentoHabilitado = (): boolean => process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === '1'
+let planejamentoMarcado = false
+/** Marca lida do banco na abertura (db.ts): o planejamento já ativado neste banco vale em qualquer forma de iniciar. */
+export const marcarPlanejamento = (v: boolean): void => void (planejamentoMarcado = v)
+/** Ligado pela variável (= 1) ou pela marca no banco; `RICKOS_PLANEJAMENTO_HIERARQUICO=0` desliga. */
+export const planejamentoHabilitado = (): boolean => (process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === '0' ? false : process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === '1' || planejamentoMarcado)
 
 /**
  * O planejamento depende das FKs nativas: só é habilitado junto com a integridade referencial corrigida
