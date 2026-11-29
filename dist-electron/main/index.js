@@ -1994,6 +1994,20 @@ const DDL_PLANEJAMENTO = `
   WHEN NOT (NEW.status = OLD.status OR (OLD.status = 'vigente' AND NEW.status IN ('substituida', 'invalidada')) OR (OLD.status = 'invalida' AND NEW.status = 'substituida'))
   BEGIN SELECT RAISE(ABORT, 'transição de status inválida para parte do plano'); END;
 
+  -- Decisão humana sobre uma proposta de revisão do mapa (o mapa aprovado nunca muda sozinho). Chave =
+  -- conteúdo da parte + índice: regenerar a fase gera propostas novas, sem herdar decisões.
+  CREATE TABLE IF NOT EXISTS study_v2_plan_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    planId INTEGER NOT NULL REFERENCES study_v2_plans(id) ON DELETE CASCADE,
+    partId INTEGER NOT NULL REFERENCES study_v2_plan_parts(id) ON DELETE CASCADE,
+    proposalKey TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('resolvida', 'rejeitada')),
+    note TEXT,
+    mapSha256 TEXT,
+    createdAt TEXT NOT NULL,
+    UNIQUE (planId, proposalKey)
+  );
+
   -- Integridade referencial pelas FKs NATIVAS (com o PRAGMA foreign_keys reaplicado depois de cada export em
   -- db.ts). Os gatilhos que emulavam FK na primeira versão deste DDL só cobriam INSERT e duplicavam as ações
   -- ON DELETE; saem para não haver dois mecanismos divergentes.
@@ -2831,6 +2845,7 @@ async function openDb() {
   const SQL = await initSqlJs({
     locateFile: () => wasmPath
   });
+  if (integridadeReferencial()) adquirirEscritor(dbPath);
   const existia = fs.existsSync(dbPath);
   const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database();
   configurarConexao(fresh, true);
@@ -2907,16 +2922,105 @@ function emTransacao(database) {
 }
 function saveDb() {
   if (!db$3 || !dbPath) return;
-  if (integridadeReferencial() && emTransacao(db$3)) throw new Error("[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.");
+  if (integridadeReferencial()) return salvarProtegido(db$3, dbPath);
   const data2 = db$3.export();
   configurarConexao(db$3);
   fs.writeFileSync(dbPath, Buffer.from(data2));
+}
+let ultimaMarca = null;
+const marca = (arquivo) => {
+  try {
+    const st2 = fs.statSync(arquivo);
+    return { ino: st2.ino, size: st2.size, mtimeMs: st2.mtimeMs };
+  } catch {
+    return null;
+  }
+};
+const mesmaMarca = (a, b2) => !a && !b2 || !!a && !!b2 && a.ino === b2.ino && a.size === b2.size && a.mtimeMs === b2.mtimeMs;
+function salvarProtegido(database, arquivo) {
+  if (emTransacao(database)) throw new Error("[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.");
+  exigirEscritor(arquivo);
+  if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
+    throw new Error("[rickOS] O arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual). Nada foi gravado; reinicie o app para recarregar o arquivo.");
+  let data2;
+  try {
+    data2 = database.export();
+  } finally {
+    configurarConexao(database);
+  }
+  escreverAtomico(arquivo, data2);
+  ultimaMarca = marca(arquivo);
+}
+function escreverAtomico(arquivo, data2) {
+  const tmp = `${arquivo}.tmp-${process.pid}`;
+  const fd = fs.openSync(tmp, "w", 384);
+  try {
+    fs.writeSync(fd, data2);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tmp, arquivo);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+  try {
+    const dir2 = fs.openSync(path.dirname(arquivo), "r");
+    fs.fsyncSync(dir2);
+    fs.closeSync(dir2);
+  } catch {
+  }
+}
+const arquivoTrava = (arquivo) => `${arquivo}.lock`;
+const vivo = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+const donoDaTrava = (arquivo) => {
+  try {
+    const pid = Number(JSON.parse(fs.readFileSync(arquivoTrava(arquivo), "utf8")).pid);
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
+};
+function adquirirEscritor(arquivo) {
+  const dono = donoDaTrava(arquivo);
+  if (dono === process.pid) return;
+  if (dono && vivo(dono)) throw new Error(`[rickOS] Outro processo (pid ${dono}) já escreve neste banco (${arquivo}). Pare-o antes de abrir; nada foi lido nem gravado.`);
+  fs.writeFileSync(arquivoTrava(arquivo), JSON.stringify({ pid: process.pid, desde: (/* @__PURE__ */ new Date()).toISOString() }), { mode: 384 });
+  ultimaMarca = null;
+  if (!liberarNaSaida) {
+    liberarNaSaida = true;
+    process.once("exit", () => {
+      try {
+        if (dbPath) liberarEscritor(dbPath);
+      } catch {
+      }
+    });
+  }
+}
+let liberarNaSaida = false;
+function exigirEscritor(arquivo) {
+  const dono = donoDaTrava(arquivo);
+  if (dono !== process.pid) throw new Error(`[rickOS] Este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : "trava ausente"}). Nada foi gravado.`);
+}
+function liberarEscritor(arquivo) {
+  if (donoDaTrava(arquivo) === process.pid) fs.rmSync(arquivoTrava(arquivo), { force: true });
+  ultimaMarca = null;
 }
 function closeDb() {
   if (db$3) {
     saveDb();
     db$3.close();
     db$3 = null;
+    if (integridadeReferencial() && dbPath) liberarEscritor(dbPath);
   }
 }
 function backupDbFile(prefix) {
@@ -3390,6 +3494,7 @@ const estudos$2 = {
   "estudos.statusInvalidoValor": "Status inválido: {status}",
   "estudos.git": "git {cmd}: {erro}",
   "estudos.versaoCopia": "Cópia na versão {versao}; atualize o rickOS.",
+  "estudos.copiaTabelasAusentes": "O destino não tem as tabelas {tabelas}: a cópia não foi importada (nada seria descartado em silêncio). Habilite e migre o recurso correspondente antes de importar.",
   "estudos.respostaInvalida": "O tutor devolveu uma resposta fora do formato. Nada foi alterado; tente gerar de novo.",
   "estudos.pedidoVazio": "Escreva o que quer estudar e para quê.",
   "estudos.planoNaoEncontrado": "Roteiro não encontrado.",
@@ -3420,6 +3525,8 @@ const estudos$2 = {
   "estudos.plano.faseSemExpansao": "A fase {fase} ainda não tem expansão válida e vigente.",
   "estudos.plano.composicaoInvalida": "Não há composição válida para publicar.",
   "estudos.plano.composicaoMudou": "A composição mudou depois de exibida; revise a atual.",
+  "estudos.plano.propostaInexistente": "A proposta de revisão do mapa não existe mais (a fase foi regenerada?).",
+  "estudos.plano.revisorGrandeDemais": "O currículo composto tem {tamanho} caracteres, acima do limite de revisão integral ({limite}). Nada foi publicado nem truncado: revise a limitação antes de escolher uma alternativa.",
   "estudos.plano.edicaoInvalida": "Edição do mapa inválida: {erros}",
   "estudos.plano.correcaoBloqueada": "Este currículo foi composto pelo planejamento por fases. A correção automática reescreveria o currículo inteiro e o desligaria do plano. Para corrigir, regenere a fase afetada (ou edite e aprove o mapa) e componha uma nova proposta; para ajustes pontuais, use Editar."
 };
@@ -3749,6 +3856,7 @@ const estudos$1 = {
   "estudos.statusInvalidoValor": "Invalid status: {status}",
   "estudos.git": "git {cmd}: {erro}",
   "estudos.versaoCopia": "Copy is version {versao}; update rickOS.",
+  "estudos.copiaTabelasAusentes": "The destination lacks the tables {tabelas}: the copy was not imported (nothing is silently dropped). Enable and migrate the corresponding feature before importing.",
   "estudos.respostaInvalida": "The tutor returned an off-format answer. Nothing was changed; try generating again.",
   "estudos.pedidoVazio": "Write what you want to study and why.",
   "estudos.planoNaoEncontrado": "Plan not found.",
@@ -3779,6 +3887,8 @@ const estudos$1 = {
   "estudos.plano.faseSemExpansao": "Phase {fase} has no valid, current expansion yet.",
   "estudos.plano.composicaoInvalida": "There is no valid composition to publish.",
   "estudos.plano.composicaoMudou": "The composition changed after it was shown; review the current one.",
+  "estudos.plano.propostaInexistente": "The map revision proposal no longer exists (was the phase regenerated?).",
+  "estudos.plano.revisorGrandeDemais": "The composed curriculum has {tamanho} characters, above the full-review limit ({limite}). Nothing was published or truncated: review the limitation before choosing an alternative.",
   "estudos.plano.edicaoInvalida": "Invalid map edit: {erros}",
   "estudos.plano.correcaoBloqueada": "This curriculum was composed by phased planning. Automatic correction would rewrite the whole curriculum and detach it from the plan. To fix it, regenerate the affected phase (or edit and approve the map) and compose a new proposal; for small adjustments, use Edit."
 };
@@ -4125,6 +4235,7 @@ const estudos = {
   "estudos.statusInvalidoValor": "Estado no válido: {status}",
   "estudos.git": "git {cmd}: {erro}",
   "estudos.versaoCopia": "Copia en la versión {versao}; actualiza rickOS.",
+  "estudos.copiaTabelasAusentes": "El destino no tiene las tablas {tabelas}: la copia no se importó (nada se descarta en silencio). Habilita y migra la función correspondiente antes de importar.",
   "estudos.respostaInvalida": "El tutor devolvió una respuesta fuera de formato. No se cambió nada; intenta generar de nuevo.",
   "estudos.pedidoVazio": "Escribe qué quieres estudiar y para qué.",
   "estudos.planoNaoEncontrado": "Plan no encontrado.",
@@ -4155,6 +4266,8 @@ const estudos = {
   "estudos.plano.faseSemExpansao": "La fase {fase} aún no tiene una expansión válida y vigente.",
   "estudos.plano.composicaoInvalida": "No hay una composición válida para publicar.",
   "estudos.plano.composicaoMudou": "La composición cambió después de mostrarse; revisa la actual.",
+  "estudos.plano.propostaInexistente": "La propuesta de revisión del mapa ya no existe (¿se regeneró la fase?).",
+  "estudos.plano.revisorGrandeDemais": "El currículo compuesto tiene {tamanho} caracteres, por encima del límite de revisión íntegra ({limite}). No se publicó ni se truncó nada: revisa la limitación antes de elegir una alternativa.",
   "estudos.plano.edicaoInvalida": "Edición del mapa inválida: {erros}",
   "estudos.plano.correcaoBloqueada": "Este currículo fue compuesto por la planificación por fases. La corrección automática reescribiría todo el currículo y lo desvincularía del plan. Para corregirlo, regenera la fase afectada (o edita y aprueba el mapa) y compón una nueva propuesta; para ajustes puntuales, usa Editar."
 };
@@ -90187,7 +90300,13 @@ const TABLES = [
   { table: "study_v2_artifacts", refs: { topicId: "study_topics", curriculumId: "study_v2_curricula", runId: "study_v2_runs" }, by: { column: "topicId" } },
   { table: "study_v2_current", refs: { topicId: "study_topics", artifactId: "study_v2_artifacts" }, by: { column: "topicId" } },
   { table: "study_v2_attempts", refs: { topicId: "study_topics", artifactId: "study_v2_artifacts" }, by: { column: "topicId" } },
-  { table: "study_v2_events", refs: { topicId: "study_topics" }, by: { column: "topicId" } }
+  { table: "study_v2_events", refs: { topicId: "study_topics" }, by: { column: "topicId" } },
+  // Planejamento detalhado por fases (só existe com RICKOS_PLANEJAMENTO_HIERARQUICO): plano, partes imutáveis
+  // (mapa e versões, expansões das fases, composição com manifesto e proveniência) e decisões sobre propostas.
+  // Uids e conteúdo JSON viajam como estão; as chaves numéricas são remapeadas.
+  { table: "study_v2_plans", refs: { topicId: "study_topics", profileId: "study_v2_profiles", curriculumId: "study_v2_curricula" }, by: { column: "topicId" } },
+  { table: "study_v2_plan_parts", refs: { planId: "study_v2_plans", runId: "study_v2_runs" }, by: { column: "planId", parent: "study_v2_plans" } },
+  { table: "study_v2_plan_decisions", refs: { planId: "study_v2_plans", partId: "study_v2_plan_parts" }, by: { column: "planId", parent: "study_v2_plans" } }
 ];
 const V2_COLS = {
   study_topics: { engine: null },
@@ -90262,14 +90381,14 @@ function nodeMarkdown(n, note) {
 ` : "";
   return head + desc + (note.trim() ? note.trim() + "\n" : "");
 }
-async function exportAll() {
+async function exportAll(o = {}) {
   const atts = await listAttachments();
   const files = [];
   const manifestTopics = [];
   const used = /* @__PURE__ */ new Set();
   await tx((db2) => ensureUids(db2));
   await read((db2) => {
-    const topics = all(db2, "SELECT * FROM study_topics ORDER BY uid, id");
+    const topics = all(db2, "SELECT * FROM study_topics ORDER BY uid, id").filter((t) => !o.topicos || o.topicos.includes(Number(t.id)));
     for (const t of topics) {
       const folder = topicFolder(t);
       const data2 = topicData(db2, t);
@@ -90383,6 +90502,8 @@ async function restoreTopic(data2) {
   return tx((db2) => {
     const uid2 = data2.topic.uid;
     if (uid2 && one(db2, "SELECT 1 FROM study_topics WHERE uid = ?", [uid2])) return null;
+    const faltando = Object.entries(data2.tables ?? {}).filter(([t, rs]) => rs?.length && !hasTable(db2, t)).map(([t]) => t);
+    if (faltando.length) throw new StudyError(tt("estudos.copiaTabelasAusentes", { tabelas: faltando.join(", ") }));
     const maps = {};
     const insert = (table, row, override) => {
       const keepId = row.id != null && !one(db2, `SELECT 1 FROM ${table} WHERE id = ?`, [row.id]);
@@ -95800,6 +95921,7 @@ function validarMapa(m) {
       if (b2 === k.id) add("erro", "base-autorreferente", onde, `${k.id} é base de si mesmo`);
       else if (!kb) add("erro", "base-inexistente", onde, `${k.id} tem base inexistente ${b2}`);
       else if ((posFase.get(kb.fase) ?? -1) > (posFase.get(k.fase) ?? -1)) add("erro", "base-posterior", onde, `${k.id} (fase ${k.fase}) depende de ${b2}, que pertence à fase posterior ${kb.fase}`);
+      else if (kb.tratamento === "apresentar") add("erro", "base-apresentada", onde, `${k.id} depende de ${b2}, cujo tratamento é apenas apresentar: aprofunde ${b2} (com recorte) ou retire a dependência`);
     }
   });
   const arestasBase = new Map(m.inventario.map((k) => [k.id, k.base.filter((b2) => K2.has(b2))]));
@@ -95827,6 +95949,7 @@ function validarMapa(m) {
         const k = K2.get(x);
         if (!k) add("erro", "conhecimento-inexistente", onde, `marco ${mp.id} integra conhecimento inexistente ${x}`);
         else if ((posFase.get(k.fase) ?? Infinity) > i) add("erro", "marco-usa-posterior", onde, `marco ${mp.id} integra ${x}, de fase posterior ${k.fase}`);
+        else if (k.tratamento === "apresentar") add("aviso", "marco-integra-apresentado", onde, `marco ${mp.id} integra ${x}, cujo tratamento é apenas apresentar (o marco não pode exigir domínio dele)`);
       }
     const proprios = entregaDaFase(m, f.id);
     for (const k of proprios)
@@ -95906,7 +96029,7 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
   const ensinadoAte = /* @__PURE__ */ new Set();
   const aplicadoAte = /* @__PURE__ */ new Set();
   const porK = { ensino: /* @__PURE__ */ new Map(), aplicacao: /* @__PURE__ */ new Map(), apresentacao: /* @__PURE__ */ new Map(), retomada: /* @__PURE__ */ new Map() };
-  const marca = (m, k, u) => void m.set(k, [...m.get(k) ?? [], u]);
+  const marca2 = (m, k, u) => void m.set(k, [...m.get(k) ?? [], u]);
   const aulaEnsinou = /* @__PURE__ */ new Set();
   s2.unidades.forEach((u, i) => {
     const onde = `/unidades/${i}`;
@@ -95929,7 +96052,7 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
       }
       if (u.tipo !== "aula" && daFase.get(k).prioridade === "essencial" && !aulaEnsinou.has(k)) add("erro", "workshop-introduz-essencial", onde, `${u.id} (${u.tipo}) introduz ${k}, essencial, sem aula anterior que o ensine`);
       if (u.tipo === "aula") aulaEnsinou.add(k);
-      marca(porK.ensino, k, u.id);
+      marca2(porK.ensino, k, u.id);
     }
     const recebidoDeclarado = (k, papel) => {
       if (recebidos.has(k) && !u.requisitosDeOutrasFases.includes(k)) dep(u.id, k, `${papel} ${k}, recebido de outra fase, sem declará-lo em requisitosDeOutrasFases`, "requisito-nao-declarado");
@@ -95938,7 +96061,7 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
       if (reservado.has(k)) add("erro", "retoma-reservado", onde, `${u.id} retoma ${k}, reservado à fase ${reservado.get(k)}`);
       else if (recebidos.has(k)) recebidoDeclarado(k, "retoma");
       else if (!ensinadoAte.has(k) && !aplicadoAte.has(k)) dep(u.id, k, `retoma ${k} sem unidade anterior que o ensine ou aplique`, "retoma-sem-previsao");
-      marca(porK.retomada, k, u.id);
+      marca2(porK.retomada, k, u.id);
     }
     for (const k of v.aplica) {
       const kf = daFase.get(k);
@@ -95951,9 +96074,9 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
         }
       } else if (kf.tratamento === "aprofundar" && !ensinadoAte.has(k) && !v.ensina.includes(k)) dep(u.id, k, `aplica ${k} (aprofundar) sem ensino anterior ou nesta unidade`, "aplica-sem-ensino");
       else if (kf.tratamento === "apresentar") add("aviso", "aplica-apresentado", onde, `${u.id} aplica ${k}, cujo tratamento esperado é apenas apresentar`);
-      marca(porK.aplicacao, k, u.id);
+      marca2(porK.aplicacao, k, u.id);
     }
-    for (const k of v.apresenta) marca(porK.apresentacao, k, u.id);
+    for (const k of v.apresenta) marca2(porK.apresentacao, k, u.id);
     const disponivelAqui = (k) => ensinadoAte.has(k) || aplicadoAte.has(k) || v.ensina.includes(k) || v.aplica.includes(k) || recebidos.has(k) && (u.requisitosDeOutrasFases.includes(k) || s2.unidades.slice(0, i).some((x) => x.requisitosDeOutrasFases.includes(k)));
     for (const id2 of u.marcos ?? []) {
       const m = marcos.get(id2);
@@ -96205,11 +96328,36 @@ function analisarImpacto(m, vigentes, ultimaComposicao) {
   }
   return { fases, composicao: motivosComposicao.length ? "refazer" : "vigente", motivosComposicao };
 }
+function classificarPropostas(exp, validacao, contrato, inventario, parte) {
+  const prioridade = new Map(inventario.map((k) => [k.id, k.prioridade ?? "essencial"]));
+  const marcosSemUnidade = contrato.marcosPraticos.filter((m) => validacao.problemas.some((p) => p.regra === "marco-nao-realizado" && p.mensagem.includes(`marco ${m.id} `))).map((m) => m.id);
+  const naoCobertos = new Set(validacao.cobertura.naoCobertos.map((n) => n.conhecimento));
+  const semDependencia = new Set(validacao.cobertura.dependenciasNaoSatisfeitas.map((d) => d.conhecimento));
+  return (exp.propostasDeRevisaoDoMapa ?? []).map((p, indice) => {
+    const texto2 = `${p.descricao} ${p.justificativa}`;
+    const marcos = marcosSemUnidade.filter((m) => new RegExp(`\\b${m}\\b`).test(texto2));
+    const lacunas = p.conhecimentos.filter((k) => naoCobertos.has(k) || semDependencia.has(k));
+    let classe;
+    let motivo;
+    if (marcos.length || lacunas.length) {
+      classe = "bloqueante";
+      motivo = [marcos.length ? `marco ${marcos.join(", ")} sem unidade que o realize` : "", lacunas.length ? `${lacunas.join(", ")} sem cobertura ou com dependência não satisfeita` : ""].filter(Boolean).join("; ");
+    } else {
+      const conhecidos = p.conhecimentos.filter((k) => prioridade.has(k));
+      const complementar = p.tipo === "incluir-conhecimento" && !conhecidos.some((k) => prioridade.get(k) === "essencial") || conhecidos.length > 0 && conhecidos.every((k) => prioridade.get(k) !== "essencial");
+      classe = complementar ? "complementar" : "melhoria";
+      motivo = complementar ? "conteúdo novo ou só conhecimentos recomendados/opcionais; não impede a composição" : "ajuste de algo já coberto pela fase; não impede a composição";
+    }
+    return { chave: `${parte.sha.slice(0, 16)}:${indice}`, faseId: contrato.id, parteId: parte.id, parteUid: parte.uid, indice, tipo: p.tipo, conhecimentos: p.conhecimentos, descricao: p.descricao, justificativa: p.justificativa, classe, motivo };
+  });
+}
+const bloqueiaComposicao = (p) => p.classe === "bloqueante" && p.decisao?.decisao !== "resolvida";
 const MIN = 6e4;
 const PROMPT_PLANNER = "curriculum-planner.v1";
 const PROMPT_DESIGNER = "phase-designer.v1";
 const sha = (s2) => crypto.createHash("sha256").update(s2).digest("hex");
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+const limiteRevisor = () => Number(process.env.RICKOS_REVISOR_MAX_CARACTERES) || 12e5;
 function exigirHabilitado() {
   if (!planejamentoHabilitado()) throw new StudyError(tt("estudos.plano.indisponivel"));
 }
@@ -96350,6 +96498,31 @@ async function aprovarMapa(planUid, shaExibido) {
     return { invalidadas, vigentes };
   });
 }
+function propostasDaParte(db2, p, mapa, a) {
+  const exp = JSON.parse(a.content);
+  if (!exp.propostasDeRevisaoDoMapa?.length) return [];
+  const contrato = contratoDaFase(mapa, a.phaseId);
+  const v = validarExpansao(exp, contrato, mapa.inventario, marcosDoMapa(mapa));
+  const decisoes = new Map(all(db2, "SELECT proposalKey, decision, note, createdAt FROM study_v2_plan_decisions WHERE planId = ? AND partId = ?", [p.id, a.id]).map((d) => [d.proposalKey, d]));
+  return classificarPropostas(exp, v, contrato, mapa.inventario, { id: a.id, uid: a.uid, sha: a.contentSha256 }).map((x) => {
+    const d = decisoes.get(x.chave);
+    return { ...x, decisao: d ? { decisao: d.decision, nota: d.note, em: d.createdAt } : null };
+  });
+}
+async function decidirProposta(planUid, parteUid, chave2, decisao, nota) {
+  exigirHabilitado();
+  await tx((db2) => {
+    const p = plano(db2, planUid);
+    const a = one(db2, "SELECT * FROM study_v2_plan_parts WHERE uid = ? AND planId = ? AND kind = 'fase'", [parteUid, p.id]);
+    if (!a || a.status !== "vigente" && a.status !== "invalida") throw new StudyError(tt("estudos.plano.propostaInexistente"));
+    const m = mapaDoPlano(db2, p);
+    if (!m || !propostasDaParte(db2, p, m.mapa, a).some((x) => x.chave === chave2)) throw new StudyError(tt("estudos.plano.propostaInexistente"));
+    exec(db2, "DELETE FROM study_v2_plan_decisions WHERE planId = ? AND proposalKey = ?", [p.id, chave2]);
+    if (decisao) exec(db2, "INSERT INTO study_v2_plan_decisions (planId, partId, proposalKey, decision, note, mapSha256, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)", [p.id, a.id, chave2, decisao, nota, m.parte.contentSha256, nowIso()]);
+    exec(db2, "UPDATE study_v2_plans SET updatedAt = ? WHERE id = ?", [nowIso(), p.id]);
+  });
+  return finalizarSeSaudavel(planUid);
+}
 function vigentesDoPlano(db2, p) {
   const r = {};
   for (const f of all(db2, "SELECT * FROM study_v2_plan_parts WHERE planId = ? AND kind = 'fase' AND status = 'vigente'", [p.id])) r[f.phaseId] = { expansao: JSON.parse(f.content), contratoSha: f.contractSha256 ?? "", parte: f };
@@ -96422,7 +96595,34 @@ async function proxima(planUid, fila, forcar) {
     }
     return faseId;
   }
+  await finalizarSeSaudavel(planUid);
   return null;
+}
+function motivoBloqueio(db2, planUid) {
+  const p = plano(db2, planUid);
+  if (p.status !== "ativo" || p.canceledAt) return "plano cancelado ou inativo";
+  const m = mapaDoPlano(db2, p);
+  if (!m || p.mapApprovedSha256 !== m.parte.contentSha256) return "mapa não aprovado";
+  for (const f of m.mapa.fases) {
+    const a = parteAtual(db2, p.id, "fase", f.id);
+    if (!a || a.status !== "vigente" || a.contractSha256 !== shaContrato(contratoDaFase(m.mapa, f.id))) return `fase ${f.id} sem expansão válida`;
+    const b2 = propostasDaParte(db2, p, m.mapa, a).filter(bloqueiaComposicao);
+    if (b2.length) return `fase ${f.id}: ${b2.length} proposta(s) de revisão do mapa bloqueante(s) aguardando decisão (${b2.map((x) => x.motivo).join("; ")})`;
+  }
+  if (one(db2, "SELECT 1 FROM study_v2_runs WHERE requestKey LIKE ? AND status = 'running'", [`plano:${planUid}:%`])) return "execução em andamento";
+  return null;
+}
+async function finalizarSeSaudavel(planUid) {
+  const bloqueio = await read((db2) => motivoBloqueio(db2, planUid));
+  if (bloqueio) return { publicado: false, motivo: bloqueio };
+  const c = await compor(planUid);
+  if (c.status !== "vigente") return { publicado: false, motivo: "composição inválida" };
+  try {
+    await publicar(planUid, c.sha);
+  } catch (e) {
+    return { publicado: false, motivo: e instanceof Error ? e.message : String(e) };
+  }
+  return { publicado: true, motivo: null };
 }
 async function cancelar$1(planUid) {
   exigirHabilitado();
@@ -96463,6 +96663,8 @@ async function publicar(planUid, composicaoSha) {
     if (comp.contentSha256 !== composicaoSha) throw new StudyError(tt("estudos.plano.composicaoMudou"));
     const m = mapaAprovado(db2, p);
     const { curriculo, manifesto } = JSON.parse(comp.content);
+    const tamanho = JSON.stringify(curriculo, null, 2).length;
+    if (tamanho > limiteRevisor()) throw new StudyError(tt("estudos.plano.revisorGrandeDemais", { tamanho: String(tamanho), limite: String(limiteRevisor()) }));
     const ja = p.curriculumId ? one(db2, "SELECT id, revisionMeta FROM study_v2_curricula WHERE id = ?", [p.curriculumId]) : null;
     if (ja && JSON.parse(ja.revisionMeta ?? "{}").planejamento?.composicaoUid === comp.uid) return ja.id;
     const nova = registrarVersao(db2, {
@@ -96485,7 +96687,7 @@ async function publicar(planUid, composicaoSha) {
   return { curriculumId: id2 };
 }
 async function estado(topicId) {
-  const vazio2 = { habilitado: planejamentoHabilitado(), plano: null, mapa: null, fases: [], composicao: null, proposta: null, achados: [], etapas: [], progresso: { concluidas: 0, total: 0 }, emAndamento: [] };
+  const vazio2 = { habilitado: planejamentoHabilitado(), plano: null, mapa: null, fases: [], composicao: null, proposta: null, achados: [], propostas: { total: 0, bloqueantes: 0, pendentes: 0 }, bloqueio: null, etapas: [], progresso: { concluidas: 0, total: 0 }, emAndamento: [] };
   if (!planejamentoHabilitado()) return vazio2;
   return read((db2) => {
     const p = planoAtivo(db2, topicId) ?? one(db2, "SELECT * FROM study_v2_plans WHERE topicId = ? ORDER BY id DESC LIMIT 1", [topicId]);
@@ -96531,10 +96733,12 @@ async function estado(topicId) {
         situacao: im?.situacao ?? null,
         motivos: im?.motivos ?? [],
         erro: sr.erro,
-        parte: a && exp ? { uid: a.uid, seq: a.seq, status: a.status, origem: a.origin, sha: a.contentSha256, problemas: JSON.parse(a.problems), unidades: (exp.unidades ?? []).map((u) => ({ id: u.id, titulo: u.titulo, tipo: u.tipo, prioridade: u.prioridade })), cobertura, propostas: exp.propostasDeRevisaoDoMapa ?? [], pendencias: exp.pendencias ?? [], naoCobertos: exp.naoCobertos ?? [] } : null,
+        parte: a && exp ? { uid: a.uid, seq: a.seq, status: a.status, origem: a.origin, sha: a.contentSha256, problemas: JSON.parse(a.problems), unidades: (exp.unidades ?? []).map((u) => ({ id: u.id, titulo: u.titulo, tipo: u.tipo, prioridade: u.prioridade })), cobertura, propostas: propostasDaParte(db2, p, mapa, a), pendencias: exp.pendencias ?? [], naoCobertos: exp.naoCobertos ?? [] } : null,
         versoes: one(db2, "SELECT COUNT(*) AS n FROM study_v2_plan_parts WHERE planId = ? AND kind = 'fase' AND phaseId = ?", [p.id, f.id])?.n ?? 0
       };
     });
+    const todas = fases.flatMap((f) => f.parte?.propostas ?? []);
+    const propostas = { total: todas.length, bloqueantes: todas.filter(bloqueiaComposicao).length, pendentes: todas.filter((x) => !x.decisao).length };
     const prop = p.curriculumId ? one(db2, "SELECT id, status, version FROM study_v2_curricula WHERE id = ?", [p.curriculumId]) : null;
     const revisada = prop ? !!one(db2, "SELECT 1 FROM study_v2_reviews WHERE curriculumId = ?", [prop.id]) : false;
     let achados2 = [];
@@ -96561,6 +96765,8 @@ async function estado(topicId) {
       composicao: compRow ? { uid: compRow.uid, status: compRow.status, sha: compRow.contentSha256, problemas: JSON.parse(compRow.problems), unidades: compRow.status === "vigente" ? (JSON.parse(compRow.content).curriculo?.fases ?? []).reduce((n, f) => n + f.unidades.length, 0) : 0, situacao: impacto?.composicao ?? "inexistente" } : null,
       proposta: prop ? { curriculumId: prop.id, status: prop.status, versao: prop.version, revisada, aprovada: prop.status === "aprovado" } : null,
       achados: achados2,
+      propostas,
+      bloqueio: aprovado && !prop && p.status === "ativo" ? motivoBloqueio(db2, p.uid) : null,
       etapas,
       progresso: { concluidas: etapas.filter((e) => e.status === "concluida").length, total: etapas.length },
       emAndamento
@@ -96703,6 +96909,16 @@ function registerEstudosV2Rpc(handle) {
   handle("estudos:v2PlanoCancelar", (_e, topicId, planUid) => comPlano(topicId, () => cancelar$1(uidPlano(planUid))));
   handle("estudos:v2PlanoCompor", (_e, topicId, planUid) => comPlano(topicId, () => compor(uidPlano(planUid))));
   handle("estudos:v2PlanoPublicar", (_e, topicId, planUid, sha2) => comPlano(topicId, () => publicar(uidPlano(planUid), hash2(sha2))));
+  handle(
+    "estudos:v2PlanoDecidirProposta",
+    (_e, topicId, planUid, parteUid, chave2, decisao, nota) => comPlano(topicId, () => {
+      const u = texto$1(parteUid, 80);
+      const k = texto$1(chave2, 40);
+      if (!/^pp_[a-z0-9]+$/.test(u) || !/^[a-f0-9]{16}:\d{1,3}$/.test(k)) throw new StudyError("Identificador inválido.");
+      if (decisao != null && decisao !== "resolvida" && decisao !== "rejeitada") throw new StudyError("Decisão inválida.");
+      return decidirProposta(uidPlano(planUid), u, k, decisao ?? null, nota == null || nota === "" ? null : texto$1(nota, 2e3));
+    })
+  );
   handle("estudos:v2PlanoArquivar", (_e, topicId, planUid) => comPlano(topicId, () => arquivarPlano(uidPlano(planUid))));
   handle("estudos:v2Editar", async (_e, curriculumId, conteudo, motivo) => {
     const v = await editarCurriculo(id$1(curriculumId), conteudo, motivo == null ? null : texto$1(motivo, 500));
