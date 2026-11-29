@@ -7,6 +7,7 @@ import { aiconv } from './aiconv'
 import { db } from './db'
 import { estudos } from './estudos'
 import { chatgpt } from './chatgpt'
+import { entretenimento } from './entretenimento'
 
 /** Textos que o servidor manda para a interface (notificações, alertas, erros). Prompts de IA NÃO entram aqui. */
 export const ptBR = {
@@ -18,7 +19,8 @@ export const ptBR = {
   ...aiconv,
   ...db,
   ...estudos,
-  ...chatgpt
+  ...chatgpt,
+  ...entretenimento
 }
 
 export type ServerKey = keyof typeof ptBR

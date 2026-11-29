@@ -64,11 +64,25 @@ Nada de linhas por episódio/capítulo: o progresso é um marcador, e o históri
 3. **Observabilidade do Gemini.** O Notícias não grava `ai_usage`; o motor novo grava (tokens de `usageMetadata`, duração, modelo; custo estimado por tabela de preços local, marcada como estimativa).
 4. **Guarda de migração.** Tabelas novas fazem o banco existente recusar a abertura até ser autorizado (`RICKOS_AUTORIZAR_MIGRACAO`, ver `docs/banco-integridade-e-operacao.md`). Por isso todas as tabelas do módulo entram de uma vez na E01: uma autorização só.
 
-## 5. Estado das fases
+## 5. Ativação no banco existente
+
+As tabelas `ent_*` são objetos novos do schema (sem `ALTER`, sem mudar `user_version`). Na primeira abertura de um banco existente depois deste commit, a guarda recusa abrir até autorizar uma vez:
+
+```
+RICKOS_AUTORIZAR_MIGRACAO="<caminho do .db>:<versão>-><versão>#<sha dos objetos>" npm run dev:web
+```
+
+O valor exato aparece na mensagem de erro (ou em `previsaoDeMigracao`). O app grava `pre-migracao-*.db` antes de criar as tabelas. Depois, reinicie sem a variável.
+
+## 6. API (`window.api.ent`)
+
+`listar`, `obter`, `franquias`, `historico(filtro)`, `criar`, `atualizar`, `excluir`, `progresso(id, progresso, { correcao })`, `avancar(id, passo)`, `novoCiclo`, `criarFranquia`, `atualizarFranquia`, `excluirFranquia`, `registrarLancamento`, `excluirLancamento`. Evento `ent:updated { kind, obraId }`. Nenhum canal chama IA.
+
+## 7. Estado das fases
 
 | Fase | Estado |
 |---|---|
-| E01 Fundação | em andamento |
+| E01 Fundação | concluída: domínio puro, tabelas, repositório, canais `ent:*`, `window.api.ent`, 45 testes |
 | E02 Biblioteca | — |
 | E03 Experiência pessoal | — |
 | E04 IA (enriquecimento, Radar) | — |

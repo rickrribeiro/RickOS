@@ -194,6 +194,72 @@ export interface Evento {
   nota: string | null
 }
 
+// ── Entradas e saídas da API (ent:*) ─────────────────────────────────────────
+
+export interface FranquiaInput {
+  titulo: string
+  titulosAlternativos?: string[]
+  notas?: string | null
+}
+
+export interface ObraInput {
+  tipo: TipoObra
+  titulo: string
+  status?: StatusPessoal
+  franquiaId?: number | null
+  titulosAlternativos?: string[]
+  ano?: number | null
+  generos?: string[]
+  autor?: string | null
+  statusExterno?: StatusExterno
+  nota?: number | null
+  favorito?: boolean
+  prioridade?: number
+  monitorar?: boolean
+  interesseContinuacao?: boolean
+  linkContinuar?: string | null
+  notas?: string | null
+  idsExternos?: IdsExternos
+  /** Progresso inicial (ex.: importação, "já estou no ep. 5"). */
+  progresso?: Partial<Progresso>
+}
+
+export interface LancamentoInput {
+  tipo: TipoLancamento
+  situacao: SituacaoLancamento
+  titulo?: string | null
+  temporada?: number | null
+  episodio?: number | null
+  episodioAbsoluto?: number | null
+  capituloNum?: number | null
+  data?: string | null
+  precisao?: string | null
+  fontes?: string[]
+}
+
+export interface DetalheObra {
+  obra: ObraResumo
+  ciclos: Ciclo[]
+  eventos: Evento[]
+  lancamentos: Lancamento[]
+}
+
+export interface FiltroHistorico {
+  de?: string | null
+  ate?: string | null
+  tipoObra?: TipoObra | null
+  obraId?: number | null
+  /** Correções e mudanças de status ficam fora por padrão (não são consumo). */
+  incluirAjustes?: boolean
+  limite?: number
+}
+
+export interface EventoHistorico extends Evento {
+  obraTitulo: string
+  obraTipo: TipoObra
+  cicloNumero: number | null
+}
+
 // ── Capítulos ────────────────────────────────────────────────────────────────
 
 /**

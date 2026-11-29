@@ -1460,4 +1460,131 @@ export const SCHEMA = `
     memoryId INTEGER NOT NULL,
     deletedAt TEXT NOT NULL
   );
+
+  -- ── Entretenimento (Pessoal → Entretenimento; docs/entretenimento.md) ─────────
+  CREATE TABLE IF NOT EXISTS ent_franchises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    altTitles TEXT NOT NULL DEFAULT '[]',
+    notes TEXT,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ent_works (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    franchiseId INTEGER REFERENCES ent_franchises(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL,                 -- anime | serie | filme | manga | livro
+    title TEXT NOT NULL,
+    altTitles TEXT NOT NULL DEFAULT '[]',
+    year INTEGER,
+    genres TEXT NOT NULL DEFAULT '[]',
+    author TEXT,
+    status TEXT NOT NULL DEFAULT 'quero',           -- status pessoal
+    externalStatus TEXT NOT NULL DEFAULT 'desconhecido',
+    rating INTEGER,                     -- 1–5, opcional
+    favorite INTEGER NOT NULL DEFAULT 0,
+    priority INTEGER NOT NULL DEFAULT 0,
+    monitor INTEGER NOT NULL DEFAULT 1,
+    wantsSequels INTEGER NOT NULL DEFAULT 0,
+    continueUrl TEXT,
+    notes TEXT,
+    cover TEXT,                         -- arquivo local em <dataDir>/entretenimento/capas/
+    externalIds TEXT NOT NULL DEFAULT '{}',
+    radarCheckedAt TEXT,
+    radarOutcome TEXT,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_ent_works_franchise ON ent_works(franchiseId);
+
+  -- Ciclo de consumo (assistir/ler uma vez). O progresso mora aqui; reassistir = ciclo novo.
+  CREATE TABLE IF NOT EXISTS ent_cycles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workId INTEGER NOT NULL REFERENCES ent_works(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    startedAt TEXT NOT NULL,
+    endedAt TEXT,
+    outcome TEXT,                       -- null = ativo | concluido | abandonado | interrompido
+    progress TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(workId, number)
+  );
+
+  -- Eventos de consumo/progresso (Histórico): valor anterior e novo
+  CREATE TABLE IF NOT EXISTS ent_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workId INTEGER NOT NULL REFERENCES ent_works(id) ON DELETE CASCADE,
+    cycleId INTEGER REFERENCES ent_cycles(id) ON DELETE SET NULL,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    before TEXT,
+    after TEXT,
+    note TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_ent_events_at ON ent_events(at);
+  CREATE INDEX IF NOT EXISTS idx_ent_events_work ON ent_events(workId);
+
+  -- Informação externa: lançamentos conhecidos (lançado × anunciado), manuais ou confirmados da IA
+  CREATE TABLE IF NOT EXISTS ent_releases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workId INTEGER NOT NULL REFERENCES ent_works(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    state TEXT NOT NULL,                -- lancado | anunciado
+    title TEXT,
+    season INTEGER,
+    episode INTEGER,
+    episodeAbs INTEGER,
+    chapterNum REAL,
+    date TEXT,
+    datePrecision TEXT NOT NULL DEFAULT 'desconhecida',
+    sources TEXT NOT NULL DEFAULT '[]',
+    origin TEXT NOT NULL DEFAULT 'manual',
+    dedupKey TEXT NOT NULL,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    UNIQUE(workId, dedupKey)
+  );
+
+  -- Consultas de IA (sempre manuais): modelo, duração, tokens, custo, resultado validado
+  CREATE TABLE IF NOT EXISTS ent_ai_queries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,                 -- radar | enriquecer | continuar | franquia | ordem | recomendacoes | importacao
+    status TEXT NOT NULL DEFAULT 'rodando',  -- rodando | ok | parcial | erro
+    workIds TEXT NOT NULL DEFAULT '[]',
+    model TEXT,
+    startedAt TEXT NOT NULL,
+    finishedAt TEXT,
+    durationMs INTEGER,
+    inputTokens INTEGER,
+    outputTokens INTEGER,
+    costUsd REAL,
+    outcomes TEXT NOT NULL DEFAULT '{}',     -- { obraId: desfecho }
+    result TEXT,                        -- JSON validado
+    error TEXT
+  );
+
+  -- Novidades encontradas pela IA (Radar, obras relacionadas): o usuário vê, dispensa ou adiciona
+  CREATE TABLE IF NOT EXISTS ent_news (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workId INTEGER REFERENCES ent_works(id) ON DELETE CASCADE,
+    queryId INTEGER REFERENCES ent_ai_queries(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL,
+    state TEXT NOT NULL,                -- lancado | anunciado
+    title TEXT NOT NULL,
+    summary TEXT,
+    season INTEGER,
+    episode INTEGER,
+    episodeAbs INTEGER,
+    chapterNum REAL,
+    date TEXT,
+    datePrecision TEXT NOT NULL DEFAULT 'desconhecida',
+    sources TEXT NOT NULL DEFAULT '[]',
+    uncertainty TEXT,
+    suggestedWork TEXT,                 -- obra relacionada sugerida (JSON), só cadastrada com confirmação
+    dedupKey TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'nova',     -- nova | vista | dispensada | adicionada
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    UNIQUE(workId, dedupKey)
+  );
 `;
