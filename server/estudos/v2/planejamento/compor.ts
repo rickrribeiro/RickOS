@@ -1,6 +1,7 @@
 import { validarCurriculo, type Curriculo, type Unidade } from '../contrato'
 import { contratoDaFase, ehUltimaFase, shaCanonico, shaContrato } from './mapa'
 import { validarExpansao } from './expansao'
+import { projetarUnidade, type DerivacaoConceitos } from './projecao'
 import type { ExpansaoFase, MapaPlanner, Problema, UnidadePlanejada } from './tipos'
 
 /**
@@ -33,6 +34,8 @@ export interface Manifesto {
   naoCobertos: { fase: string; conhecimento: string; justificativa: string | null }[]
   propostasDeRevisaoDoMapa: (ExpansaoFase['propostasDeRevisaoDoMapa'][number] & { fase: string })[]
   pendencias: { fase: string; texto: string }[]
+  /** campos do currículo derivados deterministicamente na projeção (proveniência; ver projecao.ts), por unidade */
+  derivacoes: Record<string, DerivacaoConceitos & { fase: string; idLocal: string }>
   nota: string
 }
 
@@ -52,6 +55,7 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
     naoCobertos: [],
     propostasDeRevisaoDoMapa: [],
     pendencias: [],
+    derivacoes: {},
     nota: 'Vínculos e cobertura são previsão curricular; dependência entre unidades é ordem de estudo, não evidência de domínio. Prioridade "recomendado" do inventário é projetada como "opcional" no currículo; a original fica em conhecimentos[].prioridade.'
   }
 
@@ -124,11 +128,13 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
             manifesto.requisitosResolvidos.push({ unidade: id, conhecimento: k, unidades: entrega.unidades })
           }
         }
-        const { conhecimentos, requisitosDeOutrasFases, marcos, pratica, ...base } = u
+        const { conhecimentos, requisitosDeOutrasFases, marcos, pratica } = u
         manifesto.unidades[id] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, marcos: marcos ?? [], pratica }
+        const { unidade: base, derivacao } = projetarUnidade(u, m.inventario)
+        if (derivacao) manifesto.derivacoes[id] = { ...derivacao, fase: f.id, idLocal: u.id }
         for (const mk of marcos ?? []) manifesto.marcos[mk] = { fase: f.id, unidades: [...(manifesto.marcos[mk]?.unidades ?? []), id] }
         const pre = [...u.preRequisitos.map((r) => g(f.id, r)), ...externos]
-        return { ...(base as Unidade), id, preRequisitos: pre.filter((x, i) => pre.indexOf(x) === i) }
+        return { ...base, id, preRequisitos: pre.filter((x, i) => pre.indexOf(x) === i) }
       })
     }
   })

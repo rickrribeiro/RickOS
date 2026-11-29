@@ -1,3 +1,4 @@
+import { incompatibilidadesComCurriculo } from './projecao'
 import type { ContratoDaFase, ExpansaoFase, Problema, UnidadePlanejada } from './tipos'
 
 /**
@@ -24,7 +25,7 @@ export interface ValidacaoExpansao {
 
 const NOTA = 'Cobertura curricular derivada dos vínculos das unidades: o que o currículo prevê ensinar, aplicar ou apresentar. Não é aprendizagem demonstrada.'
 
-export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: { id: string; prioridade?: string }[], marcosDoMapa: { id: string; fase: string }[] = [], ultimaFase = false): ValidacaoExpansao {
+export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: { id: string; prioridade?: string; nome?: string }[], marcosDoMapa: { id: string; fase: string }[] = [], ultimaFase = false): ValidacaoExpansao {
   const P: Problema[] = []
   const add = (nivel: Problema['nivel'], regra: string, onde: string, mensagem: string): void => void P.push({ nivel, regra, onde, mensagem })
   const deps: CoberturaDerivada['dependenciasNaoSatisfeitas'] = []
@@ -59,6 +60,8 @@ export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: 
   s.unidades.forEach((u: UnidadePlanejada, i) => {
     const onde = `/unidades/${i}`
     const v = u.conhecimentos
+    // compatibilidade com o contrato curricular, pela mesma projeção da composição (falha aqui, não só ao compor)
+    for (const x of incompatibilidadesComCurriculo(u, inventario, ['unidades', i])) add(x.nivel, x.regra, x.caminho, `${x.mensagem} (contrato curricular)`)
     for (const r of u.preRequisitos) {
       if (!pos.has(r)) add('erro', 'pre-requisito-inexistente', onde, `${u.id} depende de ${r}, inexistente nesta fase`)
       else if (pos.get(r)! >= i) add('erro', 'pre-requisito-posterior', onde, `${u.id} depende de ${r}, que não é anterior`)
