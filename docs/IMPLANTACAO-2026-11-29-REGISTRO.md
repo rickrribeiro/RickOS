@@ -211,3 +211,54 @@ Conferência: nada em :4318 e a trava foi liberada no encerramento. A instância
 - de schema: restaurar `pre-migracao-v48-v48-20261129-205422.db` com o app parado.
 
 Até agora não houve uso do planejamento no real, então a restauração não perderia nada além do que for feito depois.
+
+## Checkpoint 4: transferência da formação de Terraform V4 (2026-11-30, ~04h10)
+
+**Formação:** tópico "Terraform — formação focada" (uid `4d9f16f8b5525b57`), currículo V4 aprovado pelo estudante na interface (id 7 na instância isolada, sha `24bfdae3…`).
+- 15 fases e 220 unidades;
+- parecer do Reviewer V1.1: "revisar", sem bloqueantes;
+- 6 achados aceitos como pendências reais, com notas.
+
+**Antes, na instância isolada:**
+- uma aprovação acidental da v2 (43 unidades) foi desfeita por correção pontual autorizada, em transação única, com backup e comparação de todas as tabelas;
+- a confirmação de aprovação foi implementada (commit `2155218`);
+- o estudante gerou a aula U001 como teste, e ela foi levada junto por decisão dele.
+
+**Sequência:**
+1. **Congelamento:** a instância isolada foi parada (estado congelado).
+2. **Exportação** só do tópico: 239 arquivos. A exportação não traz banco, credenciais, chaves, caminhos locais nem outros tópicos, e nenhuma execução "running".
+3. **Round-trip** numa cópia recente do banco real:
+   - importação: `criados 1`;
+   - segunda importação: `pulados 1`, sem duplicar;
+   - reexportação idêntica (`conferir: iguais`);
+   - conferência integral OK, com `foreign_key_check` = 0 e `integrity_check` = ok;
+   - o tópico abre com "Continuar → Praticar U001", sem nenhuma geração.
+4. **Escritores encerrados:** o `dev:web` real (:4318) foi parado, a trava foi liberada e o Electron não estava aberto.
+5. **Backup:** `<dados>/checkpoint4-20261130-041059/`, com duas cópias de sha256 idêntico (`3a0bf51c…`) e `integrity_check` ok. A restauração foi verificada em instância descartável: abre pelo app, fk 0, v48, 783 tarefas e 0 tópicos, igual ao original.
+6. **Conferências antes de importar:**
+   - exportação = versão aprovada;
+   - instância isolada inalterada desde a exportação;
+   - 0 tópicos no real, sem conflito.
+7. **Importação no real:** `criados 1`, fk 0.
+8. **Conferência no real,** comparando o arquivo antes e depois da importação (25 verificações OK):
+   - integridade ok e fk 0;
+   - user_version 48;
+   - marcas de integridade e planejamento preservadas;
+   - **nenhuma linha existente alterada ou removida**;
+   - linhas novas só em tabelas de Estudos, e contadores internos avançaram só nelas;
+   - currículo ativo = v4 aprovado e revisado, com o sha aprovado; 15 fases e 220 unidades; v1–v3 preservadas como descartadas; 235 nós na árvore;
+   - plano ligado ao currículo ativo; mapa V4 aprovado, com V1–V4 preservados;
+   - 15 expansões, com F04, F05, F12 e F13 emendadas;
+   - composição = currículo ativo; manifesto com as 4 emendas, o vínculo U187→U052, a lacuna conhecida e 227 referências;
+   - parecer e achados com as notas;
+   - 33 decisões de propostas;
+   - execuções remapeadas;
+   - só a aula U001.
+9. **Reexportação do real:** idêntica à da isolada.
+10. **App real religado** com `npm run dev:web`, sem variáveis. Pelo app: tópico com v4 ativa, 220 unidades e "Continuar → Praticar U001"; plano habilitado e mapa V4 aprovado.
+
+**Nada gerado durante a transferência.** Sem chamada de IA, benchmark ou novo Reviewer.
+
+**Rollback:** com o app parado, restaurar `<dados>/checkpoint4-20261130-041059/timetracker.pre-checkpoint4.a.db`. Perde só o que for feito depois da transferência.
+
+A instância isolada e os backups ficam preservados até a conferência final do estudante.
