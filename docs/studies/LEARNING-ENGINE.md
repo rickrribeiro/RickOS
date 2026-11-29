@@ -59,19 +59,19 @@ Todas pelo gateway (`executarChamada`), no catálogo de IA e no manifesto do gua
 | Etapa | Chamada | Prompt · contrato | Perfil padrão |
 |---|---|---|---|
 | Calibração inicial | `estudos.v2.calibracao` | Initial Calibration V1 · `initial-calibration.v1` | sol medium |
-| Currículo direto | `estudos.v2.arquiteto` (padrão), `arquitetoV12`, `arquitetoV13` | Curriculum Architect V1.1 / V1.2 / V1.3 · `curriculum-architect.v1` | sol medium |
+| Currículo direto | `estudos.v2.arquitetoV13` | Curriculum Architect V1.3 · `curriculum-architect.v1` | sol medium |
 | Planejamento por fases | `estudos.v2.planner`, `estudos.v2.phaseDesigner` | Curriculum Planner V1 · Phase Designer V1 (§9) | sol medium |
-| Revisão | `estudos.v2.revisor` (padrão), `revisorV11` | Curriculum Reviewer V1 / V1.1 · `curriculum-reviewer.v1` | sol medium |
+| Revisão | `estudos.v2.revisorV11` | Curriculum Reviewer V1.1 · `curriculum-reviewer.v1` | sol medium |
 | Correção | `estudos.v2.correcao` | curriculum-revision V1 · `curriculum-revision.v1` | sol medium |
 | Diagnóstico | `estudos.v2.diagnostico` | Diagnostic Designer V1 · `unit-execution.v1` | sol medium |
-| Aula | `estudos.v2.aula` (padrão), `aulaV11` | Lesson Author V1.0 / V1.1, em `{conteudoMarkdown}` · `json-markdown` | astra medium |
+| Aula | `estudos.v2.aulaV11` | Lesson Author V1.1, em `{conteudoMarkdown}` · `json-markdown` | astra medium (perfil próprio) |
 | Prática | `estudos.v2.pratica` | Practice Designer V1 (Markdown, parser `pratica-md/2`) | sol medium |
 | Avaliação | `estudos.v2.avaliacao` | Learning Assessor V1 · `learning-assessor.v1` | sol medium |
 | Workshop | `estudos.v2.workshop` | Workshop Designer V1 · `unit-execution.v1` | sol medium |
 | Revisão técnica | `estudos.v2.revisaoTecnica` | Technical Reviewer V1 · `technical-reviewer.v1` | sol medium |
 | Tutor | `estudos.v2.tutor` | Interactive Tutor V1 · `interactive-tutor.v1` | astra medium |
 
-- Versões candidatas são escolhidas explicitamente (seletores do currículo e da aula); o padrão é a produção. O `promptId` real fica na execução e no artefato. O Reviewer V1.1 acompanha a linhagem das propostas da V1.3 e do planejamento; uma escolha explícita prevalece.
+- **Uma versão por agente em produção, sem seletor.** As versões Architect V1.1/V1.2, Reviewer V1, Lesson Author V1.0-json e V1 (Markdown) foram aposentadas: execuções, revisões e aulas antigas continuam identificadas pelo `promptId` que as produziu (rótulos preservados na interface); toda nova revisão, inclusive de propostas antigas, usa o Reviewer V1.1 e registra essa versão. A autoria externa usa o Lesson Author V1.1 em Markdown.
 - Modelo e effort são configuráveis por chamada em Configurações → IA. A aula V1.1 tem perfil próprio (`study_v2_aula_v11_model`/`_effort`).
 - **Alternativa ChatGPT (Sign in with ChatGPT):** a aula V1.1 (`estudos.v2.aulaV11`) aceita a Responses API com o plano do usuário como motor alternativo, nunca padrão, com o mesmo prompt. Ver [`docs/ia-sign-in-with-chatgpt.md`](../ia-sign-in-with-chatgpt.md).
 
@@ -142,11 +142,12 @@ Estratégia **opcional**, escolhida explicitamente na aba Currículo ("Planejame
 
 ## 10. Prompts e contratos (fontes congeladas)
 
-- Fontes em [`shared/prompts/estudos/v2/fontes/`](../../shared/prompts/estudos/v2/fontes/): `prompts/`, `contratos/`, `instrucoes-base/` e `proveniencia/` (diffs de derivação, propostas e rascunhos do planejamento), com `SHA256SUMS` e `PROVENIENCIA.json` (origem, base, diff e hash de cada fonte).
+- Fontes em [`shared/prompts/estudos/v2/fontes/`](../../shared/prompts/estudos/v2/fontes/): `prompts/` (14 vigentes), `contratos/` e `instrucoes-base/`, com `SHA256SUMS` e `PROVENIENCIA.json`: para cada versão, situação (vigente ou aposentada), versão, hash da fonte, origem, base e, para as aposentadas e para o material de aprovação (propostas, rascunhos, piloto, diffs), o commit exato e o caminho no Git, a versão substituta e a cópia do laboratório quando houver.
+- **Hashes:** o `sha256` da proveniência é o da fonte (template). Cada execução grava em `study_v2_runs.promptSha256` o hash do prompt montado com os dados daquela chamada: identifica a entrada, mas não a reconstitui. A reprodução integral de uma execução antiga não é garantida.
 - `shared/prompts/estudos/v2/externos.gerado.ts` é gerado por `npx tsx server/estudos/v2/gerarExternos.ts` (o catálogo também roda no front, onde não há leitura de arquivo). O teste `v2-contratos` confere o gerado contra as fontes, as fontes contra o `SHA256SUMS` e a proveniência.
 - Montagem (`shared/prompts/estudos/v2/base.ts`): serialização canônica, escape dos delimitadores de bloco, variável vazia é erro. Formato do template: `server/estudos/v2/templateV1.ts`.
 - Todos os contratos passam na verificação de saída estrita do executor sem adaptação (`schemaEstrito.ts`). `study-block.v1` valida só a apresentação da aula rica, não a saída do modelo.
-- **Versão nova:** arquivo novo em `fontes/` (nunca editar uma fonte), entrada no `SHA256SUMS` e no `PROVENIENCIA.json`, registro em `gerarExternos.ts`, regenerar, chamada nova no catálogo (motor, modelo, effort, nomes nos 3 idiomas) e no manifesto do guardrail. Versões antigas continuam disponíveis enquanto houver execução, artefato ou currículo que as referencie.
+- **Política de versões:** Produção mantém **uma versão vigente por finalidade**; candidatas são desenvolvidas e avaliadas no laboratório; aprovada, a nova versão substitui a anterior em produção (sem seletor novo na interface); a aposentada fica no laboratório só se tiver uso experimental concreto e, de resto, no histórico Git, com os metadados de proveniência preservados em `shared/prompts/estudos/v2/fontes/PROVENIENCIA.json`. Mais de uma versão simultânea em produção só com finalidade funcional ou necessidade de compatibilidade justificada. Passo a passo em `shared/prompts/README.md`.
 - O código de produção nunca lê arquivos de `server/estudos/lab/`.
 
 ## 11. Prática, workshop, tutor e revisão técnica

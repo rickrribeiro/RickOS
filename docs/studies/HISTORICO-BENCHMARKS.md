@@ -79,6 +79,10 @@ Decisões:
 - **Piloto do Phase Designer** numa fase delimitada: piloto 91, aula de validação gerada a partir da fase expandida 88, contratos 94. Direção aprovada; contratos e prompts finais aprovados com ajustes.
 - **Uso real:** uma formação extensa gerada por fases foi composta, revisada e aprovada. Ajustes pontuais foram feitos por emenda versionada de fase e as referências narrativas passaram a ser resolvidas na composição. As pendências pedagógicas daquela formação ficam registradas no próprio tópico.
 
+### Consolidação das versões (2026-11-30)
+
+Produção passou a manter uma versão por agente: Curriculum Architect V1.3 (planejamento direto), Curriculum Reviewer V1.1, Lesson Author V1.1-json no app e V1.1 em Markdown na autoria externa. As versões Architect V1.1/V1.2, Reviewer V1 e Lesson Author V1.0-json/V1 foram aposentadas. As que ainda servem a comparações (Architect V1.1, Lesson Author V1 e V1-json, Reviewer V1 do pacote R3) ficaram no laboratório; as demais, no histórico Git, com hash e commit em `PROVENIENCIA.json`.
+
 ### Encerramento
 
 A investigação de benchmarks está encerrada. As melhorias pedagógicas seguintes devem vir da experiência real de estudo, não de novas rodadas comparativas.

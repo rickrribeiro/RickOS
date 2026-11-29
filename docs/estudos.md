@@ -174,7 +174,7 @@ As aulas do estudo guiado usam o renderizador rico: código com realce e copiar,
 - copia o briefing com o mesmo recorte do Lesson Author;
 - importa o Markdown gerado no ChatGPT (ou em outro modelo) como versão nova, com proveniência.
 
-O Architect V1.2 e o Lesson Author V1.1 são candidatos escolhidos ao gerar; o padrão continua a produção. Detalhes em [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) §12.
+As aulas do app usam o Lesson Author V1.1 (única versão) e a autoria externa copia o Lesson Author V1.1 em Markdown. Detalhes em [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) §12.
 
 ## Laboratório de qualidade pedagógica
 
