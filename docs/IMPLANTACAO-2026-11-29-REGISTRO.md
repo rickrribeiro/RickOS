@@ -144,3 +144,70 @@ Estado final:
 - **nenhuma linha fora do Estudos alterada** (comparação linha a linha de todas as outras tabelas). Time Tracker: 783 tarefas e 11 tags, como antes.
 
 Os anexos do Estudos em disco e as preferências `study_*` em settings ficaram como estavam.
+
+## Checkpoint 3: migração do planejamento hierárquico (2026-11-29, ~20h55)
+
+Autorização: só os 9 objetos do conjunto `#2701ea365851`.
+
+**1. Escritores encerrados** (SIGTERM/SIGINT):
+- o `dev:web` real (npm, concurrently, tsx, Vite e servidor);
+- o Electron.
+
+Conferência: nada em :4318 e a trava foi liberada no encerramento. A instância isolada (:4399) foi preservada.
+
+**2–3. Backup e verificação prévia:**
+- `<dados>/implantacao-20261129/pre-migracao-planejamento.db` (0600, com `.sha256`);
+- sha `8dc7b5fc731e143f105af988fa80b07eb252cab9a2be34c0b9cf4a3971935077`, idêntico ao real antes e depois da cópia;
+- `integrity_check` ok, check 0, `user_version` 48;
+- marca de integridade presente, nenhum objeto do planejamento;
+- 783 tarefas e 11 tags.
+
+**4. Previsão sem gravar, sobre o arquivo real:** `48->48`, os 9 objetos, `#2701ea365851`. Idêntica ao autorizado.
+
+**Interrupção e correção, antes de qualquer gravação:**
+- a primeira execução parou com "exige a integridade": a previsão não considerava a marca de integridade gravada no próprio arquivo, só a variável;
+- o banco não foi aberto para escrita (sha conferido: `8dc7b5fc…`);
+- correção mínima com teste de regressão (`f7a2545`); suíte 608/608 nos dois modos.
+
+**5–7. Migração aplicada num processo único:**
+- caminho canônico com `RICKOS_AUTORIZAR_MIGRACAO="<real>:48->48#2701ea365851"`, conferido de novo contra a previsão dentro do próprio processo;
+- a autorização foi apagada do ambiente logo depois da abertura e não existe em nenhum outro processo;
+- o app criou `pre-migracao-v48-v48-20261129-205422.db` (sha `8dc7b5fc…`, igual ao backup);
+- a marca `settings.rickos_planejamento_hierarquico = 1` foi gravada; a de integridade continua;
+- o processo deteve e depois liberou a trava.
+
+**8–9. Verificação independente** (`sqlite3` e Python, contra o backup):
+- **schema:** exatamente os 9 objetos novos, nenhum removido ou alterado;
+- **FKs:**
+  - `study_v2_plans`: topicId CASCADE, profileId SET NULL, curriculumId SET NULL;
+  - `study_v2_plan_parts`: planId CASCADE, runId SET NULL;
+  - `study_v2_plan_decisions`: planId CASCADE, partId CASCADE;
+- as tabelas novas estão vazias;
+- `integrity_check` ok, check 0, `user_version` 48;
+- **dados:** a única diferença em todas as tabelas, linha a linha, é a marca em `settings`. Time Tracker: 783 tarefas e 11 tags;
+- sha do real depois: `20519c1d11564588…`.
+
+**10. Smoke tests** (cópia do real migrado, sem variáveis, motor de IA **falso**):
+
+| Teste | Resultado |
+|---|---|
+| Marcas | integridade e planejamento ativos; pragma 1; trava deste processo |
+| Estudo livre: criar tópico, nó e cartão e excluir | cascata ok, check 0 |
+| Estudo guiado: criar tópico, importar currículo e aprovar | ok (5 unidades), check 0 |
+| Importação externa de aula, com briefing | ok, check 0 |
+| Planejamento: criar plano, mapa (motor falso devolvendo o mapa V3), aprovar, arquivar | mapa vigente, 0 problemas, 15 fases, aprovado, check 0 |
+| Excluir os tópicos de smoke com o planejamento presente | planos e partes em cascata, check 0, integridade ok |
+| Chamadas ao motor | 1 (Planner falso); nenhuma IA real |
+
+**11. App religado sem variáveis:**
+- `dev:web` real em :4318: o processo não tem nenhuma `RICKOS_*` além da `RICKOS_DEV_WEB` que o próprio script define, e detém a trava;
+- o planejamento aparece habilitado pela marca;
+- Electron reaproveitando o servidor, sem erros no log;
+- estado final: `integrity_check` ok, check 0, 783 tarefas e 11 tags;
+- instância isolada preservada (mapa V3, versão 3, aguardando aprovação).
+
+**Rollback, se necessário:**
+- de comportamento: `RICKOS_PLANEJAMENTO_HIERARQUICO=0`;
+- de schema: restaurar `pre-migracao-v48-v48-20261129-205422.db` com o app parado.
+
+Até agora não houve uso do planejamento no real, então a restauração não perderia nada além do que for feito depois.
