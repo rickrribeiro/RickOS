@@ -2845,10 +2845,10 @@ async function carregarSql() {
   const wasmPath = path.join(path.dirname(require.resolve("sql.js")), "sql-wasm.wasm");
   return initSqlJs({ locateFile: () => wasmPath });
 }
-function aplicarSchema(database) {
+function aplicarSchema(database, integridade = integridadeReferencial()) {
   database.run(SCHEMA);
   runMigrations(database);
-  exigirIntegridadeParaPlanejamento(integridadeReferencial());
+  exigirIntegridadeParaPlanejamento(integridade);
   if (planejamentoHabilitado()) database.run(DDL_PLANEJAMENTO);
 }
 const MARCA_INTEGRIDADE = "rickos_integridade_referencial";
