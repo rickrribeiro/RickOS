@@ -156,6 +156,21 @@ export function registerEstudosV2Rpc(handle: Handle): void {
       return plano.decidirProposta(uidPlano(planUid), u, k, decisao ?? null, nota == null || nota === '' ? null : texto(nota, 2000))
     })
   )
+  handle('estudos:v2PlanoEmendarFase', (_e, topicId: number, planUid: string, conteudo: string) =>
+    comPlano(topicId, () => {
+      let e: unknown
+      try {
+        e = JSON.parse(texto(conteudo, 500_000))
+      } catch {
+        throw new StudyError('Emenda inválida: JSON malformado.')
+      }
+      const x = e as Record<string, unknown>
+      const b = x?.base as Record<string, unknown> | undefined
+      const listas = ['achados', 'insercoes', 'vinculos', 'lacunas'].every((k) => Array.isArray(x?.[k]))
+      if (!x || typeof x.id !== 'string' || typeof x.faseId !== 'string' || typeof x.motivo !== 'string' || !listas || !b || typeof b.parteUid !== 'string' || typeof b.conteudoSha !== 'string' || !/^[a-f0-9]{64}$/.test(b.conteudoSha)) throw new StudyError('Emenda inválida: formato inesperado.')
+      return plano.emendarFase(uidPlano(planUid), e as Parameters<typeof plano.emendarFase>[1])
+    })
+  )
   handle('estudos:v2PlanoArquivar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.arquivarPlano(uidPlano(planUid))))
   handle('estudos:v2Editar', async (_e, curriculumId: number, conteudo: unknown, motivo?: string | null) => {
     const v = await fluxo.editarCurriculo(id(curriculumId), conteudo, motivo == null ? null : texto(motivo, 500))

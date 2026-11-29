@@ -80,6 +80,8 @@ export const estudos = {
   'estudos.plano.inexistente': 'Não há plano ativo para este estudo.',
   'estudos.plano.mapaInvalido': 'Não há mapa global válido: corrija os problemas ou gere de novo.',
   'estudos.plano.mapaMudou': 'O mapa mudou depois de exibido; revise a versão atual.',
+  'estudos.plano.emendaInvalida': 'Emenda de fase inválida: {erros}',
+  'estudos.plano.emendaBaseMudou': 'A fase {fase} mudou desde a aprovação da emenda (base esperada {base}, vigente {atual}); a emenda não foi aplicada.',
   'estudos.plano.mapaNaoAprovado': 'Aprove o mapa global antes de expandir as fases.',
   'estudos.plano.faseInexistente': 'Fase inexistente no mapa: {fase}',
   'estudos.plano.faseSemExpansao': 'A fase {fase} ainda não tem expansão válida e vigente.',

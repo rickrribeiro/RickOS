@@ -84,6 +84,8 @@ export const estudos: Record<K, string> = {
   'estudos.plano.inexistente': 'No hay un plan activo para este estudio.',
   'estudos.plano.mapaInvalido': 'No hay un mapa global válido: corrige los problemas o genéralo de nuevo.',
   'estudos.plano.mapaMudou': 'El mapa cambió después de mostrarse; revisa la versión actual.',
+  'estudos.plano.emendaInvalida': 'Enmienda de fase inválida: {erros}',
+  'estudos.plano.emendaBaseMudou': 'La fase {fase} cambió desde la aprobación de la enmienda (base esperada {base}, vigente {atual}); la enmienda no se aplicó.',
   'estudos.plano.mapaNaoAprovado': 'Aprueba el mapa global antes de expandir las fases.',
   'estudos.plano.faseInexistente': 'Fase inexistente en el mapa: {fase}',
   'estudos.plano.faseSemExpansao': 'La fase {fase} aún no tiene una expansión válida y vigente.',

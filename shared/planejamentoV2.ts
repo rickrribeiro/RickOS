@@ -90,6 +90,26 @@ export interface ExpansaoFase {
   naoCobertos: { conhecimento: string; justificativa: string }[]
   propostasDeRevisaoDoMapa: { tipo: string; conhecimentos: string[]; descricao: string; justificativa: string }[]
   pendencias: string[]
+  /** emendas versionadas aplicadas sobre a expansão gerada (ver server/estudos/v2/planejamento/emenda.ts) */
+  emendas?: EmendaFase[]
+}
+
+/**
+ * Emenda versionada de uma fase: ajuste LOCALIZADO e aprovado sobre uma versão EXATA da expansão, sem IA e sem
+ * mudar o contrato da fase. Só insere workshops (que aplicam e retomam conhecimento já disponível) e, quando
+ * declarado, acrescenta um vínculo formal de ordem de estudo com uma unidade de fase anterior.
+ */
+export interface EmendaFase {
+  /** identificador estável: a mesma emenda nunca é aplicada duas vezes */
+  id: string
+  faseId: string
+  /** versão exata da expansão-base (parte e sha do conteúdo) */
+  base: { parteUid: string; conteudoSha: string }
+  achados: string[]
+  motivo: string
+  insercoes: { depoisDe: string; antesDe: string[]; unidade: UnidadePlanejada }[]
+  vinculos: { unidade: string; requer: { fase: string; unidade: string }; motivo: string }[]
+  lacunas: string[]
 }
 
 export interface Problema {

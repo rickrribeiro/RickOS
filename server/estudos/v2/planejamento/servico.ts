@@ -13,11 +13,12 @@ import * as repo from '../repo'
 import { associarAchados } from './achados'
 import type { AchadoAssociado } from './tipos'
 import { comporCurriculo, VERSAO_COMPOSICAO, type Manifesto } from './compor'
+import { aplicarEmenda } from './emenda'
 import { validarExpansao } from './expansao'
 import { analisarImpacto } from './impacto'
 import { contratoDaFase, ehUltimaFase, mapaCompacto, marcosDoMapa, shaCanonico, shaContrato, validarMapa } from './mapa'
 import { bloqueiaComposicao, classificarPropostas } from './propostas'
-import type { DecisaoProposta, EstadoPlanoV2, ExpansaoFase, MapaPlanner, Problema, PropostaClassificada, StatusEtapaPlano } from './tipos'
+import type { DecisaoProposta, EmendaFase, EstadoPlanoV2, ExpansaoFase, MapaPlanner, Problema, PropostaClassificada, StatusEtapaPlano } from './tipos'
 
 /**
  * Planejamento detalhado por fases no PRODUTO (Estudo guiado), atrás de `RICKOS_PLANEJAMENTO_HIERARQUICO=1`.
@@ -370,6 +371,45 @@ async function proxima(planUid: string, fila: string[], forcar: boolean): Promis
   }
   await finalizarSeSaudavel(planUid)
   return null
+}
+
+/**
+ * Emenda versionada de uma fase (sem IA; ver emenda.ts). Exige o mapa aprovado e a versão EXATA da expansão-base
+ * vigente; grava uma parte NOVA (origem `edicao`, `basedOnUid` = base) e arquiva a base, que segue imutável.
+ * Reexecutar a mesma emenda sobre a parte que ela produziu não aplica de novo (devolve a parte existente);
+ * sobre uma fase que mudou desde a aprovação, recusa. As decisões já registradas sobre as propostas da base
+ * passam para a parte nova (as propostas não mudam). Não publica nem revisa por conta própria: a composição
+ * fica invalidada e a sequência continua pelo fluxo normal (expandir/compor), depois de todas as emendas.
+ */
+export async function emendarFase(planUid: string, emenda: EmendaFase): Promise<{ uid: string; aplicada: boolean; problemas: Problema[] }> {
+  exigirHabilitado()
+  return tx((db) => {
+    const p = plano(db, planUid)
+    if (p.status !== 'ativo') throw new StudyError(tt('estudos.plano.inexistente'))
+    const m = mapaAprovado(db, p)
+    const faseId = emenda?.faseId
+    if (!m.mapa.fases.some((f) => f.id === faseId)) throw new StudyError(tt('estudos.plano.faseInexistente', { fase: String(faseId) }))
+    const atual = parteAtual(db, p.id, 'fase', faseId)
+    if (!atual || atual.status !== 'vigente' || atual.contractSha256 !== shaContrato(contratoDaFase(m.mapa, faseId))) throw new StudyError(tt('estudos.plano.faseSemExpansao', { fase: faseId }))
+    const exp = JSON.parse(atual.content) as ExpansaoFase
+    const mesmaBase = (x: EmendaFase): boolean => x.id === emenda.id && x.base.parteUid === emenda.base.parteUid && x.base.conteudoSha === emenda.base.conteudoSha
+    // já aplicada (nesta parte ou numa anterior da mesma cadeia): reexecução não aplica de novo
+    if ((exp.emendas ?? []).some(mesmaBase)) return { uid: atual.uid, aplicada: false, problemas: [] }
+    if (atual.uid !== emenda.base.parteUid || atual.contentSha256 !== emenda.base.conteudoSha) throw new StudyError(tt('estudos.plano.emendaBaseMudou', { fase: faseId, base: `${emenda.base.parteUid}@${emenda.base.conteudoSha.slice(0, 12)}`, atual: `${atual.uid}@${atual.contentSha256.slice(0, 12)}` }))
+    const vig = vigentesDoPlano(db, p)
+    const faltam = (emenda.vinculos ?? []).filter((v) => !vig[v.requer.fase]?.expansao.unidades.some((u) => u.id === v.requer.unidade)).map((v) => `${v.requer.fase}/${v.requer.unidade} não existe`)
+    const r = aplicarEmenda(m.mapa, exp, emenda)
+    const erros = [...faltam, ...r.problemas.filter((x) => x.nivel === 'erro').map((x) => `${x.onde}: ${x.mensagem}`)]
+    if (!r.expansao || erros.length) throw new StudyError(tt('estudos.plano.emendaInvalida', { erros: erros.join('; ') }))
+    const ps = validarExpansao(r.expansao, contratoDaFase(m.mapa, faseId), m.mapa.inventario, marcosDoMapa(m.mapa), ehUltimaFase(m.mapa, faseId)).problemas
+    const parte = gravarParte(db, { planId: p.id, kind: 'fase', phaseId: faseId, status: 'vigente', origin: 'edicao', promptId: atual.promptId, inputHash: null, contractSha256: atual.contractSha256, content: JSON.stringify(r.expansao, null, 2), problemas: ps, runId: null, reusesUid: null, basedOnUid: atual.uid })
+    for (const d of all<{ proposalKey: string; decision: string; note: string | null; mapSha256: string | null }>(db, 'SELECT proposalKey, decision, note, mapSha256 FROM study_v2_plan_decisions WHERE planId = ? AND partId = ?', [p.id, atual.id])) {
+      const indice = d.proposalKey.split(':')[1]
+      exec(db, 'INSERT OR REPLACE INTO study_v2_plan_decisions (planId, partId, proposalKey, decision, note, mapSha256, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [p.id, parte.id, `${parte.contentSha256.slice(0, 16)}:${indice}`, d.decision, d.note, d.mapSha256, nowIso()])
+    }
+    invalidarComposicao(db, p.id)
+    return { uid: parte.uid, aplicada: true, problemas: ps }
+  })
 }
 
 /**
