@@ -167,6 +167,8 @@ export interface PropostaClassificada {
   descricao: string
   justificativa: string
   classe: ClasseProposta
+  /** só para bloqueante: lacuna da fase ou conhecimento fora do inventário (triagem). */
+  bloqueio: 'lacuna' | 'triagem' | null
   motivo: string
   decisao: { decisao: DecisaoProposta; nota: string | null; em: string } | null
 }

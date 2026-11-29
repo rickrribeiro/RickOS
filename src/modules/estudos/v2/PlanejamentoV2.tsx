@@ -383,7 +383,7 @@ function EditarMapa({ topicId, planUid, mapa, sha, acao }: { topicId: number; pl
 
 function FaseView({ f, topicId, planUid, rodando, acao }: { f: EstadoPlanoV2['fases'][number]; topicId: number; planUid: string; rodando: boolean; acao: Acao }): React.ReactElement {
   const c = f.parte?.cobertura
-  const lacunas = (c?.naoCobertos.length ?? 0) + (c?.dependenciasNaoSatisfeitas.length ?? 0) + (f.parte?.propostas.filter((x) => x.classe === 'bloqueante' && x.decisao?.decisao !== 'resolvida').length ?? 0)
+  const lacunas = (c?.naoCobertos.length ?? 0) + (c?.dependenciasNaoSatisfeitas.length ?? 0) + (f.parte?.propostas.filter((x) => x.classe === 'bloqueante' && (x.bloqueio === 'triagem' ? !x.decisao : x.decisao?.decisao !== 'resolvida')).length ?? 0)
   return (
     <details className={`mp-plano-fase mp-plano-${f.etapa}`} open={f.etapa === 'falhou' || f.etapa === 'invalida'}>
       <summary>

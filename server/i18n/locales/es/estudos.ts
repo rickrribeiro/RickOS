@@ -91,6 +91,7 @@ export const estudos: Record<K, string> = {
   'estudos.plano.composicaoMudou': 'La composición cambió después de mostrarse; revisa la actual.',
   'estudos.plano.propostaInexistente': 'La propuesta de revisión del mapa ya no existe (¿se regeneró la fase?).',
   'estudos.plano.revisorGrandeDemais': 'El currículo compuesto tiene {tamanho} caracteres, por encima del límite de revisión íntegra ({limite}). No se publicó ni se truncó nada: revisa la limitación antes de elegir una alternativa.',
+  'estudos.plano.revisorSemCapacidade': 'El Reviewer no recibiría el currículo íntegro: {motivo}. No se publicó ni se truncó nada; hay que resolver la limitación (otro modelo o revisión por partes) antes de seguir.',
   'estudos.plano.edicaoInvalida': 'Edición del mapa inválida: {erros}',
   'estudos.plano.correcaoBloqueada': 'Este currículo fue compuesto por la planificación por fases. La corrección automática reescribiría todo el currículo y lo desvincularía del plan. Para corregirlo, regenera la fase afectada (o edita y aprueba el mapa) y compón una nueva propuesta; para ajustes puntuales, usa Editar.'
 }

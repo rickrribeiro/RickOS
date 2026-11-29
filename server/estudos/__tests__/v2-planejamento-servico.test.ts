@@ -8,7 +8,16 @@ import { expansoes, mapa } from './fixtures-planejamento'
  * executor do v2 (cache, cerca, cancelamento, reinício), partes imutáveis, publicação como proposta,
  * Reviewer V1.1, associação de achados e bloqueio da correção que reescreveria o currículo inteiro.
  */
-isolateDb('planejamento-servico')
+const dirTeste = isolateDb('planejamento-servico')
+// capacidade de contexto do motor: cache de modelos do Codex de TESTE (não o da máquina)
+import fs from 'node:fs'
+import path from 'node:path'
+process.env.CODEX_HOME = path.join(dirTeste, 'codex')
+const cacheModelos = (janela: number | null): void => {
+  fs.mkdirSync(process.env.CODEX_HOME!, { recursive: true })
+  fs.writeFileSync(path.join(process.env.CODEX_HOME!, 'models_cache.json'), JSON.stringify({ models: janela == null ? [] : [{ slug: 'gpt-6.2-sol', context_window: janela, effective_context_window_percent: 95 }] }))
+}
+cacheModelos(500_000)
 process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
 process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
 process.env.RICKOS_ESTUDOS_V2_SEM_DESCOBERTA = '1'
@@ -21,7 +30,7 @@ let pl: typeof import('../v2/planejamento/servico')
 const chamadas: string[] = []
 const atrasos: Record<string, number> = {}
 let mapaAtual = mapa()
-let propostaEmFB: false | 'melhoria' | 'bloqueante' = false
+let propostaEmFB: false | 'melhoria' | 'bloqueante' | 'triagem' = false
 const espera = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 function responder(prompt: string): string {
@@ -31,6 +40,7 @@ function responder(prompt: string): string {
     chamadas.push(fase)
     const e = expansoes()[fase]
     if (propostaEmFB === 'melhoria' && fase === 'FB') e.propostasDeRevisaoDoMapa = [{ tipo: 'dividir-conhecimento', conhecimentos: ['K10'], descricao: 'dividir', justificativa: 'j' }]
+    if (propostaEmFB === 'triagem' && fase === 'FB') e.propostasDeRevisaoDoMapa = [{ tipo: 'incluir-conhecimento', conhecimentos: [], descricao: 'incluir um conhecimento que falta', justificativa: 'j' }]
     if (propostaEmFB === 'bloqueante' && fase === 'FB') {
       // o marco M01 deixa de ser realizado e a fase propõe movê-lo: a validação só aceita (aviso) por causa da proposta
       for (const u of e.unidades) u.marcos = []
@@ -267,7 +277,7 @@ describe('planejamento por fases · serviço (motor falso)', () => {
     assert.ok((await pl.estado(topicId)).fases.every((f) => f.etapa === 'concluida'))
   })
 
-  async function planoComPropostas(nome: string, modo: 'melhoria' | 'bloqueante'): Promise<{ topicId: number; planUid: string }> {
+  async function planoComPropostas(nome: string, modo: 'melhoria' | 'bloqueante' | 'triagem'): Promise<{ topicId: number; planUid: string }> {
     const topicId = await fluxo.criarTopico({ nome, perfil: { ...perfil(), objetivoFormacao: nome } })
     const planUid = await pl.criarPlano(topicId)
     await pl.gerarMapa(planUid)
@@ -346,4 +356,36 @@ describe('planejamento por fases · serviço (motor falso)', () => {
       delete process.env.RICKOS_REVISOR_MAX_CARACTERES
     }
   })
+
+  it('conhecimento sem ID no inventário nunca é complementar: triagem bloqueia até decisão; rejeitar libera e revalida', async () => {
+    const { topicId, planUid } = await planoComPropostas('triagem', 'triagem')
+    const e = await pl.estado(topicId)
+    const [pr] = e.fases.find((f) => f.faseId === 'FB')!.parte!.propostas
+    assert.equal(pr.classe, 'bloqueante')
+    assert.equal(pr.bloqueio, 'triagem')
+    assert.equal(e.proposta, null)
+    chamadas.length = 0
+    const r = await pl.decidirProposta(planUid, pr.parteUid, pr.chave, 'rejeitada', 'fora do escopo')
+    await ocioso(topicId)
+    assert.equal(r.publicado, true)
+    assert.deepEqual(chamadas, ['revisor'])
+  })
+
+  it('capacidade de contexto do motor do Reviewer: insuficiente ou desconhecida → não publica, não trunca, diz por quê', async () => {
+    try {
+      for (const [janela, re] of [[20_000, /não receberia o currículo integral: entrada ~\d+ tokens \+ reserva 96000 > capacidade efetiva 19000/], [null, /capacidade de contexto desconhecida para codex\/gpt-6.2-sol/]] as const) {
+        cacheModelos(janela)
+        const { topicId, planUid } = await planoComMapaAprovado()
+        chamadas.length = 0
+        await pl.expandir(planUid)
+        await ocioso(topicId)
+        assert.equal((await pl.estado(topicId)).proposta, null)
+        assert.ok(!chamadas.includes('revisor'))
+        assert.match((await pl.finalizarSeSaudavel(planUid)).motivo ?? '', re)
+      }
+    } finally {
+      cacheModelos(500_000)
+    }
+  })
 })
+

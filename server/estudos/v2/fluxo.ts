@@ -6,11 +6,12 @@ import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type Entr
 import { projetar, type Projecao } from './estado'
 import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, unidadesDeRetomada, type AchadoAceito, type PerfilV2 } from './recortes'
 import * as repo from './repo'
-import { iniciarV2, VERSOES_PROMPT_V2, versaoRevisorPara, type InicioV2, type VersaoArquiteto, type VersaoAula, type VersaoRevisor } from './executor'
+import { iniciarV2, montarSemExecutar, VERSOES_PROMPT_V2, versaoRevisorPara, type InicioV2, type VersaoArquiteto, type VersaoAula, type VersaoRevisor } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
 import type { Manifesto } from './planejamento/compor'
 import { tt } from '../../i18n'
+import { verificarCapacidade, type VerificacaoCapacidade } from '../../ia/capacidade'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 
 /**
@@ -122,6 +123,19 @@ export function promptIdDoArquiteto(db: Database, curriculumId: number): string 
     id = v.baseId
   }
   return null
+}
+
+/**
+ * O Reviewer receberia o currículo INTEIRO? Monta a chamada exatamente como a revisão faria (prompt
+ * sobrescrito, motor e modelo de Configurações → IA) e compara com a capacidade efetiva do modelo, com
+ * reserva para raciocínio, resposta e instruções do próprio motor. Nunca trunca: quem chama decide parar.
+ */
+export async function capacidadeParaRevisao(topicId: number, conteudo: string, versao: VersaoRevisor = '1.1'): Promise<VerificacaoCapacidade & { motor: string; modelo: string; caracteres: number }> {
+  const ctx = await read((db) => ({ ...perfilEVersaoAtiva(db, topicId), proj: projecaoDoTopico(db, topicId) }))
+  const vr = VERSOES_PROMPT_V2.revisor[versao]
+  const m = await montarSemExecutar(vr.chamada, dadosRevisor(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj), conteudo))
+  const reserva = Number(process.env.RICKOS_REVISOR_RESERVA_TOKENS) || 96_000
+  return { ...verificarCapacidade(m.motor, m.modelo, m.entrada, reserva), motor: m.motor, modelo: m.modelo, caracteres: m.entrada.length }
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { MotorIa } from '../../../shared/prompts/definicao'
 import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import { broadcast } from '../../events'
@@ -139,6 +140,15 @@ function emit(run: RunV2, extra: Record<string, unknown> = {}): void {
 /** Hash canônico da entrada efetiva (sem timestamps). */
 export function hashDeEntrada(p: { chamada: string; sistema: string | null; prompt: string; motor: string; modelo: string; effort: string; schema: unknown; ambiente: string }): string {
   return sha(JSON.stringify(canonico({ ...p, schema: sha(JSON.stringify(canonico(p.schema))) })))
+}
+
+/**
+ * A chamada exatamente como `iniciarV2` a montaria (prompt sobrescrito, motor e modelo de Configurações → IA),
+ * SEM executar: para medir a entrada integral antes de chamar (capacidade de contexto).
+ */
+export async function montarSemExecutar(chamada: IdChamadaV2, dados: PedidoV2['dados']): Promise<{ motor: MotorIa; modelo: string; entrada: string }> {
+  const m = await montarChamada(chamada, dados)
+  return { motor: m.motor, modelo: m.modelo, entrada: `${m.sistema ?? ''}\n\n${m.prompt}` }
 }
 
 export async function iniciarV2(p: PedidoV2): Promise<InicioV2> {

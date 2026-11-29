@@ -6,7 +6,7 @@ import { contratoExterno } from '../../../../shared/prompts/estudos/v2/base'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../../sql'
 import { validarEstrutura, type Revisao, type SchemaJson } from '../contrato'
 import { cancelarV2, iniciarV2, type InicioV2, type RunV2 } from '../executor'
-import { origemPlanejamento, perfilEVersaoAtiva, projecaoDoTopico, revisar } from '../fluxo'
+import { capacidadeParaRevisao, origemPlanejamento, perfilEVersaoAtiva, projecaoDoTopico, revisar } from '../fluxo'
 import { identidadePrimeiraVersao } from '../identidade'
 import { dadosArquiteto, estadoResumido } from '../recortes'
 import * as repo from '../repo'
@@ -387,7 +387,11 @@ function motivoBloqueio(db: Database, planUid: string): string | null {
   if (!m || p.mapApprovedSha256 !== m.parte.contentSha256) return 'mapa não aprovado'
   for (const f of m.mapa.fases) {
     const a = parteAtual(db, p.id, 'fase', f.id)
-    if (!a || a.status !== 'vigente' || a.contractSha256 !== shaContrato(contratoDaFase(m.mapa, f.id))) return `fase ${f.id} sem expansão válida`
+    const contrato = contratoDaFase(m.mapa, f.id)
+    if (!a || a.status !== 'vigente' || a.contractSha256 !== shaContrato(contrato)) return `fase ${f.id} sem expansão válida`
+    // revalida cobertura e dependências da fase AGORA (não só na materialização): vale depois de qualquer decisão
+    const erros = validarExpansao(JSON.parse(a.content) as ExpansaoFase, contrato, m.mapa.inventario, marcosDoMapa(m.mapa)).problemas.filter((x) => x.nivel === 'erro')
+    if (erros.length) return `fase ${f.id} não passa na revalidação: ${erros.slice(0, 3).map((x) => x.mensagem).join('; ')}`
     const b = propostasDaParte(db, p, m.mapa, a).filter(bloqueiaComposicao)
     if (b.length) return `fase ${f.id}: ${b.length} proposta(s) de revisão do mapa bloqueante(s) aguardando decisão (${b.map((x) => x.motivo).join('; ')})`
   }
@@ -457,6 +461,16 @@ export async function compor(planUid: string): Promise<{ uid: string; status: st
  */
 export async function publicar(planUid: string, composicaoSha: string): Promise<{ curriculumId: number }> {
   exigirHabilitado()
+  // capacidade EFETIVA do motor do Reviewer para o currículo integral (com instruções e reserva de resposta)
+  const pre = await read((db) => {
+    const p = plano(db, planUid)
+    const comp = parteAtual(db, p.id, 'composicao')
+    return comp && comp.status === 'vigente' && comp.contentSha256 === composicaoSha ? { topicId: p.topicId, conteudo: JSON.stringify((JSON.parse(comp.content) as { curriculo: unknown }).curriculo, null, 2) } : null
+  })
+  if (pre) {
+    const cap = await capacidadeParaRevisao(pre.topicId, pre.conteudo)
+    if (!cap.cabe) throw new StudyError(tt('estudos.plano.revisorSemCapacidade', { motivo: cap.motivo ?? '' }))
+  }
   const id = await tx((db) => {
     const p = plano(db, planUid)
     const comp = parteAtual(db, p.id, 'composicao')

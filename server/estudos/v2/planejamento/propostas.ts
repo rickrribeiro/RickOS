@@ -6,11 +6,15 @@ import type { ValidacaoExpansao } from './expansao'
  * separar o que impede a composição do que pode esperar. O mapa aprovado nunca muda por conta própria:
  * a proposta fica visível até uma decisão humana (resolvida por edição versionada do mapa, ou rejeitada).
  *
- * - bloqueante: a proposta encobre uma lacuna real da fase — marco do contrato sem unidade que o
+ * - bloqueante (lacuna): a proposta encobre uma lacuna real da fase — marco do contrato sem unidade que o
  *   realize (a validação só o rebaixa a aviso porque há proposta), conhecimento da fase sem cobertura ou
- *   dependência não satisfeita. Impede a composição automática até a decisão.
- * - complementar: inclui conteúdo novo ou trata só de conhecimentos recomendados/opcionais.
- * - melhoria: o resto (dividir, agrupar, mover, ajustar base ou fronteira de algo já coberto). Não bloqueia.
+ *   dependência não satisfeita. Impede a composição até ser dada como resolvida.
+ * - bloqueante (triagem): cita conhecimento que NÃO está no inventário (ou nenhum). Sem ID não há
+ *   prioridade conhecida, então uma lacuna essencial nunca passa por complementar só por não ter ID.
+ *   Impede a composição até uma decisão humana (resolvida ou rejeitada).
+ * - complementar: só conhecimentos do inventário, todos recomendados/opcionais.
+ * - melhoria: conhecimentos do inventário com algum essencial, sem lacuna (dividir, agrupar, mover, ajustar
+ *   base ou fronteira de algo já coberto). Não bloqueia.
  */
 export function classificarPropostas(
   exp: ExpansaoFase,
@@ -27,24 +31,35 @@ export function classificarPropostas(
     const texto = `${p.descricao} ${p.justificativa}`
     const marcos = marcosSemUnidade.filter((m) => new RegExp(`\\b${m}\\b`).test(texto))
     const lacunas = p.conhecimentos.filter((k) => naoCobertos.has(k) || semDependencia.has(k))
+    const novos = p.conhecimentos.filter((k) => !prioridade.has(k))
     let classe: ClasseProposta
+    let bloqueio: PropostaClassificada['bloqueio'] = null
     let motivo: string
     if (marcos.length || lacunas.length) {
       classe = 'bloqueante'
+      bloqueio = 'lacuna'
       motivo = [marcos.length ? `marco ${marcos.join(', ')} sem unidade que o realize` : '', lacunas.length ? `${lacunas.join(', ')} sem cobertura ou com dependência não satisfeita` : ''].filter(Boolean).join('; ')
+    } else if (!p.conhecimentos.length || novos.length) {
+      classe = 'bloqueante'
+      bloqueio = 'triagem'
+      motivo = `${novos.length ? `conhecimento fora do inventário (${novos.join(', ')})` : 'conhecimento sem ID no inventário'}: prioridade desconhecida, pode ser lacuna essencial — triagem humana`
+    } else if (p.conhecimentos.every((k) => prioridade.get(k) !== 'essencial')) {
+      classe = 'complementar'
+      motivo = 'só conhecimentos recomendados/opcionais do inventário; não impede a composição'
     } else {
-      const conhecidos = p.conhecimentos.filter((k) => prioridade.has(k))
-      const complementar = (p.tipo === 'incluir-conhecimento' && !conhecidos.some((k) => prioridade.get(k) === 'essencial')) || (conhecidos.length > 0 && conhecidos.every((k) => prioridade.get(k) !== 'essencial'))
-      classe = complementar ? 'complementar' : 'melhoria'
-      motivo = complementar ? 'conteúdo novo ou só conhecimentos recomendados/opcionais; não impede a composição' : 'ajuste de algo já coberto pela fase; não impede a composição'
+      classe = 'melhoria'
+      motivo = 'ajuste de algo já coberto pela fase; não impede a composição'
     }
-    return { chave: `${parte.sha.slice(0, 16)}:${indice}`, faseId: contrato.id, parteId: parte.id, parteUid: parte.uid, indice, tipo: p.tipo, conhecimentos: p.conhecimentos, descricao: p.descricao, justificativa: p.justificativa, classe, motivo }
+    return { chave: `${parte.sha.slice(0, 16)}:${indice}`, faseId: contrato.id, parteId: parte.id, parteUid: parte.uid, indice, tipo: p.tipo, conhecimentos: p.conhecimentos, descricao: p.descricao, justificativa: p.justificativa, classe, bloqueio, motivo }
   })
 }
 
 /**
- * Bloqueia a composição automática: proposta bloqueante que não foi dada como RESOLVIDA por uma pessoa
- * (mapa editado e aprovado, ou lacuna aceita). Rejeitar uma bloqueante mantém a lacuna: a saída é
- * regenerar a fase (nova expansão, novas propostas). Melhorias e complementares nunca bloqueiam.
+ * Bloqueia a composição automática:
+ * - lacuna sem "resolvida" (mapa editado e aprovado, ou lacuna aceita). Rejeitar mantém a lacuna: a saída é
+ *   regenerar a fase;
+ * - triagem sem decisão (resolvida ou rejeitada: rejeitar um conhecimento novo não deixa lacuna na fase).
+ * Melhorias e complementares nunca bloqueiam.
  */
-export const bloqueiaComposicao = (p: PropostaClassificada): boolean => p.classe === 'bloqueante' && p.decisao?.decisao !== 'resolvida'
+export const bloqueiaComposicao = (p: PropostaClassificada): boolean =>
+  p.classe === 'bloqueante' && (p.bloqueio === 'triagem' ? !p.decisao : p.decisao?.decisao !== 'resolvida')
