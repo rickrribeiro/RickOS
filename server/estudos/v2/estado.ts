@@ -1,7 +1,7 @@
 /**
  * Learning State v2 — eventos append-only e PROJEÇÃO PURA por critério de domínio.
  *
- * Regras (revisão técnica, §2.6 de docs/studies/INTEGRACAO-LEARNING-ENGINE.md):
+ * Regras (docs/studies/LEARNING-ENGINE.md §7):
  *  - tentativa imutável ≠ avaliação versionada; correções e revogações são eventos novos;
  *  - leitura, conclusão manual, autoavaliação e hipóteses NUNCA promovem domínio;
  *  - uma avaliação demonstra só o critério avaliado, nunca a competência inteira por tabela;

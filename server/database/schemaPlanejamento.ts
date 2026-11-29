@@ -6,7 +6,7 @@
  * `RICKOS_AUTORIZAR_MIGRACAO` exato e geram a cópia `pre-migracao-*.db` antes de gravar). Sem a flag,
  * nenhum banco muda — inclusive o real, enquanto a migração real não for autorizada.
  *
- * Desenho (docs/studies/PROPOSTA-PLANEJAMENTO-HIERARQUICO.md §12):
+ * Desenho (docs/studies/LEARNING-ENGINE.md §9; operação em docs/banco-integridade-e-operacao.md):
  * - um plano por tópico ativo (índice único parcial); planos cancelados/publicados ficam no histórico;
  * - cada resultado concluído (mapa, expansão de fase, composição) é uma PARTE imutável: o conteúdo, os
  *   hashes, a origem, o prompt e os problemas não mudam (gatilho); só o status avança

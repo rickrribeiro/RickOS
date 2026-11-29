@@ -23,9 +23,9 @@ import type { ContratoDaFase, ExpansaoFase, MapaPlanner, Problema } from './tipo
  *   outras fases) ficam `invalidadas`; as de contrato igual continuam vigentes;
  * - progresso: conta etapas efetivamente concluídas e vigentes, não tempo nem chamadas.
  *
- * O motor (IA) e o armazenamento são portas. Em produção, o motor passará pelo executor do v2
- * (`iniciarV2`: requestKey, cache, dedupe, cancelamento) quando os prompts forem aprovados; o armazenamento
- * exige tabela nova (proposta em docs/studies/PROPOSTA-PLANEJAMENTO-HIERARQUICO.md, não aplicada).
+ * O motor (IA) e o armazenamento são portas. Em produção, o motor passa pelo executor do v2
+ * (`iniciarV2`: requestKey, cache, dedupe, cancelamento) e o armazenamento são as tabelas do planejamento
+ * (server/database/schemaPlanejamento.ts); ver docs/studies/LEARNING-ENGINE.md §9.
  */
 export type StatusParte = 'em-andamento' | 'ok' | 'invalida' | 'falhou' | 'cancelada' | 'invalidada' | 'descartada'
 export type TipoParte = 'mapa' | 'fase' | 'composicao' | 'revisao'

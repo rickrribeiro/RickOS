@@ -9,7 +9,7 @@ import { AMBIENTE_V2, argsAmbienteV2 } from './ambiente'
 import { parseJson } from '../tutor'
 
 /**
- * Executor do v2 (revisão técnica §2.4 de docs/studies/INTEGRACAO-LEARNING-ENGINE.md):
+ * Executor do v2 (docs/studies/LEARNING-ENGINE.md §5):
  *  - `requestKey` lógico (o que se quer) ≠ `inputHash` (hash canônico da entrada EFETIVAMENTE
  *    enviada: prompt montado, sistema, contrato, motor, modelo, effort, ambiente) ≠ id do run;
  *  - cache: alvo já materializado com o mesmo inputHash → reaproveita, sem chamada (a menos que o

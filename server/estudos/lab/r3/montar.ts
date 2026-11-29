@@ -11,7 +11,7 @@ import { lerDoPacote } from './pacote'
  * autorizados (pacote/cenarios). Reusa o leitor de frontmatter V1, a validação de template e a
  * proteção de interpolação das rodadas R2 (passagem única; `<` de delimitador de bloco vira `&lt;`).
  *
- * Serialização das variáveis (canônica, documentada em RODADA-R3.md):
+ * Serialização das variáveis (canônica; a mesma de shared/prompts/estudos/v2/base.ts):
  * - texto: literal, como está no fixture;
  * - null: `nulo` (o mesmo token das rodadas R2 para idioma-alvo não aplicável);
  * - lista vazia no nível da variável: `[ausente: nenhum item fornecido]`;

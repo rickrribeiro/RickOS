@@ -120,6 +120,8 @@ Molde simples para copiar: `todos` / `habits`.
 * `README.md`: visão geral, uso diário, celular/VPS, variáveis de ambiente.
 * `docs/ia.md`: catálogo detalhado de features para brainstorm. Pode estar desatualizado; o código manda.
 * `docs/estudos.md`: módulo Estudos (arquitetura, Codex, repositório/Sincronizar, cenários, revisão dos prompts).
+* `docs/studies/LEARNING-ENGINE.md`: Estudo guiado (arquitetura, contratos, prompts congelados em `shared/prompts/estudos/v2/fontes/`, planejamento por fases); `docs/studies/HISTORICO-BENCHMARKS.md`: síntese das avaliações e uso do laboratório.
+* `docs/banco-integridade-e-operacao.md`: integridade referencial, guarda de migração, reparo de órfãos, transferência de tópico, backup e recuperação.
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.
 * `docs/mensagens.md`: Central de Mensagens (Beeper, agente local, dados, classificação, IA, novo provedor).
 * `docs/memoria/`: Memória Pessoal (guia, arquitetura, inventário de IA, matriz de integração, tracker).

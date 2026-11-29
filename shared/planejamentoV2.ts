@@ -2,9 +2,8 @@ import type { Curriculo, Unidade } from './estudosV2'
 
 /**
  * Planejamento curricular hierárquico (Planner → Phase Designer → composição determinística).
- * Tipos dos contratos PROPOSTOS `curriculum-planner.v1` e `phase-designer.v1`
- * (docs/studies/planejamento-hierarquico/contratos/*.v1.proposta.schema.json). Nada aqui chama IA nem
- * está ligado ao produto: os prompts novos ainda não foram aprovados nem ativados.
+ * Tipos dos contratos `curriculum-planner.v1` e `phase-designer.v1`
+ * (shared/prompts/estudos/v2/fontes/contratos/). Nada aqui chama IA; ver docs/studies/LEARNING-ENGINE.md §9.
  */
 export type Tratamento = 'aprofundar' | 'aplicar' | 'apresentar'
 export type PrioridadeConhecimento = 'essencial' | 'recomendado' | 'opcional'

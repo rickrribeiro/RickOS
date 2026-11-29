@@ -1,6 +1,6 @@
 /**
  * Laboratório de qualidade pedagógica de Estudos. Uso: `npm run estudos:lab -- <comando> [opções]`.
- * Veja docs/studies/AI-BENCHMARK.md. Roda SEMPRE num banco temporário (nunca toca seus dados) e não
+ * Veja docs/studies/HISTORICO-BENCHMARKS.md. Roda SEMPRE num banco temporário (nunca toca seus dados) e não
  * altera configurações globais do Codex nem do Claude Code: tudo vai por argumento de linha de comando.
  */
 import fs from 'fs'
