@@ -1467,6 +1467,8 @@ export const SCHEMA = `
     title TEXT NOT NULL,
     altTitles TEXT NOT NULL DEFAULT '[]',
     notes TEXT,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    cover TEXT,
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL
   );

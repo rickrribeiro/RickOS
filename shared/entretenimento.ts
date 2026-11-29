@@ -110,6 +110,9 @@ export interface Franquia {
   titulo: string
   titulosAlternativos: string[]
   notas: string | null
+  favorito: boolean
+  /** Capa própria (arquivo local); sem ela, a UI usa a capa de uma obra da franquia. */
+  capa: string | null
   criadoEm: string
   atualizadoEm: string
 }
@@ -200,6 +203,7 @@ export interface FranquiaInput {
   titulo: string
   titulosAlternativos?: string[]
   notas?: string | null
+  favorito?: boolean
 }
 
 export interface ObraInput {
@@ -258,6 +262,12 @@ export interface EventoHistorico extends Evento {
   obraTitulo: string
   obraTipo: TipoObra
   cicloNumero: number | null
+}
+
+/** Resultado de uma mudança de progresso: a obra atualizada e o token para desfazer (curto prazo). */
+export interface ResultadoProgresso {
+  obra: ObraResumo
+  desfazer: string | null
 }
 
 // ── Capítulos ────────────────────────────────────────────────────────────────

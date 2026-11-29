@@ -8,5 +8,13 @@ export const entretenimento = {
   'ent.erro.statusInvalido': 'Invalid status.',
   'ent.erro.passoInvalido': 'This action does not apply to this type.',
   'ent.erro.capituloEspecial': 'Special chapter: update the progress manually.',
-  'ent.erro.lancamentoInvalido': 'Invalid release: give the type, the state and a number or title.'
+  'ent.erro.lancamentoInvalido': 'Invalid release: give the type, the state and a number or title.',
+  'ent.erro.desfazerExpirado': 'This change can no longer be undone.',
+  'ent.erro.desfazerTarde': 'The title changed afterwards: fix the progress manually.',
+  'ent.erro.capaVazia': 'Empty image file.',
+  'ent.erro.capaGrande': 'Image too large (5 MB max).',
+  'ent.erro.capaFormato': 'Unsupported format: use JPG, PNG, WebP or GIF.',
+  'ent.erro.capaIlegivel': 'Could not read the image.',
+  'ent.erro.capaResolucao': 'Resolution out of range (64 to 6000 px per side).',
+  'ent.erro.capaProporcao': 'Invalid aspect ratio for a cover.'
 }

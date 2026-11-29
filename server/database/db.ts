@@ -670,6 +670,17 @@ const MIGRATIONS: Migration[] = [
         } catch { /* exists */ }
       }
     }
+  },
+  {
+    version: 49,
+    label: 'Entretenimento: favorito e capa da franquia',
+    run: (db) => {
+      for (const sql of ['ALTER TABLE ent_franchises ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE ent_franchises ADD COLUMN cover TEXT']) {
+        try {
+          db.run(sql)
+        } catch { /* exists */ }
+      }
+    }
   }
 ]
 

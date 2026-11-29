@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import {
   PROGRESSO_VAZIO,
@@ -35,6 +36,7 @@ import {
   type Passo,
   type Progresso,
   type ResultadoCiclo,
+  type ResultadoProgresso,
   type SituacaoLancamento,
   type StatusExterno,
   type StatusPessoal,
@@ -199,6 +201,8 @@ function aFranquia(r: Row): Franquia {
     titulo: String(r.title),
     titulosAlternativos: jparse(r.altTitles, []),
     notas: (r.notes as string) ?? null,
+    favorito: !!r.favorite,
+    capa: (r.cover as string) ?? null,
     criadoEm: String(r.createdAt),
     atualizadoEm: String(r.updatedAt)
   }
@@ -352,7 +356,14 @@ export const listarFranquias = (): Promise<Franquia[]> => read((db) => all(db, '
 export function criarFranquia(input: FranquiaInput): Promise<Franquia> {
   return tx((db) => {
     const t = agora()
-    exec(db, 'INSERT INTO ent_franchises (title, altTitles, notes, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)', [titulo(input.titulo), JSON.stringify(lista(input.titulosAlternativos)), texto(input.notas, 5000), t, t])
+    exec(db, 'INSERT INTO ent_franchises (title, altTitles, notes, favorite, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
+      titulo(input.titulo),
+      JSON.stringify(lista(input.titulosAlternativos)),
+      texto(input.notas, 5000),
+      input.favorito ? 1 : 0,
+      t,
+      t
+    ])
     return aFranquia(one(db, 'SELECT * FROM ent_franchises WHERE id = ?', [lastId(db)])!)
   })
 }
@@ -362,10 +373,11 @@ export function atualizarFranquia(id: number, patch: Partial<FranquiaInput>): Pr
     const r = one(db, 'SELECT * FROM ent_franchises WHERE id = ?', [idValido(id)])
     if (!r) throw new EntError(tt('ent.erro.franquiaNaoEncontrada'), 'not_found')
     const f = aFranquia(r)
-    exec(db, 'UPDATE ent_franchises SET title = ?, altTitles = ?, notes = ?, updatedAt = ? WHERE id = ?', [
+    exec(db, 'UPDATE ent_franchises SET title = ?, altTitles = ?, notes = ?, favorite = ?, updatedAt = ? WHERE id = ?', [
       patch.titulo !== undefined ? titulo(patch.titulo) : f.titulo,
       JSON.stringify(patch.titulosAlternativos !== undefined ? lista(patch.titulosAlternativos) : f.titulosAlternativos),
       patch.notas !== undefined ? texto(patch.notas, 5000) : f.notas,
+      patch.favorito !== undefined ? (patch.favorito ? 1 : 0) : f.favorito ? 1 : 0,
       agora(),
       f.id
     ])
@@ -373,11 +385,13 @@ export function atualizarFranquia(id: number, patch: Partial<FranquiaInput>): Pr
   })
 }
 
-/** Exclui a franquia; as obras ficam, soltas (explícito, não depende de FK ligada). */
-export function excluirFranquia(id: number): Promise<void> {
+/** Exclui a franquia; as obras ficam, soltas (explícito, não depende de FK ligada). Devolve a capa que ficou sem dono. */
+export function excluirFranquia(id: number): Promise<string | null> {
   return tx((db) => {
-    exec(db, 'UPDATE ent_works SET franchiseId = NULL WHERE franchiseId = ?', [idValido(id)])
+    const capa = (one<{ cover: string | null }>(db, 'SELECT cover FROM ent_franchises WHERE id = ?', [idValido(id)])?.cover as string | null) ?? null
+    exec(db, 'UPDATE ent_works SET franchiseId = NULL WHERE franchiseId = ?', [id])
     exec(db, 'DELETE FROM ent_franchises WHERE id = ?', [id])
+    return capa
   })
 }
 
@@ -481,12 +495,14 @@ export function atualizarObra(id: number, patch: Partial<Omit<ObraInput, 'tipo' 
   }).then(obterResumo)
 }
 
-export function excluirObra(id: number): Promise<void> {
+/** Exclui a obra com ciclos, eventos, lançamentos e novidades. Devolve a capa que ficou sem dono. */
+export function excluirObra(id: number): Promise<string | null> {
   return tx((db) => {
-    idValido(id)
+    const capa = (one<{ cover: string | null }>(db, 'SELECT cover FROM ent_works WHERE id = ?', [idValido(id)])?.cover as string | null) ?? null
     // explícito: não depende de as FKs estarem ligadas nesta conexão
     for (const t of ['ent_news', 'ent_releases', 'ent_events', 'ent_cycles']) exec(db, `DELETE FROM ${t} WHERE workId = ?`, [id])
     exec(db, 'DELETE FROM ent_works WHERE id = ?', [id])
+    return capa
   })
 }
 
@@ -507,9 +523,8 @@ function statusPorProgresso(db: Database, o: Obra): void {
  * Define o progresso (edição direta). `correcao` = ajuste de um registro errado: vira evento
  * 'correcao' (não conta como consumo) e pode corrigir o último ciclo já fechado.
  */
-export function definirProgresso(id: number, entrada: Partial<Progresso>, opts: { correcao?: boolean } = {}): Promise<ObraResumo> {
-  return tx((db) => {
-    const o = obraRow(db, idValido(id))
+export function definirProgresso(id: number, entrada: Partial<Progresso>, opts: { correcao?: boolean } = {}): Promise<ResultadoProgresso> {
+  return comDesfazer(id, (db, o) => {
     const correcao = !!opts.correcao
     const c = cicloParaProgresso(db, o, correcao)
     const novo = normalizarProgresso(o.tipo, entrada)
@@ -520,14 +535,12 @@ export function definirProgresso(id: number, entrada: Partial<Progresso>, opts: 
       tocar(db, o.id)
     }
     if (!correcao) statusPorProgresso(db, obraRow(db, o.id))
-    return o.id
-  }).then(obterResumo)
+  })
 }
 
 /** Um clique: +1 episódio/capítulo/página, nova temporada, concluir temporada, filme assistido. */
-export function avancarProgresso(id: number, passo: Passo): Promise<ObraResumo> {
-  return tx((db) => {
-    const o = obraRow(db, idValido(id))
+export function avancarProgresso(id: number, passo: Passo): Promise<ResultadoProgresso> {
+  return comDesfazer(id, (db, o) => {
     if (!passosDoTipo(o.tipo).includes(passo)) throw new EntError(tt('ent.erro.passoInvalido'))
     const c = cicloParaProgresso(db, o, false)
     if (passo === 'capitulo' && c.progresso.capitulo != null && numeroDoCapitulo(c.progresso.capitulo) == null) throw new EntError(tt('ent.erro.capituloEspecial'))
@@ -542,7 +555,59 @@ export function avancarProgresso(id: number, passo: Passo): Promise<ObraResumo> 
     // assistir um filme é concluí-lo
     if (passo === 'assistido') aplicarStatus(db, atual, 'concluido')
     else statusPorProgresso(db, atual)
-    return o.id
+  })
+}
+
+// ── Desfazer (atualização acidental de progresso) ────────────────────────────
+//
+// Antes da mudança, fotografa os ciclos e o status da obra e o último evento. Desfazer apaga os
+// eventos criados por ESSA ação (o clique acidental não foi consumo: o histórico continua fiel) e
+// restaura ciclos e status. Só vale se nada mais mudou na obra depois, e por pouco tempo.
+
+interface Foto {
+  obraId: number
+  /** Último evento da obra antes da ação (0 = nenhum). */
+  antes: number
+  /** Último evento criado pela ação. */
+  depois: number
+  ciclos: { id: number; progress: string; endedAt: string | null; outcome: string | null }[]
+  status: string
+  atualizadoEm: string
+  expira: number
+}
+const DESFAZER_MS = 10 * 60_000
+const desfazeres = new Map<string, Foto>()
+const ultimoEvento = (db: Database, obraId: number): number => Number(one<{ n: number }>(db, 'SELECT COALESCE(MAX(id), 0) AS n FROM ent_events WHERE workId = ?', [obraId])?.n ?? 0)
+
+async function comDesfazer(id: number, fn: (db: Database, o: Obra) => void): Promise<ResultadoProgresso> {
+  const token = await tx((db) => {
+    const o = obraRow(db, idValido(id))
+    const antes = ultimoEvento(db, o.id)
+    const ciclos = all<Foto['ciclos'][number]>(db, 'SELECT id, progress, endedAt, outcome FROM ent_cycles WHERE workId = ?', [o.id])
+    fn(db, o)
+    const depois = ultimoEvento(db, o.id)
+    if (depois === antes) return null // nada mudou: nada a desfazer
+    const agoraMs = relogio().getTime()
+    for (const [k, f] of desfazeres) if (f.expira < agoraMs) desfazeres.delete(k)
+    const t = crypto.randomUUID()
+    desfazeres.set(t, { obraId: o.id, antes, depois, ciclos, status: o.status, atualizadoEm: o.atualizadoEm, expira: agoraMs + DESFAZER_MS })
+    return t
+  })
+  return { obra: await obterResumo(id), desfazer: token }
+}
+
+export function desfazer(token: string): Promise<ObraResumo> {
+  return tx((db) => {
+    const f = desfazeres.get(String(token))
+    if (!f || f.expira < relogio().getTime()) throw new EntError(tt('ent.erro.desfazerExpirado'))
+    if (ultimoEvento(db, f.obraId) !== f.depois) throw new EntError(tt('ent.erro.desfazerTarde'))
+    exec(db, 'DELETE FROM ent_events WHERE workId = ? AND id > ?', [f.obraId, f.antes])
+    const ids = f.ciclos.map((c) => c.id)
+    exec(db, `DELETE FROM ent_cycles WHERE workId = ?${ids.length ? ` AND id NOT IN (${ids.map(() => '?').join(',')})` : ''}`, [f.obraId, ...ids])
+    for (const c of f.ciclos) exec(db, 'UPDATE ent_cycles SET progress = ?, endedAt = ?, outcome = ? WHERE id = ?', [c.progress, c.endedAt, c.outcome, c.id])
+    exec(db, 'UPDATE ent_works SET status = ?, updatedAt = ? WHERE id = ?', [f.status, f.atualizadoEm, f.obraId])
+    desfazeres.delete(String(token))
+    return f.obraId
   }).then(obterResumo)
 }
 

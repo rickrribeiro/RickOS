@@ -9,7 +9,8 @@ import type {
   ObraInput,
   ObraResumo,
   Passo,
-  Progresso
+  Progresso,
+  ResultadoProgresso
 } from '../../../shared/entretenimento'
 
 /** `window.api.ent`: canais `ent:<método>` (server/entretenimento/rpc.ts). Nenhum chama IA. */
@@ -18,15 +19,20 @@ export interface EntApi {
   obter(id: number): Promise<DetalheObra>
   franquias(): Promise<Franquia[]>
   historico(filtro?: FiltroHistorico): Promise<EventoHistorico[]>
-  criar(input: ObraInput): Promise<ObraResumo>
+  criar(input: ObraInput, reqId?: string): Promise<ObraResumo>
   atualizar(id: number, patch: Partial<Omit<ObraInput, 'tipo' | 'progresso'>>): Promise<ObraResumo>
   excluir(id: number): Promise<void>
-  progresso(id: number, progresso: Partial<Progresso>, opts?: { correcao?: boolean }): Promise<ObraResumo>
-  avancar(id: number, passo: Passo): Promise<ObraResumo>
-  novoCiclo(id: number): Promise<ObraResumo>
-  criarFranquia(input: FranquiaInput): Promise<Franquia>
+  /** `reqId`: mesmo id = mesma gravação (duplo clique, reenvio). */
+  progresso(id: number, progresso: Partial<Progresso>, opts?: { correcao?: boolean }, reqId?: string): Promise<ResultadoProgresso>
+  avancar(id: number, passo: Passo, reqId?: string): Promise<ResultadoProgresso>
+  desfazer(token: string): Promise<ObraResumo>
+  novoCiclo(id: number, reqId?: string): Promise<ObraResumo>
+  criarFranquia(input: FranquiaInput, reqId?: string): Promise<Franquia>
   atualizarFranquia(id: number, patch: Partial<FranquiaInput>): Promise<Franquia>
   excluirFranquia(id: number): Promise<void>
+  /** Bytes da imagem em base64 (já reduzida no cliente); devolve o nome do arquivo. */
+  definirCapa(alvo: 'obra' | 'franquia', id: number, base64: string): Promise<string>
+  removerCapa(alvo: 'obra' | 'franquia', id: number): Promise<void>
   registrarLancamento(obraId: number, input: LancamentoInput): Promise<Lancamento>
   excluirLancamento(id: number): Promise<void>
 }
@@ -45,10 +51,16 @@ export const ENT_METHODS: (keyof EntApi)[] = [
   'excluir',
   'progresso',
   'avancar',
+  'desfazer',
   'novoCiclo',
   'criarFranquia',
   'atualizarFranquia',
   'excluirFranquia',
+  'definirCapa',
+  'removerCapa',
   'registrarLancamento',
   'excluirLancamento'
 ]
+
+/** URL de uma capa local (mesma origem no desktop e na web). */
+export const urlDaCapa = (nome: string | null | undefined): string | null => (nome ? `/api/ent/capa/${encodeURIComponent(nome)}` : null)

@@ -31,6 +31,8 @@ beforeEach(async () => {
   repo.definirRelogio(null)
 })
 
+const av = async (id: number, p: Parameters<typeof repo.avancarProgresso>[1]) => (await repo.avancarProgresso(id, p)).obra
+const dp = async (id: number, p: Parameters<typeof repo.definirProgresso>[1], o?: { correcao?: boolean }) => (await repo.definirProgresso(id, p, o)).obra
 const tipos = async (obraId: number): Promise<string[]> => (await repo.obterObra(obraId)).eventos.map((e) => e.tipo).reverse()
 
 describe('cadastro', () => {
@@ -69,10 +71,10 @@ describe('cadastro', () => {
 describe('progresso', () => {
   it('um clique: +1 episódio grava evento com antes/depois e põe em andamento', async () => {
     const o = await repo.criarObra({ titulo: 'Frieren', tipo: 'anime' })
-    const a = await repo.avancarProgresso(o.id, 'episodio')
+    const a = await av(o.id, 'episodio')
     assert.equal(a.status, 'andamento')
     assert.equal(a.ciclo?.progresso.episodio, 1)
-    const b = await repo.avancarProgresso(o.id, 'episodio')
+    const b = await av(o.id, 'episodio')
     assert.equal(b.ciclo?.progresso.episodio, 2)
     const det = await repo.obterObra(o.id)
     const ultimo = det.eventos[0]
@@ -83,31 +85,31 @@ describe('progresso', () => {
   })
   it('concluir temporada não conclui a obra', async () => {
     const o = await repo.criarObra({ titulo: 'Severance', tipo: 'serie', status: 'andamento', progresso: { temporada: 1, episodio: 9 } })
-    const c = await repo.avancarProgresso(o.id, 'concluirTemporada')
+    const c = await av(o.id, 'concluirTemporada')
     assert.equal(c.status, 'andamento')
     assert.equal(c.ciclo?.progresso.temporadaConcluida, true)
     assert.equal(c.ciclo?.terminadoEm, null)
   })
   it('filme assistido com um clique conclui', async () => {
     const o = await repo.criarObra({ titulo: 'Dune 2', tipo: 'filme' })
-    const a = await repo.avancarProgresso(o.id, 'assistido')
+    const a = await av(o.id, 'assistido')
     assert.equal(a.status, 'concluido')
     assert.equal(a.ciclo?.resultado, 'concluido')
   })
   it('capítulos decimais e especiais', async () => {
     const o = await repo.criarObra({ titulo: 'One Piece', tipo: 'manga', status: 'andamento', progresso: { capitulo: '1044.5' } })
-    assert.equal((await repo.avancarProgresso(o.id, 'capitulo')).ciclo?.progresso.capitulo, '1045')
-    await repo.definirProgresso(o.id, { capitulo: 'Extra 2' })
-    await assert.rejects(repo.avancarProgresso(o.id, 'capitulo'))
+    assert.equal((await av(o.id, 'capitulo')).ciclo?.progresso.capitulo, '1045')
+    await dp(o.id, { capitulo: 'Extra 2' })
+    await assert.rejects(av(o.id, 'capitulo'))
   })
   it('passo de outro tipo é recusado', async () => {
     const o = await repo.criarObra({ titulo: 'Berserk', tipo: 'manga' })
-    await assert.rejects(repo.avancarProgresso(o.id, 'episodio'))
+    await assert.rejects(av(o.id, 'episodio'))
   })
   it('correção vira evento "correcao", não muda o status e pode corrigir o último ciclo fechado', async () => {
     const o = await repo.criarObra({ titulo: 'Dark', tipo: 'serie', status: 'andamento', progresso: { temporada: 3, episodio: 7 } })
     await repo.atualizarObra(o.id, { status: 'concluido' })
-    const c = await repo.definirProgresso(o.id, { temporada: 3, episodio: 8, temporadaConcluida: true }, { correcao: true })
+    const c = await dp(o.id, { temporada: 3, episodio: 8, temporadaConcluida: true }, { correcao: true })
     assert.equal(c.status, 'concluido')
     assert.equal(c.ciclos, 1)
     assert.equal(c.ciclo?.progresso.episodio, 8)
@@ -116,7 +118,7 @@ describe('progresso', () => {
   it('progresso sem mudança não gera evento', async () => {
     const o = await repo.criarObra({ titulo: 'Dark', tipo: 'serie', status: 'andamento', progresso: { temporada: 1, episodio: 2 } })
     const antes = (await repo.obterObra(o.id)).eventos.length
-    await repo.definirProgresso(o.id, { temporada: 1, episodio: 2 })
+    await dp(o.id, { temporada: 1, episodio: 2 })
     assert.equal((await repo.obterObra(o.id)).eventos.length, antes)
   })
 })
@@ -143,7 +145,7 @@ describe('status e ciclos', () => {
   })
   it('histórico registra início/conclusão de ciclos, e filtra ajustes por padrão', async () => {
     const o = await repo.criarObra({ titulo: 'Arcane', tipo: 'serie', status: 'andamento' })
-    await repo.avancarProgresso(o.id, 'episodio')
+    await av(o.id, 'episodio')
     await repo.atualizarObra(o.id, { status: 'concluido' })
     const h = await repo.listarHistorico({ obraId: o.id })
     assert.deepEqual(h.map((e) => e.tipo).reverse(), ['ciclo_iniciado', 'progresso', 'ciclo_concluido'])
@@ -156,9 +158,9 @@ describe('status e ciclos', () => {
     repo.definirRelogio(() => new Date('2026-01-10T10:00:00Z'))
     const a = await repo.criarObra({ titulo: 'A', tipo: 'anime', status: 'andamento' })
     repo.definirRelogio(() => new Date('2026-03-10T10:00:00Z'))
-    await repo.avancarProgresso(a.id, 'episodio')
+    await av(a.id, 'episodio')
     const m = await repo.criarObra({ titulo: 'M', tipo: 'manga', status: 'andamento' })
-    await repo.avancarProgresso(m.id, 'capitulo')
+    await av(m.id, 'capitulo')
     assert.equal((await repo.listarHistorico({ de: '2026-03-01', ate: '2026-03-31' })).length, 3)
     assert.ok((await repo.listarHistorico({ tipoObra: 'manga' })).every((e) => e.obraTipo === 'manga'))
     assert.equal((await repo.listarHistorico({ ate: '2026-01-10' })).length, 1)
@@ -172,7 +174,7 @@ describe('franquias', () => {
     const filme = await repo.criarObra({ titulo: 'One Piece Film: Red', tipo: 'filme', franquiaId: f.id })
     assert.equal(anime.franquiaTitulo, 'One Piece')
     assert.equal((await repo.listarObras()).length, 2) // nada é cadastrado sozinho
-    await repo.avancarProgresso(anime.id, 'episodio')
+    await av(anime.id, 'episodio')
     assert.equal((await repo.obterResumo(filme.id)).ciclo, null) // progresso independente
     await repo.excluirFranquia(f.id)
     assert.equal((await repo.obterResumo(anime.id)).franquiaId, null)
@@ -217,7 +219,7 @@ describe('lançamentos conhecidos e "em dia"', () => {
 describe('exclusão', () => {
   it('apaga a obra e tudo dela', async () => {
     const o = await repo.criarObra({ titulo: 'X', tipo: 'anime', status: 'andamento' })
-    await repo.avancarProgresso(o.id, 'episodio')
+    await av(o.id, 'episodio')
     await repo.registrarLancamento(o.id, { tipo: 'episodio', situacao: 'lancado', temporada: 1, episodio: 3 })
     await repo.excluirObra(o.id)
     await assert.rejects(repo.obterObra(o.id))

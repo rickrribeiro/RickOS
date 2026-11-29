@@ -8,5 +8,13 @@ export const entretenimento = {
   'ent.erro.statusInvalido': 'Status inválido.',
   'ent.erro.passoInvalido': 'Essa ação não vale para este tipo de obra.',
   'ent.erro.capituloEspecial': 'Capítulo especial: atualize o progresso manualmente.',
-  'ent.erro.lancamentoInvalido': 'Lançamento inválido: informe o tipo, a situação e um número ou título.'
+  'ent.erro.lancamentoInvalido': 'Lançamento inválido: informe o tipo, a situação e um número ou título.',
+  'ent.erro.desfazerExpirado': 'Não dá mais para desfazer esta alteração.',
+  'ent.erro.desfazerTarde': 'A obra mudou depois: corrija o progresso manualmente.',
+  'ent.erro.capaVazia': 'Arquivo de imagem vazio.',
+  'ent.erro.capaGrande': 'Imagem grande demais (máximo 5 MB).',
+  'ent.erro.capaFormato': 'Formato não suportado: use JPG, PNG, WebP ou GIF.',
+  'ent.erro.capaIlegivel': 'Não foi possível ler a imagem.',
+  'ent.erro.capaResolucao': 'Resolução fora do limite (entre 64 e 6000 px por lado).',
+  'ent.erro.capaProporcao': 'Proporção de imagem inválida para uma capa.'
 }
