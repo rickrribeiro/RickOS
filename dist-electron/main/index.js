@@ -27,11 +27,11 @@ const os = require("os");
 const path = require("path");
 const Fastify = require("fastify");
 const fastifyStatic = require("@fastify/static");
+const crypto = require("crypto");
 const initSqlJs = require("sql.js");
 const node_child_process = require("node:child_process");
 const fs$1 = require("node:fs");
 const path$1 = require("node:path");
-const crypto = require("crypto");
 const child_process = require("child_process");
 const http = require("http");
 const url = require("url");
@@ -2018,7 +2018,9 @@ const DDL_PLANEJAMENTO = `
   DROP TRIGGER IF EXISTS trg_study_v2_plan_parts_run_nulo;
   DROP TRIGGER IF EXISTS trg_study_v2_plans_curriculo_nulo;
 `;
-const planejamentoHabilitado = () => process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === "1";
+let planejamentoMarcado = false;
+const marcarPlanejamento = (v) => void (planejamentoMarcado = v);
+const planejamentoHabilitado = () => process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === "0" ? false : process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === "1" || planejamentoMarcado;
 function exigirIntegridadeParaPlanejamento(integridade) {
   if (planejamentoHabilitado() && !integridade) throw new Error("[rickOS] RICKOS_PLANEJAMENTO_HIERARQUICO=1 exige RICKOS_INTEGRIDADE_REFERENCIAL=1 (as tabelas do planejamento dependem das FKs nativas).");
 }
@@ -2830,6 +2832,7 @@ function seedFinanceCategories(database) {
 }
 let opening = null;
 async function getDb() {
+  if (falhaPersistencia) throw erroDePersistencia();
   if (db$3) return db$3;
   if (!opening) {
     opening = openDb().finally(() => {
@@ -2838,22 +2841,40 @@ async function getDb() {
   }
   return opening;
 }
+async function carregarSql() {
+  const wasmPath = path.join(path.dirname(require.resolve("sql.js")), "sql-wasm.wasm");
+  return initSqlJs({ locateFile: () => wasmPath });
+}
+function aplicarSchema(database) {
+  database.run(SCHEMA);
+  runMigrations(database);
+  exigirIntegridadeParaPlanejamento(integridadeReferencial());
+  if (planejamentoHabilitado()) database.run(DDL_PLANEJAMENTO);
+}
+const MARCA_INTEGRIDADE = "rickos_integridade_referencial";
+const MARCA_PLANEJAMENTO = "rickos_planejamento_hierarquico";
+let integridadeMarcada = false;
+const lerMarca = (database, chave2) => {
+  try {
+    return database.exec(`SELECT value FROM settings WHERE key = '${chave2}'`)[0]?.values?.[0]?.[0] === "1";
+  } catch {
+    return false;
+  }
+};
+const gravarMarca = (database, chave2) => void database.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [chave2, "1"]);
 async function openDb() {
   dbPath = dbFilePath();
-  const sqlJsModulePath = require.resolve("sql.js");
-  const wasmPath = path.join(path.dirname(sqlJsModulePath), "sql-wasm.wasm");
-  const SQL = await initSqlJs({
-    locateFile: () => wasmPath
-  });
+  const SQL = await carregarSql();
+  falhaPersistencia = null;
   if (integridadeReferencial()) adquirirEscritor(dbPath);
   const existia = fs.existsSync(dbPath);
   const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database();
+  integridadeMarcada = lerMarca(fresh, MARCA_INTEGRIDADE);
+  marcarPlanejamento(lerMarca(fresh, MARCA_PLANEJAMENTO));
+  if (integridadeReferencial()) adquirirEscritor(dbPath);
   configurarConexao(fresh, true);
   const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) };
-  fresh.run(SCHEMA);
-  runMigrations(fresh);
-  exigirIntegridadeParaPlanejamento(integridadeReferencial());
-  if (planejamentoHabilitado()) fresh.run(DDL_PLANEJAMENTO);
+  aplicarSchema(fresh);
   const mudanca = existia ? mudancaDeSchema(antes, { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }) : null;
   if (mudanca) {
     exigirAutorizacaoMigracao(dbPath, mudanca);
@@ -2861,6 +2882,17 @@ async function openDb() {
   }
   seedFinanceCategories(fresh);
   seedAiLibrary(fresh);
+  if (process.env.RICKOS_INTEGRIDADE_REFERENCIAL === "1" && !integridadeMarcada) {
+    const violacoes = fresh.exec("PRAGMA foreign_key_check")[0]?.values.length ?? 0;
+    if (violacoes === 0) {
+      gravarMarca(fresh, MARCA_INTEGRIDADE);
+      integridadeMarcada = true;
+    } else console.warn(`[rickOS] integridade referencial ligada só nesta execução: ${violacoes} violação(ões) de FK impedem registrá-la no banco.`);
+  }
+  if (process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === "1" && !lerMarca(fresh, MARCA_PLANEJAMENTO) && objetosDoSchema(fresh).includes("table:study_v2_plans")) {
+    gravarMarca(fresh, MARCA_PLANEJAMENTO);
+    marcarPlanejamento(true);
+  }
   db$3 = fresh;
   saveDb();
   return fresh;
@@ -2875,15 +2907,16 @@ function mudancaDeSchema(antes, depois) {
   if (depois.versao === antes.versao && !objetosNovos.length) return null;
   return { de: antes.versao, para: depois.versao, objetosNovos };
 }
-function autorizacaoMigracao(arquivo, de, para) {
-  return `${fs.realpathSync(arquivo)}:${de}->${para}`;
+function autorizacaoMigracao(arquivo, m) {
+  const base2 = `${fs.realpathSync(arquivo)}:${m.de}->${m.para}`;
+  return m.objetosNovos.length ? `${base2}#${crypto.createHash("sha256").update([...m.objetosNovos].sort().join("\n")).digest("hex").slice(0, 12)}` : base2;
 }
 function exigirAutorizacaoMigracao(arquivo, m) {
-  const esperado = autorizacaoMigracao(arquivo, m.de, m.para);
+  const esperado = autorizacaoMigracao(arquivo, m);
   const dado = (process.env.RICKOS_AUTORIZAR_MIGRACAO ?? "").trim();
   if (dado !== esperado) {
     throw new Error(
-      `[rickOS] Migração não autorizada: ${esperado} (${m.objetosNovos.length} objeto(s) novo(s)). O banco NÃO foi alterado. Faça backup e, se for intencional, reabra com RICKOS_AUTORIZAR_MIGRACAO="${esperado}".`
+      `[rickOS] Migração não autorizada: ${esperado} (${m.objetosNovos.length} objeto(s) novo(s)${m.objetosNovos.length ? `: ${[...m.objetosNovos].sort().join(", ")}` : ""}). O banco NÃO foi alterado. Faça backup e, se for intencional, reabra com RICKOS_AUTORIZAR_MIGRACAO="${esperado}".`
     );
   }
 }
@@ -2910,7 +2943,7 @@ function configurarConexao(database, abertura = false) {
   registerFunctions(database);
   if (integridadeReferencial() && database.exec("PRAGMA foreign_keys")[0]?.values?.[0]?.[0] !== 1) throw new Error("[rickOS] PRAGMA foreign_keys não ficou ativo na conexão.");
 }
-const integridadeReferencial = () => process.env.RICKOS_INTEGRIDADE_REFERENCIAL === "1";
+const integridadeReferencial = () => process.env.RICKOS_INTEGRIDADE_REFERENCIAL === "0" ? false : process.env.RICKOS_INTEGRIDADE_REFERENCIAL === "1" || integridadeMarcada;
 function emTransacao(database) {
   try {
     database.run("BEGIN");
@@ -2937,19 +2970,37 @@ const marca = (arquivo) => {
   }
 };
 const mesmaMarca = (a, b2) => !a && !b2 || !!a && !!b2 && a.ino === b2.ino && a.size === b2.size && a.mtimeMs === b2.mtimeMs;
-function salvarProtegido(database, arquivo) {
-  if (emTransacao(database)) throw new Error("[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.");
-  exigirEscritor(arquivo);
-  if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
-    throw new Error("[rickOS] O arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual). Nada foi gravado; reinicie o app para recarregar o arquivo.");
-  let data2;
+let falhaPersistencia = null;
+const erroDePersistencia = () => new Error(`[rickOS] Persistência interrompida: ${falhaPersistencia}. As alterações desde a última gravação NÃO foram salvas; reinicie o app (o arquivo tem o último estado salvo).`);
+function recarregarDoArquivo() {
   try {
-    data2 = database.export();
-  } finally {
-    configurarConexao(database);
+    db$3?.close();
+  } catch {
   }
-  escreverAtomico(arquivo, data2);
-  ultimaMarca = marca(arquivo);
+  db$3 = null;
+  falhaPersistencia = null;
+  ultimaMarca = null;
+}
+function salvarProtegido(database, arquivo) {
+  if (falhaPersistencia) throw erroDePersistencia();
+  if (emTransacao(database)) throw new Error("[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.");
+  try {
+    exigirEscritor(arquivo);
+    if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
+      throw new Error("o arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual); nada foi sobrescrito");
+    let data2;
+    try {
+      data2 = database.export();
+    } finally {
+      configurarConexao(database);
+    }
+    escreverAtomico(arquivo, data2);
+    ultimaMarca = marca(arquivo);
+  } catch (e) {
+    falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, "");
+    console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`);
+    throw erroDePersistencia();
+  }
 }
 function escreverAtomico(arquivo, data2) {
   const tmp = `${arquivo}.tmp-${process.pid}`;
@@ -3009,13 +3060,14 @@ function adquirirEscritor(arquivo) {
 let liberarNaSaida = false;
 function exigirEscritor(arquivo) {
   const dono = donoDaTrava(arquivo);
-  if (dono !== process.pid) throw new Error(`[rickOS] Este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : "trava ausente"}). Nada foi gravado.`);
+  if (dono !== process.pid) throw new Error(`este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : "trava ausente"}); nada foi gravado`);
 }
 function liberarEscritor(arquivo) {
   if (donoDaTrava(arquivo) === process.pid) fs.rmSync(arquivoTrava(arquivo), { force: true });
   ultimaMarca = null;
 }
 function closeDb() {
+  if (falhaPersistencia) return recarregarDoArquivo();
   if (db$3) {
     saveDb();
     db$3.close();
@@ -3527,6 +3579,7 @@ const estudos$2 = {
   "estudos.plano.composicaoMudou": "A composição mudou depois de exibida; revise a atual.",
   "estudos.plano.propostaInexistente": "A proposta de revisão do mapa não existe mais (a fase foi regenerada?).",
   "estudos.plano.revisorGrandeDemais": "O currículo composto tem {tamanho} caracteres, acima do limite de revisão integral ({limite}). Nada foi publicado nem truncado: revise a limitação antes de escolher uma alternativa.",
+  "estudos.plano.revisorSemCapacidade": "O Reviewer não receberia o currículo integral: {motivo}. Nada foi publicado nem truncado; a limitação precisa ser resolvida (outro modelo ou revisão por partes) antes de seguir.",
   "estudos.plano.edicaoInvalida": "Edição do mapa inválida: {erros}",
   "estudos.plano.correcaoBloqueada": "Este currículo foi composto pelo planejamento por fases. A correção automática reescreveria o currículo inteiro e o desligaria do plano. Para corrigir, regenere a fase afetada (ou edite e aprove o mapa) e componha uma nova proposta; para ajustes pontuais, use Editar."
 };
@@ -3889,6 +3942,7 @@ const estudos$1 = {
   "estudos.plano.composicaoMudou": "The composition changed after it was shown; review the current one.",
   "estudos.plano.propostaInexistente": "The map revision proposal no longer exists (was the phase regenerated?).",
   "estudos.plano.revisorGrandeDemais": "The composed curriculum has {tamanho} characters, above the full-review limit ({limite}). Nothing was published or truncated: review the limitation before choosing an alternative.",
+  "estudos.plano.revisorSemCapacidade": "The Reviewer would not receive the full curriculum: {motivo}. Nothing was published or truncated; the limitation must be resolved (another model or a partial review) before continuing.",
   "estudos.plano.edicaoInvalida": "Invalid map edit: {erros}",
   "estudos.plano.correcaoBloqueada": "This curriculum was composed by phased planning. Automatic correction would rewrite the whole curriculum and detach it from the plan. To fix it, regenerate the affected phase (or edit and approve the map) and compose a new proposal; for small adjustments, use Edit."
 };
@@ -4268,6 +4322,7 @@ const estudos = {
   "estudos.plano.composicaoMudou": "La composición cambió después de mostrarse; revisa la actual.",
   "estudos.plano.propostaInexistente": "La propuesta de revisión del mapa ya no existe (¿se regeneró la fase?).",
   "estudos.plano.revisorGrandeDemais": "El currículo compuesto tiene {tamanho} caracteres, por encima del límite de revisión íntegra ({limite}). No se publicó ni se truncó nada: revisa la limitación antes de elegir una alternativa.",
+  "estudos.plano.revisorSemCapacidade": "El Reviewer no recibiría el currículo íntegro: {motivo}. No se publicó ni se truncó nada; hay que resolver la limitación (otro modelo o revisión por partes) antes de seguir.",
   "estudos.plano.edicaoInvalida": "Edición del mapa inválida: {erros}",
   "estudos.plano.correcaoBloqueada": "Este currículo fue compuesto por la planificación por fases. La corrección automática reescribiría todo el currículo y lo desvincularía del plan. Para corregirlo, regenera la fase afectada (o edita y aprueba el mapa) y compón una nueva propuesta; para ajustes puntuales, usa Editar."
 };
@@ -93775,6 +93830,12 @@ function emit(run2, extra = {}) {
 function hashDeEntrada(p) {
   return sha$4(JSON.stringify(canonico({ ...p, schema: sha$4(JSON.stringify(canonico(p.schema))) })));
 }
+async function montarSemExecutar(chamada, dados) {
+  const m = await montarChamada(chamada, dados);
+  return { motor: m.motor, modelo: m.modelo, entrada: `${m.sistema ?? ""}
+
+${m.prompt}` };
+}
 async function iniciarV2(p) {
   const chamada = p.chamada ?? CHAMADAS_V2[p.operacao];
   const montada = await montarChamada(chamada, p.dados);
@@ -94880,6 +94941,27 @@ async function versoesDaPratica(aulaUid) {
     return all(db2, "SELECT id, version, createdAt FROM study_v2_artifacts WHERE unitUid = ? AND kind = 'pratica' ORDER BY version DESC", [aulaUid]).map((a) => ({ ...a, atual: a.id === atual }));
   });
 }
+function capacidadeDoModelo(motor, modelo) {
+  if (motor !== "codex") return null;
+  try {
+    const arq2 = path.join(process.env.CODEX_HOME || path.join(os.homedir(), ".codex"), "models_cache.json");
+    const d = JSON.parse(fs.readFileSync(arq2, "utf8"));
+    const m = d.models?.find((x) => x.slug === modelo);
+    if (!m?.context_window) return null;
+    const pct = m.effective_context_window_percent ?? 100;
+    return { tokens: Math.floor(m.context_window * pct / 100), fonte: `models_cache.json do Codex: ${modelo} context_window ${m.context_window} × ${pct}%` };
+  } catch {
+    return null;
+  }
+}
+const estimarTokens = (texto2) => Math.ceil(texto2.length / 3);
+function verificarCapacidade(motor, modelo, entrada, reservaTokens) {
+  const capacidade = capacidadeDoModelo(motor, modelo);
+  const entradaTokens = estimarTokens(entrada);
+  if (!capacidade) return { cabe: false, entradaTokens, reservaTokens, capacidade, motivo: `capacidade de contexto desconhecida para ${motor}/${modelo}` };
+  const cabe = entradaTokens + reservaTokens <= capacidade.tokens;
+  return { cabe, entradaTokens, reservaTokens, capacidade, motivo: cabe ? null : `entrada ~${entradaTokens} tokens + reserva ${reservaTokens} > capacidade efetiva ${capacidade.tokens} (${capacidade.fonte})` };
+}
 const MIN$2 = 6e4;
 function perfilEVersaoAtiva(db2, topicId) {
   exigirTopicoV2(db2, topicId);
@@ -94964,6 +95046,13 @@ function promptIdDoArquiteto(db2, curriculumId) {
     id2 = v.baseId;
   }
   return null;
+}
+async function capacidadeParaRevisao(topicId, conteudo, versao2 = "1.1") {
+  const ctx2 = await read((db2) => ({ ...perfilEVersaoAtiva(db2, topicId), proj: projecaoDoTopico(db2, topicId) }));
+  const vr = VERSOES_PROMPT_V2.revisor[versao2];
+  const m = await montarSemExecutar(vr.chamada, dadosRevisor(ctx2.perfil.perfil, estadoResumido(ctx2.curriculo, ctx2.mapa, ctx2.proj), conteudo));
+  const reserva = Number(process.env.RICKOS_REVISOR_RESERVA_TOKENS) || 96e3;
+  return { ...verificarCapacidade(m.motor, m.modelo, m.entrada, reserva), motor: m.motor, modelo: m.modelo, caracteres: m.entrada.length };
 }
 async function revisar(curriculumId, o = {}) {
   const ctx2 = await read((db2) => {
@@ -96337,21 +96426,29 @@ function classificarPropostas(exp, validacao, contrato, inventario, parte) {
     const texto2 = `${p.descricao} ${p.justificativa}`;
     const marcos = marcosSemUnidade.filter((m) => new RegExp(`\\b${m}\\b`).test(texto2));
     const lacunas = p.conhecimentos.filter((k) => naoCobertos.has(k) || semDependencia.has(k));
+    const novos = p.conhecimentos.filter((k) => !prioridade.has(k));
     let classe;
+    let bloqueio = null;
     let motivo;
     if (marcos.length || lacunas.length) {
       classe = "bloqueante";
+      bloqueio = "lacuna";
       motivo = [marcos.length ? `marco ${marcos.join(", ")} sem unidade que o realize` : "", lacunas.length ? `${lacunas.join(", ")} sem cobertura ou com dependência não satisfeita` : ""].filter(Boolean).join("; ");
+    } else if (!p.conhecimentos.length || novos.length) {
+      classe = "bloqueante";
+      bloqueio = "triagem";
+      motivo = `${novos.length ? `conhecimento fora do inventário (${novos.join(", ")})` : "conhecimento sem ID no inventário"}: prioridade desconhecida, pode ser lacuna essencial — triagem humana`;
+    } else if (p.conhecimentos.every((k) => prioridade.get(k) !== "essencial")) {
+      classe = "complementar";
+      motivo = "só conhecimentos recomendados/opcionais do inventário; não impede a composição";
     } else {
-      const conhecidos = p.conhecimentos.filter((k) => prioridade.has(k));
-      const complementar = p.tipo === "incluir-conhecimento" && !conhecidos.some((k) => prioridade.get(k) === "essencial") || conhecidos.length > 0 && conhecidos.every((k) => prioridade.get(k) !== "essencial");
-      classe = complementar ? "complementar" : "melhoria";
-      motivo = complementar ? "conteúdo novo ou só conhecimentos recomendados/opcionais; não impede a composição" : "ajuste de algo já coberto pela fase; não impede a composição";
+      classe = "melhoria";
+      motivo = "ajuste de algo já coberto pela fase; não impede a composição";
     }
-    return { chave: `${parte.sha.slice(0, 16)}:${indice}`, faseId: contrato.id, parteId: parte.id, parteUid: parte.uid, indice, tipo: p.tipo, conhecimentos: p.conhecimentos, descricao: p.descricao, justificativa: p.justificativa, classe, motivo };
+    return { chave: `${parte.sha.slice(0, 16)}:${indice}`, faseId: contrato.id, parteId: parte.id, parteUid: parte.uid, indice, tipo: p.tipo, conhecimentos: p.conhecimentos, descricao: p.descricao, justificativa: p.justificativa, classe, bloqueio, motivo };
   });
 }
-const bloqueiaComposicao = (p) => p.classe === "bloqueante" && p.decisao?.decisao !== "resolvida";
+const bloqueiaComposicao = (p) => p.classe === "bloqueante" && (p.bloqueio === "triagem" ? !p.decisao : p.decisao?.decisao !== "resolvida");
 const MIN = 6e4;
 const PROMPT_PLANNER = "curriculum-planner.v1";
 const PROMPT_DESIGNER = "phase-designer.v1";
@@ -96605,7 +96702,10 @@ function motivoBloqueio(db2, planUid) {
   if (!m || p.mapApprovedSha256 !== m.parte.contentSha256) return "mapa não aprovado";
   for (const f of m.mapa.fases) {
     const a = parteAtual(db2, p.id, "fase", f.id);
-    if (!a || a.status !== "vigente" || a.contractSha256 !== shaContrato(contratoDaFase(m.mapa, f.id))) return `fase ${f.id} sem expansão válida`;
+    const contrato = contratoDaFase(m.mapa, f.id);
+    if (!a || a.status !== "vigente" || a.contractSha256 !== shaContrato(contrato)) return `fase ${f.id} sem expansão válida`;
+    const erros = validarExpansao(JSON.parse(a.content), contrato, m.mapa.inventario, marcosDoMapa(m.mapa)).problemas.filter((x) => x.nivel === "erro");
+    if (erros.length) return `fase ${f.id} não passa na revalidação: ${erros.slice(0, 3).map((x) => x.mensagem).join("; ")}`;
     const b2 = propostasDaParte(db2, p, m.mapa, a).filter(bloqueiaComposicao);
     if (b2.length) return `fase ${f.id}: ${b2.length} proposta(s) de revisão do mapa bloqueante(s) aguardando decisão (${b2.map((x) => x.motivo).join("; ")})`;
   }
@@ -96656,6 +96756,15 @@ async function compor(planUid) {
 }
 async function publicar(planUid, composicaoSha) {
   exigirHabilitado();
+  const pre = await read((db2) => {
+    const p = plano(db2, planUid);
+    const comp = parteAtual(db2, p.id, "composicao");
+    return comp && comp.status === "vigente" && comp.contentSha256 === composicaoSha ? { topicId: p.topicId, conteudo: JSON.stringify(JSON.parse(comp.content).curriculo, null, 2) } : null;
+  });
+  if (pre) {
+    const cap = await capacidadeParaRevisao(pre.topicId, pre.conteudo);
+    if (!cap.cabe) throw new StudyError(tt("estudos.plano.revisorSemCapacidade", { motivo: cap.motivo ?? "" }));
+  }
   const id2 = await tx((db2) => {
     const p = plano(db2, planUid);
     const comp = parteAtual(db2, p.id, "composicao");
