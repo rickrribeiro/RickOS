@@ -61,8 +61,6 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'server/estudos/recalibrar.ts': ['estudos.recalibrar'],
   'server/estudos/lab/executar.ts': ['estudos.laboratorio'],
   'server/estudos/v2/executor.ts': ['estudos.v2.arquiteto', 'estudos.v2.arquitetoV12', 'estudos.v2.arquitetoV13', 'estudos.v2.revisor', 'estudos.v2.revisorV11', 'estudos.v2.correcao', 'estudos.v2.diagnostico', 'estudos.v2.aula', 'estudos.v2.aulaV11', 'estudos.v2.pratica', 'estudos.v2.avaliacao', 'estudos.v2.workshop', 'estudos.v2.revisaoTecnica', 'estudos.v2.tutor', 'estudos.v2.calibracao', 'estudos.v2.planner', 'estudos.v2.phaseDesigner'],
-  'server/estudos/v2/testeEsforco.ts': ['estudos.v2.aulaV11'],
-  'server/estudos/v2/testeChatgpt.ts': ['estudos.v2.aulaV11'],
   'server/ia/chatgpt/poc.ts': ['ia.chatgptPoc'],
   'src/modules/projects/pages/ProjectDetailPage.tsx': ['projetos.plano', 'projetos.ondePareiProjeto'],
   'src/modules/projects/components/NextActionModal.tsx': ['projetos.proximaAcao'],
