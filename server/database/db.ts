@@ -739,11 +739,11 @@ async function carregarSql(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
 }
 
 /** SCHEMA, migrações e (com o planejamento ligado) as tabelas do planejamento — o que a abertura aplica. */
-function aplicarSchema(database: Database): void {
+function aplicarSchema(database: Database, integridade = integridadeReferencial()): void {
   database.run(SCHEMA)
   runMigrations(database)
   // tabelas do planejamento por fases: só com a flag, e ainda sujeitas à guarda (autorização exata + cópia)
-  exigirIntegridadeParaPlanejamento(integridadeReferencial())
+  exigirIntegridadeParaPlanejamento(integridade)
   if (planejamentoHabilitado()) database.run(DDL_PLANEJAMENTO)
 }
 
@@ -819,7 +819,9 @@ export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSche
   const d = new SQL.Database(fs.readFileSync(arquivo))
   try {
     const antes = { versao: getUserVersion(d), objetos: objetosDoSchema(d) }
-    aplicarSchema(d)
+    // a integridade deste ARQUIVO: variável ou a marca gravada nele (como a abertura faria)
+    const env = process.env.RICKOS_INTEGRIDADE_REFERENCIAL
+    aplicarSchema(d, env === '0' ? false : env === '1' || lerMarca(d, MARCA_INTEGRIDADE))
     return mudancaDeSchema(antes, { versao: getUserVersion(d), objetos: objetosDoSchema(d) })
   } finally {
     d.close()
