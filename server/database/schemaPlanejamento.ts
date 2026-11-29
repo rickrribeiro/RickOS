@@ -26,7 +26,7 @@ export const DDL_PLANEJAMENTO = `
     status TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'publicado', 'cancelado', 'arquivado')),
     plannerPromptId TEXT NOT NULL,
     designerPromptId TEXT NOT NULL,
-    profileId INTEGER,
+    profileId INTEGER REFERENCES study_v2_profiles(id) ON DELETE SET NULL,
     inputSha256 TEXT NOT NULL,
     mapApprovedSha256 TEXT,
     mapApprovedAt TEXT,
@@ -74,23 +74,23 @@ export const DDL_PLANEJAMENTO = `
   WHEN NOT (NEW.status = OLD.status OR (OLD.status = 'vigente' AND NEW.status IN ('substituida', 'invalidada')) OR (OLD.status = 'invalida' AND NEW.status = 'substituida'))
   BEGIN SELECT RAISE(ABORT, 'transição de status inválida para parte do plano'); END;
 
-  -- Integridade referencial INDEPENDENTE do PRAGMA foreign_keys: o db.export() do sql.js (saveDb) reabre a
-  -- conexão e o pragma volta a 0, então as FKs declaradas acima não são aplicadas no banco vivo. Estes
-  -- gatilhos reproduzem a existência do pai e as ações ON DELETE (no-op quando a FK nativa já agiu).
-  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plans_fk BEFORE INSERT ON study_v2_plans
-  WHEN NOT EXISTS (SELECT 1 FROM study_topics WHERE id = NEW.topicId)
-  BEGIN SELECT RAISE(ABORT, 'FOREIGN KEY: tópico inexistente'); END;
-  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_fk BEFORE INSERT ON study_v2_plan_parts
-  WHEN NOT EXISTS (SELECT 1 FROM study_v2_plans WHERE id = NEW.planId)
-  BEGIN SELECT RAISE(ABORT, 'FOREIGN KEY: plano inexistente'); END;
-  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plans_cascata AFTER DELETE ON study_topics
-  BEGIN DELETE FROM study_v2_plans WHERE topicId = OLD.id; END;
-  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_cascata AFTER DELETE ON study_v2_plans
-  BEGIN DELETE FROM study_v2_plan_parts WHERE planId = OLD.id; END;
-  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plan_parts_run_nulo AFTER DELETE ON study_v2_runs
-  BEGIN UPDATE study_v2_plan_parts SET runId = NULL WHERE runId = OLD.id; END;
-  CREATE TRIGGER IF NOT EXISTS trg_study_v2_plans_curriculo_nulo AFTER DELETE ON study_v2_curricula
-  BEGIN UPDATE study_v2_plans SET curriculumId = NULL WHERE curriculumId = OLD.id; END;
+  -- Integridade referencial pelas FKs NATIVAS (com o PRAGMA foreign_keys reaplicado depois de cada export em
+  -- db.ts). Os gatilhos que emulavam FK na primeira versão deste DDL só cobriam INSERT e duplicavam as ações
+  -- ON DELETE; saem para não haver dois mecanismos divergentes.
+  DROP TRIGGER IF EXISTS trg_study_v2_plans_fk;
+  DROP TRIGGER IF EXISTS trg_study_v2_plan_parts_fk;
+  DROP TRIGGER IF EXISTS trg_study_v2_plans_cascata;
+  DROP TRIGGER IF EXISTS trg_study_v2_plan_parts_cascata;
+  DROP TRIGGER IF EXISTS trg_study_v2_plan_parts_run_nulo;
+  DROP TRIGGER IF EXISTS trg_study_v2_plans_curriculo_nulo;
 `
 
 export const planejamentoHabilitado = (): boolean => process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === '1'
+
+/**
+ * O planejamento depende das FKs nativas: só é habilitado junto com a integridade referencial corrigida
+ * (RICKOS_INTEGRIDADE_REFERENCIAL=1). Sem ela, a abertura recusa a flag do planejamento.
+ */
+export function exigirIntegridadeParaPlanejamento(integridade: boolean): void {
+  if (planejamentoHabilitado() && !integridade) throw new Error('[rickOS] RICKOS_PLANEJAMENTO_HIERARQUICO=1 exige RICKOS_INTEGRIDADE_REFERENCIAL=1 (as tabelas do planejamento dependem das FKs nativas).')
+}

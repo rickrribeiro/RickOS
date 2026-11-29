@@ -39,7 +39,10 @@ before(async () => {
   sql = await import('../sql')
   // 1) banco completo atual → 2) rebaixado para o v47 (sem as tabelas e colunas da migração 48) com dados v1
   const db = await dbm.getDb()
+  // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
+  db.run('PRAGMA foreign_keys = OFF')
   for (const t of db.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'study_v2_%'")[0]?.values ?? []) db.run(`DROP TABLE ${t[0]}`)
+  db.run('PRAGMA foreign_keys = ON')
   for (const [t, c] of [['study_topics', 'engine'], ['study_nodes', 'v2EntityUid'], ['study_nodes', 'v2CurriculumId'], ['study_nodes', 'v2Archived']]) db.run(`ALTER TABLE ${t} DROP COLUMN ${c}`)
   db.run("INSERT INTO study_topics (id, name, status, createdAt, uid) VALUES (1, 'Redes (v1)', 'studying', '2026-01-01T00:00:00Z', 'aaaaaaaaaaaaaaaa')")
   db.run("INSERT INTO study_nodes (id, topicId, title, orderIndex, createdAt) VALUES (1, 1, 'TCP', 0, '2026-01-01T00:00:00Z')")

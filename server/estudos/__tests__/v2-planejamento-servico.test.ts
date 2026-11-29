@@ -10,6 +10,7 @@ import { expansoes, mapa } from './fixtures-planejamento'
  */
 isolateDb('planejamento-servico')
 process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
+process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
 process.env.RICKOS_ESTUDOS_V2_SEM_DESCOBERTA = '1'
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */

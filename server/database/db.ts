@@ -5,7 +5,7 @@ import fs from 'fs'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
-import { DDL_PLANEJAMENTO, planejamentoHabilitado } from './schemaPlanejamento'
+import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 
 let db: Database | null = null
 let dbPath: string
@@ -745,12 +745,12 @@ async function openDb(): Promise<Database> {
   const existia = fs.existsSync(dbPath)
   const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
 
-  fresh.run('PRAGMA foreign_keys = ON;')
-  registerFunctions(fresh)
+  configurarConexao(fresh, true)
   const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }
   fresh.run(SCHEMA)
   runMigrations(fresh)
   // tabelas do planejamento por fases: só com a flag, e ainda sujeitas à guarda abaixo (autorização + cópia)
+  exigirIntegridadeParaPlanejamento(integridadeReferencial())
   if (planejamentoHabilitado()) fresh.run(DDL_PLANEJAMENTO)
   // Guarda fail-closed: banco EXISTENTE que mudaria de schema (migração nova ou objeto novo do
   // SCHEMA) só abre com autorização explícita para este arquivo e este intervalo de versões.
@@ -844,10 +844,41 @@ function registerFunctions(database: Database): void {
   database.create_function('ulower', (s: unknown) => (s == null ? null : String(s).toLowerCase()))
 }
 
+/**
+ * Configuração POR CONEXÃO. O `db.export()` do sql.js (1.14) faz sqlite3_close_v2 + sqlite3_open: tudo o que
+ * vive na conexão some — `PRAGMA foreign_keys` volta a 0 e as funções registradas desaparecem (o que fica
+ * no arquivo, como `user_version`, sobrevive). Até 2026-11-29 o pragma só era ligado na abertura, então
+ * depois do primeiro save nenhuma FK nem ON DELETE do app era aplicada. Isto roda na abertura e depois de
+ * cada export, sempre fora de transação (dentro de uma, `PRAGMA foreign_keys` é ignorado em silêncio).
+ */
+function configurarConexao(database: Database, abertura = false): void {
+  // Implantação controlada: até a aprovação (órfãos tratados), o banco real mantém o comportamento antigo —
+  // FKs ligadas só na abertura. Com RICKOS_INTEGRIDADE_REFERENCIAL=1 (ambiente isolado e, depois, o real),
+  // a integridade vale em todas as conexões, inclusive depois de cada export.
+  if (abertura || integridadeReferencial()) database.run('PRAGMA foreign_keys = ON;')
+  registerFunctions(database)
+  if (integridadeReferencial() && database.exec('PRAGMA foreign_keys')[0]?.values?.[0]?.[0] !== 1) throw new Error('[rickOS] PRAGMA foreign_keys não ficou ativo na conexão.')
+}
+
+export const integridadeReferencial = (): boolean => process.env.RICKOS_INTEGRIDADE_REFERENCIAL === '1'
+
+/** Há transação aberta nesta conexão? (BEGIN falha dentro de outra transação; fora, abre e fecha vazia.) */
+function emTransacao(database: Database): boolean {
+  try {
+    database.run('BEGIN')
+  } catch {
+    return true
+  }
+  database.run('COMMIT')
+  return false
+}
+
 export function saveDb(): void {
   if (!db || !dbPath) return
+  // export fecha a conexão: uma transação aberta seria descartada em silêncio (e o arquivo gravado sem ela)
+  if (integridadeReferencial() && emTransacao(db)) throw new Error('[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.')
   const data = db.export()
-  registerFunctions(db)
+  configurarConexao(db)
   fs.writeFileSync(dbPath, Buffer.from(data))
 }
 
