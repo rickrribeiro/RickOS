@@ -546,19 +546,14 @@ describe('R3B · apresentação das revisões', () => {
 })
 
 describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
-  it('confere o diff fornecido contra a diferença real e classifica a mudança', async () => {
-    const d = await import('../lab/r3/derivado')
-    const v1 = pac.lerDoPacote('prompts/curriculum-architect.v1.md').texto
-    const v11 = v1.replace('version: "1.0.0"', 'version: "1.1.0"').replace('## Formato', '- Bloco novo de classificação.\n\n## Formato')
-    const diffOk = '--- a\n+++ b\n@@\n-version: "1.0.0"\n+version: "1.1.0"\n+- Bloco novo de classificação.\n+\n'
-    const c = d.conferirDerivado(v1, v11, diffOk)
-    assert.equal(c.diffConfere, true, c.diffDetalhe)
-    assert.deepEqual(c.frontmatter.mudou, ['version'])
-    assert.equal(c.corpo.soAcrescimos, true)
-    assert.equal(c.variaveisIguais, true)
-    assert.equal(d.conferirDerivado(v1, v11, '--- a\n+++ b\n+outra coisa\n').diffConfere, false)
-    const troca = d.conferirDerivado(v1, v1.replace('Não fixe número de fases', 'Fixe número de fases'), null)
-    assert.equal(troca.corpo.soAcrescimos, false)
+  it('a versão derivada vem das fontes congeladas, conferida pela proveniência (base, diff e hash)', () => {
+    const m = mon.lerManifestoDerivado(ex.VERSAO_V11)
+    assert.equal(m.operacao, 'curriculum-architect')
+    assert.equal(m.derivadoDe.sha256, pac.lerDoPacote('prompts/curriculum-architect.v1.md').sha256, 'a base é o V1 do pacote R3')
+    const t = mon.carregarTemplateR3('curriculum-architect', ex.VERSAO_V11)
+    assert.equal(t.arquivo, 'fontes/prompts/curriculum-architect.v1.1.md')
+    assert.equal(t.sha256, m.sha256)
+    assert.equal(t.meta.version, '1.1.0')
   })
 
   it('plano V1 × V1.1: 4 chamadas Terraform, mesmos motores e effort; só a versão do prompt muda dentro do par', () => {

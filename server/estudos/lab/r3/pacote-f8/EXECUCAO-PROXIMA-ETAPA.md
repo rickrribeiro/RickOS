@@ -1,6 +1,0 @@
-# Próxima execução
-1. Ler REVISAO-F1-F4-E-GATES.md e CONTRATOS-E-VALIDACAO-F8.md; verificar SHA256SUMS e importar os prompts/schemas externos sem alterações. Atualizar documentação antes de codificar.
-2. Resolver incidente e proteção de migração conforme revisão, mantendo v48 se as verificações confirmarem as premissas; nenhuma migração real adicional, ambiente descartável. Se divergência, parar e informar, sem rollback destrutivo automático.
-3. Corrigir continuidade do diagnóstico, classificação de evidências, mapeamento explícito de critérios, segurança de gabarito e UX focal. Implementar F5 e F7 em commits pequenos, com gates e smoke de engenharia e idioma. Preservar V1, todas as versões e histórico. Não fazer benchmark amplo, quiz novo ou F9.
-4. Passando gate F5/F7, implementar F8 com os dois prompts externos, casos mínimos da especificação e teste de interface. Se incompatibilidade do contrato, documentar e pedir revisão pontual; não alterar comportamento pedagógico silenciosamente. Não aplicar ao banco real. Se F5/F7 não passar, parar F8 e relatar bloqueio.
-5. Entregar relatório com commits, testes/typechecks, migrações temporárias, evidências de isolamento, saídas reais integrais, capturas desktop/mobile, problemas e limitações. Sem push automático. Prioridade: fluxo de uso real e não novas comparações.

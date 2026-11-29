@@ -11,8 +11,6 @@ export const AJUDA_R3 = `R3 · Curriculum Engine — \`npm run estudos:lab -- r3
   rodar --plano <plano> [--rodada nome] [--seco] [--cenario id] [--variante v1,v2] [--sobrescrever]
         r3a2: exige --variante com os finalistas escolhidos na avaliação da R3A
         r3b:  exige --amostras <pasta gerada por "r3 mutar"> com o plano revisado externamente
-  importar-derivado --arquivo <prompt.md> [--diff <arquivo.diff>] --procedencia <texto> --mudanca <texto> [--versao v]
-                                              registra uma versão derivada do Curriculum Architect (V1 intacto), conferindo o diff
   mutar --referencia <curriculo.json congelado> --plano <mutacoes.json> --saida <pasta> [--semente s]
   exportar-r3b --rodada <r3b> --amostras <pasta das amostras> [--notas <achados.md>]
                                               pacote identificado e cego do revisor, gabarito separado, fichas vazias e condições
@@ -36,22 +34,6 @@ export async function comandoR3(pos: string[], o: Record<string, string | true>)
     const r = importarPacote(path.resolve(exigir('origem')))
     for (const a of r.arquivos) console.log(`${a.ok ? '✅' : '❌'} ${a.arquivo} ${a.obtido?.slice(0, 12) ?? '(ausente)'} ${a.bytes ?? ''}`)
     console.log(`${r.arquivos.filter((a) => a.ok).length}/${r.arquivos.length} conferidos · espelho em ${path.relative(process.cwd(), r.dir)}`)
-    return
-  }
-
-  if (sub === 'importar-derivado') {
-    const { importarDerivado } = await import('./derivado')
-    const { VERSAO_V11 } = await import('./executar')
-    const r = importarDerivado({
-      versao: s('versao') ?? VERSAO_V11,
-      operacao: 'curriculum-architect',
-      arquivo: path.resolve(exigir('arquivo')),
-      diff: s('diff') ? path.resolve(s('diff')!) : null,
-      origemNoPacote: 'prompts/curriculum-architect.v1.md',
-      procedencia: exigir('procedencia'),
-      mudanca: exigir('mudanca')
-    })
-    console.log(JSON.stringify(r, null, 2))
     return
   }
 

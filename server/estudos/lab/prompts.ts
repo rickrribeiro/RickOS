@@ -16,7 +16,18 @@ export { blocosDelimitados, lerFrontmatterV1, validarTemplateV1 }
  */
 export const DIR_PROMPTS = path.join(DIR_LAB, 'prompts')
 export const DIR_CONTRATOS = path.join(DIR_LAB, 'contratos')
-export const DIR_INSTRUCOES_BASE = path.join(DIR_LAB, 'instrucoes-base')
+/** Fontes congeladas de produção (prompts, contratos, instruções-base e proveniência): o laboratório lê de lá, nunca o contrário. */
+export const DIR_FONTES = path.join(DIR_LAB, '../../../shared/prompts/estudos/v2/fontes')
+export const DIR_INSTRUCOES_BASE = path.join(DIR_FONTES, 'instrucoes-base')
+
+/**
+ * Arquivo de uma versão de prompt: na pasta da versão (prompts experimentais do laboratório) ou, para as
+ * versões externas que viraram produção, nas fontes congeladas (prompts/ ou proveniencia/).
+ */
+export function arquivoDaVersao(versao: string, nome: string): string {
+  for (const c of [path.join(DIR_PROMPTS, versao, nome), path.join(DIR_FONTES, 'prompts', nome), path.join(DIR_FONTES, 'proveniencia', nome)]) if (fs.existsSync(c)) return c
+  return path.join(DIR_PROMPTS, versao, nome)
+}
 
 export type Contrato = 'schema-producao' | 'markdown-livre' | 'curriculo-v0' | 'json-markdown'
 export const CONTRATOS: Contrato[] = ['schema-producao', 'markdown-livre', 'curriculo-v0', 'json-markdown']
@@ -103,14 +114,14 @@ export function carregarTemplate(versao: string, operacao: Operacao): Template {
   if (manifesto) {
     const ent = manifesto.operacoes[operacao]
     if (!ent) throw new Error(`A versão ${versao} não tem prompt para a operação ${operacao} (tem: ${Object.keys(manifesto.operacoes).join(', ')}).`)
-    const arquivo = path.join(DIR_PROMPTS, versao, ent.arquivo)
+    const arquivo = arquivoDaVersao(versao, ent.arquivo)
     const bruto = fs.readFileSync(arquivo)
     const h = sha256(bruto)
     if (h !== ent.sha256) throw new Error(`${path.relative(DIR_LAB, arquivo)} foi alterado (SHA-256 ${h.slice(0, 12)}…, manifesto ${ent.sha256.slice(0, 12)}…). Prompts externos são preservados como vieram.`)
     if (ent.derivadoDe) {
-      const orig = path.join(DIR_PROMPTS, ent.derivadoDe.versao, ent.derivadoDe.arquivo)
+      const orig = arquivoDaVersao(ent.derivadoDe.versao, ent.derivadoDe.arquivo)
       if (!fs.existsSync(orig) || sha256(fs.readFileSync(orig)) !== ent.derivadoDe.sha256) throw new Error(`${path.relative(DIR_LAB, arquivo)}: o arquivo de origem (${ent.derivadoDe.versao}/${ent.derivadoDe.arquivo}) não bate com o SHA-256 registrado.`)
-      const dif = ent.diff ? path.join(DIR_PROMPTS, versao, ent.diff.arquivo) : null
+      const dif = ent.diff ? arquivoDaVersao(versao, ent.diff.arquivo) : null
       if (!dif || !fs.existsSync(dif) || sha256(fs.readFileSync(dif)) !== ent.diff!.sha256) throw new Error(`${path.relative(DIR_LAB, arquivo)}: versão derivada sem o diff registrado (ou diff alterado).`)
     }
     const { meta, variaveis: descricoes, corpo } = lerFrontmatterV1(bruto.toString('utf8'))
@@ -152,7 +163,7 @@ export function schemaDeProducao(op: Operacao): Record<string, unknown> {
 
 export function carregarContrato(contrato: Contrato, op: Operacao): { texto: string; schema: Record<string, unknown> | null } {
   if (contrato === 'json-markdown') {
-    const schema = JSON.parse(fs.readFileSync(path.join(DIR_CONTRATOS, 'json-markdown.schema.json'), 'utf8')) as Record<string, unknown>
+    const schema = JSON.parse(fs.readFileSync(path.join(DIR_FONTES, 'contratos/json-markdown.schema.json'), 'utf8')) as Record<string, unknown>
     delete schema.$comment
     return { texto: 'Responda somente com um JSON válido que siga o JSON Schema fornecido ao motor: o campo "conteudoMarkdown" contém o documento inteiro em Markdown.', schema }
   }

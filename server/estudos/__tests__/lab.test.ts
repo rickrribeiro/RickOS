@@ -343,7 +343,7 @@ describe('laboratório R2: prompts V1 externos', () => {
     const man = pr.lerManifesto('v1-externo')!
     for (const op of ['aula', 'pratica'] as const) {
       const ent = man.operacoes[op]!
-      const bruto = fs.readFileSync(path.join(pr.DIR_PROMPTS, 'v1-externo', ent.arquivo))
+      const bruto = fs.readFileSync(pr.arquivoDaVersao('v1-externo', ent.arquivo))
       assert.equal(pr.sha256(bruto), ent.sha256, `${ent.arquivo} foi alterado`)
       const t = pr.carregarTemplate('v1-externo', op)
       assert.equal(t.formato, 'v1')
@@ -456,9 +456,8 @@ describe('laboratório R2: contexto estruturado', () => {
     const man = pr.lerManifesto('v1-externo-json')!
     const ent = man.operacoes.aula!
     assert.equal(ent.derivadoDe!.sha256, pr.lerManifesto('v1-externo')!.operacoes.aula!.sha256)
-    const dir = path.join(pr.DIR_PROMPTS, 'v1-externo-json')
-    assert.equal(pr.sha256(fs.readFileSync(path.join(dir, ent.arquivo))), ent.sha256)
-    const diff = fs.readFileSync(path.join(dir, ent.diff!.arquivo), 'utf8')
+    assert.equal(pr.sha256(fs.readFileSync(pr.arquivoDaVersao('v1-externo-json', ent.arquivo))), ent.sha256)
+    const diff = fs.readFileSync(pr.arquivoDaVersao('v1-externo-json', ent.diff!.arquivo), 'utf8')
     assert.equal(pr.sha256(diff), ent.diff!.sha256)
     const linhas = diff.split('\n').filter((l) => /^[-+](?![-+])/.test(l))
     assert.deepEqual(linhas.filter((l) => !/^[-+](version|output):/.test(l)).length, 2, 'no corpo, só a linha de serialização muda')
