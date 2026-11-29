@@ -113,4 +113,62 @@ describe('integridade referencial · correção central', () => {
     assert.equal(await sql.read((d) => sql.one<{ n: number }>(d, 'SELECT COUNT(*) AS n FROM study_v2_curricula WHERE topicId = ?', [t])!.n), 0)
     assert.deepEqual((await dbm.getDb()).exec('PRAGMA foreign_key_check')[0]?.values ?? [], [])
   })
+
+  // ── persistência protegida (mesma flag) ──
+  const trava = (): string => `${arquivo}.lock`
+  const donoTrava = (): number => (JSON.parse(fs.readFileSync(trava(), 'utf8')) as { pid: number }).pid
+
+  it('gravação atômica: nenhum temporário fica para trás e o arquivo reabre íntegro', async () => {
+    await topico('atomico')
+    dbm.saveDb()
+    assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('.tmp-')), [])
+    dbm.closeDb()
+    assert.equal(await sql.read((d) => sql.one<{ n: number }>(d, "SELECT COUNT(*) AS n FROM study_topics WHERE name = 'atomico'")!.n), 1)
+  })
+
+  it('falha de gravação depois do export: erro visível, configuração da conexão reaplicada e o arquivo anterior intacto', async () => {
+    await topico('gravado') // tx grava depois do COMMIT
+    const antes = fs.readFileSync(arquivo)
+    ;(await dbm.getDb()).run("INSERT INTO study_topics (name, status, createdAt) VALUES ('so-em-memoria', 'studying', 'x')")
+    fs.chmodSync(dir, 0o500) // diretório sem escrita: o temporário não pode ser criado
+    try {
+      assert.throws(() => dbm.saveDb(), /EACCES|EPERM/)
+    } finally {
+      fs.chmodSync(dir, 0o700)
+    }
+    assert.equal(await fk(), 1, 'PRAGMA foreign_keys continua ativo depois da falha')
+    assert.equal((await dbm.getDb()).exec("SELECT ulower('É')")[0].values[0][0], 'é', 'funções registradas de novo')
+    assert.deepEqual(fs.readFileSync(arquivo), antes, 'o arquivo bom não foi truncado')
+    dbm.saveDb() // com a permissão de volta, grava normalmente
+    assert.notDeepEqual(fs.readFileSync(arquivo), antes)
+  })
+
+  it('escritor único: outro processo vivo com a trava → abrir é recusado; trava de processo morto é retomada', async () => {
+    dbm.closeDb()
+    assert.ok(!fs.existsSync(trava()), 'fechar libera a trava')
+    fs.writeFileSync(trava(), JSON.stringify({ pid: process.ppid }))
+    await assert.rejects(dbm.getDb(), /Outro processo \(pid \d+\) já escreve neste banco/)
+    fs.writeFileSync(trava(), JSON.stringify({ pid: 2 ** 22 + 12345 })) // pid inexistente
+    await dbm.getDb()
+    assert.equal(donoTrava(), process.pid)
+  })
+
+  it('trava tomada por outro processo durante a execução: gravar é recusado (nada é sobrescrito)', async () => {
+    await dbm.getDb()
+    fs.writeFileSync(trava(), JSON.stringify({ pid: process.ppid }))
+    assert.throws(() => dbm.saveDb(), /não detém mais a trava/)
+    fs.writeFileSync(trava(), JSON.stringify({ pid: process.pid }))
+    dbm.saveDb()
+  })
+
+  it('divergência entre memória e arquivo: arquivo alterado por fora → não sobrescreve e avisa', async () => {
+    await dbm.getDb()
+    dbm.saveDb()
+    const externo = fs.readFileSync(arquivo)
+    fs.writeFileSync(arquivo, Buffer.concat([externo, Buffer.alloc(0)]))
+    fs.utimesSync(arquivo, new Date(), new Date(Date.now() + 5000))
+    assert.throws(() => dbm.saveDb(), /mudou fora deste processo/)
+    assert.deepEqual(fs.readFileSync(arquivo), externo, 'o arquivo de fora ficou como estava')
+  })
 })
+

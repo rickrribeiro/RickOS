@@ -742,6 +742,8 @@ async function openDb(): Promise<Database> {
     locateFile: () => wasmPath
   })
 
+  // um único processo escritor por arquivo (com a integridade ligada): recusa antes de ler/gravar
+  if (integridadeReferencial()) adquirirEscritor(dbPath)
   const existia = fs.existsSync(dbPath)
   const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
 
@@ -875,11 +877,122 @@ function emTransacao(database: Database): boolean {
 
 export function saveDb(): void {
   if (!db || !dbPath) return
-  // export fecha a conexão: uma transação aberta seria descartada em silêncio (e o arquivo gravado sem ela)
-  if (integridadeReferencial() && emTransacao(db)) throw new Error('[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.')
+  if (integridadeReferencial()) return salvarProtegido(db, dbPath)
   const data = db.export()
   configurarConexao(db)
   fs.writeFileSync(dbPath, Buffer.from(data))
+}
+
+// ── Persistência protegida (RICKOS_INTEGRIDADE_REFERENCIAL=1) ─────────────────
+//
+// O banco vive em memória (sql.js) e é gravado inteiro a cada save. Com a integridade ligada:
+// 1. transação aberta → recusa (o export a descartaria);
+// 2. a configuração da conexão é reaplicada depois do export MESMO se a gravação falhar (try/finally);
+// 3. gravação atômica: arquivo temporário + fsync + rename (um arquivo truncado nunca substitui o bom);
+// 4. um único processo escritor: `<banco>.lock` com o pid; outro processo vivo → recusa abrir;
+// 5. divergência: se o arquivo mudou fora deste processo desde a última gravação (outro escritor,
+//    restauração manual), NÃO sobrescreve — falha alto e mantém o que está em memória.
+
+interface MarcaArquivo {
+  ino: number
+  size: number
+  mtimeMs: number
+}
+let ultimaMarca: MarcaArquivo | null = null
+const marca = (arquivo: string): MarcaArquivo | null => {
+  try {
+    const st = fs.statSync(arquivo)
+    return { ino: st.ino, size: st.size, mtimeMs: st.mtimeMs }
+  } catch {
+    return null
+  }
+}
+const mesmaMarca = (a: MarcaArquivo | null, b: MarcaArquivo | null): boolean => (!a && !b) || (!!a && !!b && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs)
+
+function salvarProtegido(database: Database, arquivo: string): void {
+  // export fecha a conexão: uma transação aberta seria descartada em silêncio (e o arquivo gravado sem ela)
+  if (emTransacao(database)) throw new Error('[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.')
+  exigirEscritor(arquivo)
+  if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
+    throw new Error('[rickOS] O arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual). Nada foi gravado; reinicie o app para recarregar o arquivo.')
+  let data: Uint8Array
+  try {
+    data = database.export()
+  } finally {
+    configurarConexao(database)
+  }
+  escreverAtomico(arquivo, data)
+  ultimaMarca = marca(arquivo)
+}
+
+function escreverAtomico(arquivo: string, data: Uint8Array): void {
+  const tmp = `${arquivo}.tmp-${process.pid}`
+  const fd = fs.openSync(tmp, 'w', 0o600)
+  try {
+    fs.writeSync(fd, data)
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+  try {
+    fs.renameSync(tmp, arquivo)
+  } catch (e) {
+    fs.rmSync(tmp, { force: true })
+    throw e
+  }
+  try {
+    const dir = fs.openSync(path.dirname(arquivo), 'r')
+    fs.fsyncSync(dir)
+    fs.closeSync(dir)
+  } catch {
+    /* fsync de diretório não é suportado em todo sistema */
+  }
+}
+
+const arquivoTrava = (arquivo: string): string => `${arquivo}.lock`
+const vivo = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+const donoDaTrava = (arquivo: string): number | null => {
+  try {
+    const pid = Number((JSON.parse(fs.readFileSync(arquivoTrava(arquivo), 'utf8')) as { pid?: unknown }).pid)
+    return Number.isInteger(pid) && pid > 0 ? pid : null
+  } catch {
+    return null
+  }
+}
+
+/** Trava de escritor único: recusa se outro processo VIVO a detém; trava de processo morto é retomada. */
+function adquirirEscritor(arquivo: string): void {
+  const dono = donoDaTrava(arquivo)
+  if (dono === process.pid) return
+  if (dono && vivo(dono)) throw new Error(`[rickOS] Outro processo (pid ${dono}) já escreve neste banco (${arquivo}). Pare-o antes de abrir; nada foi lido nem gravado.`)
+  fs.writeFileSync(arquivoTrava(arquivo), JSON.stringify({ pid: process.pid, desde: new Date().toISOString() }), { mode: 0o600 })
+  ultimaMarca = null
+  if (!liberarNaSaida) {
+    liberarNaSaida = true
+    process.once('exit', () => {
+      try {
+        if (dbPath) liberarEscritor(dbPath)
+      } catch {
+        /* saída do processo: melhor esforço (trava de processo morto é retomada na próxima abertura) */
+      }
+    })
+  }
+}
+let liberarNaSaida = false
+function exigirEscritor(arquivo: string): void {
+  const dono = donoDaTrava(arquivo)
+  if (dono !== process.pid) throw new Error(`[rickOS] Este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : 'trava ausente'}). Nada foi gravado.`)
+}
+function liberarEscritor(arquivo: string): void {
+  if (donoDaTrava(arquivo) === process.pid) fs.rmSync(arquivoTrava(arquivo), { force: true })
+  ultimaMarca = null
 }
 
 export function closeDb(): void {
@@ -887,6 +1000,7 @@ export function closeDb(): void {
     saveDb()
     db.close()
     db = null
+    if (integridadeReferencial() && dbPath) liberarEscritor(dbPath)
   }
 }
 
