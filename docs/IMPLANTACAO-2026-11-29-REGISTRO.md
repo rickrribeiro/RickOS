@@ -39,3 +39,108 @@ Conferência:
 - Recuperação: `<dados>/implantacao-20261129/simulacao-real/recuperacao-f3b86c96535a.json` (0600) e `.sha256`.
 
 **Estado:** os escritores do banco real seguem **parados**, aguardando a autorização do Checkpoint 2. Se o app for reaberto antes disso, a aplicação refaz a simulação e só segue se o sha com conteúdo continuar `f3b86c96…`.
+
+## Checkpoint 2: reparação e integridade (2026-11-29, ~20h40)
+
+Autorização: plano com conteúdo `f3b86c96535a46c4c6a703550e676a657da365e34cb4348be1f877bc205312dd` (estrutural `d87af5c0…`).
+
+**1–2. Antes de aplicar:**
+- os escritores seguiam parados: nada em :4318 e nenhum processo do rickOS no diretório padrão;
+- o sha do backup confere (`104741cb…`, igual ao real);
+- a recuperação da simulação confere (`shasum -c`);
+- permissões: pasta 0700, arquivos 0600.
+
+**3. Simulação imediatamente antes:** sha com conteúdo `f3b86c96…`, estrutural `d87af5c0…`. Resultado: 90 / 91, 85 violadores + 6 em cascata, 0 anulações, 0 bloqueios.
+
+**4. Aplicação** com `--plano f3b86c96…`:
+- cópia `timetracker.db.pre-orfaos-20261129-114152.db` (sha `104741cb…`);
+- temporário verificado;
+- origem reconferida;
+- rename;
+- verificação final ok, sem violações;
+- sha depois: `0fbf50dfe6c9637346e618a34c77aa84e30dc3d4fe29c9eda5b35de1eae969e0`.
+
+Recuperação: `<dados>/implantacao-20261129/aplicacao-real/recuperacao-f3b86c96535a.json` (0600) com o `.sha256`.
+
+**5. Verificação independente** (`sqlite3` e comparação linha a linha em Python contra o backup):
+- `integrity_check` ok e `foreign_key_check` = 0;
+- excluídas exatamente as 91 linhas do plano;
+- nenhuma linha alterada ou inserida;
+- as outras **100 tabelas idênticas linha a linha**.
+
+| Tabela | Antes | Depois |
+|---|---|---|
+| study_nodes | 71 | 24 |
+| study_materials | 11 | 1 |
+| study_lessons | 11 | 2 |
+| study_ai_runs | 12 | 4 |
+| study_suggestions | 5 | 1 |
+| study_flashcards | 13 | 10 |
+| study_card_states | 13 | 10 |
+| study_lesson_turns | 4 | 1 |
+| project_events | 31 | 29 |
+| study_notes | 7 | 6 |
+| study_plans | 1 | 0 |
+
+Cópia pós-reparo: `<dados>/implantacao-20261129/pos-reparo.db` (`0fbf50df…`).
+
+**6. Integridade ativada com marca persistente:**
+- o banco foi aberto pelo código do app com `RICKOS_INTEGRIDADE_REFERENCIAL=1`;
+- com check = 0, a marca `settings.rickos_integridade_referencial = 1` foi gravada;
+- o processo deteve e depois liberou a trava;
+- a ativação só acrescentou essa linha (schema e demais dados iguais à cópia pós-reparo).
+
+**7. Verificações de comportamento, em cópias do real marcado, sem nenhuma variável:**
+- **Servidor web** (`tsx server/main.ts`): detém a trava (pid do servidor), `/api/health` ok. Um segundo servidor no mesmo diretório é recusado ("Outro processo (pid …) já escreve neste banco") e não sobe porta.
+- **Electron com servidor embutido** (`dist-electron`, porta própria): a trava fica com o pid do processo principal do Electron, e `/api/health` ok.
+- **Conexão:** integridade ativa pela marca; `foreign_keys` = 1 depois de 3 saves; `ulower` registrada; pai inexistente recusado; nenhum temporário; persistência ok.
+
+**Achado e correção (`90f8b37`, build `61408c7`):**
+- o Electron que **reaproveitava** o `dev:web` também abria o banco no próprio processo, porque as recuperações de boot (`tutor.recoverStaleRuns`, `recuperarRunsV2`) rodavam no import do servidor;
+- antes da integridade, isso fazia dele um segundo escritor do arquivo real;
+- a trava recusou a abertura sem ler nem gravar, e as recuperações passaram a rodar só em `startServer`;
+- teste: importar o servidor com a trava de outro processo não abre o banco;
+- suíte 607/607 nos dois modos.
+
+**8. Smoke tests** (cópia do real marcado, dados descartáveis):
+
+| Teste | Resultado |
+|---|---|
+| Exclusão em cascata de tópico do Estudo livre | ok, check 0 |
+| Exclusão explícita de tópico do Estudo guiado (FKs NO ACTION) | ok, check 0 |
+| Exclusão em cascata de projeto com eventos | ok, check 0 |
+| Inserção com pai inexistente | recusada |
+| Cópia e restauração de tópico do Estudos | ok |
+| Restauração integral do arquivo (importação de banco) | igual ao backup, pragma 1, check 0, integridade ok |
+| Snapshot diário e restauração | ok, pragma 1, check 0 |
+| Contagens do Time Tracker | iguais antes e depois |
+| Trava | liberada ao fechar |
+
+**9. App religado (sem variáveis):**
+- `dev:web` real em :4318 (o `tsx watch` recarregou com a correção e retomou a trava do processo anterior, já encerrado);
+- Electron reaproveitando o servidor, sem erros no log.
+
+Estado final:
+- trava com o pid do servidor;
+- `integrity_check` ok, check 0;
+- marca de integridade presente;
+- planejamento **não** migrado (0 objetos);
+- nenhum temporário.
+
+## Limpeza dos dados de Estudos (pedido direto, 2026-11-29, ~20h50)
+
+**Motivo:** o módulo Estudos ainda não tinha sido usado para estudar de verdade. Condição: não tocar no Time Tracker.
+
+**Antes:**
+- backup `<dados>/implantacao-20261129/pre-limpeza-estudos.db` (sha `d8ef4654…`, integridade ok);
+- nenhuma tabela fora do Estudos tem FK para `study_*`;
+- `tasks.studyNodeId` não tem FK e nenhuma tarefa ou meta aponta para estudos.
+
+**Execução:** pelo próprio servidor real, o único escritor, com `study:deleteTopic` nos 7 tópicos (6 do Estudo livre, 1 do Estudo guiado).
+
+**Depois:**
+- `integrity_check` ok e check 0;
+- todas as tabelas `study_*` vazias, exceto `study_card_categories` (6 categorias, configuração mantida);
+- **nenhuma linha fora do Estudos alterada** (comparação linha a linha de todas as outras tabelas). Time Tracker: 783 tarefas e 11 tags, como antes.
+
+Os anexos do Estudos em disco e as preferências `study_*` em settings ficaram como estavam.

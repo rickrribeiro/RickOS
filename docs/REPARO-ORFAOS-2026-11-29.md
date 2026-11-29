@@ -155,19 +155,26 @@ Todas ficam em `<diretório de dados>/reparo-orfaos-20261129/`, uma pasta 0700 c
 
    Ensaiado com falha injetada nos dois pontos: o banco fica, ou volta, exatamente como estava, sem temporários.
 
-## Para aplicar no real (depois da sua aprovação)
+## Como foi aplicado no real (Checkpoint 2, 2026-11-29)
 
-1. Pare todos os processos que escrevem no banco: o `dev:web` real e o app Electron. Com a integridade ligada, a trava torna isso verificável. Sem ela, confira com `lsof` sobre o arquivo.
-2. Rode a **simulação de novo sobre o arquivo real** (a simulação não grava). Se o sha do plano não for `d87af5c0…`, o banco mudou: revise o novo relatório antes de seguir.
-3. Aplique:
+1. **Escritores parados de verdade.** Não basta o `lsof`: o sql.js mantém o banco em memória e não deixa o arquivo aberto. Pare o `dev:web` real e o app Electron e confira:
+   - nada escuta em :4318;
+   - nenhum servidor, app ou Electron do rickOS tem como diretório de dados (`RICKOS_DATA_DIR` ou o padrão) o do banco.
+
+   O script refaz essas conferências sozinho e recusa aplicar se encontrar algum escritor.
+2. **Simulação imediatamente antes**, sobre o arquivo real (não grava). O **sha com conteúdo** precisa ser o autorizado, `f3b86c96535a46c4c6a703550e676a657da365e34cb4348be1f877bc205312dd`; o estrutural `d87af5c0…` é só uma conferência adicional. Se o sha com conteúdo divergir, pare e peça nova autorização.
+3. **Aplicação**, usando o sha com conteúdo como autorização efetiva:
 
    ```
-   npx tsx scripts/reparar-orfaos.ts --banco "<real>" --saida "<dados>/reparo-orfaos-<data>" --aplicar --plano <sha aprovado> --autorizo-banco-real "<real>"
+   npx tsx scripts/reparar-orfaos.ts --banco "<real>" --saida "<dados>/implantacao-<data>/aplicacao-real" --aplicar --plano f3b86c96535a46c4c6a703550e676a657da365e34cb4348be1f877bc205312dd --autorizo-banco-real "<real>"
    ```
 
 O script:
+- procura escritores vivos;
 - grava o arquivo de recuperação e o confere;
 - faz `timetracker.db.pre-orfaos-<data>.db` e confere o sha dele;
-- confere que o banco não mudou durante a execução;
-- grava de forma atômica;
-- reabre e confere `integrity_check` e `foreign_key_check` = 0.
+- escreve o novo conteúdo num temporário com fsync e o verifica (`integrity_check`, check = 0) antes de substituir;
+- confere de novo o sha da origem e os escritores logo antes da troca;
+- troca por rename e verifica de novo. Se essa verificação falhar, volta a cópia de segurança de forma atômica.
+
+**Resultado real:** ver `docs/IMPLANTACAO-2026-11-29-REGISTRO.md`, Checkpoint 2.
