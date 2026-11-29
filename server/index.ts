@@ -7,6 +7,7 @@ import { getDb, saveDb, closeDb, dbFilePath, snapshotDailyIfNeeded } from './dat
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
 import { callRpc, handlers, startScheduler } from './rpc'
+import { recuperarEstudosNoBoot } from './estudos/rpc'
 import { subscribe } from './events'
 import { finishGoogleConnect } from './services/google'
 import { registerChatAgentRoutes } from './chats/agentRelay'
@@ -48,6 +49,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   await getDb()
   await loadServerLocale()
   snapshotDailyIfNeeded()
+  await recuperarEstudosNoBoot()
 
   const app = Fastify({ bodyLimit: 200 * 1024 * 1024 })
 

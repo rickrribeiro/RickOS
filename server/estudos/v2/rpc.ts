@@ -3,7 +3,7 @@ import { exec, nowIso, StudyError, tx } from '../sql'
 import * as fluxo from './fluxo'
 import * as fp from './fluxoPratica'
 import * as f8 from './fluxoF8'
-import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
+import { cancelarV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 import * as cal from './calibracao'
 import * as autoria from './autoriaExterna'
@@ -56,7 +56,7 @@ function perfilDe(input: Record<string, unknown>): PerfilV2 {
 }
 
 export function registerEstudosV2Rpc(handle: Handle): void {
-  void recuperarRunsV2()
+  // recuperação de execuções interrompidas: recuperarEstudosNoBoot (startServer), não no import
   handle('estudos:v2Topicos', () => fluxo.topicosV2())
   handle('estudos:v2CriarTopico', async (_e, input: Record<string, unknown>) => {
     const topicId = await fluxo.criarTopico({ nome: texto(input?.nome, 200), perfil: perfilDe(input ?? {}), arquitetoPerfil: input?.arquitetoPerfil === 'astra' ? 'astra' : 'sol' })
