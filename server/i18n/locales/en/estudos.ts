@@ -58,6 +58,7 @@ export const estudos: Record<K, string> = {
   'estudos.statusInvalidoValor': 'Invalid status: {status}',
   'estudos.git': 'git {cmd}: {erro}',
   'estudos.versaoCopia': 'Copy is version {versao}; update rickOS.',
+  'estudos.copiaTabelasAusentes': 'The destination lacks the tables {tabelas}: the copy was not imported (nothing is silently dropped). Enable and migrate the corresponding feature before importing.',
   'estudos.respostaInvalida': 'The tutor returned an off-format answer. Nothing was changed; try generating again.',
   'estudos.pedidoVazio': 'Write what you want to study and why.',
   'estudos.planoNaoEncontrado': 'Plan not found.',

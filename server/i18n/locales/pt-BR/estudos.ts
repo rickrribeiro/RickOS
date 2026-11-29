@@ -54,6 +54,7 @@ export const estudos = {
   'estudos.statusInvalidoValor': 'Status inválido: {status}',
   'estudos.git': 'git {cmd}: {erro}',
   'estudos.versaoCopia': 'Cópia na versão {versao}; atualize o rickOS.',
+  'estudos.copiaTabelasAusentes': 'O destino não tem as tabelas {tabelas}: a cópia não foi importada (nada seria descartado em silêncio). Habilite e migre o recurso correspondente antes de importar.',
   'estudos.respostaInvalida': 'O tutor devolveu uma resposta fora do formato. Nada foi alterado; tente gerar de novo.',
   'estudos.pedidoVazio': 'Escreva o que quer estudar e para quê.',
   'estudos.planoNaoEncontrado': 'Roteiro não encontrado.',
