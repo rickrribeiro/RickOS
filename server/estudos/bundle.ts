@@ -68,7 +68,13 @@ export const TABLES: TableSpec[] = [
   { table: 'study_v2_artifacts', refs: { topicId: 'study_topics', curriculumId: 'study_v2_curricula', runId: 'study_v2_runs' }, by: { column: 'topicId' } },
   { table: 'study_v2_current', refs: { topicId: 'study_topics', artifactId: 'study_v2_artifacts' }, by: { column: 'topicId' } },
   { table: 'study_v2_attempts', refs: { topicId: 'study_topics', artifactId: 'study_v2_artifacts' }, by: { column: 'topicId' } },
-  { table: 'study_v2_events', refs: { topicId: 'study_topics' }, by: { column: 'topicId' } }
+  { table: 'study_v2_events', refs: { topicId: 'study_topics' }, by: { column: 'topicId' } },
+  // Planejamento detalhado por fases (só existe com RICKOS_PLANEJAMENTO_HIERARQUICO): plano, partes imutáveis
+  // (mapa e versões, expansões das fases, composição com manifesto e proveniência) e decisões sobre propostas.
+  // Uids e conteúdo JSON viajam como estão; as chaves numéricas são remapeadas.
+  { table: 'study_v2_plans', refs: { topicId: 'study_topics', profileId: 'study_v2_profiles', curriculumId: 'study_v2_curricula' }, by: { column: 'topicId' } },
+  { table: 'study_v2_plan_parts', refs: { planId: 'study_v2_plans', runId: 'study_v2_runs' }, by: { column: 'planId', parent: 'study_v2_plans' } },
+  { table: 'study_v2_plan_decisions', refs: { planId: 'study_v2_plans', partId: 'study_v2_plan_parts' }, by: { column: 'planId', parent: 'study_v2_plans' } }
 ]
 
 /** Colunas v2 em tabelas v1: só vão na cópia quando têm valor (a cópia de um tópico v1 não muda de bytes). */
@@ -171,14 +177,15 @@ function nodeMarkdown(n: Row, note: string): string {
 }
 
 /** Gera todos os arquivos da cópia (caminhos relativos à pasta gerenciada). */
-export async function exportAll(): Promise<{ files: ExportFileOut[]; manifest: Record<string, unknown> }> {
+export async function exportAll(o: { topicos?: number[] } = {}): Promise<{ files: ExportFileOut[]; manifest: Record<string, unknown> }> {
   const atts = await listAttachments()
   const files: ExportFileOut[] = []
   const manifestTopics: Record<string, unknown>[] = []
   const used = new Set<string>()
   await tx((db) => ensureUids(db))
   await read((db) => {
-    const topics = all<Row>(db, 'SELECT * FROM study_topics ORDER BY uid, id')
+    // `topicos`: cópia de tópicos escolhidos (transferência entre instâncias), sem os demais
+    const topics = all<Row>(db, 'SELECT * FROM study_topics ORDER BY uid, id').filter((t) => !o.topicos || o.topicos.includes(Number(t.id)))
     for (const t of topics) {
       const folder = topicFolder(t as { name: string; uid: string | null; id: number })
       const data = topicData(db, t)
@@ -296,6 +303,9 @@ export async function restoreTopic(data: TopicData): Promise<number | null> {
   return tx((db) => {
     const uid = data.topic.uid
     if (uid && one(db, 'SELECT 1 FROM study_topics WHERE uid = ?', [uid])) return null
+    // nunca descartar em silêncio parte do tópico: destino sem a tabela (ex.: planejamento não migrado) → recusa
+    const faltando = Object.entries(data.tables ?? {}).filter(([t, rs]) => rs?.length && !hasTable(db, t)).map(([t]) => t)
+    if (faltando.length) throw new StudyError(tt('estudos.copiaTabelasAusentes', { tabelas: faltando.join(', ') }))
     const maps: Record<string, Map<number, number>> = {}
     // instalação vazia → mantém o id original (a cópia restaurada exporta byte a byte igual);
     // id ocupado → id novo, e as referências são remapeadas do mesmo jeito

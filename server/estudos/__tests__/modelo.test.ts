@@ -51,11 +51,11 @@ async function esperar(runId: number): Promise<void> {
   throw new Error('execução não terminou')
 }
 
-const PEDIDO = 'Quero estudar backend multiplayer para decidir a arquitetura do Trama. Conheço backend SaaS e Postgres.'
+const PEDIDO = 'Quero estudar backend multiplayer para decidir a arquitetura do Atalaia. Conheço backend SaaS e Postgres.'
 
 /** Tópico de origem: roteiro aprovado, aula com abertura + 1 troca, nota num módulo e nota geral. */
 async function origem(): Promise<{ topicId: number; lessonId: number }> {
-  const t = await repo.createTopic({ name: 'Backend multiplayer', goal: 'decidir a arquitetura do Trama' })
+  const t = await repo.createTopic({ name: 'Backend multiplayer', goal: 'decidir a arquitetura do Atalaia' })
   fila.push(JSON.stringify(MASTERCLASS_BACKEND))
   await esperar((await tutor.startMasterclass(t.id, PEDIDO)).id)
   const [p] = await tutor.listPlans(t.id)
@@ -103,7 +103,7 @@ describe('importar modelo', () => {
     const prev = await modelo.previaModelo(json, null)
     assert.deepEqual([prev.nome, prev.itens, prev.aulas, prev.turnos, prev.notas, prev.erros.length], ['Backend multiplayer', 7, 1, 3, 2, 0])
     assert.equal(prev.raiz[0].titulo, 'Panorama ponta a ponta')
-    const r = await modelo.importarModelo(json, { topicId: null, nome: 'Trama (cópia)' })
+    const r = await modelo.importarModelo(json, { topicId: null, nome: 'Atalaia (cópia)' })
     assert.deepEqual([r.itens, r.aulas, r.notas], [7, 1, 2])
     const nodes = await q.getStudyNodes(r.topicId)
     const mod = nodes.find((x) => x.title === 'Do input ao estado compartilhado')!

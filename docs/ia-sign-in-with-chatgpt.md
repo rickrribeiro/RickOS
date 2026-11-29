@@ -51,7 +51,7 @@ O Lesson Author V1.1 (`estudos.v2.aulaV11`) ganhou o `chatgpt` como **alternativ
 
 ## Fase 3: teste pedagógico focal (2026-11-28, executado)
 
-Script `server/estudos/v2/testeChatgpt.ts`:
+Script de teste focal `server/estudos/v2/testeChatgpt.ts` (removido na limpeza pré-merge; consultável no histórico até o commit `191fc2e`):
 - uma geração com o Lesson Author V1.1;
 - a mesma fixture e o **mesmo prompt efetivo** das Amostras 1–3 (sha256 `f7e413d2…`, conferido antes de chamar);
 - Responses API direta com o plano ChatGPT, sem Codex;

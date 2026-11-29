@@ -18,7 +18,7 @@ São duas experiências complementares, não duas versões de um motor. A escolh
 | Prática | flashcards com SRS, quizzes e exercícios **sob demanda** | exercícios e workshops com avaliação por critérios de domínio |
 | IA | opcional: roteiro, aula, material, sugestões nas notas (sempre com aprovação). Nada é gerado sem pedir | Learning Engine (`server/estudos/v2/`): Architect, Reviewer, Lesson Author, Practice Designer, Assessor, Technical Reviewer e Tutor |
 | Progresso | marcado por mim | projeção por critério; "Continuar" com motivo e próxima ação |
-| Código | este documento (`repo.ts`, `tutor.ts`, `material.ts`…) | `server/estudos/v2/`, `src/modules/estudos/v2/`; ver [`studies/INTEGRACAO-LEARNING-ENGINE.md`](studies/INTEGRACAO-LEARNING-ENGINE.md) §6 |
+| Código | este documento (`repo.ts`, `tutor.ts`, `material.ts`…) | `server/estudos/v2/`, `src/modules/estudos/v2/`; ver [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) |
 
 Regras:
 - **No banco**, `study_topics.engine = 'v2'` marca o estudo guiado; `NULL` é o estudo livre.
@@ -36,7 +36,7 @@ Regras:
   - **Aplicar** só acrescenta ao que foi digitado, sem sobrescrever; experiência vira "Experiência: … (não indica domínio do assunto)".
   - **Para as chamadas pedagógicas**, só vai o perfil salvo pelo usuário.
 - **Prompts pedagógicos validados:** não mudam com essa separação.
-- **Ponto de partida do Estudo guiado:** antes da primeira geração, um portão sem IA recomenda ensino direto ou calibração, a partir do nível declarado (opcional). A calibração inicial (Initial Calibration V1, `server/estudos/v2/calibracao.ts`) é opcional e só vira perfil depois da confirmação. O "Continuar" segue a ordem do currículo, e sondagens são opcionais e puláveis. Detalhes: [`studies/INTEGRACAO-LEARNING-ENGINE.md`](studies/INTEGRACAO-LEARNING-ENGINE.md) §6.11.
+- **Ponto de partida do Estudo guiado:** antes da primeira geração, um portão sem IA recomenda ensino direto ou calibração, a partir do nível declarado (opcional). A calibração inicial (Initial Calibration V1, `server/estudos/v2/calibracao.ts`) é opcional e só vira perfil depois da confirmação. O "Continuar" segue a ordem do currículo, e sondagens são opcionais e puláveis. Detalhes: [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) §8.
 
 ## Onde está cada coisa
 
@@ -149,9 +149,9 @@ de método e de escala.
 há anos) e B (mantém módulos em produção) com o mesmo destino: primeiras duas aulas, o que a 1ª aula exige
 e o caminho até especialista; e o caso sem o campo (hipótese + pergunta prática) seguido da recalibração.
 
-**Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda o briefing do Trama e o
+**Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda um briefing de jogo multiplayer fictício e o
 de mandarim: masterclass → aprovar → abertura → uma dúvida → um follow-up que cita o fim da resposta
-anterior, com rubricas e o tamanho do contexto de cada turno (`evals/ultimo-relatorio-continuidade.md`).
+anterior, com rubricas e o tamanho do contexto de cada turno (relatório local em `evals/ultimo-relatorio-continuidade.md`, fora do git).
 
 ## Modelo de roadmap (exportar/importar a trilha)
 
@@ -168,27 +168,21 @@ abrem prontas (zero chamadas) e o briefing continua acompanhando cada aula. Cód
   "itens": [{ "titulo": "Dias e horas", "itens": [{ "titulo": "几点", "aula": { "titulo": "", "turnos": [{ "papel": "tutor", "conteudo": "明天几点见面？" }] } }] }] }
 ```
 
-## Auditoria de qualidade pedagógica
-
-`docs/studies/AI-QUALITY-AUDIT.md` (2026-11-27): inventário integral dos prompts, execução no Codex
-(inclusive as camadas que o próprio Codex injeta), contexto, contratos e uma execução real do caso
-Terraform com evidências em `docs/studies/evidencias/`. Diagnóstico só; nada foi alterado.
-
 ## Aula rica e aula gerada fora (estudo guiado)
 
 As aulas do estudo guiado usam o renderizador rico: código com realce e copiar, Mermaid local e restrito, `study-block` (comparação, quantidade), callouts e soluções recolhidas. Na unidade de aula, "⇄ Gerar fora do rickOS e importar a aula" faz duas coisas sem IA no app:
 - copia o briefing com o mesmo recorte do Lesson Author;
 - importa o Markdown gerado no ChatGPT (ou em outro modelo) como versão nova, com proveniência.
 
-O Architect V1.2 e o Lesson Author V1.1 são candidatos escolhidos ao gerar; o padrão continua a produção. Detalhes em `docs/studies/MASTERCLASS-VNEXT.md`.
+As aulas do app usam o Lesson Author V1.1 (única versão) e a autoria externa copia o Lesson Author V1.1 em Markdown. Detalhes em [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) §12.
 
 ## Laboratório de qualidade pedagógica
 
 `npm run estudos:lab -- <comando>` (código em `server/estudos/lab/`, resultados em
 `docs/studies/benchmark/`, só local): compara motores, modelos, efforts, ambientes (native/custom), prompts
 de produção capturados e prompts experimentais nos quatro cenários fixos, com rubrica, avaliação
-cega, importação do ChatGPT e relatório. Sempre num banco temporário. Uso em
-`docs/studies/AI-BENCHMARK.md`; direção em `docs/studies/LEARNING-ENGINE-V2.md`.
+cega, importação do ChatGPT e relatório. Sempre num banco temporário. Uso e histórico das rodadas em
+[`studies/HISTORICO-BENCHMARKS.md`](studies/HISTORICO-BENCHMARKS.md).
 
 ## Pedir ao Codex uma segunda revisão editorial dos prompts
 

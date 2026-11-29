@@ -3,7 +3,6 @@ import type { EstadoCalibracaoV2, SaidaCalibracaoPublica } from '../../../../sha
 import type { PainelV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
 import { renderMarkdown } from '../markdown'
-import { versaoArquiteto } from './versaoPrompt'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
@@ -36,7 +35,7 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
   const gerar = (): Promise<void> =>
     acao(async () => {
       if (!e.calibracao) await window.api.estudos.v2SemCalibracao(topicId, rec === 'ensino-direto' ? 'nao-necessaria' : 'pulada')
-      await window.api.estudos.v2GerarCurriculo(topicId, false, versaoArquiteto(topicId))
+      await window.api.estudos.v2GerarCurriculo(topicId, false)
     })
   const calibrar = (): Promise<void> => acao(() => window.api.estudos.v2CalibrarIniciar(topicId)).then(carregar)
   // com proposta pendente, a decisão é na própria proposta (usar ou descartar): nada de descartá-la sem querer
@@ -109,7 +108,7 @@ export function PontoDePartidaV2({ painel, acao }: { painel: PainelV2; acao: Aca
                   onClick={() =>
                     acao(async () => {
                       await window.api.estudos.v2CalibrarConfirmar(topicId, s.uid, respostasPreenchidas(esc))
-                      await window.api.estudos.v2GerarCurriculo(topicId, false, versaoArquiteto(topicId))
+                      await window.api.estudos.v2GerarCurriculo(topicId, false)
                     })
                   }
                 >

@@ -228,7 +228,7 @@ export function registerEstudosRpc(handle: Handle): void {
   })
 
   // ── Tutor (Codex): só por ação explícita; tudo o mais lê o que está salvo ──
-  void tutor.recoverStaleRuns()
+  // (a recuperação de execuções interrompidas roda em recuperarEstudosNoBoot, chamada por startServer)
   handle('estudos:iaPerfis', async () => {
     const out: Record<string, { modelo: string; effort: string; padraoModelo: string; padraoEffort: string }> = {}
     for (const [k, p] of Object.entries(PERFIS_ESTUDOS)) {
@@ -339,4 +339,15 @@ export function registerEstudosRpc(handle: Handle): void {
     changed('questions', id(topicId))
     return qid
   })
+}
+
+/**
+ * Recuperação de execuções de IA interrompidas (tutor do caderno e Estudo guiado): roda quando o servidor
+ * SOBE (startServer), não ao importar este módulo. Antes, importar o servidor — o Electron importa para poder
+ * subir o embutido, mesmo quando só reaproveita o `dev:web` — abria e gravava o banco num segundo processo.
+ */
+export async function recuperarEstudosNoBoot(): Promise<void> {
+  await tutor.recoverStaleRuns().catch((e) => console.error('[estudos] recuperação do tutor', e))
+  const { recuperarRunsV2 } = await import('./v2/executor')
+  await recuperarRunsV2().catch((e) => console.error('[estudos] recuperação do Estudo guiado', e))
 }

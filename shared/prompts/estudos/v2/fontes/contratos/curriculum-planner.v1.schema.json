@@ -1,0 +1,455 @@
+{
+  "$comment": "curriculum-planner.v1 FINAL (aprovado com ajustes em 2026-11-29). Deriva de curriculum-planner.v1.proposta.schema.json (preservado). Prioridade do inventário: essencial | recomendado | opcional; ao compor no contrato atual (unidades essencial | opcional), recomendado é projetado em opcional e a classificação original fica nos artefatos do planejamento. Um conhecimento essencial não pode ter base recomendada ou opcional. Responsabilidade de fase só em inventario[].fase.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "titulo": {
+      "type": "string",
+      "description": "Nome da formação"
+    },
+    "objetivoInterpretado": {
+      "type": "string",
+      "description": "Destino operacional e limites do objetivo declarado"
+    },
+    "calibracao": {
+      "type": "object",
+      "properties": {
+        "pontoDePartida": {
+          "type": "string",
+          "description": "Autonomia específica atual com base no perfil, sem inventar"
+        },
+        "conhecimentosAdjacentes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Conhecimento declarado e como servirá de ponte"
+          }
+        },
+        "evidenciasUtilizadas": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Evidência de aprendizagem efetivamente fornecida; vazio se não houver"
+          }
+        },
+        "hipoteses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hipotese": {
+                "type": "string",
+                "description": "Hipótese não confirmada"
+              },
+              "base": {
+                "type": "string",
+                "description": "Por que é plausível com base nos dados"
+              },
+              "consequencia": {
+                "type": "string",
+                "description": "Como afeta o percurso ou como verificar"
+              }
+            },
+            "required": [
+              "hipotese",
+              "base",
+              "consequencia"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "estrategia": {
+          "type": "string",
+          "description": "Como retomar, diagnosticar e ajustar o percurso sem presumir domínio"
+        }
+      },
+      "required": [
+        "pontoDePartida",
+        "conhecimentosAdjacentes",
+        "evidenciasUtilizadas",
+        "hipoteses",
+        "estrategia"
+      ],
+      "additionalProperties": false
+    },
+    "competencias": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID de competência único, por exemplo C01"
+          },
+          "descricao": {
+            "type": "string",
+            "description": "Capacidade observável necessária ao objetivo"
+          },
+          "prioridade": {
+            "type": "string",
+            "enum": [
+              "essencial",
+              "opcional"
+            ],
+            "description": "Necessidade para atingir o objetivo"
+          },
+          "evidenciaDominio": {
+            "type": "string",
+            "description": "Demonstração que comprova a competência"
+          }
+        },
+        "required": [
+          "id",
+          "descricao",
+          "prioridade",
+          "evidenciaDominio"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cenarioCumulativo": {
+      "type": "object",
+      "properties": {
+        "descricao": {
+          "type": "string",
+          "description": "Projeto ou cenário didático que evolui ao longo da formação quando isso favorece a continuidade; vazio quando um cenário único não for apropriado ao domínio"
+        },
+        "evolucao": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fase": {
+                "type": "string",
+                "description": "ID de fase"
+              },
+              "incremento": {
+                "type": "string",
+                "description": "O que o cenário ganha nesta fase, sem impor exemplos a todas as unidades"
+              }
+            },
+            "required": [
+              "fase",
+              "incremento"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "descricao",
+        "evolucao"
+      ],
+      "additionalProperties": false,
+      "description": "Continuidade prática entre fases; orienta, não obriga cada unidade a usar o mesmo exemplo"
+    },
+    "inventario": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID estável de conhecimento, por exemplo K01; único no mapa"
+          },
+          "nome": {
+            "type": "string",
+            "description": "Nome curto e específico do conhecimento, mecanismo ou família delimitada"
+          },
+          "descricao": {
+            "type": "string",
+            "description": "O que precisa ser compreendido ou realizado, com recorte suficiente para não desaparecer na expansão"
+          },
+          "familia": {
+            "type": "string",
+            "description": "Família ou agrupamento temático a que pertence (por exemplo, um grupo de funções que resolve o mesmo tipo de problema); vazio se não houver. Serve para tornar lacunas visíveis, não para exigir uma aula por item"
+          },
+          "natureza": {
+            "type": "string",
+            "enum": [
+              "conceito",
+              "mecanismo",
+              "procedimento",
+              "ferramenta",
+              "decisao",
+              "pratica"
+            ],
+            "description": "Tipo de conhecimento"
+          },
+          "competencias": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de competência do mapa que este conhecimento sustenta"
+            }
+          },
+          "fase": {
+            "type": "string",
+            "description": "ID da fase responsável por ensinar, aplicar ou apresentar este conhecimento"
+          },
+          "tratamento": {
+            "type": "string",
+            "enum": [
+              "aprofundar",
+              "aplicar",
+              "apresentar"
+            ],
+            "description": "Tratamento esperado na fase responsável: aprofundar (ensino explícito), aplicar (exercício de uma capacidade construída sobre conhecimentos de base) ou apresentar (menção com recorte, sem exigir domínio)"
+          },
+          "prioridade": {
+            "type": "string",
+            "enum": [
+              "essencial",
+              "recomendado",
+              "opcional"
+            ],
+            "description": "essencial: necessário ao objetivo; recomendado: fortalece o objetivo, mas sua ausência não o impede; opcional: aprofundamento"
+          },
+          "base": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de conhecimento necessário antes de exercitar este; obrigatório quando o tratamento for aplicar. Pertence à mesma fase ou a uma fase anterior. A base de um conhecimento essencial também é essencial"
+            }
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Fronteira, dependência de versão ou cuidado de ensino; vazio se não houver"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "descricao",
+          "familia",
+          "natureza",
+          "competencias",
+          "fase",
+          "tratamento",
+          "prioridade",
+          "base",
+          "observacao"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID de fase, por exemplo F01"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título concreto da fase"
+          },
+          "resultado": {
+            "type": "string",
+            "description": "Resultado observável ao final da fase"
+          },
+          "escopo": {
+            "type": "string",
+            "description": "O que a fase cobre e por que esse conjunto forma um bloco coerente"
+          },
+          "dependeDe": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de fase anterior da qual esta depende"
+            }
+          },
+          "competencias": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de competência trabalhada na fase"
+            }
+          },
+          "recebe": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "ID de conhecimento de fase anterior necessário nesta fase (inclusive como base de um conhecimento a aplicar)"
+            }
+          },
+          "reservadoParaDepois": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "conhecimento": {
+                  "type": "string",
+                  "description": "ID de conhecimento do inventário global, por exemplo K12"
+                },
+                "fase": {
+                  "type": "string",
+                  "description": "ID da fase posterior responsável"
+                },
+                "motivo": {
+                  "type": "string",
+                  "description": "Por que não pertence a esta fase"
+                }
+              },
+              "required": [
+                "conhecimento",
+                "fase",
+                "motivo"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "marcosPraticos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "ID do marco, único no mapa, por exemplo M01; as unidades que o realizam o citam pelo ID"
+                },
+                "descricao": {
+                  "type": "string",
+                  "description": "Aplicação prática ou integração prevista; problema e entregável, não a solução"
+                },
+                "autonomia": {
+                  "type": "string",
+                  "enum": [
+                    "guiada",
+                    "assistida",
+                    "independente"
+                  ],
+                  "description": "Grau de autonomia previsto: guiada (passo a passo demonstrado), assistida (o estudante faz com apoio e verificação) ou independente (sem apoio durante a tarefa)"
+                },
+                "evidencia": {
+                  "type": "string",
+                  "enum": [
+                    "execucao-real",
+                    "simulacao",
+                    "analise",
+                    "explicacao",
+                    "producao"
+                  ],
+                  "description": "Natureza da evidência prevista: execucao-real (o estudante executa na ferramenta ou sistema real), simulacao (execução prevista ou ambiente simulado), analise (examinar artefatos, saídas ou casos fornecidos), explicacao (justificar ou explicar com as próprias palavras), producao (produzir um artefato sem executá-lo). Planejamento, não evidência obtida"
+                },
+                "integra": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "ID de conhecimento exercitado: da própria fase ou recebido de fase anterior"
+                  }
+                },
+                "recursos": {
+                  "type": "string",
+                  "description": "Recursos necessários (local, sandbox, conta, custo) e alternativa quando indisponíveis"
+                }
+              },
+              "required": [
+                "id",
+                "descricao",
+                "autonomia",
+                "evidencia",
+                "integra",
+                "recursos"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "limites": {
+            "type": "string",
+            "description": "Fronteiras explícitas com fases vizinhas e condições externas"
+          },
+          "recursos": {
+            "type": "string",
+            "description": "Recursos disponíveis ou necessários para a fase e restrições (credenciais, custo, ambiente local); vazio se não houver"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "resultado",
+          "escopo",
+          "dependeDe",
+          "competencias",
+          "recebe",
+          "reservadoParaDepois",
+          "marcosPraticos",
+          "limites",
+          "recursos"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "entregaFinal": {
+      "type": "object",
+      "properties": {
+        "descricao": {
+          "type": "string",
+          "description": "Demonstração integradora adequada ao objetivo e viável"
+        },
+        "criterios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Critério observável de sucesso"
+          }
+        },
+        "competencias": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "ID de competência demonstrada; todas as essenciais devem ser avaliadas nesta entrega ou nas evidências acumuladas explicitamente incorporadas"
+          }
+        }
+      },
+      "required": [
+        "descricao",
+        "criterios",
+        "competencias"
+      ],
+      "additionalProperties": false
+    },
+    "decisoesEmAberto": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Decisão que não deve ser fechada pelo arquiteto"
+      }
+    },
+    "lacunasEVerificacoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "type": "string",
+            "description": "Lacuna, dependência externa ou fato a verificar"
+          },
+          "impacto": {
+            "type": "string",
+            "description": "Consequência e modo de tratar ou verificar"
+          }
+        },
+        "required": [
+          "descricao",
+          "impacto"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "titulo",
+    "objetivoInterpretado",
+    "calibracao",
+    "competencias",
+    "cenarioCumulativo",
+    "inventario",
+    "fases",
+    "entregaFinal",
+    "decisoesEmAberto",
+    "lacunasEVerificacoes"
+  ]
+}

@@ -282,7 +282,7 @@ describe('Sign in with ChatGPT · Responses API', () => {
   })
 
   it('o motor chatgpt só roda nas chamadas que o aceitam; o Lesson Author V1.1 o tem como alternativa, não padrão', async () => {
-    await assert.rejects(() => gateway.executarChamada('estudos.v2.aula', {} as never, { motor: 'chatgpt' }), /não aceita o motor chatgpt/)
+    await assert.rejects(() => gateway.executarChamada('estudos.v2.arquitetoV13', {} as never, { motor: 'chatgpt' }), /não aceita o motor chatgpt/)
     const { DEFINICOES } = await import('../../../shared/prompts/catalogo')
     assert.equal(DEFINICOES['estudos.v2.aulaV11'].motor, 'codex')
     assert.ok(DEFINICOES['estudos.v2.aulaV11'].alternativas?.chatgpt)

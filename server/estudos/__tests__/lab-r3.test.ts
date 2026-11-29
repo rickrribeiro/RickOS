@@ -23,7 +23,6 @@ let ex: typeof import('../lab/r3/executar')
 let mut: typeof import('../lab/r3/mutacoes')
 let ap: typeof import('../lab/r3/apresentar')
 let rub: typeof import('../lab/r3/rubrica')
-let itg: typeof import('../lab/integral')
 
 before(async () => {
   pac = await import('../lab/r3/pacote')
@@ -33,7 +32,6 @@ before(async () => {
   mut = await import('../lab/r3/mutacoes')
   ap = await import('../lab/r3/apresentar')
   rub = await import('../lab/r3/rubrica')
-  itg = await import('../lab/integral')
 })
 
 const sha = (s: string | Buffer): string => crypto.createHash('sha256').update(s).digest('hex')
@@ -81,9 +79,9 @@ function curriculo(): import('../lab/r3/contrato').Curriculo {
 const regras = (c: import('../lab/r3/contrato').Curriculo): string[] => k.validarCurriculo(c).problemas.filter((p) => p.nivel === 'erro').map((p) => p.regra)
 
 describe('R3 · pacote externo preservado', () => {
-  it('o espelho confere com o SHA256SUMS original (13 arquivos, nenhum extra)', () => {
+  it('o espelho confere com o SHA256SUMS (11 arquivos, sem as avaliações pendentes descartadas; nenhum extra)', () => {
     const r = pac.conferirPacote()
-    assert.equal(r.arquivos.length, 13)
+    assert.equal(r.arquivos.length, 11)
     assert.ok(r.ok, JSON.stringify(r.arquivos.filter((a) => !a.ok)))
     assert.deepEqual(r.extras, [])
   })
@@ -108,7 +106,7 @@ describe('R3 · pacote externo preservado', () => {
     assert.throws(() => pac.importarPacote(tmp, path.join(tmp, 'destino')), /não confere/)
   })
 
-  it('a importação espelha byte a byte (as avaliações integrais passam pelo gravar sem mudar)', () => {
+  it('a importação espelha byte a byte e é idempotente', () => {
     const dest = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3-espelho-')), 'pacote')
     const r = pac.importarPacote(pac.DIR_PACOTE, dest)
     assert.ok(r.ok)
@@ -412,7 +410,7 @@ describe('R3 · apresentação, Lesson Author e legado', () => {
   })
 })
 
-describe('R3 · rubricas, planos e avaliações integrais da R2', () => {
+describe('R3 · rubricas e planos', () => {
   it('pesos e nomes do laboratório batem com as tabelas do RUBRICAS-R3.md', () => {
     const a = rub.pesosDoPacote('arquiteto')
     assert.deepEqual(Object.keys(a), rub.CRITERIOS_ARQUITETO.map((x) => rub.NOMES_ARQUITETO[x]))
@@ -459,55 +457,9 @@ describe('R3 · rubricas, planos e avaliações integrais da R2', () => {
     assert.ok(ex.PLANOS_R3.r3b.aguardaSelecao)
     assert.ok(ex.varianteR3('R3-codex-astra-high-custom').comparadorPosterior)
   })
-
-  it('leitura do texto integral: célula, localização e notas iguais às registradas', () => {
-    assert.deepEqual(itg.lerCelula('“a”. ok'), { evidencias: [{ tipo: 'trecho', texto: 'a', localizacao: null }], justificativa: 'ok' })
-    assert.equal(itg.lerCelula('Ausência de X.').evidencias[0].tipo, 'ausencia')
-    assert.equal(itg.localizar('a **b**', 'x a **b** y'), 'exata')
-    assert.equal(itg.localizar('a b', 'a   b'), 'espacos')
-    assert.equal(itg.localizar('a **b**', 'a b'), 'sem-formatacao')
-    assert.equal(itg.localizar('A B', 'a b'), 'maiusculas')
-    assert.equal(itg.localizar('zz', 'a b'), 'nao-encontrada')
-    const ext = JSON.parse(fs.readFileSync(path.join(itg.DIR_AVALIACOES, '2026-11-27-r2c-material.externa.json'), 'utf8'))
-    const md = pac.lerDoPacote('avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md')
-    const r = itg.lerAvaliacaoIntegral({ rodada: '2026-11-27-r2c-material', md: md.texto, fonte: { arquivo: 'x', sha256: md.sha256 }, notas: ext.notas, textos: { A: '', B: '', C: '', D: '' } })
-    assert.ok(r.conferenciaNotas.ok, r.conferenciaNotas.divergencias.join('; '))
-    assert.ok(r.conferenciaPesos.ok)
-    for (const a of r.amostras) {
-      assert.equal(Object.keys(a.criterios).length, 8, a.amostra)
-      assert.equal(Object.keys(a.especializada!).length, 8, a.amostra)
-      assert.equal(Object.keys(a.observacoes).length, 6, a.amostra)
-      assert.equal(Object.keys(a.pontosPratica!).length, 7, a.amostra)
-      assert.ok(a.comentarioGeral && a.errosTecnicos)
-      assert.deepEqual(a.naoReconhecido, [])
-    }
-  })
-
-  it('registros integrais versionados: todas as evidências exatas; a única divergência é o trecho do R2C-E02', () => {
-    const c = JSON.parse(fs.readFileSync(path.join(itg.DIR_AVALIACOES, '2026-11-27-r2c-material.externa-integral.json'), 'utf8'))
-    assert.equal(c.conferenciaEvidencias.total, 115)
-    assert.equal(c.conferenciaEvidencias.porLocalizacao.exata, 115)
-    assert.equal(c.divergencias.length, 1)
-    assert.match(c.divergencias[0], /^R2C-E02/)
-    assert.equal(c.aprovacaoHumanaIndependente, false)
-    assert.equal(c.fonte.sha256, pac.lerDoPacote('avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md').sha256)
-    const b = JSON.parse(fs.readFileSync(path.join(itg.DIR_AVALIACOES, '2026-11-28-r2b-pareada.externa-integral.json'), 'utf8'))
-    assert.equal(b.conferenciaEvidencias.total, 56)
-    assert.equal(b.conferenciaEvidencias.porLocalizacao.exata, 56)
-    assert.deepEqual(b.divergencias, [])
-    assert.ok(b.amostras.every((a: { outrosAchados: { rotulo: string }[] }) => a.outrosAchados.some((x) => x.rotulo === 'Erros técnicos')))
-  })
 })
 
-describe('R3B · tradução do plano externo, edição textual e conferência de fichas', () => {
-  /* eslint-disable @typescript-eslint/consistent-type-imports */
-  let r3b: typeof import('../lab/r3/r3b')
-  let fichas: typeof import('../lab/r3/fichas')
-  before(async () => {
-    r3b = await import('../lab/r3/r3b')
-    fichas = await import('../lab/r3/fichas')
-  })
-
+describe('R3B · edição textual, hash canônico e importação de pacote', () => {
   it('hash canônico = JSON compacto, chaves ordenadas, UTF-8 (como json.dumps sort_keys/ensure_ascii=False)', () => {
     assert.equal(mut.textoCanonico({ b: 'ç', a: [1, { d: 2, c: 3 }] }), '{"a":[1,{"c":3,"d":2}],"b":"ç"}')
   })
@@ -560,71 +512,6 @@ describe('R3B · tradução do plano externo, edição textual e conferência de
     assert.ok(!fs.existsSync(dir), 'nada foi gravado')
   })
 
-  it('tradução das operações externas preserva IDs, valores e guardas; operação desconhecida interrompe', () => {
-    assert.deepEqual(r3b.traduzirOperacao({ op: 'replace', path: '/fases/4/unidades/2/preRequisitos', valor: ['U10', 'U12'], anterior: ['U10', 'U13'], idUnidade: 'U14' }), { op: 'definir', caminho: '/fases/4/unidades/2/preRequisitos', valor: ['U10', 'U12'], anterior: ['U10', 'U13'], idUnidade: 'U14' })
-    assert.deepEqual(r3b.traduzirOperacao({ op: 'remove', path: '/fases/4/unidades/1', anterior: { id: 'U13' }, idUnidade: 'U13' }), { op: 'remover-unidade', id: 'U13', caminho: '/fases/4/unidades/1', anterior: { id: 'U13' } as never })
-    assert.throws(() => r3b.traduzirOperacao({ op: 'move', path: '/x' }), /sem tradução/)
-    assert.throws(() => r3b.traduzirOperacao({ op: 'remove', path: '/competencias/0' }), /não tem tradução/)
-    assert.equal(r3b.severidadeDe('bloqueante para o objetivo amplo se não corrigido'), 'bloqueante')
-    assert.equal(r3b.severidadeDe('importante; bloqueante se revisor justificar'), 'importante')
-  })
-
-  it('o plano externo traduzido reproduz os IDs, severidades e hashes esperados', () => {
-    const { plano } = r3b.lerPlanoExterno()
-    assert.equal(plano.revisadoExternamente, true)
-    const d = plano.referencias.find((r) => r.amostra === 'D')!
-    assert.equal(d.controleLimpo, false)
-    const t = JSON.parse(fs.readFileSync(path.join(r3b.DIR_PLANOS, 'r3b-terraform.mutacoes.json'), 'utf8')) as import('../lab/r3/mutacoes').PlanoMutacoes
-    assert.equal(t.referencia.hashCanonico, d.sha256ConteudoCanonico)
-    assert.deepEqual(t.mutacoes.map((m) => [m.id, m.severidadeEsperada]), [['terraform-cobertura', 'bloqueante'], ['terraform-calibracao', 'bloqueante']])
-    assert.deepEqual(t.mutacoes[0].operacoes.map((o) => o.op), ['definir', 'remover-unidade'])
-    const m = JSON.parse(fs.readFileSync(path.join(r3b.DIR_PLANOS, 'r3b-mandarim.mutacoes.json'), 'utf8')) as import('../lab/r3/mutacoes').PlanoMutacoes
-    assert.deepEqual(m.mutacoes.map((x) => x.id), ['mandarim-cobertura', 'mandarim-calibracao'])
-    assert.equal(m.mutacoes[0].severidadeEsperada, 'importante')
-    assert.match(m.mutacoes[0].severidadeEsperadaTexto!, /bloqueante se revisor justificar/)
-  })
-
-  it('conferência de ficha: total, ponteiros, trechos, matriz e decisão', () => {
-    const c = curriculo()
-    const f = rub.fichaArquitetoEmBranco('A', 'terraform') as import('../lab/r3/rubrica').FichaArquiteto
-    for (const k of rub.CRITERIOS_ARQUITETO) f.notas[k] = { nota: 8, justificativa: 'j', evidencias: [{ tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', texto: 'Unidade U01' }] }
-    f.notas.sequencia.evidencias = [{ tipo: 'ausencia', caminho: '/fases/0/unidades/0/preRequisitos', texto: '' }]
-    f.notas.clareza.evidencias = [{ tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', texto: 'inventado' }]
-    f.total = 80
-    f.decisao = { aprovada: false, motivo: 'abaixo', eliminatorias: [] }
-    for (const k of Object.keys(f.achadosObrigatorios)) (f.achadosObrigatorios as Record<string, string>)[k] = 'ok'
-    f.achadosObrigatorios.coberturaIndependente = '1 suficientes, 0 parciais'
-    f.matrizCobertura[0] = { ...f.matrizCobertura[0], status: 'suficiente', prioridade: 'essencial', ids: ['U01', 'U99'], evidenciaEnsino: 'U01: conceito de U01', evidenciaAvaliacao: 'U02: não existe' }
-    for (const m of f.matrizCobertura.slice(1)) Object.assign(m, { status: 'nao-aplicavel', prioridade: 'nao-aplicavel' })
-    const r = fichas.conferirFichaArquiteto(f as never, c, { arquivo: 'x', sha256: 'y', execucao: 'e', cenario: 'terraform' })
-    assert.equal(r.total.confere, true)
-    assert.deepEqual(r.evidencias.map((e) => e.situacao).sort(), ['ausencia-confirmada', 'igual', 'igual', 'igual', 'igual', 'igual', 'igual', 'nao-encontrado'])
-    assert.deepEqual(r.matriz.idsInexistentes, ['U99'])
-    assert.equal(r.matriz.trechosNaoEncontrados.length, 1)
-    assert.equal(r.matriz.requisitosIguaisAsAncoras, true)
-    assert.equal(r.decisao.coerenteComMeta, true)
-    assert.ok(r.problemas.some((p) => p.includes('nao-encontrado')))
-    f.total = 90
-    assert.ok(fichas.conferirFichaArquiteto(f as never, c, { arquivo: 'x', sha256: 'y', execucao: 'e', cenario: 'terraform' }).problemas.some((p) => p.includes('calculado 80')))
-  })
-
-  it('fichas externas e registro da R3A versionados: totais, conferência e divergência de A', () => {
-    const dir = path.join(__dirname, '../lab/avaliacoes')
-    const ext = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3a.externa.json'), 'utf8'))
-    assert.deepEqual(ext.notas.map((n: { amostra: string; total: number }) => [n.amostra, n.total]), [['A', 86], ['B', 82.5], ['C', 80], ['D', 81]])
-    assert.equal(ext.aprovacaoHumanaIndependente, false)
-    assert.match(ext.divergencias[0], /7 aulas, 8 workshops e 1 diagnóstico/)
-    const conf = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3a.fichas-conferencia.json'), 'utf8'))
-    for (const c of conf.conferencias) {
-      assert.deepEqual(c.problemas, [], c.amostra)
-      assert.ok(c.total.confere)
-    }
-    for (const l of ['A', 'B', 'C', 'D']) assert.equal(sha(fs.readFileSync(path.join(dir, 'r3', '2026-11-28-r3a', `ficha-${l}.json`))), pac.lerDoPacote(`fichas/ficha-${l}.json`, pac.DIR_PACOTE_R3A_AVALIACAO).sha256)
-    assert.ok(pac.conferirPacote(pac.DIR_PACOTE_R3A_AVALIACAO).ok)
-    const refs = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3b-referencias.json'), 'utf8'))
-    assert.deepEqual(refs.referencias.map((r: { amostra: string; controleLimpo: boolean; hashCanonicoConfereComPlanoExterno: boolean }) => [r.amostra, r.controleLimpo, r.hashCanonicoConfereComPlanoExterno]), [['D', false, true], ['A', false, true]])
-  })
-
   it('importação de pacote sem SHA256SUMS gera as hashes no recebimento e recusa outro conteúdo', () => {
     const orig = fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-orig-'))
     fs.writeFileSync(path.join(orig, 'a.md'), 'texto')
@@ -659,19 +546,14 @@ describe('R3B · apresentação das revisões', () => {
 })
 
 describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
-  it('confere o diff fornecido contra a diferença real e classifica a mudança', async () => {
-    const d = await import('../lab/r3/derivado')
-    const v1 = pac.lerDoPacote('prompts/curriculum-architect.v1.md').texto
-    const v11 = v1.replace('version: "1.0.0"', 'version: "1.1.0"').replace('## Formato', '- Bloco novo de classificação.\n\n## Formato')
-    const diffOk = '--- a\n+++ b\n@@\n-version: "1.0.0"\n+version: "1.1.0"\n+- Bloco novo de classificação.\n+\n'
-    const c = d.conferirDerivado(v1, v11, diffOk)
-    assert.equal(c.diffConfere, true, c.diffDetalhe)
-    assert.deepEqual(c.frontmatter.mudou, ['version'])
-    assert.equal(c.corpo.soAcrescimos, true)
-    assert.equal(c.variaveisIguais, true)
-    assert.equal(d.conferirDerivado(v1, v11, '--- a\n+++ b\n+outra coisa\n').diffConfere, false)
-    const troca = d.conferirDerivado(v1, v1.replace('Não fixe número de fases', 'Fixe número de fases'), null)
-    assert.equal(troca.corpo.soAcrescimos, false)
+  it('a versão derivada aposentada vem da cópia do laboratório, conferida pela proveniência (base, diff e hash)', () => {
+    const m = mon.lerManifestoDerivado(ex.VERSAO_V11)
+    assert.equal(m.operacao, 'curriculum-architect')
+    assert.equal(m.derivadoDe.sha256, pac.lerDoPacote('prompts/curriculum-architect.v1.md').sha256, 'a base é o V1 do pacote R3')
+    const t = mon.carregarTemplateR3('curriculum-architect', ex.VERSAO_V11)
+    assert.equal(t.arquivo, 'server/estudos/lab/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md', 'aposentada da produção: cópia do laboratório')
+    assert.equal(t.sha256, m.sha256)
+    assert.equal(t.meta.version, '1.1.0')
   })
 
   it('plano V1 × V1.1: 4 chamadas Terraform, mesmos motores e effort; só a versão do prompt muda dentro do par', () => {
@@ -689,124 +571,7 @@ describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
   })
 })
 
-describe('R3 · indicadores do experimento V1 × V1.1 e fichas do revisor', () => {
-  it('indicadores estruturais: competência introduzida em workshop, workshops sem aula anterior, handoff das aulas', async () => {
-    const ind = await import('../lab/r3/indicadoresV11')
-    const c = curriculo()
-    c.fases[0].unidades[0].tipo = 'workshop'
-    c.fases[0].unidades[1].atividade = ''
-    const i = ind.indicadoresEstruturais(c)
-    assert.deepEqual(i.essenciaisPrimeiroEmWorkshop, ['C01'])
-    assert.ok(i.workshopsComCompetenciaSemAulaAnterior.includes('U01'))
-    assert.deepEqual(i.handoff, { aulas: 2, mapeaveis: 1 })
-    assert.equal(i.contagens.aulas, 2)
-    const f = ind.fichaV11EmBranco('A', c)
-    assert.equal((f.indicadoresV11 as { unidades: unknown[] }).unidades.length, 4)
-    assert.equal(f.julgamentoHumanoIndependente, false)
-  })
-
-  it('ficha do revisor: total, correspondência com a revisão e evidências contra a amostra revisada', async () => {
-    const fr = await import('../lab/r3/fichasRevisor')
-    const c = curriculo()
-    const rev: import('../lab/r3/contrato').Revisao = { veredito: 'revisar', justificativa: 'j', cobertura: [], achados: [{ id: 'A01', categoria: 'cobertura', severidade: 'importante', evidencias: [], impacto: 'i', proposta: 'p', unidadesAfetadas: [], comoVerificar: 'v' }, { id: 'A02', categoria: 'avaliacao', severidade: 'menor', evidencias: [], impacto: 'i', proposta: 'p', unidadesAfetadas: [], comoVerificar: 'v' }], pontosFortes: [], incertezas: [] }
-    const f = {
-      formato: 'rickos-estudos-lab/r3-ficha-revisor/1',
-      rubrica: 'r3-revisor/1',
-      amostra: 'R1',
-      amostraRevisada: 'S01',
-      avaliador: { tipo: 'ia', identificacao: 'x' },
-      achadosAdjudicados: [{ id: 'A01', categoria: 'cobertura', adjudicacao: 'indeterminado' as const, grupoDefeito: 'g', origem: 'indeterminado' as const, severidadeEsperada: 'importante', severidadeObservada: 'importante', justificativa: 'j', propostaAvaliada: 'p', evidencias: [{ tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', trechoLiteral: 'Unidade U01', descricao: 'd' }, { tipo: 'literal', caminho: '/titulo', trechoLiteral: 'inexistente', descricao: 'd' }], propostaIntroduzErro: false }],
-      metricas: {},
-      notas: Object.fromEntries(rub.CRITERIOS_REVISOR.map((k) => [k, { nota: 8, justificativa: '' }])),
-      pesosEfetivos: { ...rub.PESOS_REVISOR },
-      total: 80,
-      falhasEliminatorias: [],
-      veredito: { doRevisor: 'revisar', coerente: true, comentario: '' },
-      julgamentoHumanoIndependente: false
-    }
-    const r = fr.conferirFichaRevisor(f, rev, c, { arquivo: 'x', sha256: 'y', execucao: 'e', variante: 'v', amostra: 'S01', condicao: 'cobertura' })
-    assert.equal(r.total.confere, true)
-    assert.deepEqual(r.achados.semAdjudicacao, ['A02'])
-    assert.equal(r.evidencias.ok, 1)
-    assert.equal(r.contagem.indeterminado, 1, 'indeterminado continua indeterminado')
-    const ag = fr.agregar([r], { naoLocalizaveis: 0, total: 3 }, 0)
-    assert.deepEqual(ag.precisao, { verdadeiros: 0, adjudicados: 0, nota: ag.precisao.nota })
-    assert.equal(ag.deteccaoDiagnostica.detectados, 0)
-  })
-
-  it('registros versionados da R3B: métricas recalculadas batem com as declaradas', () => {
-    const dir = path.join(__dirname, '../lab/avaliacoes')
-    const t = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3b.externa.json'), 'utf8')).metricas
-    assert.deepEqual([t.calculadasDasFichas.deteccaoDiagnostica, t.calculadasDasFichas.severidadeAdequada, t.calculadasDasFichas.precisao.verdadeiros, t.calculadasDasFichas.precisao.adjudicados, t.calculadasDasFichas.preexistentesConfirmados], [{ detectados: 4, de: 4 }, { adequadas: 2, de: 4 }, 18, 18, 14])
-    const m = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3b-mandarim.externa.json'), 'utf8')).metricas
-    assert.deepEqual(m.calculadasDasFichas.achados, { adjudicados: 12, verdadeiros: 11, falsos: 0, indeterminados: 1, duplicatas: 0, naoAdjudicados: 0 })
-    assert.deepEqual(m.aceiteIntegralEstrito.aceitos, 2)
-    assert.deepEqual(m.calculadasDasFichas.evidenciasDoRevisorNaoLocalizaveis, { quantas: 0, de: 51 })
-    for (const p of [pac.DIR_PACOTE_R3B_V11, pac.DIR_PACOTE_R3B_MANDARIM]) assert.ok(pac.conferirPacote(p).ok)
-    const man = mon.lerManifestoDerivado('curriculum-architect-v1.1')
-    assert.equal(man.derivadoDe.sha256, pac.lerDoPacote('prompts/curriculum-architect.v1.md').sha256)
-    assert.equal(mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.1').sha256, man.sha256)
-  })
-})
-
-describe('R3 · avaliação V1 × V1.1 e bateria de viabilidade', () => {
-  it('ficha V11: rastreio em três formas, trechos literais e métricas recalculadas das listas da própria ficha', async () => {
-    const fv = await import('../lab/r3/fichasV11')
-    const c = curriculo()
-    const ev = (caminho: string, texto: string): { tipo: 'literal'; caminho: string; texto: string } => ({ tipo: 'literal', caminho, texto })
-    const ficha = {
-      ...rub.fichaArquitetoEmBranco('A', 'terraform'),
-      avaliador: { tipo: 'ia' as const, identificacao: 'x' },
-      notas: Object.fromEntries(rub.CRITERIOS_ARQUITETO.map((k) => [k, { nota: 8, justificativa: 'j', evidencias: [ev('/fases/0/unidades/0/titulo', 'Unidade U01')] }])) as never,
-      total: 80,
-      decisao: { aprovada: false, motivo: 'abaixo', eliminatorias: [] },
-      achadosObrigatorios: Object.fromEntries(Object.keys(rub.ACHADOS_ARQUITETO).map((k) => [k, 'ok'])) as never,
-      indicadoresV11: {
-        nota: '',
-        unidades: [
-          { id: 'U01', tipoDeclarado: 'aula', papel: 'ensino', tipoCoerente: 'coerente', evidencia: 'Ensina. Conceito: conceito de U01 | Atividade: atividade' },
-          { id: 'U02', tipoDeclarado: 'aula', papel: 'ensino', tipoCoerente: 'coerente', evidencia: 'ok' },
-          { id: 'U03', tipoDeclarado: 'workshop', papel: 'aplicacao', tipoCoerente: 'coerente', evidencia: 'ok' },
-          { id: 'U04', tipoDeclarado: 'aula', papel: 'ensino', tipoCoerente: 'coerente', evidencia: 'ok' }
-        ],
-        rastreio: [
-          { conceitoCompetencia: 'x', competencias: ['C01'], unidade: 'U02', primeiraUnidadeEnsino: 'U02', tipoPrimeiroEnsino: 'aula', dependencias: ['U01'], aplicacao: 'atividade', criteriosDominio: ['critério observável'], aplicacaoPosteriorDireta: ['U03'], observacao: '' },
-          { conceitoCompetencia: 'âncora', tipoRastreio: 'ancora independente', primeiraUnidadeEnsino: 'U01', primeiraAulaRoteavel: 'U01', unidadesEnsino: ['U01', 'U04'], dependencias: { U04: ['U02'] }, aplicacao: 'demonstração', criteriosDominio: [], status: 'parcial', observacao: '' },
-          { conceitoCompetencia: 'c', tipoRastreio: 'competencia declarada', competencia: 'C02', prioridade: 'essencial', primeiraUnidadeEnsino: 'U02', primeiraAulaRoteavel: 'U02', unidadesEnsino: [{ id: 'U02', conceitos: ['conceito de U02'], dependencias: ['U01'] }], aplicacao: [{ id: 'U04', atividade: 'atividade', criteriosDominio: [] }], criterioCompetencia: 'aplica', observacao: '' }
-        ],
-        conhecimentosExigidosPorWorkshopSemUnidadeAnterior: [],
-        aulasEnciclopedicas: [],
-        redundancias: [],
-        lacunas: [{ requisito: 'r', ids: ['U09'], observacao: '' }],
-        handoff: { aulas: ['U01', 'U02', 'U04'].map((id) => ({ id, status: id === 'U04' ? 'parcial' : 'suficiente', camposEstruturaisCompletos: true, evidencia: 'relação', atividade: 'atividade', criteriosDominio: ['critério observável'], observacao: '' })) },
-        metricas: { conceitosEssenciaisIntroduzidosSoEmWorkshop: 0, proporcaoWorkshopsComPreRequisitoPedagogicoAusente: 0, coberturaSuficientePorAncora: 0, criteriosVerificaveis: 1, taxaHandoff: 0.5, errosFuncionais: 0 },
-        nuvemEEcossistema: { suficiente: false, observacao: '' }
-      }
-    } as unknown as import('../lab/r3/fichasV11').FichaV11
-    const r = fv.conferirFichaV11(ficha, c, { arquivo: 'x', sha256: 'y', execucao: 'e', cenario: 'terraform' })
-    assert.equal(r.unidades.iguaisAoCurriculo, true)
-    assert.deepEqual(r.unidades.trechos, { ok: 2, total: 2, naoEncontrados: [] })
-    assert.deepEqual(r.rastreio.formas, { 'por unidade': 1, 'por âncora independente': 1, 'por competência declarada': 1 })
-    assert.deepEqual(r.rastreio.dependenciasDivergem, [])
-    assert.equal(r.rastreio.trechos.foraDaUnidadeCitada[0]?.encontradoEm, 'entregaFinal', 'trecho da entrega final citado numa âncora é registrado à parte')
-    assert.deepEqual(r.lacunas.idsInexistentes, ['U09'])
-    assert.equal(r.metricas.recalculadas.taxaHandoff, 2 / 3)
-    assert.equal(r.metricas.conferem.taxaHandoff, false, 'taxa declarada 0,5 ≠ 2/3 vira problema, sem corrigir a ficha')
-    assert.ok(r.problemas.some((p) => p.startsWith('métrica taxaHandoff')))
-  })
-
-  it('registro versionado da avaliação V1 × V1.1: totais da mensagem, tabela do relatório e fichas sem problema', () => {
-    const dir = path.join(__dirname, '../lab/avaliacoes')
-    const e = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-v11.externa.json'), 'utf8'))
-    assert.deepEqual(e.resultados.map((x: { amostra: string; total: number }) => [x.amostra, x.total]), [['A', 80], ['B', 81.5], ['C', 87], ['D', 88]])
-    assert.equal(e.conferencia.totaisDaMensagem, 'conferem com as fichas')
-    assert.equal(e.conferencia.problemas, 0)
-    assert.match(e.fonte.proximaEtapaDoPacote.situacao, /^SUBSTITUÍDA/)
-    const conf = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-v11.fichas-conferencia.json'), 'utf8'))
-    assert.ok(conf.tabela.every((t: { divergencias: string[] }) => !t.divergencias.length))
-    assert.ok(pac.conferirPacote(pac.DIR_PACOTE_R3_V11_AVALIACAO).ok)
-  })
-
+describe('R3 · plano de viabilidade e matriz do arquiteto', () => {
   it('plano r3-viabilidade: uma geração V1.1 por cenário com o motor candidato, sem controles V1', () => {
     const p = ex.PLANOS_R3['r3-viabilidade']
     assert.deepEqual(p.combinacoes?.map((x) => [x.cenario, x.variante]), [['mandarim', 'R3-codex-sol-custom-v11'], ['escopo-curto-controle', 'R3-codex-astra-custom-v11'], ['backend-jogos', 'R3-codex-sol-custom-v11']])
@@ -819,38 +584,6 @@ describe('R3 · avaliação V1 × V1.1 e bateria de viabilidade', () => {
     }
     assert.ok(!p.cenarios.includes('sistemas-distribuidos'))
     assert.equal(ex.CANDIDATOS_PROVISORIOS.find((c) => c.responsabilidade === 'Curriculum Architect')?.variante, 'R3-codex-sol-custom-v11')
-  })
-
-  it('exportação da viabilidade: foco por cenário só para o avaliador; ficha sem nuvem/ecossistema fora de Terraform', async () => {
-    const xv = await import('../lab/r3/exportarViabilidade')
-    const ind = await import('../lab/r3/indicadoresV11')
-    for (const x of ex.PLANOS_R3['r3-viabilidade'].combinacoes ?? []) assert.ok(xv.FOCO_VIABILIDADE[x.cenario]?.questoes.length, x.cenario)
-    const f = ind.fichaV11EmBranco('A', curriculo(), 'mandarim', [{ questao: 'q', resposta: '', evidencia: '' }]).indicadoresV11 as Record<string, unknown>
-    assert.equal('nuvemEEcossistema' in f, false)
-    assert.deepEqual(f.focoDoCenario, [{ questao: 'q', resposta: '', evidencia: '' }])
-    assert.ok('nuvemEEcossistema' in (ind.fichaV11EmBranco('A', curriculo()).indicadoresV11 as object))
-    // as questões de foco e as âncoras nunca entram no prompt do motor
-    const m = mon.montarPromptR3('curriculum-architect', 'backend-jogos', { versao: ex.VERSAO_V11 })
-    for (const q of xv.FOCO_VIABILIDADE['backend-jogos'].questoes) assert.ok(!m.prompt.includes(q))
-    assert.ok(xv.proxiesDoCenario('backend-jogos', curriculo()).some((l) => l.includes('Modelo de autoridade')))
-  })
-})
-
-describe('R3 · encerramento da avaliação isolada do Architect (viabilidade)', () => {
-  it('registro versionado: totais da mensagem e do relatório, foco por cenário e zero problemas', () => {
-    const dir = path.join(__dirname, '../lab/avaliacoes')
-    const e = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-viabilidade.externa.json'), 'utf8'))
-    assert.deepEqual(e.resultados.map((x: { cenario: string; total: number }) => [x.cenario, x.total]), [['mandarim', 86.5], ['escopo-curto-controle', 91.5], ['backend-jogos', 89]])
-    assert.equal(e.conferencia.totaisDaMensagem, 'conferem com as fichas')
-    assert.equal(e.conferencia.problemas, 0)
-    assert.equal(e.aprovacaoHumanaIndependente, false)
-    const conf = JSON.parse(fs.readFileSync(path.join(dir, '2026-11-28-r3-viabilidade.fichas-conferencia.json'), 'utf8'))
-    for (const c of conf.conferencias) {
-      assert.equal(c.foco.questoesIguais, true)
-      assert.equal(c.foco.evidencias.ok, c.foco.evidencias.total)
-      assert.equal(c.totalNoRelatorio, c.rubrica.total.declarado)
-    }
-    assert.ok(pac.conferirPacote(pac.DIR_PACOTE_VIABILIDADE).ok)
   })
 
   it('âncora em parágrafo (escopo curto) vira uma linha da matriz no modelo em branco', () => {

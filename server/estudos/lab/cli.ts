@@ -1,6 +1,6 @@
 /**
  * Laboratório de qualidade pedagógica de Estudos. Uso: `npm run estudos:lab -- <comando> [opções]`.
- * Veja docs/studies/AI-BENCHMARK.md. Roda SEMPRE num banco temporário (nunca toca seus dados) e não
+ * Veja docs/studies/HISTORICO-BENCHMARKS.md. Roda SEMPRE num banco temporário (nunca toca seus dados) e não
  * altera configurações globais do Codex nem do Claude Code: tudo vai por argumento de linha de comando.
  */
 import fs from 'fs'
@@ -31,8 +31,6 @@ const AJUDA = `Laboratório de Estudos — comandos:
   envelope --rodada <nome>                 inspeciona o contrato JSON {conteudoMarkdown} (validade, schema, extração, escapes, truncamento)
   verificar --rodada <nome> --caso <arquivo.json|nome em verificacoes/> [--terraform <binário>] [--seco]
                                            executa exemplos Terraform isolados (sandbox sem rede; só terraform_data)
-  integrar-avaliacao --rodada <nome> --arquivo <caminho no pacote R3>
-                                           registra a avaliação externa integral (justificativas, evidências conferidas) em avaliacoes/<rodada>.externa-integral.json
   r3 <comando>                             R3 · Curriculum Engine (Curriculum Architect/Reviewer V1): \`r3 ajuda\``
 
 function opcoes(argv: string[]): { pos: string[]; o: Record<string, string | true> } {
@@ -240,17 +238,6 @@ async function main(): Promise<void> {
     const r = inspecionarRodada(exigir('rodada'))
     console.log(envelopeEmTexto(r.itens))
     console.log(`\n${path.relative(process.cwd(), r.arquivo)}`)
-    return
-  }
-
-  if (cmd === 'integrar-avaliacao') {
-    const { integrarAvaliacao } = await import('./integral')
-    const { arquivo, r } = integrarAvaliacao(exigir('rodada'), exigir('arquivo'))
-    const ev = r.conferenciaEvidencias
-    console.log(`${r.amostras.length} amostras · notas ${r.conferenciaNotas.ok ? 'iguais às registradas' : `DIVERGEM: ${r.conferenciaNotas.divergencias.join('; ')}`} · pesos ${r.conferenciaPesos.ok ? 'ok' : r.conferenciaPesos.divergencias.join('; ')}`)
-    console.log(`evidências: ${ev.total} · ${Object.entries(ev.porLocalizacao).map(([k, n]) => `${k} ${n}`).join(' · ')}`)
-    for (const d of r.divergencias) console.log(`  ⚠ ${d}`)
-    console.log(path.relative(process.cwd(), arquivo))
     return
   }
 

@@ -6,9 +6,12 @@ import { diffCurriculos, identidadeDerivada, identidadePrimeiraVersao, type Entr
 import { projetar, type Projecao } from './estado'
 import { dadosArquiteto, dadosAula, dadosCorrecao, dadosExecucaoUnidade, dadosRevisor, estadoResumido, unidadesDeRetomada, type AchadoAceito, type PerfilV2 } from './recortes'
 import * as repo from './repo'
-import { iniciarV2, VERSOES_PROMPT_V2, versaoRevisorPara, type InicioV2, type VersaoArquiteto, type VersaoAula, type VersaoRevisor } from './executor'
+import { CHAMADAS_V2, iniciarV2, montarSemExecutar, PROMPTS_V2, type InicioV2 } from './executor'
 import { artefatosSuspensos } from './fluxoPratica'
 import { parteVisivel, validarSaidaArquiteto, validarSaidaAula, validarSaidaCorrecao, validarSaidaExecucao, validarSaidaRevisor, type SaidaCorrecao, type SaidaExecucao } from './validadores'
+import type { Manifesto } from './planejamento/compor'
+import { tt } from '../../i18n'
+import { verificarCapacidade, type VerificacaoCapacidade } from '../../ia/capacidade'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 
 /**
@@ -19,7 +22,7 @@ import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/a
  */
 const MIN = 60_000
 
-function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
+export function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
   repo.exigirTopicoV2(db, topicId)
   const perfil = repo.perfilVigente(db, topicId)
   const st = repo.estadoTopico(db, topicId)
@@ -45,9 +48,8 @@ export async function atualizarTopico(topicId: number, d: { nome: string; perfil
 
 // ── F3: currículo ────────────────────────────────────────────────────────────
 
-/** Gera uma PROPOSTA de currículo (Architect V1.1 por padrão; V1.2/V1.3 quando escolhidas). A revisão automática roda em seguida. */
-export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean; versaoPrompt?: VersaoArquiteto } = {}): Promise<InicioV2> {
-  const vp = VERSOES_PROMPT_V2.arquiteto[o.versaoPrompt ?? '1.1']
+/** Gera uma PROPOSTA de currículo (planejamento direto: Curriculum Architect V1.3). A revisão automática roda em seguida. */
+export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean } = {}): Promise<InicioV2> {
   const ctx = await read((db) => {
     const x = perfilEVersaoAtiva(db, topicId)
     const st = repo.estadoTopico(db, topicId)
@@ -57,13 +59,12 @@ export async function gerarCurriculo(topicId: number, o: { forcarNova?: boolean;
   const dados = dadosArquiteto(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj))
   return iniciarV2({
     operacao: 'arquiteto',
-    chamada: vp.chamada,
     topicId,
     requestKey: `arquiteto:${ctx.uid}`,
     alvo: null,
     dados,
     contrato: 'curriculum-architect.v1',
-    promptId: vp.promptId,
+    promptId: PROMPTS_V2.arquiteto,
     timeoutMs: 45 * MIN,
     forcarNova: o.forcarNova,
     // alternativa experimental por tópico (objetivos curtos): astra no lugar de sol
@@ -91,40 +92,57 @@ async function revisarPorUid(uid: string): Promise<void> {
  * promptId do Architect que originou a linhagem da proposta (sobe pelas correções/edições até a versão
  * gerada pelo Architect). Sem Architect na linhagem (importado), null.
  */
-export function promptIdDoArquiteto(db: Database, curriculumId: number): string | null {
+/** Versão (ou ancestral) composta pelo planejamento: devolve o meta do plano. */
+export function origemPlanejamento(db: Database, curriculumId: number): { planUid: string; manifesto: Manifesto; versaoComposta: number } | null {
   const vistos = new Set<number>()
   let id: number | null = curriculumId
   while (id != null && !vistos.has(id)) {
     vistos.add(id)
-    const v = repo.versao(db, id)
-    if (v.origin === 'arquiteto') return v.runId ? (one<{ promptId: string | null }>(db, 'SELECT promptId FROM study_v2_runs WHERE id = ?', [v.runId])?.promptId ?? null) : null
+    const v: { id: number; origin: string; baseId: number | null; revisionMeta: string | null } | null = one<{ id: number; origin: string; baseId: number | null; revisionMeta: string | null }>(db, 'SELECT id, origin, baseId, revisionMeta FROM study_v2_curricula WHERE id = ?', [id])
+    if (!v) return null
+    if (v.origin === 'planejamento') {
+      const meta = JSON.parse(v.revisionMeta ?? '{}') as { planejamento?: { planUid: string; manifesto: Manifesto } }
+      return meta.planejamento ? { planUid: meta.planejamento.planUid, manifesto: meta.planejamento.manifesto, versaoComposta: v.id } : null
+    }
     id = v.baseId
   }
   return null
 }
 
+
 /**
- * Revisão da versão EXATA. Achados viram pendências. Reviewer V1 por padrão; o V1.1 acompanha as propostas
- * do Architect V1.3 (ou quando escolhido).
+ * O Reviewer receberia o currículo INTEIRO? Monta a chamada exatamente como a revisão faria (prompt
+ * sobrescrito, motor e modelo de Configurações → IA) e compara com a capacidade efetiva do modelo, com
+ * reserva para raciocínio, resposta e instruções do próprio motor. Nunca trunca: quem chama decide parar.
  */
-export async function revisar(curriculumId: number, o: { forcarNova?: boolean; versaoPrompt?: VersaoRevisor } = {}): Promise<InicioV2> {
+export async function capacidadeParaRevisao(topicId: number, conteudo: string): Promise<VerificacaoCapacidade & { motor: string; modelo: string; caracteres: number }> {
+  const ctx = await read((db) => ({ ...perfilEVersaoAtiva(db, topicId), proj: projecaoDoTopico(db, topicId) }))
+  const m = await montarSemExecutar(CHAMADAS_V2.revisor, dadosRevisor(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj), conteudo))
+  const reserva = Number(process.env.RICKOS_REVISOR_RESERVA_TOKENS) || 96_000
+  return { ...verificarCapacidade(m.motor, m.modelo, m.entrada, reserva), motor: m.motor, modelo: m.modelo, caracteres: m.entrada.length }
+}
+
+/**
+ * Revisão da versão EXATA. Achados viram pendências. Toda nova revisão usa o Reviewer V1.1, inclusive de
+ * propostas antigas (Architect V1.1/V1.2, importadas ou editadas); a revisão nova registra o promptId do V1.1, e
+ * revisões anteriores continuam com a versão que as produziu.
+ */
+export async function revisar(curriculumId: number, o: { forcarNova?: boolean } = {}): Promise<InicioV2> {
   const ctx = await read((db) => {
     const v = repo.versao(db, curriculumId)
     const x = perfilEVersaoAtiva(db, v.topicId)
-    return { v, ...x, proj: projecaoDoTopico(db, v.topicId), arquitetoPromptId: promptIdDoArquiteto(db, curriculumId) }
+    return { v, ...x, proj: projecaoDoTopico(db, v.topicId) }
   })
   if (ctx.v.status !== 'proposto') throw new StudyError('Só uma proposta é revisada.')
-  const vr = VERSOES_PROMPT_V2.revisor[versaoRevisorPara(ctx.arquitetoPromptId, o.versaoPrompt)]
   const revisado = JSON.parse(ctx.v.content) as Curriculo
   return iniciarV2({
     operacao: 'revisor',
-    chamada: vr.chamada,
     topicId: ctx.v.topicId,
     requestKey: `revisor:${ctx.v.uid}`,
     alvo: `${ctx.v.uid}@${ctx.v.contentSha256}`,
     dados: dadosRevisor(ctx.perfil.perfil, estadoResumido(ctx.curriculo, ctx.mapa, ctx.proj), ctx.v.content),
     contrato: 'curriculum-reviewer.v1',
-    promptId: vr.promptId,
+    promptId: PROMPTS_V2.revisor,
     timeoutMs: 45 * MIN,
     forcarNova: o.forcarNova,
     cache: (db, h) => one<{ uid: string }>(db, 'SELECT rv.uid FROM study_v2_reviews rv JOIN study_v2_runs r ON r.id = rv.runId WHERE rv.curriculumId = ? AND r.inputHash = ? ORDER BY rv.id DESC LIMIT 1', [curriculumId, h])?.uid ?? null,
@@ -158,6 +176,8 @@ export async function corrigir(curriculumId: number): Promise<InicioV2> {
     return { v, ...x, aceitos, mapaBase: repo.mapaDaVersao(db, curriculumId), proj: projecaoDoTopico(db, v.topicId) }
   })
   if (ctx.v.status !== 'proposto') throw new StudyError('Só uma proposta recebe correção (a versão aprovada muda por uma proposta nova).')
+  // correção hierárquica ainda não existe: reescrever o currículo inteiro o desligaria do plano
+  if (await read((db) => origemPlanejamento(db, curriculumId))) throw new StudyError(tt('estudos.plano.correcaoBloqueada'))
   if (!ctx.aceitos.length) throw new StudyError('Aceite pelo menos um achado antes de pedir a correção.')
   const aceitos: AchadoAceito[] = ctx.aceitos.map((f) => {
     const p = JSON.parse(f.payload) as Revisao['achados'][number]
@@ -243,8 +263,8 @@ export async function importarCurriculo(topicId: number, conteudo: string, motiv
   })
 }
 
-export async function aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao: boolean): Promise<repo.CurriculoRow> {
-  return tx((db) => repo.aprovarVersao(db, topicId, curriculumId, ativoEsperado, { semRevisao }))
+export async function aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao: boolean, confirmacao?: { uid: string; versao: number }): Promise<repo.CurriculoRow> {
+  return tx((db) => repo.aprovarVersao(db, topicId, curriculumId, ativoEsperado, { semRevisao, confirmacao }))
 }
 
 export async function descartar(curriculumId: number): Promise<void> {
@@ -299,20 +319,18 @@ export async function gerarDiagnostico(topicId: number, unitUid: string, o: { fo
 }
 
 /** Lesson Author: aula completa sob demanda (só unidades do tipo aula). */
-export async function gerarAula(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: VersaoAula } = {}): Promise<InicioV2> {
-  const vp = VERSOES_PROMPT_V2.aula[o.versaoPrompt ?? '1.0']
+export async function gerarAula(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null } = {}): Promise<InicioV2> {
   const ctx = await read((db) => contextoUnidade(db, topicId, unitUid))
   if (ctx.tipo !== 'aula') throw new StudyError('O Lesson Author só gera unidades do tipo aula (workshop e diagnóstico têm fluxo próprio).')
   const dados = dadosAula(ctx.perfil, ctx.curriculo, ctx.localId, ctx.mapa, ctx.proj, { numero: ctx.ativa.version, aprovadaEm: ctx.ativa.approvedAt }, o.pedido ?? null)
   return iniciarV2({
     operacao: 'aula',
-    chamada: vp.chamada,
     topicId,
     requestKey: `aula:${unitUid}`,
     alvo: ctx.ativa.uid,
     dados,
     contrato: 'json-markdown',
-    promptId: vp.promptId,
+    promptId: PROMPTS_V2.aula,
     timeoutMs: 30 * MIN,
     forcarNova: o.forcarNova,
     cache: cacheArtefato(unitUid, 'aula'),
@@ -320,7 +338,7 @@ export async function gerarAula(topicId: number, unitUid: string, o: { forcarNov
     materializar: (db, parsed, bruta, run) => {
       const v = validarSaidaAula(parsed)
       if (!v.ok) return { invalida: { erros: v.erros, avisos: v.avisos } }
-      const r = repo.registrarArtefato(db, { topicId, curriculumId: ctx.ativa.id, unitLocalId: ctx.localId, unitUid, kind: 'aula', content: bruta.trim(), inputHash: run.inputHash, promptId: vp.promptId, runId: run.id })
+      const r = repo.registrarArtefato(db, { topicId, curriculumId: ctx.ativa.id, unitLocalId: ctx.localId, unitUid, kind: 'aula', content: bruta.trim(), inputHash: run.inputHash, promptId: PROMPTS_V2.aula, runId: run.id })
       return { resultUid: r.artefato.uid, avisos: v.avisos, extra: { virouAtual: r.virouAtual } }
     }
   })

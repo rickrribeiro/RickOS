@@ -1,0 +1,406 @@
+{
+  "$comment": "Proveniência das fontes congeladas do Learning Engine. Produção mantém uma versão vigente por finalidade; versões aposentadas e material de aprovação (propostas, rascunhos, pilotos, diffs) ficam no histórico Git, no commit e caminho indicados, e no laboratório quando ainda têm uso experimental.",
+  "$hashes": "sha256 aqui é o hash dos BYTES DA FONTE congelada (o template). Cada execução registra em study_v2_runs.promptSha256 o hash do prompt MONTADO com os dados daquela chamada, que identifica a entrada mas não permite reconstituí-la; a reprodução integral de uma execução antiga não é garantida (só identificador, versão e hashes são preservados).",
+  "prompts": {
+    "curriculum-architect.v1.1": {
+      "versao": "1.1.0",
+      "situacao": "aposentada",
+      "sha256": "1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20",
+      "origem": "Prompt derivado recebido pronto no pacote rickos-R3B-avaliacao-e-V1.1 (2026-11-28), escrito externamente; preservado byte a byte. O V1 e o manifesto do pacote R3 não mudam.",
+      "pacoteOriginal": "rickos-R3B-avaliacao-e-V1.1",
+      "data": "2026-11-27",
+      "derivadoDe": {
+        "id": "curriculum-architect.v1",
+        "sha256": "f4e071de555d5dacb0bd2d28fc3e705ad0c56a0eb2ea5b456c1be2dc19021136",
+        "nota": "não usada em produção; base preservada no pacote R3 do laboratório (server/estudos/lab/r3/pacote/prompts/curriculum-architect.v1.md)"
+      },
+      "diffDeDerivacao": {
+        "sha256": "f70777bd024f16d875b2efc0f214edc996fb8bbae9b19a3d6c4ebe6664597837",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/diff-arquiteto-v1-v1.1.patch"
+      },
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/prompts/curriculum-architect.v1.1.md",
+      "substituidaPor": "curriculum-architect.v1.3",
+      "laboratorio": {
+        "arquivo": "server/estudos/lab/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md",
+        "diff": {
+          "arquivo": "server/estudos/lab/r3/derivados/curriculum-architect-v1.1/diff-arquiteto-v1-v1.1.patch",
+          "sha256": "f70777bd024f16d875b2efc0f214edc996fb8bbae9b19a3d6c4ebe6664597837"
+        }
+      }
+    },
+    "curriculum-architect.v1.2": {
+      "versao": "1.2.0",
+      "situacao": "aposentada",
+      "sha256": "d86fa7d646f475258db0c9701b653c3aa65ba937cfc74abb5d2df7054e1cd4eb",
+      "origem": "Candidato do pacote masterclass vNext, recebido pronto e preservado byte a byte.",
+      "pacoteOriginal": "pacote-masterclass-vnext",
+      "derivadoDe": {
+        "id": "curriculum-architect.v1.1",
+        "sha256": "1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20"
+      },
+      "diffDeDerivacao": {
+        "sha256": "4431c239937d7dbc590759e8b37edcc1dde41e6e1504bc7a41b45f63e2abe756",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/curriculum-architect.v1.2.patch"
+      },
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/prompts/curriculum-architect.v1.2.md",
+      "substituidaPor": "curriculum-architect.v1.3",
+      "laboratorio": null
+    },
+    "curriculum-architect.v1.3": {
+      "versao": "1.3.0",
+      "situacao": "vigente",
+      "sha256": "2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a",
+      "origem": "Derivada da V1.2 candidata (pacote-masterclass-vnext) com a redação aprovada pelo estudante em 'Curriculum Architect V1.3 e Curriculum Reviewer V1.1' (2026-11-29), inserida literalmente. A V1.2, a V1.1 e seus manifestos não mudam.",
+      "pacoteOriginal": "derivado local",
+      "data": "2026-11-29",
+      "derivadoDe": {
+        "id": "curriculum-architect.v1.2",
+        "sha256": "d86fa7d646f475258db0c9701b653c3aa65ba937cfc74abb5d2df7054e1cd4eb"
+      },
+      "diffDeDerivacao": {
+        "sha256": "420b8e1ece1848f8146e5bdfd8795137511ec6cca576105d818d3a0edb95668b",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/curriculum-architect.v1.3.diff"
+      },
+      "arquivo": "prompts/curriculum-architect.v1.3.md"
+    },
+    "curriculum-reviewer.v1": {
+      "versao": "1.0.0",
+      "situacao": "aposentada",
+      "sha256": "442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c",
+      "origem": "Recebido pronto no pacote externo da R3 e preservado byte a byte.",
+      "pacoteOriginal": "rickos-R3-curriculum-engine",
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/prompts/curriculum-reviewer.v1.md",
+      "substituidaPor": "curriculum-reviewer.v1.1",
+      "laboratorio": {
+        "arquivo": "server/estudos/lab/r3/pacote/prompts/curriculum-reviewer.v1.md"
+      }
+    },
+    "curriculum-reviewer.v1.1": {
+      "versao": "1.1.0",
+      "situacao": "vigente",
+      "sha256": "7fcc1fdda4d0fd8509fc0096cbaa76d4ba367c1e98df56445b34a3356455ac74",
+      "origem": "Derivada do Reviewer V1 (pacote R3) com a redação aprovada pelo estudante em 'Curriculum Architect V1.3 e Curriculum Reviewer V1.1' (2026-11-29), inserida literalmente. O V1 e o manifesto do pacote R3 não mudam.",
+      "pacoteOriginal": "derivado local",
+      "data": "2026-11-29",
+      "derivadoDe": {
+        "id": "curriculum-reviewer.v1",
+        "sha256": "442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c"
+      },
+      "diffDeDerivacao": {
+        "sha256": "d8ab5b41973d7d014bb173dd8da6eb9db8b390d774380933faabccb5006f35d4",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/curriculum-reviewer.v1.1.diff"
+      },
+      "arquivo": "prompts/curriculum-reviewer.v1.1.md"
+    },
+    "curriculum-revision.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "bc80c3136a4ecf99da2fa6029248376b3486a1a7cade6c0b589a11ad96246535",
+      "origem": "Recebido pronto no pacote de viabilidade e integração e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao",
+      "arquivo": "prompts/curriculum-revision.v1.md"
+    },
+    "diagnostic-designer.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "c6fd12f69c4e7402791ec077be0e03bb1208d0bfd91f7bdf10e9e89375d2bc6b",
+      "origem": "Recebido pronto no pacote de viabilidade e integração e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao",
+      "arquivo": "prompts/diagnostic-designer.v1.md"
+    },
+    "workshop-designer.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "b2fb6a4e5b0cedab905e033058444508bc7b80d27793e0ff5cb894e96291a9d7",
+      "origem": "Recebido pronto no pacote de viabilidade e integração e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao",
+      "arquivo": "prompts/workshop-designer.v1.md"
+    },
+    "learning-assessor.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "cc78fa99d96606173ea1992bb35277a426d3cb6e4b16ebb6465c6881709443c1",
+      "origem": "Recebido pronto no pacote de viabilidade e integração e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao",
+      "arquivo": "prompts/learning-assessor.v1.md"
+    },
+    "aula-completa.v1": {
+      "versao": "1.0.0",
+      "situacao": "aposentada",
+      "sha256": "694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7",
+      "origem": "Prompts desenvolvidos externamente e recebidos em 2026-11-27 para a rodada R2. Preservados byte a byte: não editar, resumir nem otimizar. Uma versão nova vai numa pasta nova.",
+      "pacoteOriginal": "v1-externo",
+      "data": "2026-11-27",
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/prompts/aula-completa.v1.md",
+      "substituidaPor": "aula-completa.v1.1",
+      "laboratorio": {
+        "arquivo": "server/estudos/lab/prompts/v1-externo/aula-completa.v1.md"
+      }
+    },
+    "material-pratica.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "ea145fc36e124d7a8e042cac872074ef4e1512c18fd4151ce6ac77123e1eaac0",
+      "origem": "Prompts desenvolvidos externamente e recebidos em 2026-11-27 para a rodada R2. Preservados byte a byte: não editar, resumir nem otimizar. Uma versão nova vai numa pasta nova.",
+      "pacoteOriginal": "v1-externo",
+      "data": "2026-11-27",
+      "arquivo": "prompts/material-pratica.v1.md"
+    },
+    "aula-completa.v1-json": {
+      "versao": "1.0.0-json.1",
+      "situacao": "aposentada",
+      "sha256": "6b127b5dc27d5081faefa5d6c39821912971b74c145e2722f24076c854a4878c",
+      "origem": "Derivada do prompt V1 externo (v1-externo/aula-completa.v1.md) para a rodada R2B. Única diferença pedagógica: a instrução de serialização (a aula continua em Markdown, dentro do campo conteudoMarkdown de um JSON mínimo). No frontmatter, que não é enviado ao modelo, mudam só version e output. O prompt V1 original e o manifesto dele não mudam.",
+      "pacoteOriginal": "v1-externo-json",
+      "data": "2026-11-27",
+      "mudanca": "Formato da entrega: \"Retorne exclusivamente a aula em Markdown livre, começando pelo título. Não retorne JSON, …\" → \"Retorne exclusivamente um objeto JSON com um único campo, `conteudoMarkdown`, cujo valor é a aula em Markdown livre, começando pelo título. Não inclua outros campos, …\"",
+      "derivadoDe": {
+        "id": "aula-completa.v1",
+        "sha256": "694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7"
+      },
+      "diffDeDerivacao": {
+        "sha256": "15d7fd8178b2491a79e98f520bc2947bc7e21574901178e643e4340691b0a3c4",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/aula-completa.v1-json.diff"
+      },
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/prompts/aula-completa.v1-json.md",
+      "substituidaPor": "aula-completa.v1.1-json",
+      "laboratorio": {
+        "arquivo": "server/estudos/lab/prompts/v1-externo-json/aula-completa.v1-json.md",
+        "diff": {
+          "arquivo": "server/estudos/lab/prompts/v1-externo-json/aula-completa.v1-json.diff",
+          "sha256": "15d7fd8178b2491a79e98f520bc2947bc7e21574901178e643e4340691b0a3c4"
+        }
+      }
+    },
+    "aula-completa.v1.1": {
+      "versao": "1.1.0",
+      "situacao": "vigente",
+      "sha256": "ac89179922bd0245762d7116ae73a578133a8465c02bc630c64c5d1e7831a682",
+      "origem": "Candidato do pacote masterclass vNext, recebido pronto e preservado byte a byte.",
+      "pacoteOriginal": "pacote-masterclass-vnext",
+      "derivadoDe": {
+        "id": "aula-completa.v1",
+        "sha256": "694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7"
+      },
+      "diffDeDerivacao": {
+        "sha256": "25a1d7326df9b247de5b803b9b9cb0079d6498d70334ce03d3125bafad5531b6",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/aula-completa.v1.1.patch"
+      },
+      "arquivo": "prompts/aula-completa.v1.1.md"
+    },
+    "aula-completa.v1.1-json": {
+      "versao": "1.1.0-json.1",
+      "situacao": "vigente",
+      "sha256": "95011bf5ea0953f472f0bdc36c1b0d6bbc4dacc1c054ac87d4b0a018fac519a5",
+      "origem": "Derivada mecanicamente do Lesson Author V1.1 candidato (pacote-masterclass-vnext/prompts/aula-completa.v1.1.md), pela MESMA regra que gerou aula-completa.v1-json a partir da V1 (rodada R2B): só a instrução de serialização muda; a aula continua em Markdown (enriquecido) dentro do campo conteudoMarkdown, o envelope que o executor do v2 já usa. No frontmatter, que não é enviado ao modelo, mudam só version e output. O prompt V1.1 do pacote não muda.",
+      "pacoteOriginal": "derivado local",
+      "data": "2026-11-29",
+      "derivadoDe": {
+        "id": "aula-completa.v1.1",
+        "sha256": "ac89179922bd0245762d7116ae73a578133a8465c02bc630c64c5d1e7831a682"
+      },
+      "diffDeDerivacao": {
+        "sha256": "1695a3db167570f77e9b5221c25b2a44683dbeb8c7a064912b0441d86fee08f5",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/aula-completa.v1.1-json.diff"
+      },
+      "arquivo": "prompts/aula-completa.v1.1-json.md"
+    },
+    "technical-reviewer.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "d9fce1390a220907fccb533a8090738229b1cef3b7d84730618c6da686a2b1e9",
+      "origem": "Recebido pronto no pacote F8 e preservado byte a byte.",
+      "pacoteOriginal": "pacote-f8",
+      "arquivo": "prompts/technical-reviewer.v1.md"
+    },
+    "interactive-tutor.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "aa9ac7a836bca06b09c8f8ce58928474a4ab57673515f88dd20a18e7424de5e1",
+      "origem": "Recebido pronto no pacote F8 e preservado byte a byte.",
+      "pacoteOriginal": "pacote-f8",
+      "arquivo": "prompts/interactive-tutor.v1.md"
+    },
+    "initial-calibration.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "11151c197cc5e664fb4d3ed79ea99da6364acb46494571630ebdda5fe702851c",
+      "origem": "Recebido pronto no pacote de calibração inicial e preservado byte a byte.",
+      "pacoteOriginal": "pacote-calibracao",
+      "arquivo": "prompts/initial-calibration.v1.md"
+    },
+    "curriculum-planner.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "e3cad14d589199701ac45be83d59d05f07352f9d80e427a533dc1c887cd6b106",
+      "origem": "Proposta aprovada com ajustes em 2026-11-29 (planejamento hierárquico).",
+      "pacoteOriginal": "docs/studies/planejamento-hierarquico",
+      "derivadoDe": {
+        "id": "curriculum-planner.v1 (proposta)",
+        "sha256": "d5a480907a0de8f29d63e33db1cc3ed6bf925c266d03fc3050f0fdd94352d9e0",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/curriculum-planner.v1.proposta.md"
+      },
+      "arquivo": "prompts/curriculum-planner.v1.md"
+    },
+    "phase-designer.v1": {
+      "versao": "1.0.0",
+      "situacao": "vigente",
+      "sha256": "4f399717ccba097d2e6e16e498383d806c0ab92ffd3cf8f088968e48ceebcd5b",
+      "origem": "Proposta aprovada com ajustes em 2026-11-29 (planejamento hierárquico); a proposta partiu do rascunho do piloto.",
+      "pacoteOriginal": "docs/studies/planejamento-hierarquico",
+      "derivadoDe": {
+        "id": "phase-designer.v1 (proposta)",
+        "sha256": "e8125c1d0ffb03fe6fc03caacb01342b90ac07b9d5b645a025a9fbe9fbcea6c1",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/phase-designer.v1.proposta.md"
+      },
+      "arquivo": "prompts/phase-designer.v1.md"
+    }
+  },
+  "contratos": {
+    "curriculum-architect.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/curriculum-architect.v1.schema.json",
+      "sha256": "f138057600a45f0c6049b334bf7e84ec68d7e11675e4c52d716a63034986a682",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "rickos-R3-curriculum-engine"
+    },
+    "curriculum-reviewer.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/curriculum-reviewer.v1.schema.json",
+      "sha256": "2af10b379602c2a4dcb4a32cbad04974cc925055ec5936f4c3cd669f59f6f11c",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "rickos-R3-curriculum-engine"
+    },
+    "curriculum-revision.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/curriculum-revision.v1.schema.json",
+      "sha256": "9f854117ca52d43320635832224b568d351ec24234e7db4c069f6826351d4579",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao"
+    },
+    "unit-execution.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/unit-execution.v1.schema.json",
+      "sha256": "ad8fe40587e3e755b9f7f3c0c368a6b1beae9316478256dcba270b34524a4afb",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao"
+    },
+    "learning-assessor.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/learning-assessor.v1.schema.json",
+      "sha256": "6521a8fefec974d45acd16b29b2285d1a349f7af77c530bb3c28104d9668f83d",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-viabilidade-integracao"
+    },
+    "technical-reviewer.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/technical-reviewer.v1.schema.json",
+      "sha256": "4e400f080a7eedeab8b12410eeb22d5f8ee41d29e7a1fdafed668e5766d6d95b",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-f8"
+    },
+    "interactive-tutor.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/interactive-tutor.v1.schema.json",
+      "sha256": "80ec88ff0b8056d9dc71a107cd99c10e0f7cb9ba2ac0532ccd1c171611ad2d91",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-f8"
+    },
+    "initial-calibration.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/initial-calibration.v1.schema.json",
+      "sha256": "94a664fc3af1e2ad897706ff5ba7c7cfbdc6970b530eeb70235d28bff92b06ef",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-calibracao"
+    },
+    "study-block.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/study-block.v1.schema.json",
+      "sha256": "5b69d78e64e7485ceb9c52a176a0f5c559da5da94a5a2fde3474a1bbf7edabc5",
+      "origem": "Recebido pronto no pacote externo e preservado byte a byte.",
+      "pacoteOriginal": "pacote-masterclass-vnext"
+    },
+    "json-markdown": {
+      "situacao": "vigente",
+      "arquivo": "contratos/json-markdown.schema.json",
+      "sha256": "7b4d367de32ad15c53694ce453e19e985430276b776f9eed37faf50696978ae7",
+      "origem": "Envelope mínimo {conteudoMarkdown} definido no laboratório (rodada R2B).",
+      "pacoteOriginal": "laboratório"
+    },
+    "curriculum-planner.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/curriculum-planner.v1.schema.json",
+      "sha256": "fac1070df4e90b199c48e1d980d081a2bcbceaca9082ec1094b3cf8059305f1b",
+      "origem": "Proposta aprovada com ajustes em 2026-11-29 (planejamento hierárquico).",
+      "pacoteOriginal": "docs/studies/planejamento-hierarquico",
+      "derivadoDe": {
+        "id": "curriculum-planner.v1 (proposta)",
+        "sha256": "21e409cce44108877a7ff3369c1cb213a36a2f57513f042cafe93b40724f0965",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/curriculum-planner.v1.proposta.schema.json"
+      }
+    },
+    "phase-designer.v1": {
+      "situacao": "vigente",
+      "arquivo": "contratos/phase-designer.v1.schema.json",
+      "sha256": "2919340effa7d72479003ce799b3c7a942a0dd7cfb089c12e2dc5447954996e5",
+      "origem": "Proposta aprovada com ajustes em 2026-11-29 (planejamento hierárquico).",
+      "pacoteOriginal": "docs/studies/planejamento-hierarquico",
+      "derivadoDe": {
+        "id": "phase-designer.v1 (proposta)",
+        "sha256": "1e8d486f0b8f1c409e470d0b65958cf036255941447c5ae880758dc090e6927d",
+        "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+        "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/phase-designer.v1.proposta.schema.json"
+      }
+    }
+  },
+  "instrucoesBase": {
+    "neutra-v1": {
+      "situacao": "vigente",
+      "arquivo": "instrucoes-base/neutra-v1.md",
+      "sha256": "8a75322806b84d9b281f28daf7c5aa18f59c103b172ace46bb1a1391441651a6",
+      "origem": "Instruções-base neutras do ambiente custom do Codex (validadas nas rodadas R2/R3). O texto é embutido em server/estudos/v2/ambiente.ts; o teste confere que é idêntico.",
+      "pacoteOriginal": "laboratório"
+    }
+  },
+  "historico": [
+    {
+      "descricao": "prompt do piloto do Phase Designer (base do rascunho)",
+      "sha256": "40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a",
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/phase-designer.v1-piloto.md"
+    },
+    {
+      "descricao": "rascunho do Phase Designer (base da proposta)",
+      "sha256": "a26f4a52a0a0f3935bb343673a26a523559723186fe483cc0174e32df17ca154",
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/phase-designer.rascunho.md"
+    },
+    {
+      "descricao": "rascunho do contrato do Planner",
+      "sha256": "52ee004e8d2e3fd98bf6d88e73e2a318cbeffab64bd4685cf4ad28e5783d5b27",
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/curriculum-planner.rascunho.schema.json"
+    },
+    {
+      "descricao": "rascunho do contrato do Phase Designer",
+      "sha256": "894311cf061f79547ef2b09451c6540d973b49ee9cab982da807d652c179c411",
+      "commit": "310e9ffa2be767f6f39e9d5b53eca61914ecee8b",
+      "caminhoNoCommit": "shared/prompts/estudos/v2/fontes/proveniencia/planejamento/phase-designer.rascunho.schema.json"
+    }
+  ]
+}

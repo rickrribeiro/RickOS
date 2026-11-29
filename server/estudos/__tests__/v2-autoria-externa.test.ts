@@ -14,7 +14,7 @@ isolateDb('estudos-v2-autoria-externa')
 process.env.RICKOS_ESTUDOS_V2_SEM_DESCOBERTA = '1'
 const RAIZ = path.resolve(__dirname, '../../..')
 const B = fs.readFileSync(path.join(RAIZ, 'server/estudos/__tests__/fixtures-v2/escopo-curto.curriculo.json'), 'utf8')
-const REFERENCIA = fs.readFileSync(path.join(RAIZ, 'server/estudos/lab/r3/pacote-masterclass-vnext/referencia/terraform-introducao.md'), 'utf8')
+const REFERENCIA = fs.readFileSync(path.join(__dirname, 'fixtures-v2/aula-referencia-terraform.md'), 'utf8')
 const AULA_GERADA = `# Aula gerada\n\n${'Mecanismo de identidade explicado pelo motor. '.repeat(20)}`
 const PRATICA = `## Preparação e competências\nx\n## Exercícios\n### E-1 — Remoção\nRemova b. O que acontece?\n## Gabarito comentado\n### E-1 — Remoção\nGABARITO-SECRETO: c passa ao índice 1.\n## Flashcards sugeridos\nNenhum.`
 
@@ -92,15 +92,13 @@ describe('v2 · autoria externa da aula', () => {
       sql.exec(db, 'INSERT INTO study_notes (topicId, nodeId, content, updatedAt) VALUES (?, ?, ?, ?)', [c.topicId, no.id, 'NOTA-PRIVADA-DO-ESTUDANTE', new Date().toISOString()])
     })
     const enviadoAoCodex = prompts.find((p) => p.includes('conteudoMarkdown'))!
-    const b10 = await au.exportarBriefingAula(c.topicId, c.unitUid, { versao: '1.0' })
-    const dados = (p: string): string => p.slice(p.indexOf('<configuracao>'))
-    assert.equal(dados(b10.prompt), dados(enviadoAoCodex), 'os dados delimitados são os mesmos da geração interna')
-    assert.ok(b10.prompt.includes('Retorne exclusivamente a aula em Markdown livre'), 'versão Markdown puro (sem envelope JSON)')
-    for (const proibido of ['NOTA-PRIVADA', 'GABARITO-SECRETO', 'memória pessoal']) assert.ok(!b10.prompt.includes(proibido), proibido)
     const b11 = await au.exportarBriefingAula(c.topicId, c.unitUid)
-    assert.equal(b11.meta.promptId, 'aula-completa.v1.1', 'padrão do export: Lesson Author 1.1')
+    const dados = (p: string): string => p.slice(p.indexOf('<configuracao>'))
+    assert.equal(dados(b11.prompt), dados(enviadoAoCodex), 'os dados delimitados são os mesmos da geração interna')
+    assert.equal(b11.meta.promptId, 'aula-completa.v1.1', 'autoria externa: Lesson Author V1.1 em Markdown (versão única)')
+    assert.ok(b11.prompt.includes('Retorne exclusivamente a aula em Markdown livre'), 'versão Markdown puro (sem envelope JSON)')
     assert.ok(b11.prompt.includes('rickos-lesson-renderer/1'))
-    assert.equal(dados(b11.prompt), dados(b10.prompt))
+    for (const proibido of ['NOTA-PRIVADA', 'GABARITO-SECRETO', 'memória pessoal']) assert.ok(!b11.prompt.includes(proibido), proibido)
     assert.equal(b11.meta.curriculoId, c.curriculoId)
     assert.match(b11.meta.briefingSha256, /^[0-9a-f]{64}$/)
     assert.ok(b11.documento.endsWith(b11.prompt) && b11.documento.startsWith('<!--'))

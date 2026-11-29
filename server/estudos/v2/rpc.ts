@@ -3,10 +3,11 @@ import { exec, nowIso, StudyError, tx } from '../sql'
 import * as fluxo from './fluxo'
 import * as fp from './fluxoPratica'
 import * as f8 from './fluxoF8'
-import { cancelarV2, recuperarRunsV2, runV2 } from './executor'
+import { cancelarV2, runV2 } from './executor'
 import type { PerfilV2 } from './recortes'
 import * as cal from './calibracao'
 import * as autoria from './autoriaExterna'
+import * as plano from './planejamento/servico'
 import { cartoesPorUnidade } from './revisao'
 import { MAX_AULA_IMPORTADA } from '../../../shared/autoriaExterna'
 import type { NivelEspecifico } from '../../../shared/calibracaoInicial'
@@ -55,7 +56,7 @@ function perfilDe(input: Record<string, unknown>): PerfilV2 {
 }
 
 export function registerEstudosV2Rpc(handle: Handle): void {
-  void recuperarRunsV2()
+  // recuperação de execuções interrompidas: recuperarEstudosNoBoot (startServer), não no import
   handle('estudos:v2Topicos', () => fluxo.topicosV2())
   handle('estudos:v2CriarTopico', async (_e, input: Record<string, unknown>) => {
     const topicId = await fluxo.criarTopico({ nome: texto(input?.nome, 200), perfil: perfilDe(input ?? {}), arquitetoPerfil: input?.arquitetoPerfil === 'astra' ? 'astra' : 'sol' })
@@ -111,8 +112,9 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   })
   handle('estudos:v2Painel', (_e, topicId: number) => fluxo.painel(id(topicId)))
   handle('estudos:v2CartoesPorUnidade', (_e, topicId: number) => cartoesPorUnidade(id(topicId)))
-  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.2' || versaoPrompt === '1.3' ? versaoPrompt : '1.1' }))
-  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.0' || versaoPrompt === '1.1' ? versaoPrompt : undefined }))
+  // versão única de produção por agente: um argumento de versão de clientes antigos é ignorado
+  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova }))
   handle('estudos:v2DecidirAchado', async (_e, findingId: number, decisao: string, nota?: string | null) => {
     if (!['aceito', 'recusado', 'pendente'].includes(decisao)) throw new StudyError('Decisão inválida.')
     const f = await fluxo.decidirAchado(id(findingId), decisao as 'aceito' | 'recusado' | 'pendente', nota == null ? null : texto(nota, 2000))
@@ -120,13 +122,65 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     return f
   })
   handle('estudos:v2Corrigir', (_e, curriculumId: number) => fluxo.corrigir(id(curriculumId)))
+  // Planejamento detalhado por fases (só com RICKOS_PLANEJAMENTO_HIERARQUICO=1; sem a flag, estado = indisponível)
+  const uidPlano = (v: unknown): string => {
+    const s = texto(v, 80)
+    if (!/^pl_[a-z0-9]+$/.test(s)) throw new StudyError('Identificador inválido.')
+    return s
+  }
+  const hash = (v: unknown): string => {
+    const s = texto(v, 80)
+    if (!/^[a-f0-9]{64}$/.test(s)) throw new StudyError('Identificador inválido.')
+    return s
+  }
+  const fasesLista = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map((x) => texto(x, 20)).filter((x) => /^[A-Za-z0-9_-]+$/.test(x)).slice(0, 60) : undefined)
+  const comPlano = async <T>(topicId: unknown, fn: () => Promise<T>): Promise<T> => {
+    const r = await fn()
+    changed(id(topicId))
+    return r
+  }
+  handle('estudos:v2Plano', (_e, topicId: number) => plano.estado(id(topicId)))
+  handle('estudos:v2PlanoCriar', (_e, topicId: number) => comPlano(topicId, () => plano.criarPlano(id(topicId))))
+  handle('estudos:v2PlanoGerarMapa', (_e, topicId: number, planUid: string, forcarNova?: boolean) => comPlano(topicId, () => plano.gerarMapa(uidPlano(planUid), { forcarNova: !!forcarNova })))
+  handle('estudos:v2PlanoEditarMapa', (_e, topicId: number, planUid: string, conteudo: string, baseSha: string) => comPlano(topicId, () => plano.editarMapa(uidPlano(planUid), texto(conteudo, 2_000_000), hash(baseSha))))
+  handle('estudos:v2PlanoAprovarMapa', (_e, topicId: number, planUid: string, sha: string) => comPlano(topicId, () => plano.aprovarMapa(uidPlano(planUid), hash(sha))))
+  handle('estudos:v2PlanoExpandir', (_e, topicId: number, planUid: string, fases?: string[], forcar?: boolean) => comPlano(topicId, () => plano.expandir(uidPlano(planUid), { fases: fasesLista(fases), forcar: !!forcar })))
+  handle('estudos:v2PlanoCancelar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.cancelar(uidPlano(planUid))))
+  handle('estudos:v2PlanoCompor', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.compor(uidPlano(planUid))))
+  handle('estudos:v2PlanoPublicar', (_e, topicId: number, planUid: string, sha: string) => comPlano(topicId, () => plano.publicar(uidPlano(planUid), hash(sha))))
+  handle('estudos:v2PlanoDecidirProposta', (_e, topicId: number, planUid: string, parteUid: string, chave: string, decisao: unknown, nota?: unknown) =>
+    comPlano(topicId, () => {
+      const u = texto(parteUid, 80)
+      const k = texto(chave, 40)
+      if (!/^pp_[a-z0-9]+$/.test(u) || !/^[a-f0-9]{16}:\d{1,3}$/.test(k)) throw new StudyError('Identificador inválido.')
+      if (decisao != null && decisao !== 'resolvida' && decisao !== 'rejeitada') throw new StudyError('Decisão inválida.')
+      return plano.decidirProposta(uidPlano(planUid), u, k, decisao ?? null, nota == null || nota === '' ? null : texto(nota, 2000))
+    })
+  )
+  handle('estudos:v2PlanoEmendarFase', (_e, topicId: number, planUid: string, conteudo: string) =>
+    comPlano(topicId, () => {
+      let e: unknown
+      try {
+        e = JSON.parse(texto(conteudo, 500_000))
+      } catch {
+        throw new StudyError('Emenda inválida: JSON malformado.')
+      }
+      const x = e as Record<string, unknown>
+      const b = x?.base as Record<string, unknown> | undefined
+      const listas = ['achados', 'insercoes', 'vinculos', 'lacunas'].every((k) => Array.isArray(x?.[k]))
+      if (!x || typeof x.id !== 'string' || typeof x.faseId !== 'string' || typeof x.motivo !== 'string' || !listas || !b || typeof b.parteUid !== 'string' || typeof b.conteudoSha !== 'string' || !/^[a-f0-9]{64}$/.test(b.conteudoSha)) throw new StudyError('Emenda inválida: formato inesperado.')
+      return plano.emendarFase(uidPlano(planUid), e as Parameters<typeof plano.emendarFase>[1])
+    })
+  )
+  handle('estudos:v2PlanoArquivar', (_e, topicId: number, planUid: string) => comPlano(topicId, () => plano.arquivarPlano(uidPlano(planUid))))
   handle('estudos:v2Editar', async (_e, curriculumId: number, conteudo: unknown, motivo?: string | null) => {
     const v = await fluxo.editarCurriculo(id(curriculumId), conteudo, motivo == null ? null : texto(motivo, 500))
     changed(v.topicId)
     return v.id
   })
-  handle('estudos:v2Aprovar', async (_e, topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean) => {
-    const v = await fluxo.aprovar(id(topicId), id(curriculumId), ativoEsperado == null ? null : id(ativoEsperado), !!semRevisao)
+  handle('estudos:v2Aprovar', async (_e, topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean, confirmacao?: { uid?: unknown; versao?: unknown } | null) => {
+    const conf = confirmacao ? { uid: texto(confirmacao.uid, 80), versao: Number(confirmacao.versao) } : undefined
+    const v = await fluxo.aprovar(id(topicId), id(curriculumId), ativoEsperado == null ? null : id(ativoEsperado), !!semRevisao, conf)
     broadcast('estudos:updated', { kind: 'nodes', topicId: v.topicId })
     changed(v.topicId)
     return v.id
@@ -137,12 +191,12 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   })
   handle('estudos:v2Diff', (_e, curriculumId: number) => fluxo.diff(id(curriculumId)))
   handle('estudos:v2GerarDiagnostico', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarDiagnostico(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
-  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: string }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000), versaoPrompt: opts?.versaoPrompt === '1.1' ? '1.1' : '1.0' }))
+  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
   handle('estudos:v2Abrir', (_e, artifactId: number) => fluxo.abrirArtefato(id(artifactId)))
   handle('estudos:v2Versoes', (_e, unitUid: string, kind: string) => fluxo.versoesDaUnidade(texto(unitUid, 64), (['diagnostico', 'aula', 'workshop', 'pratica'].includes(kind) ? kind : 'aula') as 'aula'))
   // ── Autoria externa (sem IA): copiar o briefing da aula e importar a aula gerada fora ──
-  handle('estudos:v2ExportarAula', (_e, topicId: number, unitUid: string, opts?: { versao?: string; pedido?: string | null }) =>
-    autoria.exportarBriefingAula(id(topicId), texto(unitUid, 64), { versao: opts?.versao === '1.0' ? '1.0' : '1.1', pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) })
+  handle('estudos:v2ExportarAula', (_e, topicId: number, unitUid: string, opts?: { pedido?: string | null }) =>
+    autoria.exportarBriefingAula(id(topicId), texto(unitUid, 64), { pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) })
   )
   handle('estudos:v2ImportarAula', async (_e, input: { topicId: number; unitUid: string; markdown: string; origemDeclarada?: string | null; curriculoIdEsperado: number; briefing?: { promptId: string; sha256: string } | null }) => {
     const b = input?.briefing && typeof input.briefing.sha256 === 'string' && /^[0-9a-f]{64}$/.test(input.briefing.sha256) ? { promptId: texto(input.briefing.promptId, 64), sha256: input.briefing.sha256 } : null

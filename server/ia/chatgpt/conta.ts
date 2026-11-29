@@ -542,14 +542,6 @@ export async function listarModelos(): Promise<ModeloChatgpt[]> {
     .filter((m) => m.slug)
 }
 
-/** Catálogo como a OpenAI devolveu (auditoria): o JSON de GET /v1/models, sem nenhum token. */
-export async function catalogoBruto(): Promise<unknown> {
-  const token = await tokenDeAcesso()
-  const r = await http_(`${API}/models`, { headers: { Authorization: `Bearer ${token}` } })
-  if (!r.ok) throw new Error(tt('chatgpt.erroModelos', { status: r.status }))
-  return r.json()
-}
-
 /** Sair: para, tenta revogar o refresh token, apaga os tokens (mantém registro e host). */
 export async function desconectar(): Promise<{ revogado: boolean }> {
   encerrarPendente()

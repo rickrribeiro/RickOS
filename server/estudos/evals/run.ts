@@ -59,7 +59,7 @@ async function main(): Promise<void> {
   const { read, one, all } = await import('../sql')
   const semMd = (x: string): string => x.replace(/[*_`#>]/g, '').replace(/\s+/g, ' ')
   const ctx = await import('../contexto')
-  for (const caso of [casos.CASO_TRAMA, casos.CASO_MANDARIM_AULA]) {
+  for (const caso of [casos.CASO_JOGO, casos.CASO_MANDARIM_AULA]) {
     if (!quer(caso.id)) continue
     const t = await repo.createTopic(caso.topico)
     console.log(`→ ${caso.id}: masterclass…`)

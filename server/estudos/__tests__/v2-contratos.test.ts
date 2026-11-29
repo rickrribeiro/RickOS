@@ -25,8 +25,7 @@ const imp = async () => ({
   est: await import('../v2/estado'),
   rec: await import('../v2/recortes'),
   estrito: await import('../v2/schemaEstrito'),
-  mon: await import('../lab/r3/montar'),
-  pac: await import('../lab/r3/pacote')
+  mon: await import('../lab/r3/montar')
 })
 
 /** Currículo congelado de escopo curto (amostra B da bateria de viabilidade). */
@@ -36,19 +35,27 @@ function curriculoB(): import('../v2/contrato').Curriculo {
 }
 
 describe('v2 · prompts e contratos externos', () => {
-  it('o módulo gerado é byte a byte igual às fontes, e as fontes batem com os pacotes', async () => {
-    const { gen, ext, pac } = await imp()
+  it('o módulo gerado é byte a byte igual às fontes, e as fontes batem com o SHA256SUMS e a proveniência', async () => {
+    const { gen, ext } = await imp()
     assert.equal(fs.readFileSync(path.join(RAIZ, 'shared/prompts/estudos/v2/externos.gerado.ts'), 'utf8'), gen.gerarExternos(), 'regenere com npx tsx server/estudos/v2/gerarExternos.ts')
     for (const [idp, p] of Object.entries(ext.PROMPTS_EXTERNOS)) {
       assert.equal(sha(Buffer.from(p.texto, 'utf8')), p.sha256, idp)
       assert.equal(sha(fs.readFileSync(path.join(RAIZ, p.fonte))), p.sha256, `${idp}: fonte alterada`)
     }
-    // os quatro prompts novos e os três contratos novos conferem com o SHA256SUMS do pacote
-    for (const f of ['prompts/technical-reviewer.v1.md', 'prompts/interactive-tutor.v1.md', 'contratos/technical-reviewer.v1.schema.json', 'contratos/interactive-tutor.v1.schema.json']) assert.ok(pac.lerDoPacote(f, pac.DIR_PACOTE_F8).sha256)
-    for (const f of ['prompts/initial-calibration.v1.md', 'contratos/initial-calibration.v1.schema.json']) assert.ok(pac.lerDoPacote(f, pac.DIR_PACOTE_CALIBRACAO).sha256)
-    for (const f of ['prompts/curriculum-revision.v1.md', 'prompts/diagnostic-designer.v1.md', 'prompts/workshop-designer.v1.md', 'prompts/learning-assessor.v1.md', 'contratos/curriculum-revision.v1.schema.json', 'contratos/unit-execution.v1.schema.json', 'contratos/learning-assessor.v1.schema.json'])
-      assert.ok(pac.lerDoPacote(f, pac.DIR_PACOTE_VIABILIDADE).sha256)
-    assert.equal(ext.PROMPTS_EXTERNOS['curriculum-architect.v1.1'].sha256, (await imp()).mon.lerManifestoDerivado('curriculum-architect-v1.1').sha256)
+    // todas as fontes congeladas conferem com o SHA256SUMS da pasta (nada falta, nada sobra)
+    const FONTES = path.join(RAIZ, 'shared/prompts/estudos/v2/fontes')
+    const sums = new Map(fs.readFileSync(path.join(FONTES, 'SHA256SUMS'), 'utf8').trim().split('\n').map((l) => [l.slice(66), l.slice(0, 64)] as const))
+    const arquivos = (d: string): string[] => fs.readdirSync(path.join(FONTES, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? arquivos(path.join(d, e.name)) : [path.join(d, e.name)]))
+    assert.deepEqual(arquivos('').filter((f) => f !== 'SHA256SUMS' && f !== 'README.md').sort(), [...sums.keys()].sort())
+    for (const [f, h] of sums) assert.equal(sha(fs.readFileSync(path.join(FONTES, f))), h, f)
+    for (const [idc, c] of Object.entries(ext.CONTRATOS_EXTERNOS)) assert.equal(sha(fs.readFileSync(path.join(RAIZ, c.fonte))), c.sha256, `${idc}: fonte alterada`)
+    // instruções-base do ambiente custom: o texto embutido no executor é o da fonte congelada
+    const { INSTRUCOES_BASE_NEUTRA } = await import('../v2/ambiente')
+    assert.equal(INSTRUCOES_BASE_NEUTRA, fs.readFileSync(path.join(FONTES, 'instrucoes-base/neutra-v1.md'), 'utf8'))
+    // a proveniência descreve exatamente as fontes geradas, com as mesmas hashes
+    const prov = JSON.parse(fs.readFileSync(path.join(FONTES, 'PROVENIENCIA.json'), 'utf8')) as { prompts: Record<string, { sha256: string }>; contratos: Record<string, { sha256: string }> }
+    for (const [idp, p] of Object.entries(ext.PROMPTS_EXTERNOS)) assert.equal(prov.prompts[idp]?.sha256, p.sha256, idp)
+    for (const [idc, c] of Object.entries(ext.CONTRATOS_EXTERNOS)) assert.equal(prov.contratos[idc]?.sha256, c.sha256, idc)
   })
 
   it('placeholders: toda variável declarada é usada e vice-versa; blocos delimitados conhecidos', async () => {
@@ -66,19 +73,30 @@ describe('v2 · prompts e contratos externos', () => {
     assert.ok(estrito.conferirSchemaEstrito({ type: 'object', properties: { a: { type: 'string' } } }).length >= 2)
   })
 
-  it('montagem de produção = montagem do laboratório, byte a byte (arquiteto V1.1 e revisor)', async () => {
+  it('montagem de produção = montagem do laboratório, byte a byte, nas versões VIGENTES (Architect V1.3 e Reviewer V1.1)', async () => {
     const { mon } = await imp()
-    const { estudosV2Arquiteto } = await import('../../../shared/prompts/estudos/v2/arquiteto')
-    const { estudosV2Revisor } = await import('../../../shared/prompts/estudos/v2/revisor')
+    const { DEFINICOES } = await import('../../../shared/prompts/catalogo')
+    const { CHAMADAS_V2 } = await import('../v2/executor')
+    const arquiteto = DEFINICOES[CHAMADAS_V2.arquiteto]
+    const revisor = DEFINICOES[CHAMADAS_V2.revisor]
     for (const cen of ['escopo-curto-controle', 'mandarim', 'backend-jogos']) {
       const f = mon.carregarFixture(cen)
-      const lab = mon.montarPromptR3('curriculum-architect', cen, { versao: 'curriculum-architect-v1.1' })
-      assert.equal(estudosV2Arquiteto.montar(f.variaveis).prompt, lab.prompt, cen)
-      assert.equal(estudosV2Arquiteto.montar(f.variaveis).sistema, null)
+      const lab = mon.montarPromptR3('curriculum-architect', cen, { versao: 'curriculum-architect-v1.3' })
+      assert.equal(arquiteto.montar(f.variaveis as never).prompt, lab.prompt, cen)
+      assert.equal(arquiteto.montar(f.variaveis as never).sistema, null)
     }
     const f = mon.carregarFixture('escopo-curto-controle')
     const cp = JSON.stringify(curriculoB(), null, 2)
-    assert.equal(estudosV2Revisor.montar({ ...f.variaveis, curriculo_proposto: cp }).prompt, mon.montarPromptR3('curriculum-reviewer', 'escopo-curto-controle', { curriculoProposto: cp }).prompt)
+    assert.equal(revisor.montar({ ...f.variaveis, curriculo_proposto: cp } as never).prompt, mon.montarPromptR3('curriculum-reviewer', 'escopo-curto-controle', { curriculoProposto: cp, versao: 'curriculum-reviewer-v1.1' }).prompt)
+  })
+
+  it('regressão histórica no laboratório: a Architect V1.1 aposentada continua montável pela cópia do lab, com o hash registrado', async () => {
+    const { mon } = await imp()
+    const t = mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.1')
+    assert.equal(t.sha256, '1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20')
+    assert.ok(t.arquivo.startsWith('server/estudos/lab/'))
+    assert.ok(mon.montarPromptR3('curriculum-architect', 'mandarim', { versao: 'curriculum-architect-v1.1' }).prompt.length > 1000)
+    assert.throws(() => mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.2'), /aposentada e não tem cópia no laboratório/)
   })
 
   it('serialização: null, lista vazia, objeto canônico; dado não fecha bloco; variável faltando é erro', async () => {

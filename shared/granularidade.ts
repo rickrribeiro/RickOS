@@ -1,6 +1,5 @@
 /**
- * Preferência de granularidade do estudo guiado (proposta aprovada em
- * docs/studies/PROPOSTA-GRANULARIDADE.md). Fica em `perfil.restricoes.preferencias` (JSON do
+ * Preferência de granularidade do estudo guiado (docs/studies/LEARNING-ENGINE.md §8). Fica em `perfil.restricoes.preferencias` (JSON do
  * perfil, sem migração) e chega SÓ às chamadas que já recebem `restricoes_e_preferencias`
  * (Curriculum Architect, Reviewer, correção e calibração). O Lesson Author não a recebe: a aula fica
  * focada porque a ESPECIFICAÇÃO da unidade é menor, não porque alguém pediu resumo.

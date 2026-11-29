@@ -47,12 +47,12 @@ export const CASO_SUBTOPICO = {
  * Continuidade (masterclass → aprovar → aula): briefing detalhado, dúvida real e follow-up que cita
  * o fim da resposta anterior. O follow-up é montado na hora a partir da última frase do tutor.
  */
-export const CASO_TRAMA = {
-  id: 'continuidade-trama',
-  topico: { name: 'Backend multiplayer', goal: 'decidir a arquitetura do Trama' },
-  pedido: 'Quero estudar backend multiplayer para decidir a arquitetura do Trama. Conheço backend SaaS e Postgres. Meu jogo é mobile em Unity, com oito posições. Quero entender os critérios antes de escolher a arquitetura.',
+export const CASO_JOGO = {
+  id: 'continuidade-jogo',
+  topico: { name: 'Backend multiplayer', goal: 'decidir a arquitetura do Atalaia' },
+  pedido: 'Quero estudar backend multiplayer para decidir a arquitetura do Atalaia. Conheço backend SaaS e Postgres. Meu jogo é um tabuleiro cooperativo para navegador, com seis jogadores por sala. Quero entender os critérios antes de escolher a arquitetura.',
   tipo: 'engenharia' as const,
-  termos: ['trama', 'unity', 'mobile', 'jogador', 'posic', 'partida', 'postgres', 'saas', 'arquitetura'],
+  termos: ['atalaia', 'navegador', 'tabuleiro', 'jogador', 'sala', 'partida', 'postgres', 'saas', 'arquitetura'],
   escala: { min: 5, max: 20 },
   duvida: 'Se dois jogadores pegam a mesma gema, por que eu não resolveria isso com uma transação no Postgres?',
   /** grupos "qualquer um destes termos" que a resposta à dúvida deve tocar */

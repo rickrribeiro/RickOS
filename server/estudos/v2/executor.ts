@@ -1,3 +1,4 @@
+import type { MotorIa } from '../../../shared/prompts/definicao'
 import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import { broadcast } from '../../events'
@@ -8,7 +9,7 @@ import { AMBIENTE_V2, argsAmbienteV2 } from './ambiente'
 import { parseJson } from '../tutor'
 
 /**
- * Executor do v2 (revisão técnica §2.4 de docs/studies/INTEGRACAO-LEARNING-ENGINE.md):
+ * Executor do v2 (docs/studies/LEARNING-ENGINE.md §5):
  *  - `requestKey` lógico (o que se quer) ≠ `inputHash` (hash canônico da entrada EFETIVAMENTE
  *    enviada: prompt montado, sistema, contrato, motor, modelo, effort, ambiente) ≠ id do run;
  *  - cache: alvo já materializado com o mesmo inputHash → reaproveita, sem chamada (a menos que o
@@ -21,53 +22,38 @@ import { parseJson } from '../tutor'
  *  - ambiente custom (instruções neutras, sem ferramentas, sem busca) e nenhuma Memória Pessoal.
  */
 export const CHAMADAS_V2 = {
-  arquiteto: 'estudos.v2.arquiteto',
-  revisor: 'estudos.v2.revisor',
+  // uma versão de produção por finalidade (as aposentadas ficam no laboratório ou no Git; ver fontes/PROVENIENCIA.json)
+  arquiteto: 'estudos.v2.arquitetoV13',
+  revisor: 'estudos.v2.revisorV11',
   correcao: 'estudos.v2.correcao',
   diagnostico: 'estudos.v2.diagnostico',
-  aula: 'estudos.v2.aula',
+  aula: 'estudos.v2.aulaV11',
   pratica: 'estudos.v2.pratica',
   avaliacao: 'estudos.v2.avaliacao',
   workshop: 'estudos.v2.workshop',
   revisaoTecnica: 'estudos.v2.revisaoTecnica',
   tutor: 'estudos.v2.tutor',
-  calibracao: 'estudos.v2.calibracao'
+  calibracao: 'estudos.v2.calibracao',
+  // planejamento detalhado por fases (só com RICKOS_PLANEJAMENTO_HIERARQUICO=1)
+  planejador: 'estudos.v2.planner',
+  fase: 'estudos.v2.phaseDesigner'
 } as const
 export type OperacaoV2 = keyof typeof CHAMADAS_V2
 
 /**
- * Versões de prompt por operação (masterclass vNext). A primeira de cada lista é a de produção e o
- * padrão; as outras são CANDIDATAS e só rodam quando o estudante as escolhe ao gerar (nada troca
- * sozinho). A operação continua a mesma (`arquiteto`, `aula`); muda só a chamada do catálogo.
+ * Prompt de produção das operações que já tiveram mais de uma versão (Architect, Reviewer, Lesson Author):
+ * uma versão vigente por finalidade, sem seletor. Execuções antigas continuam identificadas pelo `promptId`
+ * que efetivamente as produziu (gravado em study_v2_runs/study_v2_artifacts); nada é reinterpretado.
  */
-export const VERSOES_PROMPT_V2 = {
-  arquiteto: {
-    '1.1': { chamada: 'estudos.v2.arquiteto', promptId: 'curriculum-architect.v1.1' },
-    '1.2': { chamada: 'estudos.v2.arquitetoV12', promptId: 'curriculum-architect.v1.2' },
-    '1.3': { chamada: 'estudos.v2.arquitetoV13', promptId: 'curriculum-architect.v1.3' }
-  },
-  revisor: {
-    '1.0': { chamada: 'estudos.v2.revisor', promptId: 'curriculum-reviewer.v1' },
-    '1.1': { chamada: 'estudos.v2.revisorV11', promptId: 'curriculum-reviewer.v1.1' }
-  },
-  aula: {
-    '1.0': { chamada: 'estudos.v2.aula', promptId: 'aula-completa.v1-json' },
-    '1.1': { chamada: 'estudos.v2.aulaV11', promptId: 'aula-completa.v1.1-json' }
-  }
+export const PROMPTS_V2 = {
+  arquiteto: 'curriculum-architect.v1.3',
+  revisor: 'curriculum-reviewer.v1.1',
+  aula: 'aula-completa.v1.1-json'
 } as const
-export type VersaoArquiteto = keyof typeof VERSOES_PROMPT_V2.arquiteto
-export type VersaoAula = keyof typeof VERSOES_PROMPT_V2.aula
-export type VersaoRevisor = keyof typeof VERSOES_PROMPT_V2.revisor
-export type IdChamadaV2 = (typeof CHAMADAS_V2)[OperacaoV2] | 'estudos.v2.arquitetoV12' | 'estudos.v2.arquitetoV13' | 'estudos.v2.aulaV11' | 'estudos.v2.revisorV11'
+export type IdChamadaV2 = (typeof CHAMADAS_V2)[OperacaoV2]
 
-/**
- * Reviewer de uma proposta quando o estudante não escolhe: o V1.1 acompanha as propostas do Architect V1.3
- * (par aprovado); as demais seguem com o V1 de produção. Escolha explícita sempre prevalece.
- */
-export function versaoRevisorPara(promptIdDaProposta: string | null, escolhida?: VersaoRevisor): VersaoRevisor {
-  if (escolhida) return escolhida
-  return promptIdDaProposta === 'curriculum-architect.v1.3' ? '1.1' : '1.0'
-}
+/** Promptids aposentados, para rótulo e compatibilidade de dados históricos (nunca executados de novo). */
+export const PROMPTS_V2_APOSENTADOS = ['curriculum-architect.v1.1', 'curriculum-architect.v1.2', 'curriculum-reviewer.v1', 'aula-completa.v1-json', 'aula-completa.v1'] as const
 
 export interface RunV2 {
   id: number
@@ -99,8 +85,6 @@ export type Materializacao = { resultUid: string | null; avisos?: string[]; extr
 
 export interface PedidoV2 {
   operacao: OperacaoV2
-  /** Chamada candidata do catálogo (padrão: a de produção da operação). */
-  chamada?: IdChamadaV2
   topicId: number
   requestKey: string
   /** Referência da versão alvo (ex.: currículo ativo) que precisa continuar corrente. */
@@ -138,8 +122,17 @@ export function hashDeEntrada(p: { chamada: string; sistema: string | null; prom
   return sha(JSON.stringify(canonico({ ...p, schema: sha(JSON.stringify(canonico(p.schema))) })))
 }
 
+/**
+ * A chamada exatamente como `iniciarV2` a montaria (prompt sobrescrito, motor e modelo de Configurações → IA),
+ * SEM executar: para medir a entrada integral antes de chamar (capacidade de contexto).
+ */
+export async function montarSemExecutar(chamada: IdChamadaV2, dados: PedidoV2['dados']): Promise<{ motor: MotorIa; modelo: string; entrada: string }> {
+  const m = await montarChamada(chamada, dados)
+  return { motor: m.motor, modelo: m.modelo, entrada: `${m.sistema ?? ''}\n\n${m.prompt}` }
+}
+
 export async function iniciarV2(p: PedidoV2): Promise<InicioV2> {
-  const chamada: IdChamadaV2 = p.chamada ?? CHAMADAS_V2[p.operacao]
+  const chamada: IdChamadaV2 = CHAMADAS_V2[p.operacao]
   const montada = await montarChamada(chamada, p.dados)
   const modelo = p.modelo || montada.modelo
   const effort = p.effort || montada.effort
@@ -173,7 +166,7 @@ async function executar(p: PedidoV2, run: RunV2, schema: Record<string, unknown>
   let final: RunV2 | null = null
   try {
     const amb = await argsAmbienteV2()
-    const bruta = await executarChamada(p.chamada ?? CHAMADAS_V2[p.operacao], p.dados as never, {
+    const bruta = await executarChamada(CHAMADAS_V2[p.operacao], p.dados as never, {
       ferramentas: 'nenhuma',
       cwd: amb.cwd,
       codexArgs: amb.args,

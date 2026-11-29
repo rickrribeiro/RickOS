@@ -370,7 +370,7 @@ describe('v2 · F4 diagnóstico e aula', () => {
     await aguardar(runDe(await fluxo.gerarAula(topicId, aula.uid, { pedido: 'Use exemplos com mapas.' })))
     const pr = prompts[0]
     const { corpoDoPrompt } = await import('../../../shared/prompts/estudos/v2/base')
-    const corpo = corpoDoPrompt('aula-completa.v1-json')
+    const corpo = corpoDoPrompt('aula-completa.v1.1-json')
     for (const trecho of corpo.split(/\{\{\w+\}\}/)) assert.ok(pr.includes(trecho.trim().slice(0, 60)), 'texto do template preservado')
     assert.ok(pr.includes('Use exemplos com mapas.'))
     assert.ok(pr.includes('aprovada pelo estudante'))

@@ -5,7 +5,6 @@ import { renderMarkdown } from '../markdown'
 import { StatusRun } from './FormacaoV2'
 import { MaterialV2View } from './MaterialV2'
 import { RevisaoTecnicaV2, TutorV2 } from './TutorV2'
-import { definirVersaoAula, versaoAula, type VersaoAulaUi } from './versaoPrompt'
 import { AutoriaExternaV2 } from './AutoriaExternaV2'
 import type { ProvenienciaAulaV2 } from '../../../../shared/autoriaExterna'
 
@@ -50,7 +49,6 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
   const [pratica, setPratica] = useState<MaterialV2 | null>(null)
   const [pedido, setPedido] = useState('')
   const [erro, setErro] = useState<string | null>(null)
-  const [vpAula, setVpAula] = useState<VersaoAulaUi>(() => versaoAula(topicId))
   const topo = useRef<HTMLElement>(null)
   const kind = unidade.tipo
   const artId = verId ?? unidade.materialAtual?.id ?? null
@@ -85,30 +83,13 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
   const gerar = (forcarNova: boolean): Promise<void> =>
     acao(() =>
       kind === 'aula'
-        ? window.api.estudos.v2GerarAula(topicId, unidade.uid, { forcarNova, pedido: pedido || null, versaoPrompt: vpAula })
+        ? window.api.estudos.v2GerarAula(topicId, unidade.uid, { forcarNova, pedido: pedido || null })
         : kind === 'workshop'
           ? window.api.estudos.v2GerarWorkshop(topicId, unidade.uid, { forcarNova, pedido: pedido || null })
           : window.api.estudos.v2GerarDiagnostico(topicId, unidade.uid, { forcarNova, pedido: pedido || null })
     )
   const rotuloGerar = kind === 'aula' ? t('mp.gerarAula') : kind === 'workshop' ? t('mp.gerarWorkshop') : t('mp.gerarDiagnostico')
   const novaPendente = versoes.length > 1 && versoes[0] && !versoes[0].atual
-  const seletorAutor =
-    kind === 'aula' ? (
-      <select
-        value={vpAula}
-        onChange={(e) => {
-          const v = e.target.value as VersaoAulaUi
-          setVpAula(v)
-          definirVersaoAula(topicId, v)
-        }}
-        title={t('mp.versaoPromptAula')}
-        aria-label={t('mp.versaoPromptAula')}
-      >
-        <option value="1.0">{t('mp.autorV10')}</option>
-        <option value="1.1">{t('mp.autorV11')}</option>
-      </select>
-    ) : null
-
   return (
     <article className="mp-unidade" ref={topo}>
       <button className="btn btn-secondary btn-sm mp-voltar" onClick={onVoltar}>{t('mp.voltarLista')}</button>
@@ -127,7 +108,6 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
       {!artId && !emCurso && (
         <div className="mp-gerar">
           <button className="btn btn-primary" onClick={() => gerar(false)}>{rotuloGerar}</button>
-          {seletorAutor}
           {kind === 'workshop' && <span className="mp-dica">{t('mp.workshopDica')}</span>}
         </div>
       )}
@@ -152,7 +132,6 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
           {!emCurso && (
             <div className="mp-gerar">
               <input placeholder={kind === 'aula' ? t('mp.pedidoAula') : t('mp.pedidoDiagnostico')} value={pedido} onChange={(e) => setPedido(e.target.value)} />
-              {seletorAutor}
               <button className="btn btn-secondary btn-sm" onClick={() => gerar(true)}>{t('mp.gerarNovaVersao')}</button>
             </div>
           )}

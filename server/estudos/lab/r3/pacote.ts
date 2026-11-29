@@ -13,28 +13,6 @@ import { gravar } from '../registro'
 export const DIR_R3 = __dirname
 export const DIR_PACOTE = path.join(DIR_R3, 'pacote')
 export const SHA256SUMS = 'SHA256SUMS'
-/** Segundo pacote externo (avaliação da R3A e plano da R3B), recebido sem SHA256SUMS. */
-export const DIR_PACOTE_R3A_AVALIACAO = path.join(DIR_R3, 'pacote-r3a-avaliacao')
-/** Terceiro pacote (avaliação da R3B Terraform, V1.1 e especificação), recebido dentro do quarto. */
-export const DIR_PACOTE_R3B_V11 = path.join(DIR_R3, 'pacote-r3b-avaliacao-v11')
-/** Quarto pacote (avaliação da R3B mandarim + o terceiro, intacto, em pacote-anterior/). */
-export const DIR_PACOTE_R3B_MANDARIM = path.join(DIR_R3, 'pacote-r3b-mandarim')
-/** Quinto pacote (avaliação externa do experimento V1 × V1.1 em Terraform). */
-export const DIR_PACOTE_R3_V11_AVALIACAO = path.join(DIR_R3, 'pacote-r3-v11-avaliacao')
-/** Sexto pacote (avaliação da bateria de viabilidade, revisão técnica da integração e prompts/contratos novos). */
-export const DIR_PACOTE_VIABILIDADE = path.join(DIR_R3, 'pacote-viabilidade-integracao')
-/** Sétimo pacote (revisão F1–F4, gates F5/F7 e prompts/contratos do F8). */
-export const DIR_PACOTE_F8 = path.join(DIR_R3, 'pacote-f8')
-/** Oitavo pacote (calibração inicial antes do currículo: prompt, contrato e gates C1–C3). */
-export const DIR_PACOTE_CALIBRACAO = path.join(DIR_R3, 'pacote-calibracao')
-/** Nono pacote (masterclass vNext: renderizador, study-block, autoria externa, Architect 1.2 e Lesson Author 1.1 candidatos, aula de referência). */
-export const DIR_PACOTE_MASTERCLASS = path.join(DIR_R3, 'pacote-masterclass-vnext')
-/** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
-export const gravarTextos = (a: string): boolean => TEXTO.test(a)
-
-/** Arquivos que são material do AVALIADOR: nunca entram em prompt de motor avaliado. */
-export const SOMENTE_AVALIADOR = ['RUBRICAS-R3.md', 'ESPECIFICACAO-R3.md', 'avaliacoes-pendentes/rickos-R2B-avaliacao-externa-integral.md', 'avaliacoes-pendentes/rickos-R2C-avaliacao-externa-integral.md']
-
 const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b).digest('hex')
 
 export interface EntradaSums {
@@ -93,7 +71,6 @@ function listarArquivos(dir: string, base = ''): string[] {
  * o espelho já existir com conteúdo diferente, ou se a redação alterar uma avaliação integral.
  */
 /** Textos que entram pelo gravar() (com conferência de bytes); o resto é copiado como veio. */
-const TEXTO = /\.(md|json|patch|diff|txt)$/i
 
 export function importarPacote(origem: string, destino = DIR_PACOTE, porGravar: (arquivo: string) => boolean = (a) => a.startsWith('avaliacoes-pendentes/')): ConferenciaPacote {
   const c = conferirPacote(origem)

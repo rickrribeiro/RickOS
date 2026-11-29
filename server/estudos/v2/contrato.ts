@@ -108,6 +108,31 @@ export function ciclos(arestas: Map<string, string[]>): string[][] {
   return achados
 }
 
+type Adicionar = (nivel: Problema['nivel'], regra: string, caminho: (string | number)[], mensagem: string) => void
+
+/**
+ * Regras de CAMPO de uma unidade do contrato curricular (textos e listas essenciais), sem as de ordem, grafo e
+ * competências do currículo. Uma única fonte: o currículo inteiro (abaixo) e a compatibilidade de uma
+ * expansão projetada (planejamento por fases) usam esta mesma função.
+ */
+export function problemasDeCamposDaUnidade(u: Unidade, caminho: (string | number)[]): Problema[] {
+  const P: Problema[] = []
+  camposDaUnidade(u, caminho, (nivel, regra, c, mensagem) => void P.push({ nivel, regra, caminho: ponteiro(c), mensagem }))
+  return P
+}
+
+function camposDaUnidade(u: Unidade, caminho: (string | number)[], add: Adicionar): void {
+  for (const k of ['titulo', 'perguntaCentral', 'relacoes', 'limitesEscopo', 'exemplo', 'atividade', 'perguntaDiagnostica'] as const) if (vazio(u[k])) add('erro', 'texto-essencial-vazio', [...caminho, k], `${k} vazio`)
+  const listaSemVazios = (l: unknown, base: (string | number)[]): void => {
+    if (Array.isArray(l)) l.forEach((x, i) => typeof x === 'string' && !x.trim() && add('erro', 'item-vazio', [...base, i], 'item de lista vazio'))
+  }
+  for (const k of ['objetivos', 'conceitos', 'criteriosDominio', 'competencias'] as const) {
+    if (!u[k]?.length) add('erro', 'lista-essencial-vazia', [...caminho, k], `${u.id}: ${k} vazio`)
+    listaSemVazios(u[k], [...caminho, k])
+  }
+  listaSemVazios(u.preRequisitosExternos, [...caminho, 'preRequisitosExternos'])
+}
+
 export function validarCurriculo(c: Curriculo): ValidacaoSemantica {
   const P: Problema[] = []
   const add = (nivel: Problema['nivel'], regra: string, caminho: (string | number)[], mensagem: string): void => {
@@ -161,12 +186,7 @@ export function validarCurriculo(c: Curriculo): ValidacaoSemantica {
   const referenciadas = new Set<string>()
   const arestas = new Map<string, string[]>()
   for (const { u, caminho, posicao } of ordem) {
-    textos(u as unknown as Record<string, unknown>, ['titulo', 'perguntaCentral', 'relacoes', 'limitesEscopo', 'exemplo', 'atividade', 'perguntaDiagnostica'], caminho)
-    for (const k of ['objetivos', 'conceitos', 'criteriosDominio', 'competencias'] as const) {
-      if (!u[k]?.length) add('erro', 'lista-essencial-vazia', [...caminho, k], `${u.id}: ${k} vazio`)
-      listaSemVazios(u[k], [...caminho, k])
-    }
-    listaSemVazios(u.preRequisitosExternos, [...caminho, 'preRequisitosExternos'])
+    camposDaUnidade(u, caminho, add)
     const repetidas = (u.competencias ?? []).filter((x, i, a) => a.indexOf(x) !== i)
     if (repetidas.length) add('aviso', 'referencia-repetida', [...caminho, 'competencias'], `${u.id}: competência repetida ${[...new Set(repetidas)].join(', ')}`)
     ;(u.competencias ?? []).forEach((k, i) => {

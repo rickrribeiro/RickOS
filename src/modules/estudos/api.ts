@@ -1,5 +1,6 @@
 import type { EstadoCalibracaoV2, NivelEspecifico } from '../../../shared/calibracaoInicial'
 import type { BriefingExternoV2 as BriefingExternoV2View } from '../../../shared/autoriaExterna'
+import type { EstadoPlanoV2, ProblemaPlano } from '../../../shared/planejamentoV2'
 import type { ArtefatoVisivelV2, ConversaTutorV2, DiffV2, InicioV2View, MaterialV2, PainelV2, RevisaoTecnicaV2, RunV2View } from '../../../shared/estudosV2'
 import type {
   MaterialView,
@@ -163,19 +164,30 @@ export interface EstudosApi {
   v2SemCalibracao(topicId: number, motivo: 'nao-necessaria' | 'pulada'): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
   v2CartoesPorUnidade(topicId: number): Promise<{ unidadeUid: string; nodeId: number; ativos: number; sugeridos: number; vencidos: number; novos: number }[]>
-  v2GerarCurriculo(topicId: number, forcarNova?: boolean, versaoPrompt?: '1.1' | '1.2' | '1.3'): Promise<InicioV2View>
-  v2Revisar(curriculumId: number, forcarNova?: boolean, versaoPrompt?: '1.0' | '1.1'): Promise<InicioV2View>
+  v2GerarCurriculo(topicId: number, forcarNova?: boolean): Promise<InicioV2View>
+  v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
   v2DecidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota?: string | null): Promise<unknown>
   v2Corrigir(curriculumId: number): Promise<InicioV2View>
+  v2Plano(topicId: number): Promise<EstadoPlanoV2>
+  v2PlanoCriar(topicId: number): Promise<string>
+  v2PlanoGerarMapa(topicId: number, planUid: string, forcarNova?: boolean): Promise<InicioV2View>
+  v2PlanoEditarMapa(topicId: number, planUid: string, conteudo: string, baseSha: string): Promise<{ uid: string; status: string; problemas: ProblemaPlano[] }>
+  v2PlanoAprovarMapa(topicId: number, planUid: string, sha: string): Promise<{ invalidadas: string[]; vigentes: string[] }>
+  v2PlanoExpandir(topicId: number, planUid: string, fases?: string[], forcar?: boolean): Promise<{ fila: string[]; iniciada: string | null }>
+  v2PlanoCancelar(topicId: number, planUid: string): Promise<number>
+  v2PlanoCompor(topicId: number, planUid: string): Promise<{ uid: string; status: string; sha: string; problemas: ProblemaPlano[] }>
+  v2PlanoPublicar(topicId: number, planUid: string, sha: string): Promise<{ curriculumId: number }>
+  v2PlanoArquivar(topicId: number, planUid: string): Promise<void>
+  v2PlanoDecidirProposta(topicId: number, planUid: string, parteUid: string, chave: string, decisao: 'resolvida' | 'rejeitada' | null, nota?: string | null): Promise<{ publicado: boolean; motivo: string | null }>
   v2Editar(curriculumId: number, conteudo: unknown, motivo?: string | null): Promise<number>
-  v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean): Promise<number>
+  v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean, confirmacao?: { uid: string; versao: number }): Promise<number>
   v2Descartar(curriculumId: number): Promise<void>
   v2Diff(curriculumId: number): Promise<DiffV2 | null>
   v2GerarDiagnostico(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
-  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: '1.0' | '1.1' }): Promise<InicioV2View>
+  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
   v2Abrir(artifactId: number): Promise<ArtefatoVisivelV2>
   v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean; promptId: string | null; importada: boolean }[]>
-  v2ExportarAula(topicId: number, unitUid: string, opts?: { versao?: '1.0' | '1.1'; pedido?: string | null }): Promise<BriefingExternoV2View>
+  v2ExportarAula(topicId: number, unitUid: string, opts?: { pedido?: string | null }): Promise<BriefingExternoV2View>
   v2ImportarAula(input: { topicId: number; unitUid: string; markdown: string; origemDeclarada: string | null; curriculoIdEsperado: number; briefing: { promptId: string; sha256: string } | null }): Promise<{ artifactId: number; versao: number; virouAtual: boolean; duplicada: boolean; avisos: string[]; ajustes: string[] }>
   v2Selecionar(artifactId: number): Promise<void>
   v2Material(artifactId: number): Promise<MaterialV2>
@@ -318,6 +330,17 @@ export const ESTUDOS_METHODS: (keyof EstudosApi)[] = [
   'v2Revisar',
   'v2DecidirAchado',
   'v2Corrigir',
+  'v2Plano',
+  'v2PlanoCriar',
+  'v2PlanoGerarMapa',
+  'v2PlanoEditarMapa',
+  'v2PlanoAprovarMapa',
+  'v2PlanoExpandir',
+  'v2PlanoCancelar',
+  'v2PlanoCompor',
+  'v2PlanoPublicar',
+  'v2PlanoArquivar',
+  'v2PlanoDecidirProposta',
   'v2Editar',
   'v2Aprovar',
   'v2Descartar',

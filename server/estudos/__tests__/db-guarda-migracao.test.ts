@@ -21,7 +21,10 @@ before(async () => {
   dbm = await import('../../database/db')
   // banco novo (arquivo inexistente): abre sem autorização; depois é rebaixado para v47 com dados
   const db = await dbm.getDb()
+  // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
+  db.run('PRAGMA foreign_keys = OFF')
   for (const t of db.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'study_v2_%'")[0]?.values ?? []) db.run(`DROP TABLE ${t[0]}`)
+  db.run('PRAGMA foreign_keys = ON')
   for (const [t, c] of [['study_topics', 'engine'], ['study_nodes', 'v2EntityUid'], ['study_nodes', 'v2CurriculumId'], ['study_nodes', 'v2Archived']]) db.run(`ALTER TABLE ${t} DROP COLUMN ${c}`)
   db.run("INSERT INTO study_topics (name, status, createdAt) VALUES ('legado', 'studying', 'x')")
   db.run('PRAGMA user_version = 47')
@@ -50,7 +53,7 @@ describe('guarda de migração (fail-closed)', () => {
   })
 
   it('autorização exata: migra, faz cópia pré-migração e preserva os dados', async () => {
-    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, 47, dbm.VERSAO_ALVO)
+    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, (await dbm.previsaoDeMigracao(arquivo))!)
     const db = await dbm.getDb()
     assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
     assert.equal(db.exec("SELECT name FROM study_topics")[0].values[0][0], 'legado')

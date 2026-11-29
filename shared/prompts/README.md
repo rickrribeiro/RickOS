@@ -30,6 +30,14 @@ Fora daqui (de propósito): os **prompts do usuário** (agentes, skills e jobs a
 3. Chamar pelo gateway (nunca `runClaude`/CLI direto) e registrar arquivo → id no `MANIFESTO` do guardrail.
 4. Linha no índice abaixo.
 
+## Versões de prompts
+
+Produção mantém **uma versão vigente por finalidade**; candidatas são desenvolvidas e avaliadas no laboratório; aprovada, a nova versão substitui a anterior em produção (sem seletor novo na interface); a aposentada fica no laboratório só se tiver uso experimental concreto e, de resto, no histórico Git, com os metadados de proveniência preservados em `shared/prompts/estudos/v2/fontes/PROVENIENCIA.json`. Mais de uma versão simultânea em produção só com finalidade funcional ou necessidade de compatibilidade justificada.
+
+* Uma versão nova de um prompt externo do Estudo guiado é um **arquivo novo** em `shared/prompts/estudos/v2/fontes/` (nunca editar uma fonte), com entrada no `SHA256SUMS` e no `PROVENIENCIA.json`, registro em `server/estudos/v2/gerarExternos.ts` e regeneração do `externos.gerado.ts`.
+* Ao substituir uma versão: o ID da chamada que fica não muda de significado (sobrescritas salvas em Configurações → IA continuam valendo); a chamada aposentada sai do catálogo, do i18n e do `MANIFESTO`; o `PROVENIENCIA.json` marca a versão como `aposentada`, com `commit`, `caminhoNoCommit`, `substituidaPor` e, se houver, a cópia do laboratório.
+* Dados históricos guardam só o `promptId` e hashes: rótulos e leitura de execuções antigas continuam funcionando sem o texto do prompt. Configurações salvas para uma chamada aposentada ficam no banco, intactas, e não são transferidas para a nova versão.
+
 ## Índice
 
 | Arquivo | O que faz | Usado em |
@@ -59,10 +67,9 @@ Fora daqui (de propósito): os **prompts do usuário** (agentes, skills e jobs a
 | `subtopicos.ts` | E: subtópicos que faltam, com o pai certo (Codex, sol/low) | `server/estudos/material.ts` |
 | `laboratorio.ts` | Laboratório (só dev): repassa o prompt de produção capturado ou um prompt experimental de `server/estudos/lab/prompts/` | `server/estudos/lab/executar.ts` |
 | `recalibrar.ts` | F: "ficou avançado demais" → nova entrada do roteiro aprovado, sem duplicar a árvore (Codex, astra/high) | `server/estudos/recalibrar.ts` |
-| `v2/arquitetoV12.ts` | Estudo guiado: Curriculum Architect V1.2 **candidato** (só quando escolhido ao gerar; V1.1 segue padrão) | `server/estudos/v2/executor.ts` |
-| `v2/arquitetoV13.ts` | Estudo guiado: Curriculum Architect V1.3 **candidato** (granularidade pedagógica; só quando escolhido ao gerar, revisado pelo Reviewer V1.1) | `server/estudos/v2/executor.ts` |
-| `v2/revisorV11.ts` | Estudo guiado: Curriculum Reviewer V1.1 **candidato** (viabilidade pedagógica e granularidade; propostas da V1.3 ou quando escolhido) | `server/estudos/v2/executor.ts` |
-| `v2/aulaV11.ts` | Estudo guiado: Lesson Author V1.1 **candidato**, Markdown enriquecido em `{conteudoMarkdown}` (só quando escolhido; V1.0 segue padrão) | `server/estudos/v2/executor.ts`, `server/estudos/v2/testeEsforco.ts` |
+| `v2/arquitetoV13.ts` | Estudo guiado: Curriculum Architect V1.3, versão única do planejamento direto | `server/estudos/v2/executor.ts` |
+| `v2/revisorV11.ts` | Estudo guiado: Curriculum Reviewer V1.1, versão única de toda nova revisão | `server/estudos/v2/executor.ts` |
+| `v2/aulaV11.ts` | Estudo guiado: Lesson Author V1.1, versão única das aulas no app (Markdown enriquecido em `{conteudoMarkdown}`; alternativa ChatGPT) | `server/estudos/v2/executor.ts` |
 | **github/** | | |
 | `criarIssue.ts` | Cria no GitHub (via `gh`) uma issue local | `server/services/github.ts` |
 | **home/** | | |

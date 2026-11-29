@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import { renderizarTemplate } from '../../../shared/prompts/definicao'
 import { corpoDoPrompt, prepararExterno, promptExterno } from '../../../shared/prompts/estudos/v2/base'
-import { MAX_AULA_IMPORTADA, normalizarAulaImportada, PROMPT_ID_IMPORTACAO, PROMPTS_AUTORIA_EXTERNA, type BriefingExternoV2, type VersaoAutoriaExterna } from '../../../shared/autoriaExterna'
+import { MAX_AULA_IMPORTADA, normalizarAulaImportada, PROMPT_AUTORIA_EXTERNA, PROMPT_ID_IMPORTACAO, type BriefingExternoV2 } from '../../../shared/autoriaExterna'
 import { tt } from '../../i18n'
 import { one, read, StudyError, tx } from '../sql'
 import { contextoUnidade } from './fluxo'
@@ -24,13 +24,13 @@ import { validarSaidaAula } from './validadores'
 const sha = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
 
 
-export async function exportarBriefingAula(topicId: number, unitUid: string, o: { versao?: VersaoAutoriaExterna; pedido?: string | null } = {}): Promise<BriefingExternoV2> {
+export async function exportarBriefingAula(topicId: number, unitUid: string, o: { pedido?: string | null } = {}): Promise<BriefingExternoV2> {
   const ctx = await read((db) => ({ ...contextoUnidade(db, topicId, unitUid), topico: repo.exigirTopicoV2(db, topicId).name }))
   if (ctx.tipo !== 'aula') throw new StudyError(tt('estudos.importSoAula'))
   const { u } = repo.unidadePorUid(ctx.curriculo, ctx.mapa, unitUid)
   const versaoCurriculo = { numero: ctx.ativa.version, aprovadaEm: ctx.ativa.approvedAt }
   const dados = dadosAula(ctx.perfil, ctx.curriculo, ctx.localId, ctx.mapa, ctx.proj, versaoCurriculo, o.pedido ?? null)
-  const promptId = PROMPTS_AUTORIA_EXTERNA[o.versao ?? '1.1']
+  const promptId = PROMPT_AUTORIA_EXTERNA
   const prompt = renderizarTemplate(corpoDoPrompt(promptId), prepararExterno(promptId, dados))
   const meta: BriefingExternoV2['meta'] = {
     topico: ctx.topico,

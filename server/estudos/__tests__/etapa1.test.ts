@@ -46,8 +46,9 @@ before(async () => {
   fs.writeFileSync(path.join(dir, 'timetracker.db'), Buffer.from(db.export()))
   db.close()
   // banco legado: a guarda de migração exige autorização explícita para este arquivo e intervalo
-  const { autorizacaoMigracao, VERSAO_ALVO } = await import('../../database/db')
-  process.env.RICKOS_AUTORIZAR_MIGRACAO = autorizacaoMigracao(path.join(dir, 'timetracker.db'), 44, VERSAO_ALVO)
+  const { autorizacaoMigracao, previsaoDeMigracao } = await import('../../database/db')
+  const legado = path.join(dir, 'timetracker.db')
+  process.env.RICKOS_AUTORIZAR_MIGRACAO = autorizacaoMigracao(legado, (await previsaoDeMigracao(legado))!)
   repo = await import('../repo')
   legacy = await import('../../database/queries')
   srs = await import('../../../shared/estudos')

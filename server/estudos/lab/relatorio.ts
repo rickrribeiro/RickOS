@@ -4,10 +4,9 @@ import { lerFichas, pastaCega, type Chave } from './avaliacao'
 import { contarBuscasWeb } from './leitura'
 import type { Indicadores } from './indicadores'
 import { gravar, lerRegistros, pastaRodada, type RegistroExecucao } from './registro'
-import { DIR_LAB } from './cenarios'
 import { ACHADOS, APLICAVEIS, CRITERIOS, CRITERIOS_PRATICA, IDS_ACHADOS, NOMES, pesosNormalizados, REGRA_ELIMINATORIA, type CriterioId, type CriterioPraticaId } from './rubrica'
 
-/** Avaliação externa (ex.: ChatGPT) de uma rodada, versionada em ./avaliacoes/<rodada>.externa.json. */
+/** Avaliação externa (ex.: ChatGPT) de uma rodada, gravada na pasta local da rodada (fora do git): avaliacao-externa.json. */
 export interface AvaliacaoExterna {
   formato: 'rickos-estudos-lab/avaliacao-externa/1'
   rodada: string
@@ -58,7 +57,7 @@ export interface AvaliacaoExterna {
 }
 
 export function lerAvaliacaoExterna(rodada: string): AvaliacaoExterna | null {
-  const arq = path.join(DIR_LAB, 'avaliacoes', `${rodada}.externa.json`)
+  const arq = path.join(pastaRodada(rodada), 'avaliacao-externa.json')
   return fs.existsSync(arq) ? (JSON.parse(fs.readFileSync(arq, 'utf8')) as AvaliacaoExterna) : null
 }
 

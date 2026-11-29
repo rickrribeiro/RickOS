@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 import { all, exec, nowIso, one, StudyError } from '../sql'
+import { tt } from '../../i18n'
 import { unidadesEmOrdem, type Curriculo } from './contrato'
 import { criteriosDoCurriculo, novoUid, type EntradaMapa } from './identidade'
 import { validarEvento, type CriterioVigente, type EventoAprendizagem, type PayloadEvento } from './estado'
@@ -23,7 +24,7 @@ export interface CurriculoRow {
   version: number
   baseId: number | null
   status: 'proposto' | 'aprovado' | 'substituido' | 'descartado'
-  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado'
+  origin: 'arquiteto' | 'correcao' | 'edicao' | 'importado' | 'planejamento'
   reason: string | null
   content: string
   contentSha256: string
@@ -246,9 +247,11 @@ export function decidirAchado(db: Database, findingId: number, decisao: 'aceito'
  * acessível); achados incorporados nesta proposta viram `aplicado`; pendências de outras
  * propostas expiram. Projeta as unidades na árvore sem apagar nota, cartão nem histórico.
  */
-export function aprovarVersao(db: Database, topicId: number, curriculumId: number, ativoEsperado: number | null, opts: { semRevisao?: boolean } = {}): CurriculoRow {
+export function aprovarVersao(db: Database, topicId: number, curriculumId: number, ativoEsperado: number | null, opts: { semRevisao?: boolean; confirmacao?: { uid: string; versao: number } } = {}): CurriculoRow {
   const v = versao(db, curriculumId)
   if (v.topicId !== topicId) throw new StudyError('Versão de outro tópico.')
+  // confirmação explícita presa à versão exata exibida: id, uid e número da versão precisam coincidir
+  if (opts.confirmacao && (opts.confirmacao.uid !== v.uid || opts.confirmacao.versao !== v.version)) throw new StudyError(tt('estudos.v2.aprovacaoDivergente', { versao: String(opts.confirmacao.versao) }))
   if (v.status !== 'proposto') throw new StudyError('Só uma proposta pode ser aprovada.')
   const st = estadoTopico(db, topicId)
   if ((st.activeCurriculumId ?? null) !== (ativoEsperado ?? null)) throw new StudyError('Outra versão foi aprovada enquanto você revisava. Recarregue e compare de novo.')
