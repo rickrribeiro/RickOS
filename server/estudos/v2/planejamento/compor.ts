@@ -1,5 +1,5 @@
 import { validarCurriculo, type Curriculo, type Unidade } from '../contrato'
-import { contratoDaFase, shaCanonico, shaContrato } from './mapa'
+import { contratoDaFase, ehUltimaFase, shaCanonico, shaContrato } from './mapa'
 import { validarExpansao } from './expansao'
 import type { ExpansaoFase, MapaPlanner, Problema, UnidadePlanejada } from './tipos'
 
@@ -61,7 +61,7 @@ export function comporCurriculo(m: MapaPlanner, expansoes: Record<string, Expans
 
   // validação por fase (as mesmas regras da etapa de expansão: a composição nunca confia no estado salvo)
   for (const f of m.fases) {
-    const v = validarExpansao(expansoes[f.id], contratoDaFase(m, f.id), m.inventario, m.fases.flatMap((x) => x.marcosPraticos.map((mp) => ({ id: mp.id, fase: x.id }))))
+    const v = validarExpansao(expansoes[f.id], contratoDaFase(m, f.id), m.inventario, m.fases.flatMap((x) => x.marcosPraticos.map((mp) => ({ id: mp.id, fase: x.id }))), ehUltimaFase(m, f.id))
     for (const p of v.problemas) P.push({ ...p, onde: `/fases/${f.id}${p.onde}` })
   }
   if (P.some((p) => p.nivel === 'erro')) return { ok: false, curriculo: null, manifesto, problemas: P }

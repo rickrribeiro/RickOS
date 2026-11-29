@@ -15,7 +15,7 @@ import type { AchadoAssociado } from './tipos'
 import { comporCurriculo, type Manifesto } from './compor'
 import { validarExpansao } from './expansao'
 import { analisarImpacto } from './impacto'
-import { contratoDaFase, mapaCompacto, marcosDoMapa, shaCanonico, shaContrato, validarMapa } from './mapa'
+import { contratoDaFase, ehUltimaFase, mapaCompacto, marcosDoMapa, shaCanonico, shaContrato, validarMapa } from './mapa'
 import { bloqueiaComposicao, classificarPropostas } from './propostas'
 import type { DecisaoProposta, EstadoPlanoV2, ExpansaoFase, MapaPlanner, Problema, PropostaClassificada, StatusEtapaPlano } from './tipos'
 
@@ -255,7 +255,7 @@ function propostasDaParte(db: Database, p: PlanoRow, mapa: MapaPlanner, a: Parte
   const exp = JSON.parse(a.content) as ExpansaoFase
   if (!exp.propostasDeRevisaoDoMapa?.length) return []
   const contrato = contratoDaFase(mapa, a.phaseId)
-  const v = validarExpansao(exp, contrato, mapa.inventario, marcosDoMapa(mapa))
+  const v = validarExpansao(exp, contrato, mapa.inventario, marcosDoMapa(mapa), ehUltimaFase(mapa, a.phaseId))
   const decisoes = new Map(all<{ proposalKey: string; decision: DecisaoProposta; note: string | null; createdAt: string }>(db, 'SELECT proposalKey, decision, note, createdAt FROM study_v2_plan_decisions WHERE planId = ? AND partId = ?', [p.id, a.id]).map((d) => [d.proposalKey, d]))
   return classificarPropostas(exp, v, contrato, mapa.inventario, { id: a.id, uid: a.uid, sha: a.contentSha256 }).map((x) => {
     const d = decisoes.get(x.chave)
@@ -353,7 +353,7 @@ async function proxima(planUid: string, fila: string[], forcar: boolean): Promis
         return q.status === 'ativo' && !q.canceledAt && q.mapApprovedSha256 === m.parte.contentSha256
       },
       materializar: (db, parsed, _b, run) => {
-        const ps = problemas(validarEstrutura(parsed, schema('phase-designer.v1')), () => validarExpansao(parsed as ExpansaoFase, contrato, m.mapa.inventario, marcosDoMapa(m.mapa)).problemas)
+        const ps = problemas(validarEstrutura(parsed, schema('phase-designer.v1')), () => validarExpansao(parsed as ExpansaoFase, contrato, m.mapa.inventario, marcosDoMapa(m.mapa), ehUltimaFase(m.mapa, faseId)).problemas)
         const conteudo = JSON.stringify(parsed, null, 2)
         const anterior = parteAtual(db, p.id, 'fase', faseId)
         const parte = gravarParte(db, { planId: p.id, kind: 'fase', phaseId: faseId, status: temErro(ps) ? 'invalida' : 'vigente', origin: 'ia', promptId: PROMPT_DESIGNER, inputHash: run.inputHash, contractSha256: contratoSha, content: conteudo, problemas: ps, runId: run.id, reusesUid: null, basedOnUid: anterior?.uid ?? null })
@@ -390,7 +390,7 @@ function motivoBloqueio(db: Database, planUid: string): string | null {
     const contrato = contratoDaFase(m.mapa, f.id)
     if (!a || a.status !== 'vigente' || a.contractSha256 !== shaContrato(contrato)) return `fase ${f.id} sem expansão válida`
     // revalida cobertura e dependências da fase AGORA (não só na materialização): vale depois de qualquer decisão
-    const erros = validarExpansao(JSON.parse(a.content) as ExpansaoFase, contrato, m.mapa.inventario, marcosDoMapa(m.mapa)).problemas.filter((x) => x.nivel === 'erro')
+    const erros = validarExpansao(JSON.parse(a.content) as ExpansaoFase, contrato, m.mapa.inventario, marcosDoMapa(m.mapa), ehUltimaFase(m.mapa, f.id)).problemas.filter((x) => x.nivel === 'erro')
     if (erros.length) return `fase ${f.id} não passa na revalidação: ${erros.slice(0, 3).map((x) => x.mensagem).join('; ')}`
     const b = propostasDaParte(db, p, m.mapa, a).filter(bloqueiaComposicao)
     if (b.length) return `fase ${f.id}: ${b.length} proposta(s) de revisão do mapa bloqueante(s) aguardando decisão (${b.map((x) => x.motivo).join('; ')})`
@@ -543,7 +543,7 @@ export async function estado(topicId: number): Promise<EstadoPlanoV2> {
       const exp = a ? (JSON.parse(a.content) as ExpansaoFase) : null
       const cobertura = a && exp ? (() => {
         try {
-          return validarExpansao(exp, contratoDaFase(mapa!, f.id), mapa!.inventario, marcosDoMapa(mapa!)).cobertura
+          return validarExpansao(exp, contratoDaFase(mapa!, f.id), mapa!.inventario, marcosDoMapa(mapa!), ehUltimaFase(mapa!, f.id)).cobertura
         } catch {
           return null
         }

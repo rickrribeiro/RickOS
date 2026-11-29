@@ -523,6 +523,26 @@ describe('planejamento · ajustes finais (ensina+aplica, prioridade, marcos, ent
     ex.FC.unidades[0].conhecimentos.retoma.push('K02')
     assert.ok(comporCurriculo(m, ex).problemas.some((p) => p.regra === 'requisito-apenas-apresentado'))
   })
+
+  it('última fase: sem fases posteriores, entregas vazias não são problema; nas outras continuam exigidas', async () => {
+    const { validarExpansao, contratoDaFase } = await ctx()
+    const { ehUltimaFase } = await mapaMod()
+    const m = mapa()
+    const ultima = m.fases[m.fases.length - 1].id
+    assert.equal(ehUltimaFase(m, ultima), true)
+    assert.equal(ehUltimaFase(m, m.fases[0].id), false)
+    const e = expansoes()[ultima]
+    e.entregas = []
+    assert.ok(!regras(validarExpansao(e, contratoDaFase(m, ultima), m.inventario, marcosMapa(m), true)).has('entrega-ausente'))
+    assert.ok(regras(validarExpansao(e, contratoDaFase(m, ultima), m.inventario, marcosMapa(m), false)).has('entrega-ausente'), 'sem a marca de última fase a regra vale')
+    const fb = expansoes().FB
+    fb.entregas = []
+    assert.ok(regras(validarExpansao(fb, contratoDaFase(m, 'FB'), m.inventario, marcosMapa(m), ehUltimaFase(m, 'FB'))).has('entrega-ausente'))
+    const ex = expansoes()
+    ex[ultima].entregas = []
+    const { comporCurriculo } = await comporMod()
+    assert.ok(!comporCurriculo(m, ex).problemas.some((p) => p.regra === 'entrega-ausente'), 'composição aceita a última fase sem entregas')
+  })
 })
 
 describe('planejamento · impacto de mudanças (sem regenerar tudo)', () => {

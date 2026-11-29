@@ -24,7 +24,7 @@ export interface ValidacaoExpansao {
 
 const NOTA = 'Cobertura curricular derivada dos vínculos das unidades: o que o currículo prevê ensinar, aplicar ou apresentar. Não é aprendizagem demonstrada.'
 
-export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: { id: string; prioridade?: string }[], marcosDoMapa: { id: string; fase: string }[] = []): ValidacaoExpansao {
+export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: { id: string; prioridade?: string }[], marcosDoMapa: { id: string; fase: string }[] = [], ultimaFase = false): ValidacaoExpansao {
   const P: Problema[] = []
   const add = (nivel: Problema['nivel'], regra: string, onde: string, mensagem: string): void => void P.push({ nivel, regra, onde, mensagem })
   const deps: CoberturaDerivada['dependenciasNaoSatisfeitas'] = []
@@ -180,8 +180,11 @@ export function validarExpansao(s: ExpansaoFase, c: ContratoDaFase, inventario: 
         }
       }
   }
-  for (const k of c.entrega)
-    if (k.tratamento !== 'apresentar' && !vistos.has(k.id) && !naoCobertos.some((n) => n.conhecimento === k.id)) add(k.prioridade === 'essencial' ? 'erro' : 'aviso', 'entrega-ausente', '/entregas', `${k.id} coberto sem contrato de entrega para fases posteriores`)
+  // o contrato de entrega serve às fases POSTERIORES (é o que o Phase Designer é instruído a preencher): na última
+  // fase não há quem o exija, então a ausência não é problema. Quem consome sem entrega é barrado na composição.
+  if (!ultimaFase)
+    for (const k of c.entrega)
+      if (k.tratamento !== 'apresentar' && !vistos.has(k.id) && !naoCobertos.some((n) => n.conhecimento === k.id)) add(k.prioridade === 'essencial' ? 'erro' : 'aviso', 'entrega-ausente', '/entregas', `${k.id} coberto sem contrato de entrega para fases posteriores`)
 
   for (const m of c.marcosPraticos)
     if (!realizacao.has(m.id)) {

@@ -143,4 +143,7 @@ export function mapaCompacto(m: MapaPlanner): Record<string, unknown> {
 
 export const shaContrato = (c: ContratoDaFase): string => shaCanonico(c)
 
+/** A fase é a última do mapa: nenhuma fase posterior pode exigir o seu contrato de entrega. */
+export const ehUltimaFase = (m: MapaPlanner, faseId: string): boolean => m.fases[m.fases.length - 1]?.id === faseId
+
 export const marcosDoMapa = (m: MapaPlanner): { id: string; fase: string }[] => m.fases.flatMap((f) => f.marcosPraticos.map((x) => ({ id: x.id, fase: f.id })))
