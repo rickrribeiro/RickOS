@@ -5,36 +5,49 @@ import { t } from '../i18n'
  *  - web: same origin (the server serves the front; Vite proxies /api in dev)
  */
 
-const TOKEN_KEY = 'rickos-token'
-
+/**
+ * Autenticação: SESSÃO POR COOKIE (HttpOnly, SameSite=Strict), aberta em POST /api/session com a
+ * chave de acesso. O front nunca guarda nem envia token: nada em localStorage, header ou URL.
+ * Tudo é mesma origem: a web é servida pelo servidor (ou o Vite faz proxy de /api) e o desktop
+ * carrega a interface do próprio servidor local (o main do Electron abre a sessão por ele).
+ */
 export function serverBase(): string {
-  return window.desktop?.serverUrl ?? ''
+  return ''
 }
 
-export function getToken(): string {
-  if (window.desktop?.token) return window.desktop.token
-  try {
-    return localStorage.getItem(TOKEN_KEY) || ''
-  } catch {
-    return ''
-  }
-}
-
-export function setToken(token: string): void {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    // storage unavailable (private mode) — token lives only for this session
-  }
-}
-
-/** Fired when the server rejects the token, so the app can show the login screen. */
+/** Fired when the server rejects the session, so the app can show the login screen. */
 export const UNAUTHORIZED_EVENT = 'rickos:unauthorized'
 
-function authHeaders(): Record<string, string> {
-  const t = getToken()
-  return t ? { Authorization: `Bearer ${t}` } : {}
+/** Há sessão válida? (GET /api/session — nunca chama IA nem toca dados.) */
+export async function sessaoAtiva(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' })
+    const j = (await r.json()) as { autenticado?: boolean }
+    return !!j.autenticado
+  } catch {
+    return true // servidor fora não é problema de autenticação
+  }
+}
+
+/** Troca a chave de acesso por uma sessão (cookie). A chave não fica guardada no navegador. */
+export async function entrar(chave: string): Promise<'ok' | 'invalida' | 'bloqueado'> {
+  const r = await fetch('/api/session', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chave }) })
+  return r.ok ? 'ok' : r.status === 429 ? 'bloqueado' : 'invalida'
+}
+
+/**
+ * Encerra a sessão do rickOS neste navegador/dispositivo: o servidor invalida a sessão e apaga o cookie
+ * (HttpOnly). Não há token guardado no cliente. Não toca em integrações (a conta ChatGPT, por exemplo,
+ * continua conectada: desconectá-la é outra ação, em Integrações).
+ */
+export async function sair(): Promise<void> {
+  await fetch('/api/session', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined)
+}
+
+/** Sair e voltar ao fluxo de autenticação: recarregar fecha o SSE e o AuthGate pede a chave de novo. */
+export async function sairDoRickos(recarregar: () => void = () => window.location.reload()): Promise<void> {
+  await sair()
+  recarregar()
 }
 
 export async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise<T> {
@@ -44,9 +57,10 @@ export async function invoke<T = unknown>(channel: string, ...args: unknown[]): 
   args.forEach((a, i) => {
     if (a === undefined) undef.push(i)
   })
-  const res = await fetch(`${serverBase()}/api/rpc/${encodeURIComponent(channel)}`, {
+  const res = await fetch(`/api/rpc/${encodeURIComponent(channel)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ args, undef })
   })
   if (res.status === 401) {
@@ -58,20 +72,6 @@ export async function invoke<T = unknown>(channel: string, ...args: unknown[]): 
   return json.result as T
 }
 
-/** Check the token against the server (used by the login screen). */
-export async function checkAuth(): Promise<boolean> {
-  try {
-    const res = await fetch(`${serverBase()}/api/rpc/settings:get`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ args: ['__auth_check__'] })
-    })
-    return res.status !== 401
-  } catch {
-    return true // server down is not an auth problem
-  }
-}
-
 // ── Push events (SSE) ─────────────────────────────────────────────────────────
 type Listener = (payload: unknown) => void
 const listeners = new Map<string, Set<Listener>>()
@@ -81,8 +81,7 @@ let everOpened = false
 
 function ensureSource(): void {
   if (source) return
-  const t = getToken()
-  source = new EventSource(`${serverBase()}/api/events${t ? `?token=${encodeURIComponent(t)}` : ''}`)
+  source = new EventSource('/api/events') // mesma origem: o cookie de sessão vai sozinho
   // O EventSource reconecta sozinho (ex.: servidor reiniciou). Eventos perdidos nesse
   // intervalo não voltam: quem depende deles recarrega o estado ao reconectar.
   source.onopen = () => {
@@ -121,15 +120,12 @@ export function onReconnect(fn: () => void): () => void {
   }
 }
 
-/** Download URL for endpoints that stream files (token goes in the query string). */
+/** URL de um endpoint que devolve arquivo (mesma origem; a sessão vai no cookie, nunca na URL). */
 export function downloadUrl(pathname: string): string {
-  const t = getToken()
-  return `${serverBase()}${pathname}${t ? `?token=${encodeURIComponent(t)}` : ''}`
+  return pathname
 }
 
-/** URL absoluta (base do servidor + token) para um caminho que já tem query string. */
+/** URL de um caminho com query string (mesma origem; sem credencial na URL). */
 export function authedUrl(pathWithQuery: string): string {
-  const t = getToken()
-  const sep = pathWithQuery.includes('?') ? '&' : '?'
-  return `${serverBase()}${pathWithQuery}${t ? `${sep}token=${encodeURIComponent(t)}` : ''}`
+  return pathWithQuery
 }

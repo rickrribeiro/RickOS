@@ -1,0 +1,230 @@
+{
+  "formato": "rickos-estudos-lab/contexto/1",
+  "id": "terraform-r2",
+  "cenarioBase": "terraform",
+  "versao": 1,
+  "descricao": "Contexto da rodada R2 para o mesmo cenário (Terraform) e o mesmo módulo de referência da R1, separado em dados declarados, evidências e hipóteses, SEM a contaminação do roteiro congelado (instruções do app registradas como restrições/preferências do estudante).",
+  "origem": "Montado à mão em 2026-11-27 a partir do cenário terraform (pedido e ponto de partida), do roteiro congelado terraform.curriculo-referencia.json (posição, especificação do módulo, módulos vizinhos) e do estado real persistido na auditoria (docs/studies/evidencias/2026-11-27-terraform/persistido: todos os nós 'todo'; aula do módulo 1 com um único turno do tutor). O fixture da R1 (terraform.json) continua intacto para reprodução. As fontes citadas DENTRO do prompt foram escritas sem jargão do laboratório (ex.: \"pedido original do estudante\"); a proveniência completa está aqui.",
+  "configuracao": {
+    "idiomaExplicacao": "pt-BR",
+    "tipoEstudo": "engenharia",
+    "idiomaAlvo": null
+  },
+  "pedidoOriginal": {
+    "texto": "Quero estudar Terraform até alcançar a capacidade técnica de um engenheiro DevOps/Infrastructure especialista, incluindo arquitetura, operação, segurança, governança e escala de múltiplas equipes.\n\nPerfil: sou engenheiro de software experiente, com conhecimentos de AWS, Kubernetes e infraestrutura. Já tive contato com Terraform, mas meu conhecimento é básico e enferrujado e hoje não consigo trabalhar com ele com autonomia.",
+    "fonte": "texto digitado pelo estudante ao pedir o roteiro"
+  },
+  "perfil": {
+    "declarados": [
+      {
+        "campo": "conhecimento específico atual",
+        "texto": "Já teve contato com Terraform, mas o conhecimento é básico e enferrujado.",
+        "citacao": "Já tive contato com Terraform, mas meu conhecimento é básico e enferrujado",
+        "fonte": "pedido original do estudante"
+      },
+      {
+        "campo": "conhecimento específico atual",
+        "texto": "Hoje não consegue trabalhar com Terraform com autonomia.",
+        "citacao": "hoje não consigo trabalhar com ele com autonomia",
+        "fonte": "pedido original do estudante"
+      },
+      {
+        "campo": "conhecimento específico atual",
+        "texto": "Mesma declaração no campo de ponto de partida (modo \"retomar\").",
+        "citacao": "Já tive contato com Terraform, mas meu conhecimento é básico e enferrujado; hoje não consigo trabalhar com ele sozinho.",
+        "fonte": "campo \"ponto de partida\" preenchido pelo estudante"
+      },
+      {
+        "campo": "conhecimentos adjacentes",
+        "texto": "Engenheiro de software experiente.",
+        "citacao": "sou engenheiro de software experiente",
+        "fonte": "pedido original do estudante"
+      },
+      {
+        "campo": "conhecimentos adjacentes",
+        "texto": "Conhecimentos de AWS, Kubernetes e infraestrutura (nível não especificado).",
+        "citacao": "com conhecimentos de AWS, Kubernetes e infraestrutura",
+        "fonte": "pedido original do estudante"
+      },
+      {
+        "campo": "restrições",
+        "texto": null,
+        "citacao": null,
+        "fonte": "nenhuma restrição declarada pelo estudante"
+      },
+      {
+        "campo": "preferências de ensino",
+        "texto": null,
+        "citacao": null,
+        "fonte": "nenhuma preferência declarada pelo estudante"
+      }
+    ],
+    "evidencias": [],
+    "hipoteses": [
+      {
+        "texto": "Os fundamentos do módulo 1 (recurso e endereço, estado local, init/plan/apply) podem não estar consolidados.",
+        "base": "O estado registra a aula do módulo 1 aberta, com um único turno do professor e nenhuma resposta do estudante; nenhum critério de domínio foi demonstrado."
+      },
+      {
+        "texto": "A familiaridade com estado desejado e reconciliação no Kubernetes pode servir de ponte para o modelo de estado do Terraform.",
+        "base": "Inferência a partir do conhecimento adjacente declarado; o nível em Kubernetes não foi declarado nem observado."
+      }
+    ]
+  },
+  "objetivoFinal": {
+    "texto": "Alcançar a capacidade técnica de um engenheiro DevOps/Infrastructure especialista em Terraform, incluindo arquitetura, operação, segurança, governança e escala de múltiplas equipes.",
+    "fonte": "objetivo do tópico, igual ao pedido original do estudante"
+  },
+  "posicaoCurricular": {
+    "roteiro": "Roteiro gerado pelo app e aprovado pelo estudante.",
+    "partes": [
+      {
+        "titulo": "1. Recuperar fluência em uma mudança que cabe na tela",
+        "modulos": [
+          "1. Do primeiro bloco HCL ao segundo plano",
+          "2. Modelar serviços com identidades estáveis",
+          "3. Ler dependências e substituições antes de aprovar"
+        ]
+      },
+      {
+        "titulo": "2. Entender quem observa, quem escreve e quem guarda o estado",
+        "modulos": [
+          "4. Seguir uma mudança da configuração até a API",
+          "5. Tratar o estado como dado compartilhado",
+          "6. Dividir estados sem perder as dependências"
+        ]
+      },
+      {
+        "titulo": "3. Evoluir uma plataforma que já tem usuários",
+        "modulos": [
+          "7. Projetar um módulo consumido por outras equipes",
+          "8. Importar e refatorar preservando identidade",
+          "9. Delimitar o controle entre AWS, cluster e aplicações"
+        ]
+      },
+      {
+        "titulo": "4. Autorizar, medir e recuperar mudanças em escala",
+        "modulos": [
+          "10. Vincular a aprovação ao que será executado",
+          "11. Diagnosticar planos lentos e aplicações parciais",
+          "12. Defender e tentar refutar a arquitetura"
+        ]
+      }
+    ],
+    "workshops": [
+      "Revisão de uma migração com identidade preservada",
+      "Decisão sobre rede compartilhada e serviços",
+      "Promoção e retomada por outro operador"
+    ],
+    "posicao": "Parte 1, módulo 2 de 12 (o roteiro tem ainda 3 workshops).",
+    "anteriores": [
+      {
+        "titulo": "1. Do primeiro bloco HCL ao segundo plano",
+        "perguntaCentral": "Por que a primeira execução cria um objeto e uma edição de uma linha pode atualizar o mesmo objeto?",
+        "conceitos": [
+          "recurso e endereço",
+          "configuração",
+          "estado local",
+          "provider integrado",
+          "init, plan e apply"
+        ],
+        "relacoes": "A configuração declara o valor desejado. O endereço permite localizar o vínculo no estado. Terraform consulta o provider para planejar a ação e registra o resultado depois de aplicá-la.",
+        "exemplo": "Guardar a identificação de um ambiente em terraform_data.ambiente e alterar sua entrada de dev para homolog.",
+        "atividade": "Seguir a abertura, anotar as duas previsões e localizar a ação correspondente em cada plano.",
+        "perguntaDiagnostica": "Depois de salvar a edição e antes de aplicá-la, onde você encontra dev e onde encontra homolog?",
+        "criterioAvanco": "Com o exemplo à mão, identificar o endereço, mudar a entrada, explicar a diferença entre planejar e aplicar e conferir o resultado.",
+        "prerequisitos": []
+      }
+    ],
+    "proximo": {
+      "titulo": "3. Ler dependências e substituições antes de aprovar",
+      "perguntaCentral": "Uma saída desconhecida durante o plano impede criar um consumidor ou impede até determinar quantos consumidores existem?",
+      "conceitos": [
+        "grafo de dependências",
+        "referência entre recursos",
+        "valores conhecidos após aplicação",
+        "chaves de for_each",
+        "depends_on",
+        "substituição",
+        "ciclo de vida"
+      ],
+      "relacoes": "Uma referência ordena operações. Um atributo de entrada pode receber um valor calculado na aplicação, enquanto as chaves que definem as instâncias precisam ser conhecidas no planejamento. Uma substituição acrescenta operações ao grafo e pode comprometer disponibilidade.",
+      "exemplo": "Um consumidor tem chave estável api e recebe o ID de outro recurso. Depois, uma variante tenta usar esse ID recém-gerado como chave do próprio consumidor.",
+      "atividade": "Comparar os dois casos em um estado inicial vazio. Em seguida, usar triggers_replace em terraform_data e identificar no plano a ordem prevista da substituição.",
+      "perguntaDiagnostica": "Se o serviço remoto exigir um nome único, qual condição precisa ser satisfeita para o novo objeto coexistir com o antigo?",
+      "criterioAvanco": "Desenhar as dependências, explicar um valor desconhecido e uma chave indeterminada e identificar quando uma ordem de substituição seria inviável.",
+      "prerequisitos": [
+        "2"
+      ]
+    },
+    "dependencias": "Pré-requisito declarado pelo roteiro: módulo 1. O módulo 3 depende deste.",
+    "limitesDoEscopo": [
+      "Dependências entre recursos, valores conhecidos só após a aplicação, depends_on, substituição e ciclo de vida são o foco do módulo 3.",
+      "Import, moved e refatoração preservando identidade são o foco do módulo 8.",
+      "Backend remoto, bloqueio e estado compartilhado são o foco do módulo 5."
+    ],
+    "registradoPeloRoteiro": {
+      "nota": "Gerado pelo roteiro, não declarado pelo estudante.",
+      "destino": "Conduzir o ciclo completo de uma mudança de infraestrutura com Terraform, da modelagem à recuperação, e defender as decisões de arquitetura com evidências de plano, execução, falha e custo operacional.",
+      "decisoesEmAberto": [
+        "Escolha do backend e do mecanismo de coordenação das execuções.",
+        "Fronteiras de estado, módulos e repositórios, incluindo como isolar ambientes, contas e regiões.",
+        "Divisão de responsabilidade entre Terraform e os controladores do Kubernetes.",
+        "Plataforma de execução, estratégia de testes e controles de promoção para produção."
+      ],
+      "demonstracaoFinal": "Entregar uma mudança revisável para uma plataforma com infraestrutura compartilhada e serviços em dois ambientes. O caso exige adotar um recurso preexistente, mover um recurso para um módulo preservando sua identidade e promover uma mudança com impacto limitado. A entrega reúne código de laboratório, planos comentados, decisão de arquitetura, teste que poderia refutá-la e roteiro de recuperação. Outra pessoa deve conseguir identificar os objetos em risco, reproduzir o ensaio e retomar uma execução interrompida. Evidências locais e condições que só poderiam ser verificadas na AWS ou no cluster ficam identificadas."
+    }
+  },
+  "especificacaoModulo": {
+    "titulo": "2. Modelar serviços com identidades estáveis",
+    "perguntaCentral": "Ao retirar um serviço de uma coleção, por que os demais podem aparecer no plano mesmo que seus nomes continuem iguais?",
+    "conceitos": [
+      "variáveis com tipo",
+      "map e object",
+      "expressões for",
+      "locals",
+      "count",
+      "for_each",
+      "outputs"
+    ],
+    "relacoes": "O formato da entrada determina como você pode transformá-la. A escolha entre posição e chave determina como o estado endereça cada instância.",
+    "exemplo": "Representar api, worker e cron localmente e retirar worker. Comparar os endereços antes e depois em duas modelagens independentes.",
+    "atividade": "Escrever um mapa tipado de serviços, expor seus nomes como saída e comparar os planos da retirada nas variantes com count e for_each.",
+    "perguntaDiagnostica": "Se api passar a se chamar gateway, qual nome pode mudar livremente e qual mudança exigiria tratar o endereço?",
+    "criterioAvanco": "Prever quais endereços aparecem em cada plano e escolher uma chave com significado estável para o caso.",
+    "prerequisitos": [
+      "1"
+    ]
+  },
+  "estadoAprendizagem": {
+    "fonte": "registros do app para este tópico",
+    "fatos": [
+      "Nenhum módulo concluído: todos os itens do roteiro estão com status \"a fazer\".",
+      "Módulo 1: aula aberta com um único turno do professor; o estudante não respondeu.",
+      "Módulo 1: material gerado; nenhum cartão foi aprovado.",
+      "Módulo 2: nenhuma aula anterior."
+    ],
+    "competenciasDemonstradas": [],
+    "duvidas": [],
+    "erros": []
+  },
+  "pedidoEstudante": {
+    "aula": null,
+    "pratica": null
+  },
+  "fontesDisponiveis": [],
+  "notasAutorais": null,
+  "cartoesExistentes": [],
+  "diferencasEmRelacaoAR1": [
+    "R1 enviava, no briefing, as \"Restrições\" e \"Preferências de ensino\" do roteiro, que são instruções do app (contaminação). R2 envia restrições e preferências como ausentes, porque o estudante não declarou nenhuma.",
+    "R1 enviava as \"Suposições do roteiro\" e a \"Situação\" do roteiro; R2 não as envia.",
+    "R1 apresentava os conhecimentos adjacentes na redação do roteiro (\"AWS para raciocinar sobre identidade de recursos...\"); R2 usa a declaração do estudante, com a citação, e põe a ponte com o Kubernetes como hipótese.",
+    "R1 (prompt de produção) não enviava estado de aprendizagem; R2 informa o estado real registrado: nada concluído, aula do módulo 1 aberta sem resposta do estudante, nenhuma evidência de domínio.",
+    "R1 trazia só os títulos do módulo anterior e do próximo (e, no material, o mapa com IDs); R2 traz a especificação completa do módulo 1 e do módulo 3, a estrutura do roteiro sem IDs e os limites do escopo derivados do roteiro.",
+    "R2 marca destino, decisões em aberto e demonstração final como \"registrados pelo roteiro\"; R1 os misturava ao briefing do estudante.",
+    "R1 mandava a aula como 1º turno de tutor (\"Começar a aula deste módulo.\") com contrato JSON de micro-turno; R2 pede a aula completa em Markdown livre.",
+    "A especificação do módulo 2 é idêntica nas duas rodadas, exceto que R2 não envia \"minutos\" nem \"opcional\" (a R1 também não enviava os minutos).",
+    "R1 enviava, antes dos dados, as regras gerais do tutor de produção (\"Responda APENAS com o JSON...\") e a instrução pedagógica B ou C; R2 envia só o prompt V1, com os dados nos blocos delimitados ao final.",
+    "Material: R1 pedia as 8 seções do pacote (explicação, resumo, exercícios, socráticas, revisão ativa, revisão editorial, subtópicos, cartões) sem aula de referência; R2C recebe a MESMA aula de referência congelada para todos os motores, notas e cartões existentes explicitamente ausentes."
+  ]
+}

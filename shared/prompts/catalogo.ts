@@ -20,6 +20,22 @@ import { estudosPacoteNo } from './estudos/pacoteNo'
 import { estudosSecaoNo } from './estudos/secaoNo'
 import { estudosRevisaoEditorial } from './estudos/revisaoEditorial'
 import { estudosSubtopicos } from './estudos/subtopicos'
+import { estudosRecalibrar } from './estudos/recalibrar'
+import { estudosLaboratorio } from './estudos/laboratorio'
+import { iaChatgptPoc } from './ia/chatgptPoc'
+import { estudosV2ArquitetoV13 } from './estudos/v2/arquitetoV13'
+import { estudosV2Planner } from './estudos/v2/planner'
+import { estudosV2PhaseDesigner } from './estudos/v2/phaseDesigner'
+import { estudosV2RevisorV11 } from './estudos/v2/revisorV11'
+import { estudosV2Correcao } from './estudos/v2/correcao'
+import { estudosV2Diagnostico } from './estudos/v2/diagnostico'
+import { estudosV2AulaV11 } from './estudos/v2/aulaV11'
+import { estudosV2Pratica } from './estudos/v2/pratica'
+import { estudosV2Avaliacao } from './estudos/v2/avaliacao'
+import { estudosV2Workshop } from './estudos/v2/workshop'
+import { estudosV2RevisaoTecnica } from './estudos/v2/revisaoTecnica'
+import { estudosV2Tutor } from './estudos/v2/tutor'
+import { estudosV2Calibracao } from './estudos/v2/calibracao'
 import { githubCriarIssue } from './github/criarIssue'
 import { homeBriefing } from './home/briefingMatinal'
 import { homeRevisaoSemanal } from './home/revisaoSemanal'
@@ -29,6 +45,7 @@ import { memoriaAnalise } from './memoria/analise'
 import { memoriaEntrevista } from './memoria/entrevista'
 import { memoriaExtracaoAgente, memoriaExtracaoTexto } from './memoria/extracao'
 import { memoriaLacunas } from './memoria/lacunas'
+import { memoriaBriefingEstudo } from './memoria/briefingEstudo'
 import { mensagensResumo } from './mensagens/resumo'
 import { mensagensSugerir } from './mensagens/sugerirRespostas'
 import { noticiasResumo } from './noticias/resumoCategoria'
@@ -79,6 +96,22 @@ export const DEFINICOES = {
   'estudos.secaoNo': estudosSecaoNo,
   'estudos.revisaoEditorial': estudosRevisaoEditorial,
   'estudos.subtopicos': estudosSubtopicos,
+  'estudos.recalibrar': estudosRecalibrar,
+  'estudos.laboratorio': estudosLaboratorio,
+  'ia.chatgptPoc': iaChatgptPoc,
+  'estudos.v2.arquitetoV13': estudosV2ArquitetoV13,
+  'estudos.v2.planner': estudosV2Planner,
+  'estudos.v2.phaseDesigner': estudosV2PhaseDesigner,
+  'estudos.v2.revisorV11': estudosV2RevisorV11,
+  'estudos.v2.correcao': estudosV2Correcao,
+  'estudos.v2.diagnostico': estudosV2Diagnostico,
+  'estudos.v2.aulaV11': estudosV2AulaV11,
+  'estudos.v2.pratica': estudosV2Pratica,
+  'estudos.v2.avaliacao': estudosV2Avaliacao,
+  'estudos.v2.workshop': estudosV2Workshop,
+  'estudos.v2.revisaoTecnica': estudosV2RevisaoTecnica,
+  'estudos.v2.tutor': estudosV2Tutor,
+  'estudos.v2.calibracao': estudosV2Calibracao,
   'projetos.plano': projetosPlano,
   'projetos.proximaAcao': projetosProximaAcao,
   'projetos.ondePareiProjeto': projetosOndePareiProjeto,
@@ -98,6 +131,7 @@ export const DEFINICOES = {
   'memoria.extracaoAgente': memoriaExtracaoAgente,
   'memoria.analise': memoriaAnalise,
   'memoria.lacunas': memoriaLacunas,
+  'memoria.briefingEstudo': memoriaBriefingEstudo,
   'memoria.entrevista': memoriaEntrevista,
   'passagens.criarMonitor': passagensCriarMonitor,
   'passagens.importarAlerta': passagensImportarAlerta,

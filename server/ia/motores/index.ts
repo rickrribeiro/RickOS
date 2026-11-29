@@ -1,6 +1,7 @@
 import type { MotorIa } from '../../../shared/prompts/catalogo'
 import { motorClaudeCode } from './claudeCode'
 import { motorCodex } from './codex'
+import { motorChatgpt } from './chatgpt'
 import type { MotorExecutor } from './tipos'
 
 /**
@@ -9,7 +10,8 @@ import type { MotorExecutor } from './tipos'
  */
 const MOTORES: Partial<Record<MotorIa, MotorExecutor>> = {
   'claude-code': motorClaudeCode,
-  codex: motorCodex
+  codex: motorCodex,
+  chatgpt: motorChatgpt
 }
 
 /** Só para testes: substitui todos os motores (fixtures sem gastar tokens e contagem de chamadas). */

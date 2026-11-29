@@ -1,0 +1,55 @@
+{
+  "formato": "rickos-estudos-lab/verificacao/1",
+  "nome": "r1-ordem-lexical-keys",
+  "descricao": "Confere o achado externo da R1 (material do Claude custom): com count sobre keys() de {api, worker, cron}, adicionar auth deixa svc[0] sem mudança, substitui svc[1] e svc[2] e cria svc[3].",
+  "origem": "Escrito pelo laboratório para conferir o achado (não é código do modelo). Reproduz a modelagem descrita na resposta terraform__pratica__r1-claude-custom: count = length(keys(...)) com triggers_replace.",
+  "passos": [
+    {
+      "titulo": "estado inicial com api, worker e cron",
+      "arquivos": {
+        "main.tf": "variable \"servicos\" {\n  type = map(object({ porta = number }))\n  default = {\n    api    = { porta = 8080 }\n    worker = { porta = 9090 }\n    cron   = { porta = 0 }\n  }\n}\n\nlocals {\n  nomes = keys(var.servicos)\n}\n\nresource \"terraform_data\" \"svc\" {\n  count            = length(local.nomes)\n  triggers_replace = local.nomes[count.index]\n}\n\noutput \"nomes\" {\n  value = local.nomes\n}\n"
+      },
+      "comandos": [
+        "validate",
+        "apply",
+        "output"
+      ],
+      "esperado": {
+        "sucesso": true,
+        "saidaContem": [
+          "\"api\"",
+          "\"cron\"",
+          "\"worker\""
+        ]
+      }
+    },
+    {
+      "titulo": "adicionar auth e planejar",
+      "arquivos": {
+        "main.tf": "variable \"servicos\" {\n  type = map(object({ porta = number }))\n  default = {\n    api    = { porta = 8080 }\n    worker = { porta = 9090 }\n    cron   = { porta = 0 }\n    auth   = { porta = 7070 }\n  }\n}\n\nlocals {\n  nomes = keys(var.servicos)\n}\n\nresource \"terraform_data\" \"svc\" {\n  count            = length(local.nomes)\n  triggers_replace = local.nomes[count.index]\n}\n\noutput \"nomes\" {\n  value = local.nomes\n}\n"
+      },
+      "comandos": [
+        "plan"
+      ],
+      "esperado": {
+        "sucesso": true,
+        "acoes": {
+          "terraform_data.svc[0]": [
+            "no-op"
+          ],
+          "terraform_data.svc[1]": [
+            "delete",
+            "create"
+          ],
+          "terraform_data.svc[2]": [
+            "delete",
+            "create"
+          ],
+          "terraform_data.svc[3]": [
+            "create"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import { CONV_EFFORTS } from '../../../../shared/aiConversations'
 import type { AiChamadaConfig } from '../../../types'
 import { t as tr, type MessageKey } from '../../../i18n'
 
-const MOTORES: Record<MotorIa, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini' }
+const MOTORES: Record<MotorIa, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini', chatgpt: 'ChatGPT (plano)' }
 
 const nomeChamada = (id: IdChamadaIa): string => tr(`settings.iaChamada.${id}` as MessageKey)
 const nomeModulo = (m: ModuloIa): string => tr(`settings.iaModulo.${m}` as MessageKey)

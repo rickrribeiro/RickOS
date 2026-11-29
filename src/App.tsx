@@ -50,7 +50,6 @@ import { RunnerNavBadge, RunnerWatcher } from './modules/ai/components/runner/Ru
 import { HistoryPage } from './modules/ai/pages/HistoryPage'
 import { JarvisPage } from './modules/jarvis/pages/JarvisPage'
 import { Page } from './types'
-import { AuthGate } from './components/AuthGate'
 import { NotificationBell, UnreadDot } from './components/NotificationBell'
 import { QUICK_NAV_KEYS, groupLabel, itemLabel, lastTab, quickNavTarget, rememberTab, tabGroupOf, visibleNavGroups } from './navigation'
 import { t } from './i18n'
@@ -266,7 +265,6 @@ export default function App(): React.ReactElement {
   const PageComponent = PAGES[currentPage] ?? TimelinePage
 
   return (
-    <AuthGate>
     <div className={`app ${navOpen ? 'nav-open' : ''} ${sidebarHidden ? 'sidebar-hidden' : ''}`}>
       {sidebarHidden && (
         <button
@@ -428,6 +426,5 @@ export default function App(): React.ReactElement {
       <RunnerWatcher />
       <SaveContextModal />
     </div>
-    </AuthGate>
   )
 }

@@ -15,6 +15,7 @@ import { MaterialPanel, NoteReview } from '../components/MaterialPanel'
 import { TopicEditor } from '../components/TopicEditor'
 import type { PinnedAction } from '../../../../shared/estudos'
 import { t as tr } from '../../../i18n'
+import { FormacaoV2 } from '../v2/FormacaoV2'
 
 type Tab = 'caderno' | 'cartoes' | 'perguntas'
 type Pane = 'leitura' | 'notas'
@@ -51,6 +52,7 @@ export function TopicWorkspacePage(): React.ReactElement {
   const [planOpen, setPlanOpen] = useState(false)
   const [readerTab, setReaderTab] = useState<'fontes' | 'aula' | 'material'>('fontes')
   const [subOpen, setSubOpen] = useState(false)
+  const [recalPrefill, setRecalPrefill] = useState<string | undefined>(undefined)
   const [modeloOpen, setModeloOpen] = useState(false)
   const [pinned, setPinned] = useState<PinnedAction | null>(null)
   const topic = topics.find((x) => x.id === activeTopicId) ?? null
@@ -92,6 +94,9 @@ export function TopicWorkspacePage(): React.ReactElement {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
+
+  // Formação guiada (Learning Engine v2, piloto): o tópico escolheu o motor v2 na criação
+  if (topicMeta?.engine === 'v2' && activeTopicId != null) return <FormacaoV2 topicId={activeTopicId} onVoltar={() => setPage('estudos')} />
 
   if (!topic || !topicMeta) {
     return (
@@ -201,7 +206,7 @@ export function TopicWorkspacePage(): React.ReactElement {
             <div style={{ display: readerTab === 'fontes' ? 'block' : 'none' }}>
               <SourcePanel />
             </div>
-            {readerTab === 'aula' && <LessonPanel />}
+            {readerTab === 'aula' && <LessonPanel onRecalibrar={(txt) => { setRecalPrefill(txt); setPlanOpen(true) }} />}
             {readerTab === 'material' && <MaterialPanel onOpenLesson={() => setReaderTab('aula')} onOpenCards={() => setTab('cartoes')} />}
           </div>
           <div className={`study-col study-col-note ${pane === 'notas' ? 'pane-on' : 'pane-off'}`}>
@@ -238,9 +243,11 @@ export function TopicWorkspacePage(): React.ReactElement {
       {planOpen && (
         <PlanPanel
           topic={topicMeta}
-          onClose={() => setPlanOpen(false)}
+          recalibrarCom={recalPrefill}
+          onClose={() => { setPlanOpen(false); setRecalPrefill(undefined) }}
           onApproved={async (lessonId) => {
             setPlanOpen(false)
+            setRecalPrefill(undefined)
             await refreshActive()
             // abre a primeira aula (a abertura do roteiro já está lá, sem nova chamada)
             if (lessonId != null) {

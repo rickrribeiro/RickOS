@@ -201,6 +201,26 @@ export const MEMORY_POLICIES: readonly MemoryPolicy[] = deepFreeze([
     produce: { categories: ['interesses', 'objetivos', 'profissional', 'aprendizados'], maxSensitivity: 'NORMAL', maxSuggestionsPerRun: 5 }
   },
   {
+    // Exceção explícita e localizada (aprovada pelo usuário em 2026-11-28): a memória só ajuda a
+    // PREENCHER o briefing de um estudo guiado; nada vai às chamadas pedagógicas. O que o usuário
+    // aprovar vira texto do perfil do estudo, que segue os contratos existentes.
+    useCase: 'estudos.briefing',
+    label: 'Estudos: preencher o briefing do estudo guiado',
+    module: 'estudos',
+    purpose: 'Sugerir conhecimentos, experiências, preferências de aprendizagem e objetivos relacionados ao criar ou editar um estudo guiado; cada sugestão é aprovada pelo usuário.',
+    internal: false,
+    approved: true,
+    consume: {
+      categories: ['profissional', 'educacao', 'aprendizados', 'interesses', 'objetivos', 'perfil-cognitivo', 'preferencias'],
+      types: ['FACT', 'PREFERENCE', 'GOAL', 'CONSTRAINT', 'HABIT', 'EXPERIENCE', 'LEARNING', 'INFERENCE'],
+      maxSensitivity: 'NORMAL',
+      maxTokens: 1800,
+      maxItems: 40,
+      instructions: false
+    },
+    produce: false
+  },
+  {
     useCase: 'jarvis.assistant',
     label: 'Jarvis (assistente pessoal)',
     module: 'jarvis',

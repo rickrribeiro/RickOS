@@ -15,7 +15,17 @@ export function obj(props: Record<string, Schema>, description?: string): Schema
 }
 
 // ── A. Masterclass ──
-const MODULO = obj({
+/** Calibração: destino ≠ o que faço hoje na habilidade ≠ adjacentes. Reusado na recalibração. */
+export const PONTO_DE_PARTIDA = obj({
+  destino: str('o nível ou resultado que quero alcançar'),
+  autonomiaAtual: str('o que consigo fazer HOJE, sozinho, na habilidade específica do tópico'),
+  adjacentes: arr(str(), 'conhecimentos vizinhos que servem para analogias e exemplos, sem pular fundamentos'),
+  fonte: { type: 'string', enum: ['campo', 'pedido', 'hipotese'], description: 'de onde veio a autonomia atual' },
+  hipotese: strOrNull('se eu não informei: a hipótese de partida adotada; senão null'),
+  perguntaPratica: strOrNull('se eu não informei: pergunta prática curta que confirma a hipótese antes de pular fundamentos; senão null'),
+  exigeParaAcompanhar: arr(str(), 'o que a primeira aula supõe que eu já saiba FAZER na habilidade específica')
+})
+export const MODULO = obj({
   titulo: str(),
   perguntaCentral: str('pergunta central específica do módulo'),
   conceitos: arr(str()),
@@ -28,11 +38,19 @@ const MODULO = obj({
   minutos: num(),
   prerequisitos: arr(str())
 })
+export const ABERTURA = obj({
+  titulo: str(),
+  situacao: str('a situação concreta, em 1–2 frases'),
+  aula: str('a primeira aula começando de verdade, em Markdown: ensina antes de perguntar (ver instrução A)'),
+  primeiroPasso: str('o que posso fazer hoje'),
+  pergunta: str('a pergunta que fecha a abertura e aproveita o que ela acabou de explicar')
+})
 export const SCHEMA_MASTERCLASS = obj({
   perguntas: arr(str(), 'até duas perguntas curtas, só se a resposta mudar profundamente a trilha; senão []'),
   suposicoes: arr(str()),
   situacao: str('situação em que vou usar o que aprender'),
   jaSei: str('o que eu disse que já sei, com as minhas palavras'),
+  pontoDePartida: PONTO_DE_PARTIDA,
   restricoes: arr(str(), 'restrições que declarei (plataforma, escala, prazo, tecnologia…); [] se nenhuma'),
   preferenciasEnsino: arr(str(), 'como pedi para ser ensinado; [] se não disse'),
   decisoesEmAberto: arr(str(), 'decisões que deixei em aberto e que a trilha NÃO deve tomar por mim'),
@@ -43,14 +61,20 @@ export const SCHEMA_MASTERCLASS = obj({
   aprofundamentosOpcionais: arr(str()),
   workshops: arr(obj({ titulo: str(), entrega: str(), experimento: str() })),
   coberturaReversa: str('teste de trás para frente a partir da entrega final'),
-  aberturaPrimeiraAula: obj({
-    titulo: str(),
-    situacao: str('a situação concreta, em 1–2 frases'),
-    aula: str('a primeira aula começando de verdade, em Markdown: ensina antes de perguntar (ver instrução A)'),
-    primeiroPasso: str('o que posso fazer hoje'),
-    pergunta: str('a pergunta que fecha a abertura e aproveita o que ela acabou de explicar')
-  }),
+  aberturaPrimeiraAula: ABERTURA,
   aConferir: arr(str(), 'fatos que dependem de versão/preço/disponibilidade sem fonte acessível')
+})
+
+// ── F. Recalibrar o início da trilha ──
+export const SCHEMA_RECALIBRAR = obj({
+  diagnostico: str('o que ficou avançado para mim e por quê, em 2 a 4 frases'),
+  pontoDePartida: PONTO_DE_PARTIDA,
+  entrada: obj({ titulo: str('título da nova parte de entrada'), porque: str(), modulos: arr(MODULO) }, 'nova sequência inicial, que entra ANTES do roteiro atual'),
+  ajustes: arr(
+    obj({ id: { type: 'integer', description: 'ID de um item que existe no mapa' }, acao: { type: 'string', enum: ['manter', 'adiar', 'remover'] }, motivo: str() }),
+    'itens existentes: manter (marco avançado que ainda faz sentido), adiar (vai para depois) ou remover (só item vazio, sem nota, aula nem progresso)'
+  ),
+  abertura: ABERTURA
 })
 
 // ── B. Aula conversacional ──
@@ -63,7 +87,8 @@ export const SCHEMA_AULA = obj({
   hipoteses: arr(str(), 'o que ainda é hipótese'),
   perguntaAberta: strOrNull('pergunta que deixei para responder'),
   pontoDeRetorno: strOrNull('onde retomar depois de uma pergunta lateral'),
-  fraseDeRetomada: strOrNull()
+  fraseDeRetomada: strOrNull(),
+  recalibrar: strOrNull('se eu disse que ficou avançado demais ou que me falta base: o que mudar no início da trilha; senão null')
 })
 
 // ── C. Seções do material do nó (mesmos blocos no pacote e na regeneração) ──

@@ -1,8 +1,42 @@
 # Estudos (Learning OS)
 
 Abrir Estudos para começar ou retomar em segundos, guardar anotações do meu jeito e voltar para lembrar
-ou aplicar. Três formas que convivem no mesmo tópico: **caderno** (escrever e ler material de fora),
-**roteiro/masterclass** (o tutor desenha a trilha) e **aula conversacional**.
+ou aplicar. Há dois modos (ver abaixo). Este documento descreve sobretudo o **Estudo livre**, em que três
+formas convivem no mesmo tópico: **caderno** (escrever e ler material de fora), **roteiro/masterclass**
+(o tutor desenha a trilha, opcional) e **aula conversacional** (opcional).
+
+## Dois modos: Estudo livre e Estudo guiado
+
+São duas experiências complementares, não duas versões de um motor. A escolha acontece em
+**"＋ Novo estudo"**, que explica a finalidade de cada uma.
+
+| | **Estudo livre** | **Estudo guiado** |
+|---|---|---|
+| Para quê | acompanhar o que estudo fora (cursos, livros, documentação, vídeos, outras plataformas) | aprender pelo rickOS |
+| Estrutura | tópicos e subtópicos criados e organizados por mim | currículo gerado e revisado pela IA, aprovado por mim |
+| Conteúdo | anotações pessoais, fontes e materiais externos | diagnóstico, aulas completas, prática, workshops |
+| Prática | flashcards com SRS, quizzes e exercícios **sob demanda** | exercícios e workshops com avaliação por critérios de domínio |
+| IA | opcional: roteiro, aula, material, sugestões nas notas (sempre com aprovação). Nada é gerado sem pedir | Learning Engine (`server/estudos/v2/`): Architect, Reviewer, Lesson Author, Practice Designer, Assessor, Technical Reviewer e Tutor |
+| Progresso | marcado por mim | projeção por critério; "Continuar" com motivo e próxima ação |
+| Código | este documento (`repo.ts`, `tutor.ts`, `material.ts`…) | `server/estudos/v2/`, `src/modules/estudos/v2/`; ver [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) |
+
+Regras:
+- **No banco**, `study_topics.engine = 'v2'` marca o estudo guiado; `NULL` é o estudo livre.
+  - Todos os tópicos anteriores continuam livres; nada é migrado automaticamente.
+  - A interface nunca fala em "v1/v2".
+- **Estudo guiado usa só o motor novo:**
+  - a página do tópico abre a formação, não o caderno;
+  - `startRun` (IA do caderno) recusa um tópico guiado;
+  - o "Continuar" da home não oferece ações do caderno para ele (`reason: 'guided'`; o próximo passo fica dentro do estudo).
+- **Compartilhado:** a revisão espaçada (cartões aprovados no estudo guiado entram no mesmo SRS), Revisões, Testar e a biblioteca.
+- **Memória Pessoal:** nenhum dos dois modos a recebe nas chamadas pedagógicas. Exceção localizada (aprovada em 2026-11-28): no formulário do estudo guiado, **"Preencher com minha base de conhecimento"** sugere valores a partir da Memória Pessoal (política `estudos.briefing`, `server/memory/studyBriefing.ts`).
+  - **Busca:** determinística, sem LLM.
+  - **"Ampliar com IA":** uma chamada explícita do modelo rápido, que só pode citar memórias candidatas.
+  - **Cada sugestão** mostra campo, origem e classe (declarado, experiência ou hipótese; nunca "domínio"). Conflitos (`CONTRADICTS`) e memórias possivelmente desatualizadas pedem confirmação e não vêm pré-selecionados.
+  - **Aplicar** só acrescenta ao que foi digitado, sem sobrescrever; experiência vira "Experiência: … (não indica domínio do assunto)".
+  - **Para as chamadas pedagógicas**, só vai o perfil salvo pelo usuário.
+- **Prompts pedagógicos validados:** não mudam com essa separação.
+- **Ponto de partida do Estudo guiado:** antes da primeira geração, um portão sem IA recomenda ensino direto ou calibração, a partir do nível declarado (opcional). A calibração inicial (Initial Calibration V1, `server/estudos/v2/calibracao.ts`) é opcional e só vira perfil depois da confirmação. O "Continuar" segue a ordem do currículo, e sondagens são opcionais e puláveis. Detalhes: [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) §8.
 
 ## Onde está cada coisa
 
@@ -47,6 +81,16 @@ Tabelas novas: `study_card_categories`, `study_card_states` (agenda por direçã
   entrega final) entram no contexto de **toda** aula do roteiro. O plano certo vem da aula → nó →
   ancestral (`planoDaAula` em `contexto.ts`), então vários roteiros no mesmo tópico não se misturam.
   Sem IA extra: nada é resumido por modelo.
+* **Ponto de partida** (`startMode`/`startText` no tópico, migração 47): "o que você já consegue fazer
+  sozinho nesse assunto?", no novo tópico e no roteiro, opcional e sem IA. O prompt A separa **destino**,
+  **autonomia atual na habilidade** e **adjacentes** (`pontoDePartida` no plano); a entrada da trilha parte
+  da autonomia, adjacentes só escolhem analogias. Sem informação, o tutor declara uma hipótese e abre com
+  uma pergunta prática curta. O ponto vai ao gerador e a toda aula (`secaoPontoDePartida`).
+* **Recalibrar o início** (`recalibrar.ts`, prompt F): "ficou avançado demais" (pela aula, que pode sugerir,
+  ou em 🗺️ Roteiro → 🧭) gera uma proposta (1 chamada) com a nova parte de entrada, ajustes nos itens
+  existentes e a nova primeira aula. Ver o que muda e aplicar = zero chamadas; aplicar exige aprovação,
+  insere só a entrada **antes** do roteiro (mesmo plano, sem duplicar), adia ou mantém o resto e só remove
+  item vazio; nota, aula, progresso e cartões nunca são removidos.
 * **Abertura que ensina**: `aberturaPrimeiraAula.aula` (Markdown) vem na mesma geração do roteiro e
   vira o 1º turno ao aprovar (`textoAbertura`). Planos antigos, sem `aula`, continuam legíveis.
 * **Turnos no contexto** (`turnosParaContexto`): abertura e último turno do tutor com cota própria e
@@ -101,9 +145,13 @@ aprovar → a primeira aula abre com a abertura do roteiro (sem nova chamada) �
 Depois um pedido curto ("quero conseguir remarcar um encontro em mandarim") para ver a trilha mudar
 de método e de escala.
 
-**Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda o briefing do Trama e o
+**Calibração com o Codex real**: `npm run estudos:evals -- calibracao` compara os alunos A (pouco Terraform,
+há anos) e B (mantém módulos em produção) com o mesmo destino: primeiras duas aulas, o que a 1ª aula exige
+e o caminho até especialista; e o caso sem o campo (hipótese + pergunta prática) seguido da recalibração.
+
+**Continuidade com o Codex real**: `npm run estudos:evals -- continuidade` roda um briefing de jogo multiplayer fictício e o
 de mandarim: masterclass → aprovar → abertura → uma dúvida → um follow-up que cita o fim da resposta
-anterior, com rubricas e o tamanho do contexto de cada turno (`evals/ultimo-relatorio-continuidade.md`).
+anterior, com rubricas e o tamanho do contexto de cada turno (relatório local em `evals/ultimo-relatorio-continuidade.md`, fora do git).
 
 ## Modelo de roadmap (exportar/importar a trilha)
 
@@ -119,6 +167,22 @@ abrem prontas (zero chamadas) e o briefing continua acompanhando cada aula. Cód
 { "formato": "rickos-roteiro", "versao": 1, "topico": { "nome": "Mandarim", "tipo": "idioma", "idiomaAlvo": "zh" },
   "itens": [{ "titulo": "Dias e horas", "itens": [{ "titulo": "几点", "aula": { "titulo": "", "turnos": [{ "papel": "tutor", "conteudo": "明天几点见面？" }] } }] }] }
 ```
+
+## Aula rica e aula gerada fora (estudo guiado)
+
+As aulas do estudo guiado usam o renderizador rico: código com realce e copiar, Mermaid local e restrito, `study-block` (comparação, quantidade), callouts e soluções recolhidas. Na unidade de aula, "⇄ Gerar fora do rickOS e importar a aula" faz duas coisas sem IA no app:
+- copia o briefing com o mesmo recorte do Lesson Author;
+- importa o Markdown gerado no ChatGPT (ou em outro modelo) como versão nova, com proveniência.
+
+As aulas do app usam o Lesson Author V1.1 (única versão) e a autoria externa copia o Lesson Author V1.1 em Markdown. Detalhes em [`studies/LEARNING-ENGINE.md`](studies/LEARNING-ENGINE.md) §12.
+
+## Laboratório de qualidade pedagógica
+
+`npm run estudos:lab -- <comando>` (código em `server/estudos/lab/`, resultados em
+`docs/studies/benchmark/`, só local): compara motores, modelos, efforts, ambientes (native/custom), prompts
+de produção capturados e prompts experimentais nos quatro cenários fixos, com rubrica, avaliação
+cega, importação do ChatGPT e relatório. Sempre num banco temporário. Uso e histórico das rodadas em
+[`studies/HISTORICO-BENCHMARKS.md`](studies/HISTORICO-BENCHMARKS.md).
 
 ## Pedir ao Codex uma segunda revisão editorial dos prompts
 

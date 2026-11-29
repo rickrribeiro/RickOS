@@ -46,11 +46,14 @@ desabilitadas até aprovação).
 | 14 | Mensagens: sugestões de resposta, resumo | `server/chats/ai.ts` | mensagens selecionadas (terceiros) | não | NONE | — | dados de terceiros; política de privacidade própria do módulo |
 | 15 | CRM: mensagem de reconexão | `src/modules/crm/pages/CrmPage.tsx` | contexto do contato | não | NONE | — | foco no contato, não no usuário |
 | 16 | Projetos: progresso, análises JSON/texto | `src/modules/projects/lib/ai.ts`, `ProgressModal.tsx` | contexto do projeto | não | NONE | — | IAs de projeto (exigência explícita) |
+| 16b | ChatGPT pela assinatura (Sign in with ChatGPT): POC e motor `chatgpt` | `server/ia/chatgpt/*`, `server/ia/motores/chatgpt.ts` | texto digitado (POC) · prompt montado da chamada (ex.: Lesson Author V1.1) | não | NONE (direto) | — | nunca lê a memória. Memória só chega às aulas pelo perfil aprovado no briefing #9, que vai à OpenAI quando o usuário escolhe esse motor (aprovado em 2026-11-29) |
 | 17 | Central de Projetos: changelog | `server/services/projectHub.ts` | commits | não | NONE | — | técnico |
 | 18 | GitHub: criar issue | `server/services/github.ts` | issue | não | NONE | — | operacional |
 | 19 | Delegação (planejar/executar tarefa em worktree) | `server/services/delegation.ts` | repo/tarefa | não | NONE | — | código |
 | 20 | "Onde parei" (hook SessionEnd) | `server/services/claudeHook.ts` | transcript da sessão | não | NONE | — | projeto; nunca virar produtor (loop + conteúdo técnico) |
-| 21 | Estudos: flashcards, lacunas, notas, quiz | `src/modules/estudos/components/*` | material do tópico | não | NONE | — | o material é o contexto; reavaliar "estilo de aprendizado" depois |
+| 21 | Estudo livre: flashcards, lacunas, notas, quiz | `src/modules/estudos/components/*` | material do tópico | não | NONE | — | o material é o contexto; reavaliar "estilo de aprendizado" depois |
+| 22 | Estudo guiado: currículo, revisão, correção, diagnóstico, aula, prática, avaliação, workshop, revisão técnica, tutor | `server/estudos/v2/executor.ts` | perfil e Learning State do próprio tópico | não | NONE | — | decisão explícita do usuário (2026-11-28): Memória Pessoal global nunca entra nas chamadas pedagógicas; o Learning State é escopo do tópico |
+| 23 | Estudo guiado: preencher o briefing (`memoria.briefingEstudo`) | `server/memory/studyBriefing.ts` | memórias da política `estudos.briefing` | sim | CONSUMER (#9) | — | exceção localizada aprovada em 2026-11-28: só sugere valores para o formulário; o usuário aprova cada um, e só o texto aprovado vai para o perfil do estudo |
 
 Itens sem LLM que aparecem no `ai_usage`/`source` (regras, notificações, Google) não entram.
 

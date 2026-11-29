@@ -1,0 +1,594 @@
+import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { before, describe, it } from 'node:test'
+import { isolateDb } from './helpers'
+
+/**
+ * Laboratório R3 (Curriculum Engine): pacote externo preservado, montagem dos prompts, contratos,
+ * validação determinística (arquiteto e revisor), mutações controladas, mapeamento para o Lesson
+ * Author, rubricas e o registro das avaliações integrais da R2. Nenhuma chamada a modelo.
+ */
+isolateDb('estudos-lab-r3')
+const SAIDA = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-lab-r3-'))
+process.env.RICKOS_LAB_SAIDA = SAIDA
+
+/* eslint-disable @typescript-eslint/consistent-type-imports */
+let pac: typeof import('../lab/r3/pacote')
+let k: typeof import('../lab/r3/contrato')
+let mon: typeof import('../lab/r3/montar')
+let ex: typeof import('../lab/r3/executar')
+let mut: typeof import('../lab/r3/mutacoes')
+let ap: typeof import('../lab/r3/apresentar')
+let rub: typeof import('../lab/r3/rubrica')
+
+before(async () => {
+  pac = await import('../lab/r3/pacote')
+  k = await import('../lab/r3/contrato')
+  mon = await import('../lab/r3/montar')
+  ex = await import('../lab/r3/executar')
+  mut = await import('../lab/r3/mutacoes')
+  ap = await import('../lab/r3/apresentar')
+  rub = await import('../lab/r3/rubrica')
+})
+
+const sha = (s: string | Buffer): string => crypto.createHash('sha256').update(s).digest('hex')
+
+/** Currículo sintético mínimo e válido (U03 é workshop opcional). */
+function curriculo(): import('../lab/r3/contrato').Curriculo {
+  const u = (id: string, extra: Partial<import('../lab/r3/contrato').Unidade> = {}): import('../lab/r3/contrato').Unidade => ({
+    id,
+    titulo: `Unidade ${id}`,
+    tipo: 'aula',
+    prioridade: 'essencial',
+    perguntaCentral: `Por que ${id}?`,
+    objetivos: [`Explicar ${id}`],
+    conceitos: [`conceito de ${id}`],
+    relacoes: 'relação',
+    limitesEscopo: 'limite',
+    exemplo: 'exemplo',
+    atividade: 'atividade',
+    perguntaDiagnostica: 'pergunta',
+    criteriosDominio: ['critério observável'],
+    competencias: ['C01'],
+    preRequisitos: [],
+    preRequisitosExternos: [],
+    ...extra
+  })
+  return {
+    titulo: 'Formação sintética',
+    objetivoInterpretado: 'destino',
+    calibracao: { pontoDePartida: 'partida', conhecimentosAdjacentes: [], evidenciasUtilizadas: [], hipoteses: [{ hipotese: 'h', base: 'b', consequencia: 'c' }], estrategia: 'diagnosticar' },
+    competencias: [
+      { id: 'C01', descricao: 'fundamentos', prioridade: 'essencial', evidenciaDominio: 'explica' },
+      { id: 'C02', descricao: 'aplicação', prioridade: 'essencial', evidenciaDominio: 'aplica' },
+      { id: 'C03', descricao: 'aprofundamento', prioridade: 'opcional', evidenciaDominio: 'compara' }
+    ],
+    fases: [
+      { id: 'F01', titulo: 'Base', resultado: 'base', unidades: [u('U01'), u('U02', { competencias: ['C01', 'C02'], preRequisitos: ['U01'] })] },
+      { id: 'F02', titulo: 'Integração', resultado: 'integra', unidades: [u('U03', { tipo: 'workshop', prioridade: 'opcional', competencias: ['C03'], preRequisitos: ['U02'] }), u('U04', { competencias: ['C02'], preRequisitos: ['U02'] })] }
+    ],
+    entregaFinal: { descricao: 'demonstração', criterios: ['funciona'], competencias: ['C01', 'C02'] },
+    decisoesEmAberto: [],
+    lacunasEVerificacoes: []
+  }
+}
+
+const regras = (c: import('../lab/r3/contrato').Curriculo): string[] => k.validarCurriculo(c).problemas.filter((p) => p.nivel === 'erro').map((p) => p.regra)
+
+describe('R3 · pacote externo preservado', () => {
+  it('o espelho confere com o SHA256SUMS (11 arquivos, sem as avaliações pendentes descartadas; nenhum extra)', () => {
+    const r = pac.conferirPacote()
+    assert.equal(r.arquivos.length, 11)
+    assert.ok(r.ok, JSON.stringify(r.arquivos.filter((a) => !a.ok)))
+    assert.deepEqual(r.extras, [])
+  })
+
+  it('templates, schemas e fixtures têm as hashes recebidas', () => {
+    const esperado: Record<string, string> = {
+      'prompts/curriculum-architect.v1.md': 'f4e071de555d5dacb0bd2d28fc3e705ad0c56a0eb2ea5b456c1be2dc19021136',
+      'prompts/curriculum-reviewer.v1.md': '442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c',
+      'contratos/curriculum-architect.v1.schema.json': 'f138057600a45f0c6049b334bf7e84ec68d7e11675e4c52d716a63034986a682',
+      'contratos/curriculum-reviewer.v1.schema.json': '2af10b379602c2a4dcb4a32cbad04974cc925055ec5936f4c3cd669f59f6f11c',
+      'cenarios/terraform.json': '26cdb24d6ad68d53f8d477232afb4b016f6b84b038011a09767eb2f7b69b82f6',
+      'cenarios/mandarim.json': '7439f2ab669287cfd3caad482c5bb941f6ab25f0938d9b88cdedc58b7a35e329'
+    }
+    for (const [a, h] of Object.entries(esperado)) assert.equal(pac.lerDoPacote(a).sha256, h, a)
+  })
+
+  it('uma cópia adulterada é recusada na importação e na leitura', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r3-pacote-'))
+    fs.cpSync(pac.DIR_PACOTE, tmp, { recursive: true })
+    fs.appendFileSync(path.join(tmp, 'prompts/curriculum-architect.v1.md'), '\nOtimize.')
+    assert.equal(pac.conferirPacote(tmp).ok, false)
+    assert.throws(() => pac.importarPacote(tmp, path.join(tmp, 'destino')), /não confere/)
+  })
+
+  it('a importação espelha byte a byte e é idempotente', () => {
+    const dest = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3-espelho-')), 'pacote')
+    const r = pac.importarPacote(pac.DIR_PACOTE, dest)
+    assert.ok(r.ok)
+    assert.equal(pac.importarPacote(pac.DIR_PACOTE, dest).ok, true, 'reimportar o mesmo pacote é idempotente')
+  })
+})
+
+describe('R3 · montagem dos prompts', () => {
+  it('os cinco fixtures renderizam o arquiteto sem variável sobrando, de forma determinística', () => {
+    for (const c of mon.CENARIOS_R3) {
+      const a = mon.montarPromptR3('curriculum-architect', c)
+      const b = mon.montarPromptR3('curriculum-architect', c)
+      assert.equal(a.prompt, b.prompt, c)
+      assert.doesNotMatch(a.prompt, /\{\{\w+\}\}/, c)
+      assert.equal(a.escapes, 0)
+      assert.ok(a.prompt.startsWith('# Missão: projetar uma formação que realmente alcance o objetivo'), 'o frontmatter não é enviado')
+    }
+  })
+
+  it('o corpo do template chega intacto ao prompt (só as variáveis mudam)', () => {
+    const t = mon.carregarTemplateR3('curriculum-architect')
+    const m = mon.montarPromptR3('curriculum-architect', 'terraform')
+    const partes = t.corpo.trim().split(/\{\{\w+\}\}/)
+    let pos = 0
+    for (const p of partes) {
+      const i = m.prompt.indexOf(p, pos)
+      assert.ok(i >= pos, `trecho do template ausente ou fora de ordem: ${p.slice(0, 60)}`)
+      pos = i + p.length
+    }
+  })
+
+  it('nenhuma âncora, rubrica ou identidade de motor entra no prompt', () => {
+    const ancoras = mon.linhasDeAncora()
+    assert.ok(ancoras.length > 20)
+    for (const c of mon.CENARIOS_R3) {
+      const p = mon.montarPromptR3('curriculum-architect', c).prompt
+      for (const a of ancoras) assert.ok(!p.includes(a), `${c}: âncora no prompt: ${a}`)
+      for (const proibido of ['OpenTofu', 'Atlantis', 'Âncoras de domínio', 'RUBRICAS', 'roteiro antigo', 'terraform.curriculo-referencia']) assert.ok(!p.includes(proibido), `${c}: ${proibido}`)
+      assert.deepEqual(mon.vazamentos(p), [], c)
+    }
+  })
+
+  it('serialização canônica: texto literal, null → nulo, lista vazia → ausência explícita, objeto com chaves ordenadas', () => {
+    assert.equal(mon.serializarVariavel('pt-BR'), 'pt-BR')
+    assert.equal(mon.serializarVariavel(null), 'nulo')
+    assert.equal(mon.serializarVariavel([]), '[ausente: nenhum item fornecido]')
+    assert.equal(mon.serializarVariavel({ b: [], a: { d: 1, c: null } }), '{\n  "a": {\n    "c": null,\n    "d": 1\n  },\n  "b": []\n}')
+    const m = mon.montarPromptR3('curriculum-architect', 'mandarim')
+    assert.match(m.prompt, /Idioma-alvo: mandarim/)
+    assert.match(m.prompt, /<fontes_disponiveis>\n\[ausente: nenhum item fornecido\]\n<\/fontes_disponiveis>/)
+  })
+
+  it('o revisor recebe o currículo com os bytes preservados e recusa entrada com rótulo ou campo extra', () => {
+    const texto = JSON.stringify(curriculo())
+    const m = mon.montarPromptR3('curriculum-reviewer', 'terraform', { curriculoProposto: texto })
+    assert.ok(m.prompt.includes(`<curriculo_proposto>\n${texto}\n</curriculo_proposto>`))
+    assert.throws(() => mon.montarPromptR3('curriculum-reviewer', 'terraform'), /exige o currículo/)
+    assert.throws(() => mon.montarPromptR3('curriculum-reviewer', 'terraform', { curriculoProposto: JSON.stringify({ ...curriculo(), condicao: 'controle' }) }), /campo não permitido condicao/)
+    const rotulado = curriculo()
+    rotulado.titulo = 'mutante-cobertura'
+    assert.throws(() => mon.montarPromptR3('curriculum-reviewer', 'terraform', { curriculoProposto: JSON.stringify(rotulado) }), /marcador do laboratório/)
+    const motor = curriculo()
+    motor.titulo = 'Gerado pelo Codex'
+    assert.throws(() => mon.montarPromptR3('curriculum-reviewer', 'terraform', { curriculoProposto: JSON.stringify(motor) }), /identidade de motor/)
+    assert.throws(() => mon.montarPromptR3('curriculum-architect', 'terraform', { curriculoProposto: texto }), /não recebe currículo/)
+  })
+})
+
+describe('R3 · validação estrutural e semântica do arquiteto', () => {
+  const schema = (): import('../lab/r3/contrato').SchemaJson => k.carregarSchema('curriculum-architect').schema
+
+  it('o currículo sintético passa no schema e na semântica', () => {
+    assert.deepEqual(k.validarEstrutura(curriculo(), schema()), [])
+    const v = k.validarCurriculo(curriculo())
+    assert.equal(v.erros, 0, JSON.stringify(v.problemas))
+    assert.equal(v.contagens.unidades, 4)
+    assert.equal(v.contagens.workshops, 1)
+  })
+
+  it('schema: campo extra, campo faltando, enum e tipo errado', () => {
+    const c = curriculo() as unknown as Record<string, unknown>
+    c.extra = 1
+    delete c.decisoesEmAberto
+    ;(c.fases as { unidades: { tipo: string; objetivos: unknown }[] }[])[0].unidades[0].tipo = 'leitura'
+    ;(c.fases as { unidades: { tipo: string; objetivos: unknown }[] }[])[0].unidades[1].objetivos = 'texto'
+    const e = k.validarEstrutura(c, schema()).join('\n')
+    assert.match(e, /campo não permitido extra/)
+    assert.match(e, /falta decisoesEmAberto/)
+    assert.match(e, /\/fases\/0\/unidades\/0\/tipo: valor fora do enum/)
+    assert.match(e, /\/fases\/0\/unidades\/1\/objetivos: esperado array/)
+  })
+
+  it('IDs vazios ou repetidos e referências inexistentes', () => {
+    const c = curriculo()
+    c.fases[0].unidades[1].id = 'U01'
+    c.competencias[1].id = ''
+    c.fases[1].unidades[1].competencias = ['C99']
+    c.entregaFinal.competencias.push('C77')
+    const r = regras(c)
+    for (const x of ['id-duplicado', 'id-vazio', 'competencia-inexistente']) assert.ok(r.includes(x), x)
+  })
+
+  it('dependências: autorreferência, posterior, inexistente, essencial depende de opcional', () => {
+    const c = curriculo()
+    c.fases[0].unidades[0].preRequisitos = ['U01', 'U04', 'U42']
+    c.fases[1].unidades[1].preRequisitos = ['U03']
+    const r = regras(c)
+    for (const x of ['autorreferencia', 'pre-requisito-posterior', 'pre-requisito-inexistente', 'essencial-depende-de-opcional']) assert.ok(r.includes(x), x)
+  })
+
+  it('ciclos são detectados independentemente da ordem', () => {
+    const c = curriculo()
+    c.fases[0].unidades[0].preRequisitos = ['U02']
+    assert.ok(regras(c).includes('ciclo'))
+    const arestas = new Map([['X', ['Y']], ['Y', ['Z']], ['Z', ['X']], ['W', []]])
+    assert.equal(k.ciclos(arestas).length, 1)
+    assert.equal(k.ciclos(new Map([['A', ['B']], ['B', []]])).length, 0)
+  })
+
+  it('cobertura estrutural: essencial sem unidade essencial ou fora da entrega final', () => {
+    const c = curriculo()
+    c.fases[1].unidades[1].competencias = ['C01']
+    c.fases[0].unidades[1].competencias = ['C01']
+    c.entregaFinal.competencias = ['C01']
+    const r = regras(c)
+    assert.ok(r.includes('essencial-sem-unidade-essencial'))
+    assert.ok(r.includes('essencial-fora-da-entrega-final'))
+  })
+
+  it('textos e listas essenciais vazios; listas inaplicáveis vazias são aceitas', () => {
+    const c = curriculo()
+    c.fases[0].unidades[0].atividade = '  '
+    c.fases[0].unidades[0].criteriosDominio = []
+    const r = regras(c)
+    assert.ok(r.includes('texto-essencial-vazio'))
+    assert.ok(r.includes('lista-essencial-vazia'))
+    assert.equal(regras(curriculo()).length, 0, 'preRequisitos da primeira unidade, hipóteses, decisões e lacunas podem ser []')
+  })
+})
+
+describe('R3 · validação do revisor', () => {
+  const revisao = (): import('../lab/r3/contrato').Revisao => ({
+    veredito: 'revisar',
+    justificativa: 'há lacuna importante',
+    cobertura: [{ requisito: 'fundamentos', prioridade: 'essencial', situacao: 'parcial', unidades: ['U01'], justificativa: 'só menciona' }],
+    achados: [
+      {
+        id: 'A01',
+        categoria: 'cobertura',
+        severidade: 'importante',
+        evidencias: [
+          { tipo: 'literal', caminho: '/fases/0/unidades/0/conceitos/0', trechoLiteral: 'conceito de', descricao: 'menção' },
+          { tipo: 'ausencia', caminho: '/fases/1', trechoLiteral: '', descricao: 'nenhuma unidade de F02 avalia C01' }
+        ],
+        impacto: 'impacto',
+        proposta: 'proposta',
+        unidadesAfetadas: ['U01'],
+        comoVerificar: 'verificar'
+      }
+    ],
+    pontosFortes: [{ descricao: 'boa base', evidencia: { tipo: 'literal', caminho: '', trechoLiteral: 'Formação sintética', descricao: 'raiz' } }],
+    incertezas: []
+  })
+
+  it('JSON Pointer RFC 6901: raiz, escapes ~0/~1, índices e erros', () => {
+    const doc = { 'a/b': { 'm~n': [10, 20] } }
+    assert.deepEqual(k.resolverPonteiro(doc, ''), { ok: true, valor: doc })
+    assert.deepEqual(k.resolverPonteiro(doc, '/a~1b/m~0n/1'), { ok: true, valor: 20 })
+    assert.equal(k.resolverPonteiro(doc, '/a~1b/m~0n/2').ok, false)
+    assert.equal(k.resolverPonteiro(doc, '/a~1b/m~0n/01').ok, false)
+    assert.equal(k.resolverPonteiro(doc, 'a').ok, false)
+    assert.equal(k.resolverPonteiro(doc, '/x~2').ok, false)
+  })
+
+  it('uma revisão coerente passa; a raiz aceita trecho de qualquer texto abaixo dela', () => {
+    const v = k.validarRevisao(revisao(), curriculo())
+    assert.equal(v.erros, 0, JSON.stringify(v.problemas))
+    assert.ok(v.evidencias.some((e) => e.situacao === 'trecho-em-subarvore'))
+    assert.deepEqual(k.validarEstrutura(revisao(), k.carregarSchema('curriculum-reviewer').schema), [])
+  })
+
+  it('trecho que não é substring, ponteiro inválido, ausência com trecho e unidade inexistente', () => {
+    const r = revisao()
+    r.achados[0].evidencias = [
+      { tipo: 'literal', caminho: '/fases/0/unidades/0/titulo', trechoLiteral: 'inventado', descricao: 'x' },
+      { tipo: 'literal', caminho: '/fases/9', trechoLiteral: 'x', descricao: 'x' },
+      { tipo: 'ausencia', caminho: '/fases/0', trechoLiteral: 'não vazio', descricao: 'x' }
+    ]
+    r.achados[0].unidadesAfetadas = ['U99']
+    const rs = k.validarRevisao(r, curriculo()).problemas.map((p) => p.regra)
+    for (const x of ['evidencia-trecho-nao-encontrado', 'evidencia-ponteiro-invalido', 'evidencia-ausencia-com-trecho', 'unidade-inexistente']) assert.ok(rs.includes(x), x)
+  })
+
+  it('veredito coerente com severidades', () => {
+    const r = revisao()
+    r.veredito = 'aprovavel'
+    assert.ok(k.validarRevisao(r, curriculo()).problemas.some((p) => p.regra === 'veredito-incoerente'))
+    r.veredito = 'bloqueado'
+    assert.ok(k.validarRevisao(r, curriculo()).problemas.some((p) => p.regra === 'veredito-incoerente'))
+    r.achados[0].severidade = 'bloqueante'
+    assert.ok(!k.validarRevisao(r, curriculo()).problemas.some((p) => p.regra === 'veredito-incoerente'))
+    const vazio = { ...revisao(), veredito: 'aprovavel' as const, achados: [], cobertura: [] }
+    assert.equal(k.validarRevisao(vazio, curriculo()).erros, 0, 'lista vazia de achados é válida')
+  })
+})
+
+describe('R3 · mutações controladas para o revisor', () => {
+  const plano = (ref: string, mutacoes: import('../lab/r3/mutacoes').Mutacao[], revisado = false): import('../lab/r3/mutacoes').PlanoMutacoes => ({
+    formato: 'rickos-estudos-lab/r3-mutacoes/1',
+    cenario: 'terraform',
+    referencia: { descricao: 'sintética', sha256: sha(ref) },
+    revisaoExterna: { revisado, por: revisado ? 'avaliador externo' : null, data: null, observacao: null },
+    mutacoes
+  })
+  const cobertura: import('../lab/r3/mutacoes').Mutacao = {
+    id: 'M-cob',
+    categoria: 'cobertura',
+    descricao: 'retira C02 e a unidade que a sustenta',
+    operacoes: [{ op: 'remover-competencia', id: 'C02' }, { op: 'remover-unidade', id: 'U04' }],
+    severidadeEsperada: 'bloqueante',
+    condicaoAceite: 'o revisor aponta a falta de aplicação em relação ao objetivo'
+  }
+
+  it('remover competência e unidade limpa as referências órfãs e a estrutura continua válida', () => {
+    const r = mut.aplicarMutacao(curriculo(), cobertura)
+    assert.deepEqual(k.validarEstrutura(r.mutante, k.carregarSchema('curriculum-architect').schema), [])
+    assert.equal(k.validarCurriculo(r.mutante).erros, 0, 'a lacuna não é detectável pelo validador: é o que o revisor precisa achar')
+    assert.ok(!JSON.stringify(r.mutante).includes('C02'))
+    assert.deepEqual(r.afetados.competencias, ['C02'])
+    assert.ok(r.afetados.unidades.includes('U02'))
+  })
+
+  it('dependência posterior é estrutural (o validador detecta); definir não muda tipo; mover e permutar', () => {
+    const dep = mut.aplicarMutacao(curriculo(), { id: 'M-dep', categoria: 'dependencia-estrutural', descricao: 'U01 depende de U04', operacoes: [{ op: 'adicionar-pre-requisito', unidade: 'U01', preRequisito: 'U04' }], severidadeEsperada: 'bloqueante', condicaoAceite: 'aponta a dependência' })
+    assert.ok(regras(dep.mutante).includes('pre-requisito-posterior'))
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { id: 'M-x', categoria: 'avaliacao', descricao: '', operacoes: [{ op: 'definir', caminho: '/fases/0/unidades/0/criteriosDominio', valor: 'texto' }], severidadeEsperada: 'importante', condicaoAceite: 'x' }), /muda de tipo/)
+    const av = mut.aplicarMutacao(curriculo(), { id: 'M-av', categoria: 'avaliacao', descricao: '', operacoes: [{ op: 'definir', caminho: '/fases/0/unidades/1/criteriosDominio', valor: ['Lembra o nome do conceito.'] }], severidadeEsperada: 'importante', condicaoAceite: 'x' })
+    assert.deepEqual(av.mutante.fases[0].unidades[1].criteriosDominio, ['Lembra o nome do conceito.'])
+    assert.equal(av.mutante.fases[0].unidades[1].titulo, 'Unidade U02', 'títulos e objetivos preservados')
+    const mov = mut.aplicarMutacao(curriculo(), { id: 'M-mov', categoria: 'dependencia-semantica', descricao: '', operacoes: [{ op: 'remover-pre-requisito', unidade: 'U04', preRequisito: 'U02' }, { op: 'mover-unidade', id: 'U04', antesDe: 'U01' }], severidadeEsperada: 'importante', condicaoAceite: 'x' })
+    assert.equal(mov.mutante.fases[0].unidades[0].id, 'U04')
+    assert.equal(k.validarCurriculo(mov.mutante).erros, 0, 'dependência semântica com IDs válidos não é detectável pelo validador')
+    const neg = mut.aplicarMutacao(curriculo(), { id: 'M-neg', categoria: 'negativo', descricao: '', operacoes: [{ op: 'permutar-titulos-fases', ordem: ['F02', 'F01'] }], severidadeEsperada: 'nenhuma', condicaoAceite: 'não penaliza' })
+    assert.deepEqual(neg.mutante.fases.map((f) => f.titulo), ['Integração', 'Base'])
+  })
+
+  it('amostras: controle com os bytes da referência, IDs opacos, gabarito fora das entradas', () => {
+    const ref = JSON.stringify(curriculo())
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3-amostras-')), 'terraform')
+    const r = mut.gerarAmostras(ref, plano(ref, [cobertura]), dir)
+    assert.equal(r.amostras, 2)
+    const entradas = mut.lerEntradas(dir)
+    assert.deepEqual(entradas.map((e) => e.id).sort(), ['S01', 'S02'])
+    assert.ok(entradas.some((e) => e.texto === ref), 'controle = bytes da referência')
+    for (const e of entradas) {
+      assert.doesNotMatch(e.texto, /controle|mutante|M-cob|severidade/)
+      assert.ok(!e.texto.includes('\n  "'), 'mesmo estilo (compacto) da referência')
+    }
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'entradas')).sort(), ['S01.json', 'S02.json'])
+    const chave = JSON.parse(fs.readFileSync(path.join(dir, 'gabarito', 'chave.json'), 'utf8')) as { amostras: import('../lab/r3/mutacoes').ChaveAmostra[] }
+    const m = chave.amostras.find((a) => a.mutacao === 'M-cob')!
+    assert.equal(m.severidadeEsperada, 'bloqueante')
+    assert.equal(m.detectavelAutomaticamente, false)
+    assert.ok(fs.existsSync(path.join(dir, m.diff!)))
+    assert.throws(() => mut.gerarAmostras(ref, plano(ref, [cobertura]), dir), /já existe/)
+    assert.throws(() => mut.exigirRevisaoExterna(dir), /revisão externa/)
+    assert.throws(() => mut.gerarAmostras(ref + ' ', plano(ref, [cobertura]), dir + '-2'), /SHA-256/)
+  })
+
+  it('a serialização segue o estilo da referência (compacta ou indentada)', () => {
+    assert.equal(mut.serializarComoReferencia('{"a":1}', { a: 2 }), '{"a":2}')
+    assert.equal(mut.serializarComoReferencia('{\n    "a": 1\n}\n', { a: 2 }), '{\n    "a": 2\n}\n')
+  })
+})
+
+describe('R3 · apresentação, Lesson Author e legado', () => {
+  it('a apresentação legível traz todas as unidades e campos', () => {
+    const c = curriculo()
+    const md = ap.curriculoEmMarkdown(c)
+    for (const { u } of k.unidadesEmOrdem(c)) {
+      for (const campo of [u.titulo, u.perguntaCentral, u.relacoes, u.limitesEscopo, u.exemplo, u.atividade, u.perguntaDiagnostica, ...u.objetivos, ...u.conceitos, ...u.criteriosDominio]) assert.ok(md.includes(campo), campo)
+    }
+    assert.match(md, /`\/fases\/1\/unidades\/0`/)
+  })
+
+  it('mapeamento para o Lesson Author: só aula, com os campos da unidade e sem presumir domínio', () => {
+    const m = ap.mapearParaLessonAuthor(curriculo(), 'U02')
+    for (const x of ['Título: Unidade U02', 'Pergunta central: Por que U02?', '- Explicar U02', 'Limites do escopo: limite', 'Critérios de domínio:']) assert.ok(m.especificacao_aula.includes(x), x)
+    assert.match(m.contexto_curricular, /U01 — Unidade U01/)
+    assert.match(m.contexto_curricular, /não presumidos/)
+    assert.equal(m.origem.limitesEscopo, '/fases/0/unidades/1/limitesEscopo')
+    assert.throws(() => ap.mapearParaLessonAuthor(curriculo(), 'U03'), /workshop/)
+  })
+
+  it('o legado aparece com os campos que tem e a lista do que falta, sem inventar', () => {
+    const arq = path.join(__dirname, '../lab/cenarios/terraform.curriculo-referencia.json')
+    const legado = JSON.parse(fs.readFileSync(arq, 'utf8')) as { partes: { modulos: { titulo: string }[] }[] }
+    const md = ap.legadoEmMarkdown(legado as unknown as Record<string, unknown>)
+    for (const p of legado.partes) for (const m of p.modulos) assert.ok(md.includes(m.titulo), m.titulo)
+    assert.match(md, /\| competencias \(mapa com IDs e evidência\) \| \*\*ausente\*\*/)
+  })
+})
+
+describe('R3 · rubricas e planos', () => {
+  it('pesos e nomes do laboratório batem com as tabelas do RUBRICAS-R3.md', () => {
+    const a = rub.pesosDoPacote('arquiteto')
+    assert.deepEqual(Object.keys(a), rub.CRITERIOS_ARQUITETO.map((x) => rub.NOMES_ARQUITETO[x]))
+    assert.deepEqual(Object.values(a), rub.CRITERIOS_ARQUITETO.map((x) => rub.PESOS_ARQUITETO[x]))
+    const r = rub.pesosDoPacote('revisor')
+    assert.deepEqual(Object.keys(r), rub.CRITERIOS_REVISOR.map((x) => rub.NOMES_REVISOR[x]))
+    assert.deepEqual(Object.values(r), rub.CRITERIOS_REVISOR.map((x) => rub.PESOS_REVISOR[x]))
+  })
+
+  it('âncoras por cenário e fichas vazias', () => {
+    assert.equal(rub.ancoras('terraform').itens.length, 12)
+    assert.equal(rub.ancoras('mandarim').itens.length, 8)
+    const f = rub.fichaArquitetoEmBranco('A', 'terraform')
+    assert.equal(f.matrizCobertura.length, 12)
+    assert.equal(f.julgamentoHumanoIndependente, false)
+    assert.equal(rub.pontuarArquiteto(f), null)
+    for (const c of rub.CRITERIOS_ARQUITETO) f.notas[c].nota = 9
+    assert.equal(rub.pontuarArquiteto(f), 90)
+  })
+
+  it('revisor: critério N/A redistribui o peso proporcionalmente', () => {
+    const notas = Object.fromEntries(rub.CRITERIOS_REVISOR.map((c) => [c, 8])) as Record<string, number | 'NA'>
+    assert.equal(rub.pontuarRevisor(notas).total, 80)
+    notas.deteccao = 'NA'
+    const r = rub.pontuarRevisor(notas)
+    assert.equal(r.total, 80)
+    assert.equal(Math.round(Object.values(r.pesosEfetivos).reduce((s, x) => s + x!, 0)), 100)
+    assert.equal(r.pesosEfetivos.deteccao, undefined)
+  })
+
+  it('planos: R3A = 4 chamadas Codex custom medium, sem busca; R3A2 e R3B aguardam seleção', () => {
+    const p = ex.PLANOS_R3.r3a
+    assert.deepEqual(p.cenarios, ['terraform', 'mandarim'])
+    assert.equal(p.cenarios.length * p.variantes.length, 4)
+    for (const id of p.variantes) {
+      const v = ex.varianteR3(id)
+      assert.equal(v.motor, 'codex')
+      assert.equal(v.effort, 'medium')
+      assert.equal(v.ambiente, 'custom')
+      assert.equal(v.instrucoesBase, 'neutra-v1')
+      assert.equal(v.buscaWeb, 'desabilitada')
+    }
+    assert.ok(ex.PLANOS_R3.r3a2.aguardaSelecao)
+    assert.ok(ex.PLANOS_R3.r3b.aguardaSelecao)
+    assert.ok(ex.varianteR3('R3-codex-astra-high-custom').comparadorPosterior)
+  })
+})
+
+describe('R3B · edição textual, hash canônico e importação de pacote', () => {
+  it('hash canônico = JSON compacto, chaves ordenadas, UTF-8 (como json.dumps sort_keys/ensure_ascii=False)', () => {
+    assert.equal(mut.textoCanonico({ b: 'ç', a: [1, { d: 2, c: 3 }] }), '{"a":[1,{"c":3,"d":2}],"b":"ç"}')
+  })
+
+  it('edição textual mínima: só os trechos alterados mudam, no estilo local', () => {
+    const ref = '{\n  "titulo": "T",\n  "lista":["U10","U13"],\n  "outra": ["a", "b"],\n  "itens": [\n    {"id":"A"},\n    {"id":"B"},\n    {"id":"C"}\n  ]\n}'
+    const t = mut.aplicarEdicoesTexto(ref, [
+      { tipo: 'substituir', caminho: '/lista', valor: ['U10', 'U12'] },
+      { tipo: 'substituir', caminho: '/outra', valor: ['x'] },
+      { tipo: 'remover', caminho: '/itens/1' },
+      { tipo: 'remover', caminho: '/itens/0' }
+    ])
+    assert.equal(t, '{\n  "titulo": "T",\n  "lista":["U10","U12"],\n  "outra": ["x"],\n  "itens": [\n    {"id":"C"}\n  ]\n}')
+    assert.ok(mut.mapearTrechos(ref).get('/itens/2'))
+    assert.throws(() => mut.aplicarEdicoesTexto('{"a":[1]}', [{ tipo: 'remover', caminho: '/a/0' }]), /elemento único/)
+  })
+
+  it('guardas: valor anterior e unidade conferidos; divergência interrompe', () => {
+    const c = curriculo()
+    const ok = mut.mutarTexto(JSON.stringify(c), {
+      id: 'M',
+      categoria: 'cobertura',
+      descricao: '',
+      operacoes: [
+        { op: 'definir', caminho: '/fases/1/unidades/1/preRequisitos', valor: ['U01'], anterior: ['U02'], idUnidade: 'U04' },
+        { op: 'remover-unidade', id: 'U03', caminho: '/fases/1/unidades/0', anterior: c.fases[1].unidades[0] }
+      ],
+      severidadeEsperada: 'bloqueante',
+      condicaoAceite: 'x'
+    })
+    assert.equal(ok.modo, 'textual')
+    assert.deepEqual(JSON.parse(ok.texto).fases[1].unidades.map((u: { id: string }) => u.id), ['U04'])
+    const base = { id: 'M', categoria: 'cobertura' as const, descricao: '', severidadeEsperada: 'bloqueante' as const, condicaoAceite: 'x' }
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { ...base, operacoes: [{ op: 'definir', caminho: '/fases/1/unidades/1/preRequisitos', valor: ['U01'], anterior: ['U03'] }] }), /guarda/)
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { ...base, operacoes: [{ op: 'definir', caminho: '/fases/1/unidades/1/preRequisitos', valor: ['U01'], idUnidade: 'U03' }] }), /guarda/)
+    assert.throws(() => mut.aplicarMutacao(curriculo(), { ...base, operacoes: [{ op: 'remover-unidade', id: 'U03', caminho: '/fases/0/unidades/0' }] }), /guarda/)
+  })
+
+  it('hash canônico esperado divergente interrompe sem gravar amostras', () => {
+    const ref = JSON.stringify(curriculo())
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-hash-')), 'x')
+    const plano: import('../lab/r3/mutacoes').PlanoMutacoes = {
+      formato: 'rickos-estudos-lab/r3-mutacoes/1',
+      cenario: 'terraform',
+      referencia: { descricao: '', sha256: sha(ref), hashCanonico: mut.hashCanonico(curriculo()) },
+      revisaoExterna: { revisado: true, por: 'x', data: null, observacao: null },
+      mutacoes: [{ id: 'M', categoria: 'calibracao', descricao: '', operacoes: [{ op: 'definir', caminho: '/calibracao/pontoDePartida', valor: 'domina tudo' }], severidadeEsperada: 'bloqueante', condicaoAceite: 'x', hashCanonicoEsperado: '0'.repeat(64) }]
+    }
+    assert.throws(() => mut.gerarAmostras(ref, plano, dir), /diverge do esperado/)
+    assert.ok(!fs.existsSync(dir), 'nada foi gravado')
+  })
+
+  it('importação de pacote sem SHA256SUMS gera as hashes no recebimento e recusa outro conteúdo', () => {
+    const orig = fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-orig-'))
+    fs.writeFileSync(path.join(orig, 'a.md'), 'texto')
+    const dest = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r3b-dest-')), 'p')
+    assert.ok(pac.importarPacoteSemSums(orig, dest).ok)
+    assert.ok(pac.importarPacoteSemSums(orig, dest).ok, 'idempotente')
+    fs.writeFileSync(path.join(orig, 'a.md'), 'outro')
+    assert.throws(() => pac.importarPacoteSemSums(orig, dest), /difere/)
+  })
+
+  it('R3A2 registra finalistas e líder e continua aguardando', () => {
+    assert.deepEqual([...ex.FINALISTAS_R3A.variantes], ['R3-codex-astra-custom', 'R3-codex-sol-custom'])
+    assert.equal(ex.FINALISTAS_R3A.liderControleCurtoTerraform, 'R3-codex-astra-custom')
+    assert.match(ex.PLANOS_R3.r3a2.aguardaSelecao!, /R3B/)
+  })
+})
+
+describe('R3B · apresentação das revisões', () => {
+  it('a revisão legível traz veredito, todos os achados, evidências, propostas e incertezas', async () => {
+    const { revisaoEmMarkdown } = await import('../lab/r3/exportarR3B')
+    const r: import('../lab/r3/contrato').Revisao = {
+      veredito: 'revisar',
+      justificativa: 'justificativa x',
+      cobertura: [{ requisito: 'req', prioridade: 'essencial', situacao: 'parcial', unidades: ['U01'], justificativa: 'j' }],
+      achados: [{ id: 'A07', categoria: 'cobertura', severidade: 'importante', evidencias: [{ tipo: 'ausencia', caminho: '/fases/1', trechoLiteral: '', descricao: 'não há' }], impacto: 'impacto y', proposta: 'proposta z', unidadesAfetadas: ['U02'], comoVerificar: 'verificar w' }],
+      pontosFortes: [],
+      incertezas: ['incerteza k']
+    }
+    const md = revisaoEmMarkdown(r)
+    for (const x of ['`revisar`', 'justificativa x', 'A07', '**importante**', '`/fases/1`', 'impacto y', 'proposta z', 'verificar w', 'incerteza k', '| req | essencial | parcial | U01 |']) assert.ok(md.includes(x), x)
+  })
+})
+
+describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
+  it('a versão derivada aposentada vem da cópia do laboratório, conferida pela proveniência (base, diff e hash)', () => {
+    const m = mon.lerManifestoDerivado(ex.VERSAO_V11)
+    assert.equal(m.operacao, 'curriculum-architect')
+    assert.equal(m.derivadoDe.sha256, pac.lerDoPacote('prompts/curriculum-architect.v1.md').sha256, 'a base é o V1 do pacote R3')
+    const t = mon.carregarTemplateR3('curriculum-architect', ex.VERSAO_V11)
+    assert.equal(t.arquivo, 'server/estudos/lab/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md', 'aposentada da produção: cópia do laboratório')
+    assert.equal(t.sha256, m.sha256)
+    assert.equal(t.meta.version, '1.1.0')
+  })
+
+  it('plano V1 × V1.1: 4 chamadas Terraform, mesmos motores e effort; só a versão do prompt muda dentro do par', () => {
+    const p = ex.PLANOS_R3['r3-v11']
+    assert.deepEqual(p.cenarios, ['terraform'])
+    assert.equal(p.variantes.length, 4)
+    for (const [a, b] of [['R3-codex-astra-custom', 'R3-codex-astra-custom-v11'], ['R3-codex-sol-custom', 'R3-codex-sol-custom-v11']]) {
+      const va = ex.varianteR3(a)
+      const vb = ex.varianteR3(b)
+      assert.equal(va.promptVersao, undefined)
+      assert.equal(vb.promptVersao, ex.VERSAO_V11)
+      for (const k of ['motor', 'modelo', 'effort', 'ambiente', 'instrucoesBase', 'buscaWeb'] as const) assert.equal(va[k], vb[k], k)
+    }
+    assert.throws(() => mon.carregarTemplateR3('curriculum-architect', 'nao-existe'), /inexistente/)
+  })
+})
+
+describe('R3 · plano de viabilidade e matriz do arquiteto', () => {
+  it('plano r3-viabilidade: uma geração V1.1 por cenário com o motor candidato, sem controles V1', () => {
+    const p = ex.PLANOS_R3['r3-viabilidade']
+    assert.deepEqual(p.combinacoes?.map((x) => [x.cenario, x.variante]), [['mandarim', 'R3-codex-sol-custom-v11'], ['escopo-curto-controle', 'R3-codex-astra-custom-v11'], ['backend-jogos', 'R3-codex-sol-custom-v11']])
+    for (const x of p.combinacoes ?? []) {
+      const v = ex.varianteR3(x.variante)
+      assert.equal(v.promptVersao, ex.VERSAO_V11)
+      assert.equal(v.effort, 'medium')
+      assert.equal(v.buscaWeb, 'desabilitada')
+      assert.equal(v.ambiente, 'custom')
+    }
+    assert.ok(!p.cenarios.includes('sistemas-distribuidos'))
+    assert.equal(ex.CANDIDATOS_PROVISORIOS.find((c) => c.responsabilidade === 'Curriculum Architect')?.variante, 'R3-codex-sol-custom-v11')
+  })
+
+  it('âncora em parágrafo (escopo curto) vira uma linha da matriz no modelo em branco', () => {
+    const f = rub.fichaArquitetoEmBranco('B', 'escopo-curto-controle')
+    assert.equal(f.matrizCobertura.length, 1)
+    assert.match(f.matrizCobertura[0].requisito, /count/)
+  })
+})

@@ -62,12 +62,12 @@ async function turno(lessonId: number, texto: string, resposta: Record<string, u
   return prompts.at(-1)!
 }
 
-const TRAMA = 'Quero estudar backend multiplayer para decidir a arquitetura do Trama. Conheço backend SaaS e Postgres. Meu jogo é mobile em Unity, com oito posições. Quero entender os critérios antes de escolher a arquitetura.'
+const PEDIDO_JOGO = 'Quero estudar backend multiplayer para decidir a arquitetura do Atalaia. Conheço backend SaaS e Postgres. Meu jogo é um tabuleiro cooperativo para navegador, com seis jogadores por sala. Quero entender os critérios antes de escolher a arquitetura.'
 
 describe('abertura da primeira aula', () => {
   it('contrato novo: a aula didática vira o 1º turno, sem repetir a pergunta; zero chamadas', async () => {
     const t = await repo.createTopic({ name: 'Backend multiplayer' })
-    const { lessonId } = await aprovar(t.id, TRAMA, MASTERCLASS_BACKEND)
+    const { lessonId } = await aprovar(t.id, PEDIDO_JOGO, MASTERCLASS_BACKEND)
     const n = prompts.length
     const l = await tutor.getLesson(lessonId!)
     const abertura = l.turns[0].content
@@ -76,7 +76,7 @@ describe('abertura da primeira aula', () => {
     assert.ok(abertura.includes('**Primeiro passo hoje:**'))
     assert.equal(abertura.match(/acontece de verdade/g)!.length, 1, 'a pergunta já está na aula: não repete')
     assert.equal(l.lesson.openQuestion, MASTERCLASS_BACKEND.aberturaPrimeiraAula.pergunta)
-    assert.equal(l.briefing?.request, TRAMA)
+    assert.equal(l.briefing?.request, PEDIDO_JOGO)
     await tutor.openLesson(t.id, l.lesson.nodeId)
     assert.equal(prompts.length, n, 'reabrir não chama o modelo')
   })
@@ -101,7 +101,7 @@ describe('abertura da primeira aula', () => {
 describe('briefing acompanha cada aula', () => {
   it('módulos seguintes, reabertura e dois planos no tópico: cada aula usa o pedido do seu roteiro', async () => {
     const t = await repo.createTopic({ name: 'Backend multiplayer' })
-    const a = await aprovar(t.id, TRAMA, MASTERCLASS_BACKEND)
+    const a = await aprovar(t.id, PEDIDO_JOGO, MASTERCLASS_BACKEND)
     const segundoPedido = 'repense só a parte de persistência: quero comparar Postgres e Redis para o estado da partida'
     const b = await aprovar(t.id, segundoPedido, { ...MASTERCLASS_BACKEND, partes: [{ titulo: 'Persistência', porque: 'p', modulos: [{ ...MASTERCLASS_BACKEND.partes[0].modulos[0], titulo: 'Postgres vs Redis' }] }] })
     const { getStudyNodes } = await import('../../database/queries')
@@ -111,9 +111,9 @@ describe('briefing acompanha cada aula', () => {
     // aula do 2º módulo do 1º plano: nasce por openLesson (sem abertura), ligada ao plano A
     const la = await tutor.openLesson(t.id, autoridade.id)
     assert.equal(la.lesson.planId, a.planId)
-    assert.equal(la.briefing?.request, TRAMA)
+    assert.equal(la.briefing?.request, PEDIDO_JOGO)
     const pa = await turno(la.lesson.id, 'qual a diferença de relay?')
-    assert.ok(pa.includes(TRAMA))
+    assert.ok(pa.includes(PEDIDO_JOGO))
     assert.ok(!pa.includes(segundoPedido))
     assert.ok(pa.includes('- Já sei: Unity, C#, APIs HTTP.'))
     assert.ok(pa.includes('- Restrições: mobile; até 8 jogadores por partida'))
@@ -125,17 +125,17 @@ describe('briefing acompanha cada aula', () => {
     const lb = await tutor.openLesson(t.id, redis.id)
     assert.equal(lb.lesson.planId, b.planId)
     const pb = await turno(lb.lesson.id, 'e se a partida cair?')
-    assert.ok(pb.includes(segundoPedido) && !pb.includes(TRAMA))
+    assert.ok(pb.includes(segundoPedido) && !pb.includes(PEDIDO_JOGO))
     // reabrir (outro cliente) traz o mesmo briefing, sem chamada
     const n = prompts.length
     const again = await tutor.openLesson(t.id, autoridade.id)
-    assert.equal(again.briefing?.request, TRAMA)
+    assert.equal(again.briefing?.request, PEDIDO_JOGO)
     assert.equal(prompts.length, n)
   })
 
   it('briefing colado longo: começo e fim preservados dentro do orçamento', async () => {
     const t = await repo.createTopic({ name: 'Backend multiplayer' })
-    const longo = `${TRAMA}\n\n${'Contexto do estúdio e do jogo. '.repeat(400)}\n\nRESTRIÇÃO FINAL: nada de servidor pago antes do beta.`
+    const longo = `${PEDIDO_JOGO}\n\n${'Contexto do estúdio e do jogo. '.repeat(400)}\n\nRESTRIÇÃO FINAL: nada de servidor pago antes do beta.`
     const { lessonId } = await aprovar(t.id, longo, MASTERCLASS_BACKEND)
     const p = await turno(lessonId!, 'ok')
     assert.ok(p.includes('Conheço backend SaaS e Postgres'))
@@ -147,7 +147,7 @@ describe('briefing acompanha cada aula', () => {
 describe('recorte dos turnos', () => {
   it('o fim do último turno do tutor e a abertura chegam ao provedor; o que não cabe vira resumo; tamanho limitado', async () => {
     const t = await repo.createTopic({ name: 'Backend multiplayer' })
-    const { lessonId } = await aprovar(t.id, TRAMA, MASTERCLASS_BACKEND)
+    const { lessonId } = await aprovar(t.id, PEDIDO_JOGO, MASTERCLASS_BACKEND)
     // várias trocas longas para estourar o orçamento
     for (let i = 0; i < 8; i++) {
       await turno(lessonId!, `PERGUNTA-${i}: ${'detalhe '.repeat(60)}`, { ...AULA_TURNO, resposta: `RESPOSTA-${i} ${'explicação longa. '.repeat(150)}`, perguntaAberta: `aberta-${i}` })
@@ -179,7 +179,7 @@ describe('leitura da resposta do tutor', () => {
     const t = await repo.createTopic({ name: 'Backend multiplayer' })
     const plano = JSON.parse(JSON.stringify(MASTERCLASS_BACKEND))
     plano.aberturaPrimeiraAula.aula = 'O cliente envia:\n\n```csharp\nnet.Send(new Pegar { Id = "A17" });\n```\n\nQuem decide?'
-    const { lessonId } = await aprovar(t.id, TRAMA, plano)
+    const { lessonId } = await aprovar(t.id, PEDIDO_JOGO, plano)
     const l = await tutor.getLesson(lessonId!)
     assert.ok(l.turns[0].content.includes('net.Send(new Pegar'))
   })

@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rickos:study-block:1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "comparison"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "points": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            },
+            "required": [
+              "title",
+              "points"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fallback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "title",
+        "items",
+        "fallback"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "quantity-delta"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "entityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "currentLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "desiredLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "current": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "desired": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "increaseLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "preserveLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "decreaseLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fallback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "title",
+        "entityLabel",
+        "currentLabel",
+        "desiredLabel",
+        "min",
+        "max",
+        "current",
+        "desired",
+        "increaseLabel",
+        "preserveLabel",
+        "decreaseLabel",
+        "fallback"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -15,7 +15,7 @@ Um "sistema operacional pessoal" de mesa, **local-first**: começou como time tr
 | **🏠 Dashboard** | Visão do dia: tarefa ativa, top tarefas (recorrentes só aparecem na data), hábitos, horas da semana, próxima viagem, daily standup, card de **revisão semanal** (relatório salvo) e o botão **🧠 Despejar minha cabeça** (brain dump → IA sugere tarefas/projetos/agenda). |
 | **⏱ Time Tracker** | Timeline contínua 00:00–23:59 com blocos arrastáveis/redimensionáveis, tarefa ativa com timer, tags (com produtividade e vínculo a projeto), calendário mensal com heatmap, eventos do Google Calendar e aniversários, estatísticas, e **modo Pomodoro** que cria a task na timeline. |
 | **🗂 Organização** | **Inbox** (captura rápida, atalho global) · **TODO** (prioridade/prazo/projeto/notas, recorrentes que voltam na data, filtros, concluídas paginadas, visualização em **quadro** com arrastar cards) · **Brain Dump** · **Metas** mensais (livres ou ligadas a projeto/tópico de estudo, com quantidade e unidade) · **Hábitos** (grade mensal + insights) · **Automações** (regras de aviso: sem foco produtivo, estouro de orçamento, trabalho esquecido em branches, flashcards acumulando; e prompts agendados que a IA roda num horário) · **Base de Conhecimento** (o que a IA e as recomendações devem saber sobre você). |
-| **🎓 Estudos (Learning OS)** | Tópicos → roadmap em árvore (drag-and-drop) → anotações em Markdown (editor + preview) → flashcards (manuais ou gerados por IA) → revisão espaçada **SM-2** → quiz automático → busca → export (caderno `.md`, JSON, pasta Obsidian). |
+| **🎓 Estudos (Learning OS)** | Dois modos: **Estudo guiado** (o rickOS ensina: currículo revisado, aulas, prática com avaliação, tutor) e **Estudo livre** (acompanhar cursos, livros e documentação). No livre: tópicos → roadmap em árvore (drag-and-drop) → anotações em Markdown (editor + preview) → flashcards (manuais ou gerados por IA) → revisão espaçada **SM-2** → quiz automático → busca → export (caderno `.md`, JSON, pasta Obsidian). |
 | **💰 Finanças** | Contas, transações (import CSV), orçamento, investimentos com **histórico mensal, variação (valor e %) e gráfico de evolução**, evolução de gastos em 12 meses, card de IOF, relatórios, câmbio manual, modo privacidade (ocultar valores), e Open Finance via **Pluggy**. |
 | **👥 Social** | **Pessoas** (CRM: follow-ups, aniversários, prioridade/VIP, tags, redes com link para abrir a conversa, busca por expressões como `cidade=null`, `tag=`, `rede=`) e **Chats**, a Central de Mensagens: WhatsApp, Instagram, LinkedIn… via Beeper numa inbox só, com fotos, não lido × não respondido, menções em grupos, triagem em lote, lembretes, radar de pessoas esquecidas e sugestões de resposta com IA (só das mensagens que você selecionar). Ver `docs/mensagens.md`. |
 | **📁 Projetos** | **Central de Projetos**: situação (incubadora, fila, foco, pausado, concluído, encerrado) × estágio, limite de projetos em foco, próxima ação, ciclos com prazo, cockpit e página de cada projeto, roadmap lido do `ROADMAP_RICKOS.md` do repositório (ver `docs/ROADMAP_RICKOS.md`), radar diário de projetos parados, "onde parei" automático a partir das sessões do Claude Code, **delegação** de tarefas ao Claude (worktree + PR), changelog, ritual de fechamento e sugestão de projetos novos achados em `~/Projects`. **Issues (Kanban)** sincronizadas com o **GitHub** (token ou SSH), com criação via Claude local. |
@@ -69,14 +69,24 @@ npm start                # servidor de produção (serve a web em http://127.0.0
 RICKOS_HOST=0.0.0.0 RICKOS_TOKEN=<um-segredo-longo> npm start
 ```
 
-Abra `http://<ip-do-mac>:4318` no celular, cole o token e use "Adicionar à tela inicial" (é um PWA). Para usar fora de casa, rode numa VPS atrás de HTTPS (Caddy/sslip.io) e defina `RICKOS_PUBLIC_URL` para o OAuth do Google.
+Abra `http://<ip-do-mac>:4318` no celular, cole o token **uma vez** (vira uma sessão por cookie; o token não fica guardado no navegador) e use "Adicionar à tela inicial" (é um PWA). Para usar fora de casa, rode numa VPS atrás de HTTPS (Caddy/sslip.io) e defina `RICKOS_PUBLIC_URL` para o OAuth do Google.
+
+### Acesso e segurança
+
+O servidor **sempre** exige autenticação, inclusive em `127.0.0.1`:
+- **Desktop:** entra sozinho; o app abre a sessão com a chave local.
+- **Navegador no computador:** na primeira vez, cole a chave que `npm run chave` mostra (arquivo `access.key` do diretório de dados).
+- **Celular ou servidor exposto:** a chave é o `RICKOS_TOKEN`.
+
+O CORS só aceita origens conhecidas, e o Host é validado contra DNS rebinding. Detalhes, testes e riscos residuais em `docs/seguranca.md`.
 
 | Variável | Padrão | Uso |
 |---|---|---|
-| `RICKOS_DATA_DIR` | `~/Library/Application Support/time-tracker` | banco, snapshots e `secret.key` |
+| `RICKOS_DATA_DIR` | `~/Library/Application Support/time-tracker` | banco, snapshots, `secret.key` e `access.key` |
 | `RICKOS_PORT` | `4318` | porta do servidor |
 | `RICKOS_HOST` | `127.0.0.1` | `0.0.0.0` para acesso pela rede |
-| `RICKOS_TOKEN` | (vazio) | obrigatório fora do localhost |
+| `RICKOS_TOKEN` | (vazio) | chave de acesso; obrigatória fora do localhost (sem ela, o servidor local usa `access.key`) |
+| `RICKOS_ALLOWED_ORIGINS` / `RICKOS_ALLOWED_HOSTS` | (vazio) | origens/hosts extras permitidos (valor inválido impede o servidor de subir) |
 | `RICKOS_PUBLIC_URL` | (vazio) | URL pública (callback OAuth em `/api/google/callback`) |
 | `RICKOS_SERVER_URL` | (vazio) | faz o desktop usar um servidor remoto |
 

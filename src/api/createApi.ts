@@ -6,6 +6,7 @@ import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
 import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { NewsConfig, NewsDigest, NewsState } from '../../shared/news'
+import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../shared/chatgpt'
 import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import { t } from '../i18n'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
@@ -31,6 +32,7 @@ function estudosApi(): EstudosWindowApi {
   out.onUpdated = (cb: (p: { kind: string; topicId: number | null }) => void) => subscribe('estudos:updated', (p) => cb(p as { kind: string; topicId: number | null }))
   out.onSync = (cb: Parameters<EstudosWindowApi['onSync']>[0]) => subscribe('estudos:sync', (p) => cb(p as Parameters<typeof cb>[0]))
   out.onIa = (cb: Parameters<EstudosWindowApi['onIa']>[0]) => subscribe('estudos:ia', (p) => cb(p as Parameters<typeof cb>[0]))
+  out.onV2Ia = (cb: Parameters<EstudosWindowApi['onV2Ia']>[0]) => subscribe('estudos:v2ia', (p) => cb(p as Parameters<typeof cb>[0]))
   return out as unknown as EstudosWindowApi
 }
 
@@ -717,6 +719,20 @@ export function createApi() {
       generate: (targetDate: string, tzOffsetMin: number, only?: string[]) => invoke<NewsDigest>('news:generate', targetDate, tzOffsetMin, only),
       markRead: (url: string) => invoke<number>('news:markRead', url),
       onUpdated: (cb: () => void) => subscribe('news:updated', () => cb())
+    },
+    // Sign in with ChatGPT (uso do plano; tokens só no servidor — nada aqui recebe token)
+    chatgpt: {
+      estado: () => invoke<EstadoChatgpt>('chatgpt:estado'),
+      conectar: () => invoke<{ url: string }>('chatgpt:conectar'),
+      cancelarConexao: () => invoke<void>('chatgpt:cancelarConexao'),
+      desconectar: () => invoke<{ revogado: boolean }>('chatgpt:desconectar'),
+      modelos: () => invoke<ModeloChatgpt[]>('chatgpt:modelos'),
+      testar: (input: { modelo: string; effort: string | null; prompt: string; verbosity?: 'low' | 'medium' | 'high' | null }) => invoke<{ runId: string }>('chatgpt:testar', input),
+      cancelar: (runId: string) => invoke<void>('chatgpt:cancelar', runId),
+      execucoes: () => invoke<(MetaExecucaoChatgpt & { texto: string })[]>('chatgpt:execucoes'),
+      onEstado: (cb: (e: EstadoChatgpt) => void) => subscribe('chatgpt:estado', (p) => cb(p as EstadoChatgpt)),
+      onRun: (cb: (r: MetaExecucaoChatgpt & { texto: string }) => void) => subscribe('chatgpt:run', (p) => cb(p as MetaExecucaoChatgpt & { texto: string })),
+      onDelta: (cb: (d: { runId: string; texto: string }) => void) => subscribe('chatgpt:delta', (p) => cb(p as { runId: string; texto: string }))
     },
     // Events (main → renderer)
     on: {

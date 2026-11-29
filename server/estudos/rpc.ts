@@ -9,7 +9,8 @@ import { exportAll } from './bundle'
 import * as tutor from './tutor'
 import * as material from './material'
 import { exportarModelo, importarModelo, previaModelo } from './modelo'
-import type { ModeloImportOpts } from '../../shared/estudos'
+import { aplicarRecalibracao, descartarRecalibracao, getRecalibracao, startRecalibrar } from './recalibrar'
+import type { ModeloImportOpts, StartMode } from '../../shared/estudos'
 import { SECOES, type Secao } from '../../shared/prompts/estudos/pedagogia/schemas'
 import { diagnosticoCodex } from '../ia/motores/codex'
 import { EFFORTS_DO_MOTOR, modeloValido } from '../../shared/prompts/motores'
@@ -17,6 +18,7 @@ import { PERFIS_ESTUDOS, type PerfilEstudos } from '../../shared/prompts/estudos
 import { getSetting, setSetting } from '../database/queries'
 import { tt } from '../i18n'
 import { StudyError } from './sql'
+import { registerEstudosV2Rpc } from './v2/rpc'
 
 /**
  * Canais `estudos:*` (Estudos v2). Nenhum deles chama IA: abrir, filtrar, revisar, aprovar,
@@ -35,6 +37,8 @@ export const id = (v: unknown): number => {
 const optId = (v: unknown): number | null => (v == null || v === '' ? null : id(v))
 
 export function registerEstudosRpc(handle: Handle): void {
+  // Learning Engine v2 (piloto opt-in por tópico; o fluxo atual continua o padrão)
+  registerEstudosV2Rpc(handle)
   // ── Biblioteca e retomada ──
   handle('estudos:library', () => repo.getLibrary())
   handle('estudos:topic', (_e, topicId: number) => repo.getTopic(id(topicId)))
@@ -114,7 +118,10 @@ export function registerEstudosRpc(handle: Handle): void {
     await repo.deleteCard(id(cardId))
     changed('cards')
   })
-  handle('estudos:queue', (_e, f?: repo.QueueFilters) => repo.getReviewQueue(f ?? {}))
+  handle('estudos:queue', (_e, f?: repo.QueueFilters) => {
+    const nodeIds = Array.isArray(f?.nodeIds) ? f!.nodeIds.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500) : null
+    return repo.getReviewQueue({ ...(f ?? {}), nodeIds })
+  })
   handle('estudos:review', async (_e, stateId: number, rating: Rating) => {
     if (!RATINGS.includes(rating)) throw new StudyError(tt('estudos.avaliacaoInvalida'))
     const s = await repo.reviewState(id(stateId), rating)
@@ -221,7 +228,7 @@ export function registerEstudosRpc(handle: Handle): void {
   })
 
   // ── Tutor (Codex): só por ação explícita; tudo o mais lê o que está salvo ──
-  void tutor.recoverStaleRuns()
+  // (a recuperação de execuções interrompidas roda em recuperarEstudosNoBoot, chamada por startServer)
   handle('estudos:iaPerfis', async () => {
     const out: Record<string, { modelo: string; effort: string; padraoModelo: string; padraoEffort: string }> = {}
     for (const [k, p] of Object.entries(PERFIS_ESTUDOS)) {
@@ -261,6 +268,20 @@ export function registerEstudosRpc(handle: Handle): void {
   })
   handle('estudos:discardPlan', async (_e, planId: number) => {
     await tutor.discardPlan(id(planId))
+    changed('plans')
+  })
+  // recalibrar o início do roteiro: gerar = 1 chamada; ver/aplicar/descartar = zero
+  handle('estudos:recalibrar', (_e, topicId: number, pedido: string, ponto?: { startMode?: StartMode | null; startText?: string | null }) =>
+    startRecalibrar(id(topicId), String(pedido ?? ''), ponto ? { startMode: ponto.startMode ?? null, startText: typeof ponto.startText === 'string' ? ponto.startText : null } : undefined)
+  )
+  handle('estudos:recalibracao', (_e, topicId: number) => getRecalibracao(id(topicId)))
+  handle('estudos:aplicarRecalibracao', async (_e, suggestionId: number, escolhas?: Record<number, 'manter' | 'adiar' | 'remover'>) => {
+    const r = await aplicarRecalibracao(id(suggestionId), escolhas ?? {})
+    changed('plans')
+    return r
+  })
+  handle('estudos:descartarRecalibracao', async (_e, suggestionId: number) => {
+    await descartarRecalibracao(id(suggestionId))
     changed('plans')
   })
   // modelo de roadmap: zero chamadas de IA
@@ -318,4 +339,15 @@ export function registerEstudosRpc(handle: Handle): void {
     changed('questions', id(topicId))
     return qid
   })
+}
+
+/**
+ * Recuperação de execuções de IA interrompidas (tutor do caderno e Estudo guiado): roda quando o servidor
+ * SOBE (startServer), não ao importar este módulo. Antes, importar o servidor — o Electron importa para poder
+ * subir o embutido, mesmo quando só reaproveita o `dev:web` — abria e gravava o banco num segundo processo.
+ */
+export async function recuperarEstudosNoBoot(): Promise<void> {
+  await tutor.recoverStaleRuns().catch((e) => console.error('[estudos] recuperação do tutor', e))
+  const { recuperarRunsV2 } = await import('./v2/executor')
+  await recuperarRunsV2().catch((e) => console.error('[estudos] recuperação do Estudo guiado', e))
 }

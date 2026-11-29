@@ -7,13 +7,17 @@ import type { MotorIa } from './definicao'
 export const MODELOS_SUGERIDOS: Record<MotorIa, string[]> = {
   'claude-code': ['opus', 'sonnet', 'haiku'],
   codex: [],
-  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro']
+  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+  // modelos vêm da conta (GET /v1/models, ChatGPT conectado); nada fixo aqui
+  chatgpt: []
 }
 
 export const EFFORTS_DO_MOTOR: Record<MotorIa, string[]> = {
   'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
   codex: ['minimal', 'low', 'medium', 'high', 'xhigh'],
-  gemini: []
+  gemini: [],
+  // valores da Responses API (dependem do modelo); só vai quando escolhido
+  chatgpt: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 }
 
 /** Nome de modelo aceitável (vai como argumento do CLI). */

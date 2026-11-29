@@ -7,10 +7,12 @@ import { useFinanceStore } from '../../finance/store/financeStore'
 import { PluggyConnect } from 'react-pluggy-connect'
 import { ChatsSection } from '../components/ChatsSection'
 import { NewsSection } from '../components/NewsSection'
+import { ChatgptSection } from '../components/ChatgptSection'
 import { SnapshotsSection } from '../components/SnapshotsSection'
 import { AppearanceSection } from '../components/AppearanceSection'
 import { LanguageSection } from '../components/LanguageSection'
 import { ModulesSection } from '../components/ModulesSection'
+import { SessionSection } from '../components/SessionSection'
 import {
   CONV_DEFAULT_EFFORT_KEY,
   CONV_DEFAULT_MODEL_KEY,
@@ -122,6 +124,11 @@ export function SettingsPage(): React.ReactElement {
   const [exportOpen, setExportOpen] = useState(false)
   const [chatsStatus, setChatsStatus] = useState<ChatsStatus | null>(null)
   const [newsKey, setNewsKey] = useState(false)
+  const [chatgpt, setChatgpt] = useState<import('../../../../shared/chatgpt').EstadoChatgpt | null>(null)
+  useEffect(() => {
+    window.api.chatgpt.estado().then(setChatgpt).catch(() => undefined)
+    return window.api.chatgpt.onEstado(setChatgpt)
+  }, [])
 
   /** Status dos quadradinhos de Integrações (recarrega ao fechar um modal). */
   function refreshIntegrations(): void {
@@ -626,6 +633,19 @@ export function SettingsPage(): React.ReactElement {
       render: () => <NewsSection />
     },
     {
+      id: 'chatgpt',
+      area: 'trabalho',
+      icon: '🤖',
+      name: tr('settings.integ.chatgpt'),
+      provider: 'OpenAI · Sign in with ChatGPT',
+      status: chatgpt?.conectado
+        ? chatgpt.planoAutorizado
+          ? { tone: 'ok', text: tr('settings.integ.status.chatgptConectado') }
+          : { tone: 'warn', text: tr('settings.integ.status.chatgptSemPlano') }
+        : { tone: 'off', text: tr('settings.integ.status.naoConfigurado') },
+      render: () => <ChatgptSection />
+    },
+    {
       id: 'passagens',
       area: 'conteudo',
       icon: '✈️',
@@ -696,6 +716,7 @@ export function SettingsPage(): React.ReactElement {
                   <button className="btn btn-primary btn-sm" onClick={saveFx}>{fxSaved ? tr('settings.salvo') : tr('settings.salvarCambio')}</button>
                 </div>
               </div>
+              <SessionSection />
             </>
           )}
 

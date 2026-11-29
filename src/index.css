@@ -3522,6 +3522,12 @@ details.plan-module[open] > summary::before { content: '▾'; }
   .plan-modal.has-draft .plan-map, .plan-modal.has-draft .plan-lesson { height: auto; overflow: visible; }
   .plan-switch { position: sticky; top: -24px; z-index: 1; background: var(--bg-secondary); }
 }
+.ponto-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.recal-panel { border-color: var(--accent); }
+.recal-view { display: flex; flex-direction: column; gap: 8px; }
+.recal-entrada { border-color: var(--success, var(--accent)); }
+.recal-open { align-self: flex-start; margin: 4px 0; }
+.lesson-recal { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px dashed var(--accent); border-radius: var(--radius-sm); }
 .lesson-brief { font-size: 12px; }
 .lesson-brief pre { white-space: pre-wrap; font-size: 12px; max-height: 220px; overflow: auto; background: var(--bg-tertiary); padding: 6px; border-radius: var(--radius-sm); }
 .privacy-note summary { cursor: pointer; font-size: 12px; color: var(--text-secondary); }
@@ -3568,3 +3574,28 @@ details.plan-module[open] > summary::before { content: '▾'; }
 .ed-question { font-size: 13px; }
 .ed-reconcile { display: flex; flex-direction: column; gap: 4px; }
 .ed-erro-factual { color: var(--danger); }
+
+/* Novo estudo: escolha entre Estudo guiado e Estudo livre */
+.study-modo-modal { max-width: 720px; }
+.study-modo-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.study-modo-opcao { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-tertiary); color: var(--text-primary); cursor: pointer; font: inherit; }
+.study-modo-opcao:hover, .study-modo-opcao:focus-visible { border-color: var(--accent); background: var(--bg-hover); }
+.study-modo-cab { font-size: 15px; }
+.study-modo-para { font-size: 13px; color: var(--text-primary); }
+.study-modo-opcao ul { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-secondary); }
+.study-modo-opcao li { margin: 2px 0; }
+.study-modo-nota { font-size: 12px; color: var(--text-muted); }
+
+/* Sign in with ChatGPT (prova de conceito) */
+.cgpt { display: grid; gap: 10px; }
+.cgpt-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cgpt-erro { color: var(--danger); font-size: 13px; margin: 0; }
+.cgpt-aviso { padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--bg-tertiary); }
+.cgpt-aviso p { margin: 4px 0 8px; font-size: 13px; color: var(--text-secondary); }
+.cgpt-teste { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+.cgpt-teste h4 { margin: 0; font-size: 14px; }
+.cgpt-prompt { width: 100%; box-sizing: border-box; padding: 8px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; font: inherit; font-size: 13px; }
+.cgpt-saida { margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; padding: 10px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.cgpt-meta { font-size: 12px; border-collapse: collapse; width: 100%; }
+.cgpt-meta th { text-align: left; color: var(--text-muted); font-weight: 500; padding: 3px 8px 3px 0; white-space: nowrap; vertical-align: top; }
+.cgpt-meta td { padding: 3px 0; overflow-wrap: anywhere; }

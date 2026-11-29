@@ -74,12 +74,20 @@ export type OpcoesExecucao = Omit<ExecucaoIa, 'prompt' | 'sistema' | 'modelo' | 
   /** Modelo/effort escolhidos pelo chamador para esta execução (ex.: os da conversa). */
   modelo?: string
   effort?: string
+  /** Motor desta execução (tem que ser um dos aceitos pela chamada); padrão: o resolvido em Configurações → IA. */
+  motor?: MotorIa
 }
 
 /** Monta e executa a chamada `id` com os dados `params`. */
 export async function executarChamada<K extends IdChamadaIa>(id: K, params: ParamsDe<K>, opts: OpcoesExecucao = {}): Promise<string> {
+  const { prefixo, modelo, effort, motor: motorPedido, ...req } = opts
+  if (motorPedido && !motoresPermitidos(definicao(id)).includes(motorPedido)) throw new Error(`A chamada ${id} não aceita o motor ${motorPedido}.`)
   const c = await montarChamada(id, params)
-  const { prefixo, modelo, effort, ...req } = opts
+  if (motorPedido && motorPedido !== c.motor) {
+    c.motor = motorPedido
+    c.modelo = ''
+    c.effort = ''
+  }
   return criarMotor(c.motor).executar({
     ...req,
     prompt: (prefixo ?? '') + c.prompt,

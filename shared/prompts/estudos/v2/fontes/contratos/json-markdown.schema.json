@@ -1,0 +1,9 @@
+{
+  "$comment": "Contrato JSON mínimo da rodada R2B: um único campo com a aula inteira em Markdown. Usado só com o prompt derivado v1-externo-json, que pede exatamente esta serialização (sem instrução conflitante).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["conteudoMarkdown"],
+  "properties": {
+    "conteudoMarkdown": { "type": "string", "description": "A aula inteira em Markdown." }
+  }
+}

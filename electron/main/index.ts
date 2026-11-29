@@ -1,4 +1,6 @@
-import { app, BrowserWindow, ipcMain, shell, globalShortcut, Notification, safeStorage } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, globalShortcut, Notification, safeStorage, session } from 'electron'
+import fs from 'fs'
+import os from 'os'
 import { join } from 'path'
 import { startServer, StartedServer } from '../../server/index'
 
@@ -11,8 +13,22 @@ import { startServer, StartedServer } from '../../server/index'
  */
 const PORT = Number(process.env.RICKOS_PORT || 4318)
 let serverUrl = process.env.RICKOS_SERVER_URL?.replace(/\/+$/, '') || ''
-const serverToken = process.env.RICKOS_TOKEN || ''
+/** Chave de acesso do servidor: SÓ neste processo (nunca vai ao renderer). */
+let chave = process.env.RICKOS_TOKEN || ''
 let embedded: StartedServer | null = null
+const RENDERER_DEV = process.env['ELECTRON_RENDERER_URL'] || ''
+
+/** Chave local de um servidor já rodando nesta máquina (mesmo usuário): access.key do diretório de dados. */
+function chaveLocal(): string {
+  const dir =
+    process.env.RICKOS_DATA_DIR ||
+    (process.platform === 'darwin' ? join(os.homedir(), 'Library', 'Application Support', 'time-tracker') : process.platform === 'win32' ? join(process.env.APPDATA || os.homedir(), 'time-tracker') : join(process.env.XDG_CONFIG_HOME || join(os.homedir(), '.config'), 'time-tracker'))
+  try {
+    return fs.readFileSync(join(dir, 'access.key'), 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
 
 async function isRickosServer(url: string): Promise<boolean> {
   try {
@@ -29,17 +45,36 @@ async function ensureServer(): Promise<void> {
   const local = `http://127.0.0.1:${PORT}`
   if (await isRickosServer(local)) {
     serverUrl = local
+    chave ||= chaveLocal()
     return
   }
   // The embedded server also serves the web front (http://127.0.0.1:4318) while the app is open.
-  embedded = await startServer({ port: PORT, host: '127.0.0.1', token: '', staticDir: join(__dirname, '../../dist') })
+  // Em dev, o renderer vem do Vite (proxy de /api): só essa origem a mais é permitida.
+  embedded = await startServer({ port: PORT, host: '127.0.0.1', token: '', staticDir: join(__dirname, '../../dist') }, { origensExtras: RENDERER_DEV ? [new URL(RENDERER_DEV).origin] : [] })
   serverUrl = embedded.url
+  chave = embedded.chave
+}
+
+/**
+ * Abre a sessão do navegador da janela: troca a chave por um cookie HttpOnly no servidor e grava
+ * esse cookie no armazenamento da janela, para a origem da interface. O renderer não vê a chave.
+ */
+async function abrirSessao(uiUrl: string): Promise<void> {
+  if (!chave) throw new Error('chave de acesso indisponível')
+  const res = await fetch(`${serverUrl}/api/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chave }) })
+  if (!res.ok) throw new Error(`sessão recusada (HTTP ${res.status})`)
+  for (const c of res.headers.getSetCookie()) {
+    const [par] = c.split(';')
+    const i = par.indexOf('=')
+    const maxAge = Number(/Max-Age=(\d+)/i.exec(c)?.[1] ?? 0)
+    await session.defaultSession.cookies.set({ url: uiUrl, name: par.slice(0, i), value: decodeURIComponent(par.slice(i + 1)), httpOnly: true, sameSite: 'strict', expirationDate: Date.now() / 1000 + maxAge })
+  }
 }
 
 async function rpc<T>(channel: string, ...args: unknown[]): Promise<T> {
   const res = await fetch(`${serverUrl}/api/rpc/${channel}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(serverToken ? { Authorization: `Bearer ${serverToken}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(chave ? { Authorization: `Bearer ${chave}` } : {}) },
     body: JSON.stringify({ args })
   })
   const j = (await res.json()) as { ok: boolean; result: T; error?: string }
@@ -68,9 +103,6 @@ async function migrateLegacySecrets(): Promise<void> {
 ipcMain.on('desktop:serverUrl', (e) => {
   e.returnValue = serverUrl
 })
-ipcMain.on('desktop:token', (e) => {
-  e.returnValue = serverToken
-})
 ipcMain.on('desktop:notify', (_e, title: string, body: string) => {
   try {
     // silent: o renderer toca o som do rickOS (com liga/desliga no sino)
@@ -82,6 +114,9 @@ ipcMain.on('desktop:notify', (_e, title: string, body: string) => {
 ipcMain.on('desktop:openExternal', (_e, url: string) => {
   if (/^https?:\/\//i.test(url) || url.startsWith('mailto:')) void shell.openExternal(url)
 })
+
+/** A interface vem do próprio servidor (mesma origem da API): nada de file:// nem Origin "null". */
+const uiUrl = (): string => RENDERER_DEV || `${serverUrl}/`
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -100,20 +135,23 @@ function createWindow(): void {
 
   win.on('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
-
-  if (process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  } else {
-    win.loadFile(join(__dirname, '../../dist/index.html'))
-  }
+  // a janela só navega dentro da própria origem; o resto abre no navegador do sistema
+  win.webContents.on('will-navigate', (e, url) => {
+    if (new URL(url).origin !== new URL(uiUrl()).origin) {
+      e.preventDefault()
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    }
+  })
+  void win.loadURL(uiUrl())
 }
 
 app.whenReady().then(async () => {
   try {
     await ensureServer()
+    await abrirSessao(uiUrl())
     await migrateLegacySecrets().catch((e) => console.error('[rickOS] migração de segredos:', e))
   } catch (e) {
     console.error('[rickOS] não foi possível iniciar o servidor:', e)

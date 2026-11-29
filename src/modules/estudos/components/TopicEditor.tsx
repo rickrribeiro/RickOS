@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import type { TopicRow, TopicStatus } from '../../../../shared/estudos'
 import { t } from '../../../i18n'
+import { PontoDePartidaField, pontoDoTopico, type PontoValue } from './PontoDePartida'
 
 export const TOPIC_STATUSES = ['studying', 'planned', 'paused', 'completed'] as const
 export const TOPIC_STATUS_LABEL: Record<string, string> = {
@@ -27,6 +28,7 @@ export function TopicEditor({ topic, onClose, onSaved }: { topic: TopicRow | nul
   const [explanationLanguage, setExplanationLanguage] = useState(topic?.explanationLanguage ?? '')
   const [goal, setGoal] = useState(topic?.goal ?? '')
   const [readingMode, setReadingMode] = useState<'hidden' | 'visible'>(topic?.readingMode ?? 'hidden')
+  const [ponto, setPonto] = useState<PontoValue>(pontoDoTopico(topic))
   const [error, setError] = useState('')
 
   async function save(): Promise<void> {
@@ -42,7 +44,9 @@ export function TopicEditor({ topic, onClose, onSaved }: { topic: TopicRow | nul
       targetLanguage: kind === 'language' ? targetLanguage.trim() || null : null,
       explanationLanguage: explanationLanguage.trim() || null,
       goal: goal.trim() || null,
-      readingMode
+      readingMode,
+      startMode: ponto.startMode,
+      startText: ponto.startText.trim() || null
     }
     try {
       const saved = topic ? await window.api.estudos.updateTopic(topic.id, input) : await window.api.estudos.createTopic(input)
@@ -65,6 +69,7 @@ export function TopicEditor({ topic, onClose, onSaved }: { topic: TopicRow | nul
           <label>{t('est.objetivo')}</label>
           <textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t('est.objetivoPlaceholder')} />
         </div>
+        <PontoDePartidaField value={ponto} onChange={setPonto} />
         <div className="editor-row">
           <div className="editor-field">
             <label>{t('est.tipoTopico')}</label>

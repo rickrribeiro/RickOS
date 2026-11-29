@@ -1,0 +1,33 @@
+{
+  "id": "terraform",
+  "natureza": "Caso real utilizado na R2, reiniciado como planejamento de formação nova; texto e perfil derivados do fixture R2. Não inclua o roteiro antigo, progresso fabricado nem suas preferências geradas pelo sistema.",
+  "variaveis": {
+    "idioma_explicacao": "pt-BR",
+    "tipo_estudo": "engenharia",
+    "idioma_alvo": null,
+    "pedido_original": "Quero estudar Terraform até alcançar a capacidade técnica de um engenheiro DevOps/Infrastructure especialista, incluindo arquitetura, operação, segurança, governança e escala de múltiplas equipes.",
+    "perfil_estudante": {
+      "declarado": {
+        "conhecimentoEspecifico": "Já tive contato com Terraform, mas meu conhecimento é básico e enferrujado e hoje não consigo trabalhar com ele com autonomia.",
+        "conhecimentosAdjacentes": [
+          "Engenheiro de software experiente",
+          "Conhecimentos de AWS, Kubernetes e infraestrutura (nível não especificado)"
+        ]
+      },
+      "evidencias": [],
+      "hipoteses": []
+    },
+    "objetivo_formacao": "Alcançar a capacidade técnica de um engenheiro DevOps/Infrastructure especialista em Terraform, incluindo arquitetura, operação, segurança, governança e escala de múltiplas equipes.",
+    "restricoes_e_preferencias": {
+      "declaradas": [],
+      "decisoesReservadas": []
+    },
+    "estado_aprendizagem": {
+      "competenciasDemonstradas": [],
+      "unidadesConcluidas": [],
+      "duvidasRegistradas": [],
+      "errosRegistrados": []
+    },
+    "fontes_disponiveis": []
+  }
+}

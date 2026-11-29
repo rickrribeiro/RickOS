@@ -1,0 +1,236 @@
+{
+  "type": "object",
+  "properties": {
+    "veredito": {
+      "type": "string",
+      "enum": [
+        "aprovavel",
+        "revisar",
+        "bloqueado"
+      ],
+      "description": "Recomendação de revisão; não aprovação humana"
+    },
+    "justificativa": {
+      "type": "string",
+      "description": "Síntese da decisão"
+    },
+    "cobertura": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "requisito": {
+            "type": "string",
+            "description": "Competência do mapa independente derivado do objetivo"
+          },
+          "prioridade": {
+            "type": "string",
+            "enum": [
+              "essencial",
+              "opcional"
+            ],
+            "description": "Necessidade para o objetivo"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "suficiente",
+              "parcial",
+              "ausente",
+              "incerto"
+            ],
+            "description": "Cobertura efetiva"
+          },
+          "unidades": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "IDs reais que ensinam ou avaliam este requisito"
+            }
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "O que ensinam e avaliam, ou o que falta"
+          }
+        },
+        "required": [
+          "requisito",
+          "prioridade",
+          "situacao",
+          "unidades",
+          "justificativa"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "achados": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID único do achado, por exemplo A01"
+          },
+          "categoria": {
+            "type": "string",
+            "enum": [
+              "calibracao",
+              "cobertura",
+              "profundidade",
+              "dependencia",
+              "progressao",
+              "granularidade",
+              "redundancia",
+              "avaliacao",
+              "precisao",
+              "viabilidade",
+              "escolha_reservada",
+              "outro"
+            ],
+            "description": "Categoria principal"
+          },
+          "severidade": {
+            "type": "string",
+            "enum": [
+              "bloqueante",
+              "importante",
+              "menor"
+            ],
+            "description": "Impacto na aprovação"
+          },
+          "evidencias": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "literal",
+                    "ausencia"
+                  ],
+                  "description": "Tipo da evidência"
+                },
+                "caminho": {
+                  "type": "string",
+                  "description": "JSON Pointer para objeto/campo examinado; raiz como string vazia quando pertinente"
+                },
+                "trechoLiteral": {
+                  "type": "string",
+                  "description": "Substring exata do valor no currículo; vazio para ausência"
+                },
+                "descricao": {
+                  "type": "string",
+                  "description": "Contexto e significado da evidência ou ausência concreta"
+                }
+              },
+              "required": [
+                "tipo",
+                "caminho",
+                "trechoLiteral",
+                "descricao"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "impacto": {
+            "type": "string",
+            "description": "Consequência pedagógica concreta"
+          },
+          "proposta": {
+            "type": "string",
+            "description": "Correção localizada, unidades/escopo/ordem sugeridos sem reescrever o currículo"
+          },
+          "unidadesAfetadas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "IDs de unidades existentes pertinentes"
+            }
+          },
+          "comoVerificar": {
+            "type": "string",
+            "description": "Teste verificável de que a proposta resolve o problema"
+          }
+        },
+        "required": [
+          "id",
+          "categoria",
+          "severidade",
+          "evidencias",
+          "impacto",
+          "proposta",
+          "unidadesAfetadas",
+          "comoVerificar"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pontosFortes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "type": "string",
+            "description": "Qualidade concreta a preservar"
+          },
+          "evidencia": {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "literal",
+                  "ausencia"
+                ],
+                "description": "Tipo da evidência"
+              },
+              "caminho": {
+                "type": "string",
+                "description": "JSON Pointer para objeto/campo examinado; raiz como string vazia quando pertinente"
+              },
+              "trechoLiteral": {
+                "type": "string",
+                "description": "Substring exata do valor no currículo; vazio para ausência"
+              },
+              "descricao": {
+                "type": "string",
+                "description": "Contexto e significado da evidência ou ausência concreta"
+              }
+            },
+            "required": [
+              "tipo",
+              "caminho",
+              "trechoLiteral",
+              "descricao"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "descricao",
+          "evidencia"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "incertezas": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Limite de informação ou fato que precisa de verificação"
+      }
+    }
+  },
+  "required": [
+    "veredito",
+    "justificativa",
+    "cobertura",
+    "achados",
+    "pontosFortes",
+    "incertezas"
+  ],
+  "additionalProperties": false
+}

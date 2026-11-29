@@ -1,0 +1,13 @@
+{
+  "origem": "Derivada do prompt V1 externo (v1-externo/aula-completa.v1.md) para a rodada R2B. Única diferença pedagógica: a instrução de serialização (a aula continua em Markdown, dentro do campo conteudoMarkdown de um JSON mínimo). No frontmatter, que não é enviado ao modelo, mudam só version e output. O prompt V1 original e o manifesto dele não mudam.",
+  "recebidoEm": "2026-11-27",
+  "operacoes": {
+    "aula": {
+      "arquivo": "aula-completa.v1-json.md",
+      "sha256": "6b127b5dc27d5081faefa5d6c39821912971b74c145e2722f24076c854a4878c",
+      "derivadoDe": { "versao": "v1-externo", "arquivo": "aula-completa.v1.md", "sha256": "694500e8d50adc5c9bead5823301e91392ea70886ab388b9ed622cce1ef830e7" },
+      "diff": { "arquivo": "aula-completa.v1-json.diff", "sha256": "15d7fd8178b2491a79e98f520bc2947bc7e21574901178e643e4340691b0a3c4" },
+      "mudanca": "Formato da entrega: \"Retorne exclusivamente a aula em Markdown livre, começando pelo título. Não retorne JSON, …\" → \"Retorne exclusivamente um objeto JSON com um único campo, `conteudoMarkdown`, cujo valor é a aula em Markdown livre, começando pelo título. Não inclua outros campos, …\""
+    }
+  }
+}

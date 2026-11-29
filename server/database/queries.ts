@@ -2567,6 +2567,13 @@ export async function updateStudyTopic(
 }
 export async function deleteStudyTopic(id: number): Promise<void> {
   const db = await getDb()
+  // Estudos v2: limpeza explícita (o PRAGMA foreign_keys do sql.js não sobrevive ao export do
+  // saveDb, então a cascata não é garantida; sobras com uid impediriam restaurar a cópia do tópico)
+  for (const t of ['study_v2_events', 'study_v2_attempts', 'study_v2_current', 'study_v2_artifacts', 'study_v2_findings', 'study_v2_reviews', 'study_v2_curriculum_map', 'study_v2_entities', 'study_v2_topic_state', 'study_v2_curricula', 'study_v2_profiles', 'study_v2_runs']) {
+    try {
+      run(db, `DELETE FROM ${t} WHERE topicId = ?`, [id])
+    } catch { /* tabela ainda não existe */ }
+  }
   run(db, 'DELETE FROM study_topics WHERE id = ?', [id]) // children cascade (FKs on)
 }
 

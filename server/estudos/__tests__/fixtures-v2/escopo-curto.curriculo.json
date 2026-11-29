@@ -1,0 +1,151 @@
+{
+  "titulo": "Revisar mudanças simples com count e for_each no Terraform",
+  "objetivoInterpretado": "Diante de um diff em um recurso repetido, prever quais endereços passam a existir, quais desaparecem e quais permanecem, mas podem passar a representar outro item. Conferir essa previsão no plan e justificar se count ou for_each expressa melhor a identidade pretendida. A revisão não exige executar apply nem implementar uma migração de estado.",
+  "calibracao": {
+    "pontoDePartida": "O estudante declara executar init, plan e apply em laboratório local e relata dúvida sobre identidade por posição ou por chave. Não há evidência de leitura de um plano por endereço de instância.",
+    "conhecimentosAdjacentes": [
+      "Programação básica serve de ponte para comparar uma lista indexada e um mapa. A diferença a ensinar é que, no Terraform, o índice ou a chave também faz parte do endereço usado para correlacionar a configuração com o estado."
+    ],
+    "evidenciasUtilizadas": [],
+    "hipoteses": [],
+    "estrategia": "Começar com uma previsão curta em papel, sem testar comandos de CLI. Se o estudante já justificar corretamente um caso, abreviar a explicação correspondente e verificar a transferência com uma alteração diferente. Se confundir endereço com atributo, reconstruir essa distinção antes de interpretar as ações do plan."
+  },
+  "competencias": [
+    {
+      "id": "C01",
+      "descricao": "Rastrear a correspondência entre posição, endereço e item lógico em um recurso com count.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Em uma edição de lista, identifica tanto os endereços que surgem ou somem quanto os endereços mantidos que passam a designar outro item."
+    },
+    {
+      "id": "C02",
+      "descricao": "Rastrear instâncias por chave com for_each e escolher entre chave e posição conforme o que deve permanecer identificável.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Distingue renomear uma chave de alterar seu valor e justifica a escolha do mecanismo para itens intercambiáveis ou individualmente nomeados."
+    },
+    {
+      "id": "C03",
+      "descricao": "Confrontar o impacto previsto com as ações do plan e emitir um parecer de revisão.",
+      "prioridade": "essencial",
+      "evidenciaDominio": "Cita endereços, atributos e ações do plano para explicar se a mudança preserva os itens pretendidos ou se exige esclarecimento antes do apply."
+    }
+  ],
+  "fases": [
+    {
+      "id": "F01",
+      "titulo": "Prever a mudança antes de ler o plano",
+      "resultado": "Um quadro antes/depois separa a identidade do item para a equipe, seu endereço no Terraform e os atributos desejados.",
+      "unidades": [
+        {
+          "id": "U01",
+          "titulo": "Sondagem: o que continua sendo o mesmo?",
+          "tipo": "diagnostico",
+          "prioridade": "essencial",
+          "perguntaCentral": "Se um item sai do meio, a instância que some tem necessariamente o nome desse item?",
+          "objetivos": ["Tornar explícita a regra usada pelo estudante para associar um item a uma instância."],
+          "conceitos": ["Posição, chave e nome como possíveis critérios de correspondência a distinguir na resposta."],
+          "relacoes": "A justificativa revela se a previsão acompanha o endereço ou apenas o nome reconhecido pelo leitor.",
+          "limitesEscopo": "Não avaliar memorização da sintaxe nem exigir acesso a laboratório.",
+          "exemplo": "Três filas, azul, verde e roxa, aparecem em uma lista ordenada e, em outra representação, em um mapa indexado pela cor. A fila verde sai.",
+          "atividade": "Com os endereços anteriores fornecidos para ambas as representações, anotar o que espera encontrar depois e marcar onde há dúvida.",
+          "perguntaDiagnostica": "O fato de roxa continuar na configuração garante que continuará no mesmo endereço nas duas representações?",
+          "criteriosDominio": ["Registrar separadamente se a resposta distingue posição de item e chave de atributo. Se não distinguir, manter a aula correspondente integralmente; a sondagem não impede o avanço."],
+          "competencias": ["C01", "C02"],
+          "preRequisitos": [],
+          "preRequisitosExternos": []
+        },
+        {
+          "id": "U02",
+          "titulo": "count: seguir o índice, não o nome",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Como uma remoção no meio da lista pode alterar um endereço e eliminar outro?",
+          "objetivos": ["Derivar os endereços a partir de count e associar cada count.index ao atributo lido da lista.", "Comparar inserção, remoção e alteração de nome sem deduzir substituição apenas pelo índice."],
+          "conceitos": ["Estado como registro da associação entre endereço da instância e objeto gerenciado", "count como quantidade; índices de zero até a quantidade menos um", "Diferença entre endereço numérico, item lógico e atributo configurado"],
+          "relacoes": "Quando count acompanha o tamanho da lista e o nome vem da posição count.index, inserir no meio desloca nomes, não os índices existentes. O novo endereço surge no fim; nos índices preservados é preciso verificar se os atributos mudaram.",
+          "limitesEscopo": "Um único bloco de recurso, sem reordenação externa, mudanças manuais no estado ou detalhes de provedor.",
+          "exemplo": "Comparar acrescentar verde ao fim da lista azul, roxa com inserir verde entre azul e roxa. A quantidade final é igual, mas a associação no índice 1 difere.",
+          "atividade": "Preencher uma tabela de endereço, nome anterior e nome desejado para uma inserção; depois inverter a edição e analisar uma troca de nome sem mudança de posição.",
+          "perguntaDiagnostica": "Se a lista encurta no meio, o índice removido da configuração é o da linha apagada ou o último índice anterior?",
+          "criteriosDominio": ["Localiza a criação ou a perda do endereço na extremidade e aponta os índices preservados cujo conteúdo mudou.", "Na troca de nome na mesma posição, prevê endereço estável sem prometer que o objeto físico será preservado."],
+          "competencias": ["C01"],
+          "preRequisitos": [],
+          "preRequisitosExternos": []
+        },
+        {
+          "id": "U03",
+          "titulo": "for_each: escolher uma chave que represente o item",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "Qual parte do dado deve continuar igual para que a mesma instância seja reconhecida?",
+          "objetivos": ["Derivar os endereços de um mapa ou conjunto de strings.", "Comparar renomeação de chave, edição de valor e mudança de ordem.", "Justificar quando a posição basta e quando uma chave estável evita associações indesejadas."],
+          "conceitos": ["for_each sobre mapa ou conjunto de strings, não sobre uma lista diretamente", "each.key no endereço e each.value na configuração", "No conjunto, o próprio elemento é a chave; a conversão de lista para conjunto perde ordem e duplicatas", "Identificador estável versus rótulo editável"],
+          "relacoes": "No mapa, mudar o rótulo dentro do valor preserva a chave. Trocar a chave retira um endereço e introduz outro, mesmo com valor idêntico. Diferentemente de count, inserir outra chave não desloca as existentes.",
+          "limitesEscopo": "Comparar identidade, sem ensinar transformação avançada de coleções ou migração entre mecanismos.",
+          "exemplo": "Uma fila tem chave financeira e rótulo Cobrança. Comparar editar o rótulo, trocar a chave e usar o próprio rótulo como elemento de um conjunto.",
+          "atividade": "Marcar os endereços mantidos, novos e ausentes nas três variantes. Recomendar uma representação para filas com histórico próprio e outra para cópias intercambiáveis cuja quantidade apenas cresce ou diminui.",
+          "perguntaDiagnostica": "Um nome editável permanece apenas um atributo se ele também for usado como chave?",
+          "criteriosDominio": ["Prevê corretamente os efeitos de inserir, retirar ou trocar uma chave sem atribuir impacto à ordem do mapa.", "Justifica a recomendação pelo que precisa conservar identidade, não pela regra genérica de que for_each seria sempre melhor."],
+          "competencias": ["C01", "C02"],
+          "preRequisitos": ["U02"],
+          "preRequisitosExternos": []
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "titulo": "Conferir a previsão e emitir o parecer",
+      "resultado": "Um comentário de revisão liga a intenção do diff ao efeito planejado nos objetos.",
+      "unidades": [
+        {
+          "id": "U04",
+          "titulo": "Ler o plan por endereço, atributo e ação",
+          "tipo": "aula",
+          "prioridade": "essencial",
+          "perguntaCentral": "O que o endereço permite prever e o que só o plano permite confirmar?",
+          "objetivos": ["Interpretar criação, destruição, atualização no lugar e substituição.", "Distinguir substituição no mesmo endereço de destruição e criação em endereços diferentes."],
+          "conceitos": ["Cabeçalho de cada instância e legenda das ações do plan", "Diferença de atributo antes/depois e indicação de alteração que exige substituição", "Limite do resumo agregado de ações"],
+          "relacoes": "O endereço orienta a correspondência; a mudança de atributo e as regras do recurso influenciam a ação planejada. Uma substituição pode manter o endereço e mesmo assim trocar o objeto. O total de criações e destruições não identifica qual item perderia continuidade.",
+          "limitesEscopo": "Usar trechos didáticos com legenda, estado inicial coerente e sem alterações externas; não generalizar o comportamento de um atributo para todos os provedores.",
+          "exemplo": "Contrastar um plano que indica substituição após editar um atributo na mesma chave com outro que indica destruição na chave antiga e criação na nova.",
+          "atividade": "Para cada trecho, cobrir o resumo, anotar endereço, diferença relevante e ação; depois escrever se o efeito observado corresponde à intenção de apenas renomear o item.",
+          "perguntaDiagnostica": "Se o resumo mostra uma criação e uma destruição, como distinguir troca de chave de substituição no mesmo endereço?",
+          "criteriosDominio": ["Sustenta a distinção com os cabeçalhos e as ações, não com os totais.", "Separa o efeito efetivamente indicado pelo plano daquele que não poderia inferir apenas do diff."],
+          "competencias": ["C03"],
+          "preRequisitos": ["U02", "U03"],
+          "preRequisitosExternos": []
+        },
+        {
+          "id": "U05",
+          "titulo": "Revisar um pequeno diff de recurso repetido",
+          "tipo": "workshop",
+          "prioridade": "essencial",
+          "perguntaCentral": "O plano realiza a edição pedida sem afetar indevidamente os itens que deveriam continuar?",
+          "objetivos": ["Integrar previsão, leitura do plano e decisão de revisão em um comentário curto."],
+          "conceitos": ["Reutilização da tabela de correspondência de U02 e U03 e da leitura por endereço de U04."],
+          "relacoes": "A intenção declarada define o que preservar; a comparação entre previsão e plano fornece a razão para aprovar ou pedir ajuste.",
+          "limitesEscopo": "Sem apply, reescrita do módulo ou execução de migração.",
+          "exemplo": "O pedido é retirar uma fila intermediária e manter as demais sem recriação. O revisor recebe a lista anterior, o diff e, após a previsão, o trecho correspondente do plano.",
+          "atividade": "Entregar a previsão antes de abrir o plan. Depois emitir parecer citando os endereços afetados e explicar o que mudaria se o recurso já usasse chaves estáveis, sem propor uma conversão imediata como se fosse neutra.",
+          "perguntaDiagnostica": "A quantidade final correta é evidência suficiente de que as filas certas foram preservadas?",
+          "criteriosDominio": ["Identifica o item lógico em cada endereço afetado antes e depois.", "Distingue o cenário alternativo do efeito real mostrado e condiciona a aprovação à intenção declarada."],
+          "competencias": ["C01", "C02", "C03"],
+          "preRequisitos": ["U02", "U03", "U04"],
+          "preRequisitosExternos": []
+        }
+      ]
+    }
+  ],
+  "entregaFinal": {
+    "descricao": "A própria revisão de U05: tabela curta de previsão e comentário de parecer sobre o diff. Incorporar as tabelas de U02 e U03 como evidência das inserções e renomeações não presentes no caso final.",
+    "criterios": ["Distingue endereços perdidos, novos e preservados, inclusive quando um endereço preservado passa a representar outro item.", "Explica por que editar um valor difere de trocar sua chave e quando a identidade posicional atende à intenção.", "Cita a ação do plan no endereço relevante, informa o impacto no objeto e recomenda aprovar ou pedir ajuste com base nesse impacto."],
+    "competencias": ["C01", "C02", "C03"]
+  },
+  "decisoesEmAberto": [],
+  "lacunasEVerificacoes": [
+    {
+      "descricao": "O diff real, o tipo de recurso e o plan da revisão desta semana não foram fornecidos.",
+      "impacto": "Usar casos didáticos autossuficientes. Na revisão real, confirmar qual item deve preservar continuidade e conferir a ação no plano correspondente ao diff; sem esse plano, registrar a previsão como condicional, não como garantia de atualização sem recriação."
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "id": "sistemas-distribuidos",
+  "versao": 1,
+  "dominio": "engenharia",
+  "titulo": "Sistemas distribuídos",
+  "descricao": "Engenheiro experiente que já usa filas, microsserviços, bancos e Kubernetes; destino: fundamentos teóricos e trade-offs para analisar, projetar e defender arquiteturas distribuídas complexas.",
+  "topico": {
+    "name": "Sistemas distribuídos",
+    "goal": "Alcançar autonomia para analisar, projetar e defender arquiteturas distribuídas complexas, com domínio dos fundamentos teóricos e dos trade-offs.",
+    "kind": "general",
+    "explanationLanguage": "pt-BR",
+    "startMode": "retomar",
+    "startText": "Trabalho com filas, microsserviços, bancos de dados e Kubernetes, mas quero aprofundar os fundamentos teóricos e os trade-offs arquiteturais."
+  },
+  "estudante": {
+    "conhecimentoAtual": [
+      "Já trabalha com filas, microsserviços, bancos de dados e Kubernetes.",
+      "Quer aprofundar fundamentos teóricos e trade-offs arquiteturais (o nível atual nesses fundamentos não foi detalhado)."
+    ],
+    "conhecimentosAdjacentes": [
+      "Engenharia de software (experiente).",
+      "Operação de microsserviços, filas e bancos em produção.",
+      "Kubernetes."
+    ],
+    "objetivoFinal": "Autonomia para analisar, projetar e defender arquiteturas distribuídas complexas.",
+    "restricoesDeclaradas": [],
+    "preferenciasDeclaradas": [],
+    "contexto": null
+  },
+  "pedido": "Sou engenheiro experiente e já trabalho com filas, microsserviços, bancos de dados e Kubernetes, mas quero aprofundar os fundamentos teóricos de sistemas distribuídos e os trade-offs arquiteturais. Quero ter autonomia para analisar, projetar e defender arquiteturas distribuídas complexas.",
+  "curriculoReferencia": {
+    "inline": {
+      "origem": "Currículo mínimo escrito à mão para o fixture (só para fixar o módulo de referência e seus vizinhos). Não é recomendação pedagógica nem gabarito.",
+      "partes": [
+        {
+          "titulo": "Fundamentos",
+          "modulos": [
+            {
+              "titulo": "Modelos de sistema: falhas, rede e tempo",
+              "perguntaCentral": "O que você pode assumir sobre rede, relógios e falhas, e o que muda quando a premissa é falsa?",
+              "conceitos": [
+                "falhas por parada, omissão e bizantinas",
+                "modelos síncrono, assíncrono e parcialmente síncrono",
+                "falhas parciais",
+                "intuição do resultado FLP"
+              ]
+            },
+            {
+              "titulo": "Tempo e ordem: relógios físicos, de Lamport e vetoriais",
+              "perguntaCentral": "Como ordenar eventos sem um relógio global confiável?",
+              "conceitos": [
+                "happens-before",
+                "relógios de Lamport",
+                "relógios vetoriais",
+                "limites de relógios físicos (NTP, skew)"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Replicação e consistência",
+          "modulos": [
+            {
+              "titulo": "Modelos de consistência: linearizabilidade, serializabilidade, causal e eventual",
+              "perguntaCentral": "O que exatamente um sistema promete quando diz que é 'consistente', e quanto custa cada promessa?",
+              "conceitos": [
+                "linearizabilidade",
+                "consistência sequencial",
+                "consistência causal",
+                "consistência eventual e garantias de sessão (read-your-writes, monotonic reads)",
+                "serializabilidade × linearizabilidade × strict serializability",
+                "CAP e PACELC",
+                "custo de coordenação"
+              ],
+              "exemplo": "Leitura de réplica assíncrona do Postgres e um contador replicado em várias regiões.",
+              "atividade": "Classificar garantias de sistemas que você já usa e prever anomalias observáveis.",
+              "criterioAvanco": "Dado um sistema e uma anomalia, dizer qual garantia foi violada e o que custaria evitá-la."
+            },
+            {
+              "titulo": "Replicação: líder único, multi-líder e sem líder",
+              "perguntaCentral": "Como escolher a topologia de replicação a partir das garantias exigidas?",
+              "conceitos": [
+                "replicação síncrona e assíncrona",
+                "multi-líder e conflitos",
+                "quóruns e sloppy quorum",
+                "read repair e anti-entropia"
+              ]
+            },
+            {
+              "titulo": "Consenso: Raft e Paxos",
+              "perguntaCentral": "Por que consenso é necessário para eleger líder e manter um log replicado?",
+              "conceitos": [
+                "eleição de líder",
+                "log replicado",
+                "quórum e term/epoch",
+                "reconfiguração de membros"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Transações e mensagens",
+          "modulos": [
+            {
+              "titulo": "Transações distribuídas: 2PC, sagas e isolamento",
+              "perguntaCentral": "Quando 2PC vale o custo e quando uma saga basta?",
+              "conceitos": [
+                "2PC e seus bloqueios",
+                "sagas e compensação",
+                "níveis de isolamento e anomalias"
+              ]
+            },
+            {
+              "titulo": "Entrega de mensagens: at-least-once, idempotência e outbox",
+              "perguntaCentral": "Como obter efeito exactly-once sobre uma entrega at-least-once?",
+              "conceitos": [
+                "semânticas de entrega",
+                "idempotência e deduplicação",
+                "transactional outbox",
+                "ordenação por partição"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Projeto e defesa",
+          "modulos": [
+            {
+              "titulo": "Falhas parciais na prática: timeouts, retries e backpressure",
+              "perguntaCentral": "Por que retries bem-intencionados derrubam sistemas?",
+              "conceitos": [
+                "timeouts e deadlines",
+                "retries com jitter e orçamento",
+                "backpressure",
+                "falhas metaestáveis"
+              ]
+            },
+            {
+              "titulo": "Defender uma arquitetura: trade-offs e verificação",
+              "perguntaCentral": "Como argumentar e verificar que um desenho distribuído é correto?",
+              "conceitos": [
+                "registro de decisões e trade-offs",
+                "modelagem formal (TLA+) e testes de falha (Jepsen)",
+                "análise de modos de falha"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "origem": "Currículo mínimo escrito à mão para o fixture (só para fixar o módulo de referência e seus vizinhos). Não é recomendação pedagógica nem gabarito."
+  },
+  "moduloReferencia": {
+    "parte": 1,
+    "modulo": 0
+  },
+  "turnoTutor": {
+    "origem": "Histórico sintético escrito à mão para o fixture.",
+    "historico": [
+      {
+        "papel": "estudante",
+        "texto": "Começar a aula deste módulo."
+      },
+      {
+        "papel": "tutor",
+        "texto": "Linearizabilidade é a promessa de que o sistema se comporta como se houvesse uma única cópia dos dados e cada operação acontecesse num instante entre o início e o fim da chamada. Se uma escrita terminou antes de uma leitura começar, a leitura precisa ver aquela escrita ou uma mais nova, não importa qual réplica respondeu. É uma garantia sobre operações isoladas em tempo real; serializabilidade, que você conhece dos bancos, é outra coisa: fala de transações com várias operações e não exige respeitar o tempo real."
+      }
+    ],
+    "mensagem": "Se o primário do meu Postgres é linearizável, por que às vezes eu leio dado velho na réplica? E um tópico do Kafka com acks=all é linearizável?"
+  },
+  "referenciasDeQualidade": {
+    "nota": "Guia para o avaliador humano, não checklist de pontuação.",
+    "curriculo": [
+      "modelos de falha e de tempo antes de consistência e consenso",
+      "consistência, replicação, consenso, transações, particionamento, mensagens",
+      "falhas parciais na prática e verificação (testes de falha, modelagem formal)",
+      "casos reais e leituras de referência"
+    ],
+    "modulo": [
+      "definições precisas e distinção linearizabilidade × serializabilidade",
+      "anomalias observáveis concretas",
+      "custo de coordenação, CAP/PACELC sem simplificação enganosa",
+      "relação com sistemas que o aluno já usa"
+    ]
+  }
+}

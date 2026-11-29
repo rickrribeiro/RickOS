@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import initSqlJs, { Database } from 'sql.js'
 import { dataDir } from '../config'
 import path from 'path'
@@ -5,6 +6,7 @@ import fs from 'fs'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
+import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 
 let db: Database | null = null
 let dbPath: string
@@ -640,6 +642,34 @@ const MIGRATIONS: Migration[] = [
       } catch { /* exists */ }
       db.run("UPDATE study_topics SET uid = lower(hex(randomblob(8))) WHERE uid IS NULL OR uid = ''")
     }
+  },
+  {
+    version: 47,
+    label: 'Estudos: ponto de partida do tópico (o que já consigo fazer sozinho nesse assunto)',
+    run: (db) => {
+      for (const sql of ['ALTER TABLE study_topics ADD COLUMN startMode TEXT', 'ALTER TABLE study_topics ADD COLUMN startText TEXT']) {
+        try {
+          db.run(sql)
+        } catch { /* exists */ }
+      }
+    }
+  },
+  {
+    version: 48,
+    label: 'Estudos v2 (piloto): motor pedagógico por tópico e projeção das unidades na árvore',
+    run: (db) => {
+      // As tabelas study_v2_* nascem no SCHEMA (CREATE IF NOT EXISTS); aqui só colunas em tabelas existentes.
+      for (const sql of [
+        'ALTER TABLE study_topics ADD COLUMN engine TEXT',
+        'ALTER TABLE study_nodes ADD COLUMN v2EntityUid TEXT',
+        'ALTER TABLE study_nodes ADD COLUMN v2CurriculumId INTEGER',
+        'ALTER TABLE study_nodes ADD COLUMN v2Archived INTEGER NOT NULL DEFAULT 0'
+      ]) {
+        try {
+          db.run(sql)
+        } catch { /* exists */ }
+      }
+    }
   }
 ]
 
@@ -692,6 +722,7 @@ function seedFinanceCategories(database: Database): void {
 let opening: Promise<Database> | null = null
 
 export async function getDb(): Promise<Database> {
+  if (falhaPersistencia) throw erroDePersistencia()
   if (db) return db
   if (!opening) {
     opening = openDb().finally(() => {
@@ -701,31 +732,159 @@ export async function getDb(): Promise<Database> {
   return opening
 }
 
-async function openDb(): Promise<Database> {
-
-  dbPath = dbFilePath()
-
+async function carregarSql(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
   // Locate wasm relative to sql.js module itself (works in dev + production)
-  const sqlJsModulePath = require.resolve('sql.js')
-  const wasmPath = path.join(path.dirname(sqlJsModulePath), 'sql-wasm.wasm')
+  const wasmPath = path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm')
+  return initSqlJs({ locateFile: () => wasmPath })
+}
 
-  const SQL = await initSqlJs({
-    locateFile: () => wasmPath
-  })
+/** SCHEMA, migrações e (com o planejamento ligado) as tabelas do planejamento — o que a abertura aplica. */
+function aplicarSchema(database: Database, integridade = integridadeReferencial()): void {
+  database.run(SCHEMA)
+  runMigrations(database)
+  // tabelas do planejamento por fases: só com a flag, e ainda sujeitas à guarda (autorização exata + cópia)
+  exigirIntegridadeParaPlanejamento(integridade)
+  if (planejamentoHabilitado()) database.run(DDL_PLANEJAMENTO)
+}
 
-  const fresh = fs.existsSync(dbPath) ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+// ── Marcas no próprio banco (2026-11-29) ──────────────────────────────────────
+// A integridade referencial e o planejamento por fases, uma vez ativados neste banco (abertura com a variável
+// = 1 e, para a integridade, foreign_key_check = 0), ficam registrados em `settings` e valem em qualquer forma
+// de iniciar (dev:web, Electron, servidor embutido) sem depender de lembrar a variável. Rollback explícito:
+// a variável = 0 desliga nesta execução; apagar a linha em settings desliga de vez.
+const MARCA_INTEGRIDADE = 'rickos_integridade_referencial'
+const MARCA_PLANEJAMENTO = 'rickos_planejamento_hierarquico'
+let integridadeMarcada = false
+const lerMarca = (database: Database, chave: string): boolean => {
+  try {
+    return database.exec(`SELECT value FROM settings WHERE key = '${chave}'`)[0]?.values?.[0]?.[0] === '1'
+  } catch {
+    return false
+  }
+}
+const gravarMarca = (database: Database, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
 
-  fresh.run('PRAGMA foreign_keys = ON;')
-  registerFunctions(fresh)
-  fresh.run(SCHEMA)
-  runMigrations(fresh)
+async function openDb(): Promise<Database> {
+  dbPath = dbFilePath()
+  const SQL = await carregarSql()
+  falhaPersistencia = null
+
+  // um único processo escritor por arquivo (com a integridade ligada): recusa antes de ler/gravar
+  if (integridadeReferencial()) adquirirEscritor(dbPath)
+  const existia = fs.existsSync(dbPath)
+  const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+  integridadeMarcada = lerMarca(fresh, MARCA_INTEGRIDADE)
+  marcarPlanejamento(lerMarca(fresh, MARCA_PLANEJAMENTO))
+  if (integridadeReferencial()) adquirirEscritor(dbPath) // marcado no banco (idempotente se já detém)
+
+  configurarConexao(fresh, true)
+  const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }
+  aplicarSchema(fresh)
+  // Guarda fail-closed: banco EXISTENTE que mudaria de schema (migração nova ou objeto novo do
+  // SCHEMA) só abre com autorização explícita para este arquivo, este intervalo de versões e este
+  // conjunto EXATO de objetos novos. Lança ANTES de qualquer save: o arquivo fica intacto.
+  const mudanca = existia ? mudancaDeSchema(antes, { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }) : null
+  if (mudanca) {
+    exigirAutorizacaoMigracao(dbPath, mudanca)
+    backupAntesDaMigracao(dbPath, mudanca)
+  }
   seedFinanceCategories(fresh)
   seedAiLibrary(fresh)
+
+  // ativação persistente (só pela variável = 1; nunca por conta própria)
+  if (process.env.RICKOS_INTEGRIDADE_REFERENCIAL === '1' && !integridadeMarcada) {
+    const violacoes = fresh.exec('PRAGMA foreign_key_check')[0]?.values.length ?? 0
+    if (violacoes === 0) {
+      gravarMarca(fresh, MARCA_INTEGRIDADE)
+      integridadeMarcada = true
+    } else console.warn(`[rickOS] integridade referencial ligada só nesta execução: ${violacoes} violação(ões) de FK impedem registrá-la no banco.`)
+  }
+  if (process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === '1' && !lerMarca(fresh, MARCA_PLANEJAMENTO) && objetosDoSchema(fresh).includes('table:study_v2_plans')) {
+    gravarMarca(fresh, MARCA_PLANEJAMENTO)
+    marcarPlanejamento(true)
+  }
 
   db = fresh
   saveDb()
 
   return fresh
+}
+
+/**
+ * O que abrir este arquivo mudaria no schema, sem gravar nada (carrega uma cópia em memória e aplica o mesmo
+ * SCHEMA/migrações/DDL). Serve para mostrar o conjunto exato antes de autorizar.
+ */
+export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSchema | null> {
+  const SQL = await carregarSql()
+  const d = new SQL.Database(fs.readFileSync(arquivo))
+  try {
+    const antes = { versao: getUserVersion(d), objetos: objetosDoSchema(d) }
+    // a integridade deste ARQUIVO: variável ou a marca gravada nele (como a abertura faria)
+    const env = process.env.RICKOS_INTEGRIDADE_REFERENCIAL
+    aplicarSchema(d, env === '0' ? false : env === '1' || lerMarca(d, MARCA_INTEGRIDADE))
+    return mudancaDeSchema(antes, { versao: getUserVersion(d), objetos: objetosDoSchema(d) })
+  } finally {
+    d.close()
+  }
+}
+
+// ── Guarda de migração (incidente da migração 48, 2026-11-28) ────────────────
+//
+// Um servidor de desenvolvimento em hot reload (`tsx watch`) sobre o banco real aplicou uma
+// migração nova sem autorização. Desde então, abrir um banco EXISTENTE cujo schema mudaria
+// (user_version menor que o alvo, ou objeto novo criado pelo SCHEMA) exige a variável
+//   RICKOS_AUTORIZAR_MIGRACAO="<caminho canônico do arquivo>:<versão atual>-><versão alvo>"
+// — vinculada ao arquivo (caminho real, symlinks resolvidos) e ao intervalo exato. Sem ela, a
+// abertura falha antes de gravar. Banco novo (arquivo inexistente) não precisa. Autorizado, o app
+// copia o arquivo para `pre-migracao-v<de>-v<para>-<data>.db` antes de gravar.
+
+export const VERSAO_ALVO = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
+
+export interface MudancaDeSchema {
+  de: number
+  para: number
+  objetosNovos: string[]
+}
+
+function objetosDoSchema(database: Database): string[] {
+  const r = database.exec("SELECT type || ':' || name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY 1")
+  return (r[0]?.values ?? []).map((v) => String(v[0]))
+}
+
+export function mudancaDeSchema(antes: { versao: number; objetos: string[] }, depois: { versao: number; objetos: string[] }): MudancaDeSchema | null {
+  const objetosNovos = depois.objetos.filter((o) => !antes.objetos.includes(o))
+  if (depois.versao === antes.versao && !objetosNovos.length) return null
+  return { de: antes.versao, para: depois.versao, objetosNovos }
+}
+
+/**
+ * Valor exato que autoriza a mudança deste arquivo: caminho canônico + intervalo de versões + (havendo objetos
+ * novos) o sha do conjunto EXATO de objetos. A autorização não vale para nenhum outro objeto de schema.
+ */
+export function autorizacaoMigracao(arquivo: string, m: Pick<MudancaDeSchema, 'de' | 'para' | 'objetosNovos'>): string {
+  const base = `${fs.realpathSync(arquivo)}:${m.de}->${m.para}`
+  return m.objetosNovos.length ? `${base}#${crypto.createHash('sha256').update([...m.objetosNovos].sort().join('\n')).digest('hex').slice(0, 12)}` : base
+}
+
+export function exigirAutorizacaoMigracao(arquivo: string, m: MudancaDeSchema): void {
+  const esperado = autorizacaoMigracao(arquivo, m)
+  const dado = (process.env.RICKOS_AUTORIZAR_MIGRACAO ?? '').trim()
+  if (dado !== esperado) {
+    throw new Error(
+      `[rickOS] Migração não autorizada: ${esperado} (${m.objetosNovos.length} objeto(s) novo(s)${m.objetosNovos.length ? `: ${[...m.objetosNovos].sort().join(', ')}` : ''}). ` +
+        'O banco NÃO foi alterado. Faça backup e, se for intencional, reabra com ' +
+        `RICKOS_AUTORIZAR_MIGRACAO="${esperado}".`
+    )
+  }
+}
+
+function backupAntesDaMigracao(arquivo: string, m: MudancaDeSchema): string {
+  const now = new Date()
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  const alvo = path.join(path.dirname(fs.realpathSync(arquivo)), `pre-migracao-v${m.de}-v${m.para}-${stamp}.db`)
+  fs.copyFileSync(arquivo, alvo)
+  return alvo
 }
 
 /** Absolute path of the live database file. */
@@ -748,18 +907,192 @@ function registerFunctions(database: Database): void {
   database.create_function('ulower', (s: unknown) => (s == null ? null : String(s).toLowerCase()))
 }
 
+/**
+ * Configuração POR CONEXÃO. O `db.export()` do sql.js (1.14) faz sqlite3_close_v2 + sqlite3_open: tudo o que
+ * vive na conexão some — `PRAGMA foreign_keys` volta a 0 e as funções registradas desaparecem (o que fica
+ * no arquivo, como `user_version`, sobrevive). Até 2026-11-29 o pragma só era ligado na abertura, então
+ * depois do primeiro save nenhuma FK nem ON DELETE do app era aplicada. Isto roda na abertura e depois de
+ * cada export, sempre fora de transação (dentro de uma, `PRAGMA foreign_keys` é ignorado em silêncio).
+ */
+function configurarConexao(database: Database, abertura = false): void {
+  // Implantação controlada: até a aprovação (órfãos tratados), o banco real mantém o comportamento antigo —
+  // FKs ligadas só na abertura. Com RICKOS_INTEGRIDADE_REFERENCIAL=1 (ambiente isolado e, depois, o real),
+  // a integridade vale em todas as conexões, inclusive depois de cada export.
+  if (abertura || integridadeReferencial()) database.run('PRAGMA foreign_keys = ON;')
+  registerFunctions(database)
+  if (integridadeReferencial() && database.exec('PRAGMA foreign_keys')[0]?.values?.[0]?.[0] !== 1) throw new Error('[rickOS] PRAGMA foreign_keys não ficou ativo na conexão.')
+}
+
+/** Ligada pela variável (= 1) ou pela marca no banco; `RICKOS_INTEGRIDADE_REFERENCIAL=0` desliga (rollback). */
+export const integridadeReferencial = (): boolean => (process.env.RICKOS_INTEGRIDADE_REFERENCIAL === '0' ? false : process.env.RICKOS_INTEGRIDADE_REFERENCIAL === '1' || integridadeMarcada)
+
+/** Há transação aberta nesta conexão? (BEGIN falha dentro de outra transação; fora, abre e fecha vazia.) */
+function emTransacao(database: Database): boolean {
+  try {
+    database.run('BEGIN')
+  } catch {
+    return true
+  }
+  database.run('COMMIT')
+  return false
+}
+
 export function saveDb(): void {
   if (!db || !dbPath) return
+  if (integridadeReferencial()) return salvarProtegido(db, dbPath)
   const data = db.export()
-  registerFunctions(db)
+  configurarConexao(db)
   fs.writeFileSync(dbPath, Buffer.from(data))
 }
 
+// ── Persistência protegida (RICKOS_INTEGRIDADE_REFERENCIAL=1) ─────────────────
+//
+// O banco vive em memória (sql.js) e é gravado inteiro a cada save. Com a integridade ligada:
+// 1. transação aberta → recusa (o export a descartaria);
+// 2. a configuração da conexão é reaplicada depois do export MESMO se a gravação falhar (try/finally);
+// 3. gravação atômica: arquivo temporário + fsync + rename (um arquivo truncado nunca substitui o bom);
+// 4. um único processo escritor: `<banco>.lock` com o pid; outro processo vivo → recusa abrir;
+// 5. divergência: se o arquivo mudou fora deste processo desde a última gravação (outro escritor,
+//    restauração manual), NÃO sobrescreve — falha alto e mantém o que está em memória.
+
+interface MarcaArquivo {
+  ino: number
+  size: number
+  mtimeMs: number
+}
+let ultimaMarca: MarcaArquivo | null = null
+const marca = (arquivo: string): MarcaArquivo | null => {
+  try {
+    const st = fs.statSync(arquivo)
+    return { ino: st.ino, size: st.size, mtimeMs: st.mtimeMs }
+  } catch {
+    return null
+  }
+}
+const mesmaMarca = (a: MarcaArquivo | null, b: MarcaArquivo | null): boolean => (!a && !b) || (!!a && !!b && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs)
+
+/**
+ * Falha de persistência depois de uma alteração em memória (gravação falhou, trava perdida, arquivo alterado
+ * por fora): a operação NÃO foi salva e o estado em memória deixou de ser confiável. O banco fica
+ * interrompido — toda leitura e gravação seguinte falha com a mesma mensagem, nada é sobrescrito e nada
+ * continua em silêncio — até reiniciar (ou `recarregarDoArquivo()`), que volta ao último estado gravado.
+ */
+let falhaPersistencia: string | null = null
+const erroDePersistencia = (): Error => new Error(`[rickOS] Persistência interrompida: ${falhaPersistencia}. As alterações desde a última gravação NÃO foram salvas; reinicie o app (o arquivo tem o último estado salvo).`)
+export const estadoPersistencia = (): { ok: boolean; falha: string | null } => ({ ok: !falhaPersistencia, falha: falhaPersistencia })
+
+/** Descarta o banco em memória SEM gravar e volta a ler o arquivo na próxima abertura (mantém a trava). */
+export function recarregarDoArquivo(): void {
+  try {
+    db?.close()
+  } catch {
+    /* já fechado */
+  }
+  db = null
+  falhaPersistencia = null
+  ultimaMarca = null
+}
+
+function salvarProtegido(database: Database, arquivo: string): void {
+  if (falhaPersistencia) throw erroDePersistencia()
+  // export fecha a conexão: uma transação aberta seria descartada em silêncio (e o arquivo gravado sem ela)
+  if (emTransacao(database)) throw new Error('[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.')
+  try {
+    exigirEscritor(arquivo)
+    if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
+      throw new Error('o arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual); nada foi sobrescrito')
+    let data: Uint8Array
+    try {
+      data = database.export()
+    } finally {
+      configurarConexao(database)
+    }
+    escreverAtomico(arquivo, data)
+    ultimaMarca = marca(arquivo)
+  } catch (e) {
+    falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, '')
+    console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+    throw erroDePersistencia()
+  }
+}
+
+function escreverAtomico(arquivo: string, data: Uint8Array): void {
+  const tmp = `${arquivo}.tmp-${process.pid}`
+  const fd = fs.openSync(tmp, 'w', 0o600)
+  try {
+    fs.writeSync(fd, data)
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+  try {
+    fs.renameSync(tmp, arquivo)
+  } catch (e) {
+    fs.rmSync(tmp, { force: true })
+    throw e
+  }
+  try {
+    const dir = fs.openSync(path.dirname(arquivo), 'r')
+    fs.fsyncSync(dir)
+    fs.closeSync(dir)
+  } catch {
+    /* fsync de diretório não é suportado em todo sistema */
+  }
+}
+
+const arquivoTrava = (arquivo: string): string => `${arquivo}.lock`
+const vivo = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+const donoDaTrava = (arquivo: string): number | null => {
+  try {
+    const pid = Number((JSON.parse(fs.readFileSync(arquivoTrava(arquivo), 'utf8')) as { pid?: unknown }).pid)
+    return Number.isInteger(pid) && pid > 0 ? pid : null
+  } catch {
+    return null
+  }
+}
+
+/** Trava de escritor único: recusa se outro processo VIVO a detém; trava de processo morto é retomada. */
+function adquirirEscritor(arquivo: string): void {
+  const dono = donoDaTrava(arquivo)
+  if (dono === process.pid) return
+  if (dono && vivo(dono)) throw new Error(`[rickOS] Outro processo (pid ${dono}) já escreve neste banco (${arquivo}). Pare-o antes de abrir; nada foi lido nem gravado.`)
+  fs.writeFileSync(arquivoTrava(arquivo), JSON.stringify({ pid: process.pid, desde: new Date().toISOString() }), { mode: 0o600 })
+  ultimaMarca = null
+  if (!liberarNaSaida) {
+    liberarNaSaida = true
+    process.once('exit', () => {
+      try {
+        if (dbPath) liberarEscritor(dbPath)
+      } catch {
+        /* saída do processo: melhor esforço (trava de processo morto é retomada na próxima abertura) */
+      }
+    })
+  }
+}
+let liberarNaSaida = false
+function exigirEscritor(arquivo: string): void {
+  const dono = donoDaTrava(arquivo)
+  if (dono !== process.pid) throw new Error(`este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : 'trava ausente'}); nada foi gravado`)
+}
+function liberarEscritor(arquivo: string): void {
+  if (donoDaTrava(arquivo) === process.pid) fs.rmSync(arquivoTrava(arquivo), { force: true })
+  ultimaMarca = null
+}
+
 export function closeDb(): void {
+  if (falhaPersistencia) return recarregarDoArquivo() // nada a salvar com segurança: o arquivo tem o último estado bom
   if (db) {
     saveDb()
     db.close()
     db = null
+    if (integridadeReferencial() && dbPath) liberarEscritor(dbPath)
   }
 }
 

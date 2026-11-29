@@ -10,6 +10,7 @@ interface TutorPayload {
   minhaResposta?: { entendi: string; corrigir: string; proximaTentativa: string } | null
   hipoteses?: string[]
   doPlano?: boolean
+  recalibrar?: string | null
 }
 
 const newKey = (): string => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)
@@ -18,7 +19,7 @@ const newKey = (): string => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.ran
  * Aula conversacional (prompt B) do item selecionado. Abrir/reabrir lê o que está salvo (zero
  * chamadas); cada envio é UMA chamada. Notas e cartões só entram por ação minha.
  */
-export function LessonPanel(): React.ReactElement {
+export function LessonPanel({ onRecalibrar }: { onRecalibrar?: (texto: string) => void } = {}): React.ReactElement {
   const { activeTopicId, selectedNodeId, refreshActive } = useStudyStore()
   const [lesson, setLesson] = useState<LessonRow | null>(null)
   const [briefing, setBriefing] = useState<LessonView['briefing']>(null)
@@ -157,6 +158,22 @@ export function LessonPanel(): React.ReactElement {
           </div>
         )}
       </div>
+      {(() => {
+        // o tutor percebeu que ficou avançado: ofereço recalibrar o início do roteiro (só com aprovação)
+        const ult = [...turns].reverse().find((x) => x.role === 'tutor')
+        let rec: string | null = null
+        try {
+          rec = ult?.payload ? (JSON.parse(ult.payload) as TutorPayload).recalibrar ?? null : null
+        } catch { /* payload antigo */ }
+        if (!rec || !onRecalibrar || !briefing) return null
+        const meu = [...turns].reverse().find((x) => x.role === 'me')?.content ?? ''
+        return (
+          <div className="lesson-recal">
+            <div className="study-hint">🧭 {t('est.recalSugerida')} {rec}</div>
+            <button className="btn btn-secondary btn-sm" onClick={() => onRecalibrar([meu, rec].filter(Boolean).join('\n\n'))}>{t('est.recalVerProposta')}</button>
+          </div>
+        )
+      })()}
       {lesson.openQuestion && <div className="lesson-open">❓ {lesson.openQuestion}</div>}
       <div className="lesson-input">
         <textarea

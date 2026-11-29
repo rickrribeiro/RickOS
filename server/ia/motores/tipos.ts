@@ -38,10 +38,32 @@ export interface ExecucaoIa {
   registerChild?: (kill: () => void) => void
   /** Contabilidade de tokens (ai_usage). */
   usage?: { source: string; projectId?: number | null }
+  /**
+   * Só Codex: flags extras controladas pelo app, antes do `-` final (ex.: `-c model_instructions_file=…`,
+   * `--disable <feature>`). Só o laboratório de Estudos usa; a produção nunca passa.
+   */
+  codexArgs?: string[]
   /** Só Codex: JSON Schema da resposta final (`--output-schema`). */
   schemaSaida?: Record<string, unknown>
   /** Só Codex: tokens reportados pelo CLI no fim do turno. */
   onTokens?: (t: { input: number; output: number; cached: number; reasoning: number }) => void
+  /** Só ChatGPT (Responses API): `text.verbosity` desta execução (ausente = não envia; padrão do servidor). */
+  verbosity?: 'low' | 'medium' | 'high'
+  /** Só ChatGPT (Responses API): modelo efetivo, ids e status da resposta final (sem conteúdo nem token). */
+  onMeta?: (m: {
+    modeloEfetivo: string | null
+    respostaId: string | null
+    requestId: string | null
+    status: string | null
+    /** `usage` como veio no response.completed (só números; null = o provedor não mandou). */
+    usageBruto: Record<string, unknown> | null
+    /** Objeto final da resposta SEM conteúdo (output/instructions/input removidos): reasoning, service_tier, text, etc. */
+    respostaSemConteudo: Record<string, unknown> | null
+    /** Corpo enviado com o prompt trocado por hash e tamanho (sem credenciais). */
+    corpoEnviado: Record<string, unknown>
+    /** Quantos eventos de cada tipo chegaram no stream. */
+    eventos: Record<string, number>
+  }) => void
 }
 
 export interface MotorExecutor {

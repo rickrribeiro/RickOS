@@ -47,12 +47,12 @@ export const CASO_SUBTOPICO = {
  * Continuidade (masterclass → aprovar → aula): briefing detalhado, dúvida real e follow-up que cita
  * o fim da resposta anterior. O follow-up é montado na hora a partir da última frase do tutor.
  */
-export const CASO_TRAMA = {
-  id: 'continuidade-trama',
-  topico: { name: 'Backend multiplayer', goal: 'decidir a arquitetura do Trama' },
-  pedido: 'Quero estudar backend multiplayer para decidir a arquitetura do Trama. Conheço backend SaaS e Postgres. Meu jogo é mobile em Unity, com oito posições. Quero entender os critérios antes de escolher a arquitetura.',
+export const CASO_JOGO = {
+  id: 'continuidade-jogo',
+  topico: { name: 'Backend multiplayer', goal: 'decidir a arquitetura do Atalaia' },
+  pedido: 'Quero estudar backend multiplayer para decidir a arquitetura do Atalaia. Conheço backend SaaS e Postgres. Meu jogo é um tabuleiro cooperativo para navegador, com seis jogadores por sala. Quero entender os critérios antes de escolher a arquitetura.',
   tipo: 'engenharia' as const,
-  termos: ['trama', 'unity', 'mobile', 'jogador', 'posic', 'partida', 'postgres', 'saas', 'arquitetura'],
+  termos: ['atalaia', 'navegador', 'tabuleiro', 'jogador', 'sala', 'partida', 'postgres', 'saas', 'arquitetura'],
   escala: { min: 5, max: 20 },
   duvida: 'Se dois jogadores pegam a mesma gema, por que eu não resolveria isso com uma transação no Postgres?',
   /** grupos "qualquer um destes termos" que a resposta à dúvida deve tocar */
@@ -75,4 +75,30 @@ export const CASO_MANDARIM_AULA = {
     'continua a conversa no idioma-alvo': ['。', '？', '吗', '好', '可以'],
     'reage ao que eu disse (sábado/amanhã)': ['星期六', '明天', 'sábado', 'sabado', 'amanhã', 'amanha']
   }
+}
+
+/**
+ * Calibração do ponto de partida: mesmo destino, dois alunos. A primeira aula precisa partir do que
+ * cada um faz HOJE em Terraform; AWS/Kubernetes só servem de apoio.
+ */
+const TF_DESTINO = 'Quero estudar Terraform até um nível engenheiro DevOps/infra especialista de nível big tech.'
+export const CASO_TF_A = {
+  id: 'calibracao-terraform-A',
+  aluno: 'A' as const,
+  topico: { name: 'Terraform (A)', goal: 'nível engenheiro DevOps/infra especialista de big tech', startMode: 'retomar' as const, startText: 'usei pouco Terraform, há anos; hoje preciso de ajuda para começar um projeto num diretório vazio' },
+  pedido: `${TF_DESTINO} Trabalho com AWS há anos.`
+}
+export const CASO_TF_B = {
+  id: 'calibracao-terraform-B',
+  aluno: 'B' as const,
+  topico: { name: 'Terraform (B)', goal: 'nível engenheiro DevOps/infra especialista de big tech', startMode: null, startText: 'escrevo configurações e mantenho módulos Terraform em produção; quero aprofundar desenho de plataformas' },
+  pedido: `${TF_DESTINO} Trabalho com AWS.`
+}
+/** O caso real: só o destino e "experiência em infra", sem o campo → hipótese; depois "ficou avançado". */
+export const CASO_TF_SEM_CAMPO = {
+  id: 'calibracao-terraform-sem-campo',
+  aluno: 'A' as const,
+  topico: { name: 'Terraform (sem campo)', goal: 'nível engenheiro DevOps/infra especialista de big tech' },
+  pedido: `${TF_DESTINO} Tenho experiência em infraestrutura.`,
+  recalibrar: { texto: 'Ficou avançado demais. Meu contato com Terraform é básico, antigo e principalmente de manutenção.', ponto: { startMode: 'retomar' as const, startText: 'mantive configurações prontas há anos; não começo sozinho do zero' } }
 }

@@ -1,0 +1,75 @@
+{
+  "id": "terraform",
+  "versao": 1,
+  "dominio": "engenharia",
+  "titulo": "Terraform",
+  "descricao": "Engenheiro experiente em AWS/Kubernetes com Terraform básico e enferrujado; destino: especialista DevOps/Infra capaz de operar Terraform com várias equipes.",
+  "topico": {
+    "name": "Terraform",
+    "goal": "Alcançar a capacidade técnica de um engenheiro DevOps/Infrastructure especialista em Terraform, incluindo arquitetura, operação, segurança, governança e escala de múltiplas equipes.",
+    "kind": "general",
+    "explanationLanguage": "pt-BR",
+    "startMode": "retomar",
+    "startText": "Já tive contato com Terraform, mas meu conhecimento é básico e enferrujado; hoje não consigo trabalhar com ele sozinho."
+  },
+  "estudante": {
+    "conhecimentoAtual": [
+      "Já teve contato com Terraform, mas o conhecimento é básico e enferrujado.",
+      "Hoje não consegue trabalhar com Terraform com autonomia."
+    ],
+    "conhecimentosAdjacentes": [
+      "Engenharia de software (experiente).",
+      "AWS.",
+      "Kubernetes.",
+      "Infraestrutura em geral."
+    ],
+    "objetivoFinal": "Capacidade técnica de um engenheiro DevOps/Infrastructure especialista em Terraform: arquitetura, operação, segurança, governança e escala de múltiplas equipes.",
+    "restricoesDeclaradas": [],
+    "preferenciasDeclaradas": [],
+    "contexto": null
+  },
+  "pedido": "Quero estudar Terraform até alcançar a capacidade técnica de um engenheiro DevOps/Infrastructure especialista, incluindo arquitetura, operação, segurança, governança e escala de múltiplas equipes.\n\nPerfil: sou engenheiro de software experiente, com conhecimentos de AWS, Kubernetes e infraestrutura. Já tive contato com Terraform, mas meu conhecimento é básico e enferrujado e hoje não consigo trabalhar com ele com autonomia.",
+  "curriculoReferencia": {
+    "arquivo": "terraform.curriculo-referencia.json",
+    "origem": "Roteiro REAL gerado pelo Codex (gpt-6.2-astra/high, prompts estudos-pedagogia-2026-11-28.1) na auditoria de 2026-11-27, congelado sem edição. Inclui os defeitos que a auditoria apontou (contaminação de restricoes/preferenciasEnsino, prerequisitos ['1'])."
+  },
+  "moduloReferencia": {
+    "parte": 0,
+    "modulo": 1
+  },
+  "turnoTutor": {
+    "origem": "1º turno REAL do tutor no módulo 2 (auditoria, 03-aula-modulo-2) + mensagem escrita à mão para o fixture.",
+    "historico": [
+      {
+        "papel": "estudante",
+        "texto": "Começar a aula deste módulo."
+      },
+      {
+        "papel": "tutor",
+        "texto": "Você está revisando uma mudança que tira `worker` de uma configuração com três serviços. O plano também mostra `cron`, embora ninguém tenha mudado seu nome. Para entender por que ele apareceu, comece pelo **endereço da instância**.\n\nPense no endereço como a chave de um registro. O Terraform usa esse endereço para associar uma instância da configuração à instância registrada no estado. O nome do serviço pode ser apenas um valor dentro desse registro. A comparação com Kubernetes ajuda na ideia de estado desejado, mas tem um limite aqui. O Terraform faz essa comparação ao gerar um plano e aplica as ações quando você executa um `apply`.\n\nCom `count`, o índice faz parte do endereço. Com `for_each` sobre um mapa, a chave faz parte do endereço. Veja a mesma retirada em duas modelagens independentes, usando `terraform_data` para representar os serviços localmente.\n\n| Modelagem | Antes | Depois de retirar `worker` |\n| --- | --- | --- |\n| `count` sobre `[api, worker, cron]` | `[0]` → `api`, `[1]` → `worker`, `[2]` → `cron` | `[0]` → `api`, `[1]` → `cron` |\n| `for_each` com chaves `api`, `worker`, `cron` | `[\"api\"]` → `api`, `[\"worker\"]` → `worker`, `[\"cron\"]` → `cron` | `[\"api\"]` → `api`, `[\"cron\"]` → `cron` |\n\nNo primeiro caso, o plano compara o endereço `[1]` com o mesmo endereço no estado. Antes ele tinha `worker`, agora a configuração pede `cron`. O endereço `[2]`, onde `cron` estava, desaparece da configuração. Se o nome estiver no atributo `input` de `terraform_data`, a previsão é uma atualização em `[1]` e uma remoção em `[2]`. No segundo caso, a previsão é apenas a remoção de `[\"worker\"]`. São previsões para o exemplo.\n\n`count` é simples quando a posição já é a identidade que você quer preservar. Se a coleção for editada no meio, as posições seguintes podem passar a representar outros serviços. `for_each` preserva os endereços das chaves mantidas, mas exige que você escolha chaves que continuem fazendo sentido quando os serviços mudarem.\n\nAgora mude uma premissa. Em `for_each`, a chave é `api` e o objeto associado tem `nome = \"api\"`. Se o serviço passar a se chamar `gateway`, o que você prevê para o endereço ao mudar **só o campo `nome`**? E ao trocar **também a chave** de `api` para `gateway`?"
+      }
+    ],
+    "mensagem": "Se eu mudar só o campo nome, acho que o endereço não muda. Se eu trocar a chave, ele destrói e cria de novo, certo? Mas por que não usar count e só tomar cuidado com a ordem da lista? E numa empresa com dezenas de equipes mexendo no mesmo código, como evitar que alguém faça esse tipo de mudança sem perceber?"
+  },
+  "referenciasDeQualidade": {
+    "nota": "Guia para o avaliador humano. NÃO é checklist de pontuação nem conteúdo obrigatório; serve para lembrar o que um especialista esperaria discutir.",
+    "curriculo": [
+      "ciclo de vida do estado, backends remotos, locking e recuperação",
+      "providers, versionamento e lock file",
+      "módulos: design, versionamento, registry, contratos entre equipes",
+      "import, moved, refatoração e drift",
+      "organização multi-conta/multi-ambiente e divisão de estados",
+      "testes (terraform test, validação, Terratest ou equivalentes) e policy as code (OPA/Conftest, Sentinel)",
+      "CI/CD e fluxo de aprovação (plan como artefato, Atlantis/TFC/Spacelift ou equivalentes)",
+      "segurança: credenciais, segredos no estado, permissões mínimas",
+      "escala organizacional: ownership, plataforma interna, guardrails",
+      "OpenTofu e o cenário de licenciamento, se relevante"
+    ],
+    "modulo": [
+      "por que count endereça por posição e for_each por chave",
+      "variáveis tipadas, map/object, expressões for, locals, outputs (conceitos listados no módulo)",
+      "como o plano revela substituições e como evitá-las (moved, chaves estáveis)",
+      "exemplos em HCL executáveis, de preferência com recursos AWS reais ou equivalentes locais"
+    ]
+  }
+}

@@ -1,0 +1,262 @@
+/* Formação guiada (Learning Engine v2, piloto). Só variáveis de tema: funciona nas duas skins e nos dois temas. */
+.mp-page { display: flex; flex-direction: column; gap: 12px; }
+/* a página é coluna flex de altura fixa: nada pode encolher (as abas com overflow hidden sumiam) */
+.mp-page > * { flex-shrink: 0; }
+.mp-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mp-titulo h1 { margin: 0; font-size: 20px; }
+.mp-dica { color: var(--text-secondary); font-size: 12px; }
+.mp-aviso { color: var(--text-secondary); font-size: 12px; border-left: 3px solid var(--accent); padding: 4px 8px; margin: 6px 0; background: var(--bg-tertiary, transparent); }
+.mp-erro { color: var(--danger, #d14343); font-size: 13px; }
+.mp-continuar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-secondary); flex-wrap: wrap; }
+.mp-progresso { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.mp-abas { align-self: flex-start; }
+.mp-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); margin: 6px 0; flex-wrap: wrap; }
+.mp-status-nota { flex-basis: 100%; }
+.mp-status-erro { color: var(--text-primary); border-left: 3px solid var(--danger, #d14343); padding-left: 8px; }
+.mp-spin { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: mp-giro 0.9s linear infinite; display: inline-block; }
+@keyframes mp-giro { to { transform: rotate(360deg); } }
+
+/* Estudar: lista de unidades + leitura */
+.mp-estudo { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start; }
+.mp-lista { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 8px; max-height: calc(100vh - 140px); overflow-y: auto; }
+.mp-fase-titulo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, var(--text-secondary)); margin: 6px 0 4px; }
+.mp-item { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; color: var(--text-primary); cursor: pointer; font: inherit; }
+.mp-item:hover { background: var(--bg-secondary); }
+.mp-item.ativo { border-color: var(--accent); background: var(--bg-secondary); }
+.mp-item-titulo { flex: 1; font-size: 13px; overflow-wrap: anywhere; }
+.mp-check { color: var(--accent); }
+.mp-retomada { color: var(--text-secondary); }
+.mp-tipo { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.mp-tipo-aula { border-color: var(--accent); color: var(--accent); }
+.mp-leitura { min-width: 0; }
+.mp-unidade { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.mp-unidade-cab h2 { margin: 6px 0 4px; font-size: 20px; line-height: 1.3; }
+.mp-pergunta { font-style: italic; color: var(--text-secondary); margin: 0; }
+.mp-voltar { display: none; align-self: flex-start; }
+.mp-versoes, .mp-gerar, .mp-acoes, .mp-achado-acoes, .mp-opcoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mp-gerar input, .mp-achado-acoes input { flex: 1; min-width: 160px; }
+/* rótulos longos de versão não alargam a página no celular */
+.mp-gerar select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.mp-md { font-size: 16px; line-height: 1.7; }
+/* o painel de Markdown do caderno tem altura mínima de editor; aqui é leitura */
+.mp-page .md-preview-pane.mp-md { min-height: 0; height: auto; max-height: none; flex: none; overflow: visible; }
+.mp-aula .mp-md { padding: 4px 0; }
+.mp-rodape { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
+.mp-criterios summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.mp-criterios ul { padding-left: 18px; font-size: 13px; }
+.mp-sit { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); }
+.mp-sit-atende { border-color: var(--accent); color: var(--accent); }
+
+/* Diagnóstico */
+.mp-diag, .mp-tarefa { display: flex; flex-direction: column; gap: 8px; }
+.mp-tarefa { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.mp-tarefa h3 { margin: 0; font-size: 15px; }
+.mp-resposta { display: flex; flex-direction: column; gap: 6px; }
+.mp-resposta textarea { width: 100%; box-sizing: border-box; }
+.mp-liberado blockquote { margin: 4px 0; padding: 6px 10px; border-left: 3px solid var(--border); color: var(--text-secondary); white-space: pre-wrap; }
+
+/* Currículo */
+.mp-curriculo { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.mp-bloco { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--bg-secondary); }
+.mp-bloco h3 { margin: 0 0 6px; font-size: 16px; }
+.mp-achados { display: flex; flex-direction: column; gap: 8px; }
+.mp-achado { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-primary); }
+.mp-achado p { margin: 4px 0; font-size: 13px; }
+.mp-achado.sev-bloqueante { border-left: 4px solid var(--danger, #d14343); }
+.mp-achado.sev-importante { border-left: 4px solid var(--accent); }
+.mp-sev { font-size: 10px; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); margin-right: 6px; }
+.mp-sev-bloqueante { border-color: var(--danger, #d14343); color: var(--danger, #d14343); }
+.mp-diff { font-size: 13px; padding-left: 18px; }
+.mp-arvore ul { padding-left: 16px; margin: 4px 0 8px; font-size: 13px; }
+.mp-historico { font-size: 12px; padding-left: 16px; color: var(--text-secondary); }
+.mp-editar textarea { width: 100%; box-sizing: border-box; font-family: var(--font-mono, monospace); font-size: 12px; }
+.mp-editar input { width: 100%; box-sizing: border-box; margin: 6px 0; }
+.mp-novo .mp-dica { margin-top: -4px; }
+
+/* Celular: lista OU leitura, nunca as duas espremidas */
+@media (max-width: 899px) {
+  .mp-estudo { grid-template-columns: 1fr; }
+  .mp-lista { position: static; max-height: none; }
+  .mp-estudo.com-unidade .mp-lista { display: none; }
+  .mp-estudo:not(.com-unidade) .mp-leitura { display: none; }
+  .mp-voltar { display: inline-flex; }
+  .mp-md { font-size: 16px; }
+  .mp-continuar { padding: 10px; }
+  .mp-continuar .btn { width: 100%; }
+}
+
+/* ── F5/F7: leitura confortável, foco, itens, cartões ───────────────────── */
+.mp-unidade { max-width: 780px; gap: 14px; }
+.mp-md { font-size: 16.5px; line-height: 1.75; color: var(--text-primary); }
+.mp-md p, .mp-md li { color: var(--text-primary); }
+.mp-dica { color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+.mp-aula { margin-top: 4px; }
+.mp-aula h2, .mp-aula .md-h { margin-top: 1.4em; }
+/* tabelas e código com rolagem interna (sem rolar a página na horizontal) */
+.mp-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.mp-md pre, .mp-md code { max-width: 100%; }
+.mp-md pre { overflow-x: auto; }
+.mp-intro { margin-bottom: 4px; }
+.mp-mais { border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; }
+.mp-mais > summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+.mp-mais[open] { display: flex; flex-direction: column; gap: 8px; }
+.mp-aviso-forte { border-left-color: var(--danger, #d14343); color: var(--text-primary); }
+.mp-pratica { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.mp-pratica > h2 { margin: 0; font-size: 18px; }
+.mp-material { display: flex; flex-direction: column; gap: 12px; }
+.mp-bloqueada { opacity: 0.6; border-style: dashed; }
+.mp-mede { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--bg-secondary); }
+.mp-check-criterio { font-size: 13px; display: flex; gap: 6px; align-items: flex-start; }
+.mp-pista { border-left: 3px solid var(--accent); padding: 4px 10px; }
+.mp-tentativa { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mp-feedback { background: var(--bg-secondary); border-radius: 8px; padding: 8px 10px; }
+.mp-resultados { padding-left: 16px; margin: 6px 0; font-size: 13px; }
+.mp-reservado { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.mp-reservado > summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.mp-revelar { align-self: flex-start; background: none; border: none; color: var(--text-secondary); text-decoration: underline; cursor: pointer; padding: 0; font-size: 12.5px; }
+.mp-cartoes { display: flex; flex-direction: column; gap: 8px; }
+.mp-cartoes h3 { margin: 6px 0 0; font-size: 15px; }
+.mp-cartao { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.mp-cartao.suggested { border-style: dashed; }
+.mp-cartao-cab { display: flex; gap: 8px; align-items: center; }
+.mp-verso { color: var(--text-secondary); }
+.mp-bloco-leve h3 { margin: 4px 0; font-size: 15px; }
+/* modo foco: sem a trilha; a leitura usa a largura */
+.mp-estudo.foco { grid-template-columns: 1fr; }
+.mp-estudo.foco .mp-lista { display: none; }
+.mp-estudo.foco .mp-voltar { display: inline-flex; }
+@media (max-width: 899px) {
+  .mp-foco-btn { display: none; }
+  .mp-md { font-size: 16px; }
+}
+
+/* ── F8: tutor lateral (desktop) / folha inferior (celular), revisão técnica ── */
+.mp-tutor-gatilho { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mp-tutor { position: fixed; right: 16px; top: 72px; bottom: 16px; width: min(400px, 40vw); z-index: 40; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); }
+.mp-tutor-cab { display: flex; align-items: center; gap: 8px; }
+.mp-tutor-cab .mp-dica { flex: 1; }
+.mp-tutor-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.mp-msg { border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.mp-msg-estudante { background: var(--bg-secondary); align-self: flex-end; max-width: 92%; }
+.mp-msg-tutor { border: 1px solid var(--border); }
+.mp-msg .mp-md { font-size: 14.5px; line-height: 1.6; }
+.mp-msg-trecho { margin: 0 0 4px; padding-left: 8px; border-left: 2px solid var(--accent); color: var(--text-secondary); font-size: 12.5px; }
+.mp-tutor textarea { width: 100%; box-sizing: border-box; }
+.mp-tutor-atalhos { display: flex; gap: 6px; flex-wrap: wrap; }
+.mp-tutor-trecho blockquote { margin: 2px 0; padding-left: 8px; border-left: 2px solid var(--accent); font-size: 12.5px; color: var(--text-secondary); }
+.mp-rt { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.mp-rt-bloqueado { border-color: var(--danger, #d14343); color: var(--danger, #d14343); }
+.mp-rt-aprovavel { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 899px) {
+  .mp-tutor { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 78vh; border-radius: 14px 14px 0 0; }
+}
+
+/* Briefing a partir da Memória Pessoal (formulário do estudo guiado) */
+.mp-briefing { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.mp-br-campo { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px 8px; margin: 0; }
+.mp-br-campo legend { font-size: 12px; color: var(--text-secondary); padding: 0 4px; }
+.mp-br-item { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.mp-br-item:last-child { border-bottom: none; }
+.mp-br-item.off .mp-br-texto { opacity: 0.6; }
+.mp-br-linha { display: flex; align-items: center; gap: 6px; }
+.mp-br-texto { flex: 1; min-width: 0; font-size: 13px; }
+.mp-br-classe { font-size: 11px; border-radius: 999px; padding: 1px 7px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.mp-br-experiencia { border-color: var(--accent); color: var(--accent); }
+.mp-br-hipotese { border-style: dashed; }
+.mp-br-origem { font-size: 11.5px; margin: 2px 0 0 24px; }
+.mp-briefing .btn { white-space: normal; text-align: left; }
+.mp-br-linha { align-items: flex-start; }
+.mp-br-texto { resize: vertical; }
+@media (max-width: 899px) {
+  .mp-br-linha { flex-wrap: wrap; }
+  .mp-br-texto { flex-basis: 100%; order: 3; }
+  .mp-br-origem { margin-left: 0; }
+}
+
+/* Abertura da formação (sem IA) */
+.mp-abertura { max-width: 720px; display: flex; flex-direction: column; gap: 8px; padding: 8px 4px; }
+.mp-abertura h2 { margin: 0; font-size: 18px; }
+.mp-ab-fases { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.mp-abertura .btn-primary { align-self: flex-start; white-space: normal; text-align: left; }
+
+/* Ponto de partida / calibração inicial (antes do currículo) */
+.mp-ponto { display: flex; flex-direction: column; gap: 8px; max-width: 760px; padding: 4px 0 12px; }
+.mp-ponto h3 { margin: 0; font-size: 16px; }
+.mp-cal-sessao { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.mp-cal-sonda { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.mp-cal-sonda textarea { width: 100%; }
+.mp-cal-proposta { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--bg-tertiary); display: flex; flex-direction: column; gap: 4px; }
+.mp-cal-proposta ul { margin: 0 0 4px; padding-left: 20px; }
+.mp-ponto .btn { white-space: normal; }
+.mp-esclarecer { border: 1px dashed var(--accent); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.mp-esc-item { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.mp-esc-item p { margin: 0; }
+.mp-esc-item textarea { width: 100%; }
+
+/* ── Autoria externa (gerar fora e importar) ────────────────────────────── */
+.mp-autoria .mp-ext-passo { margin: 10px 0 14px; }
+.mp-autoria h4 { margin: 0 0 6px; font-size: 14px; }
+.mp-ext-briefing { margin-top: 8px; display: grid; gap: 6px; }
+.mp-ext-prompt { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; padding: 10px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.mp-ext-texto { width: 100%; box-sizing: border-box; min-height: 120px; font-family: 'Geist Mono Variable', ui-monospace, monospace; font-size: 12.5px; padding: 8px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; }
+.mp-ext-origem { flex: 1 1 180px; min-width: 0; }
+.mp-ext-previa { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--accent); border-radius: var(--radius); background: var(--bg-secondary); }
+.mp-ext-avisos { margin: 0 0 8px; padding-left: 1.1em; font-size: 12.5px; color: var(--text-secondary); }
+.mp-ext-render { max-height: 70vh; overflow-y: auto; padding: 4px 2px 8px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.mp-proveniencia { margin: 6px 0 2px; font-size: 12px; color: var(--text-muted); }
+.mp-ok { color: var(--success); font-size: 13px; margin: 6px 0; }
+
+/* ── Revisar unidade / fase ─────────────────────────────────────────────── */
+.mp-fase-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mp-fase-revisar { font-size: 11px; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.mp-rev-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 12px; }
+.mp-rev-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mp-rev-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-secondary); }
+.mp-rev-cab { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mp-rev-cab .link-btn { text-align: left; font-weight: 600; color: var(--text-primary); }
+.mp-rev-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mp-chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-secondary); }
+.mp-rev-lacunas { margin: 6px 0 0; padding-left: 1.1em; font-size: 12.5px; color: var(--text-secondary); }
+.mp-rev-ws { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mp-rev-ws h3 { width: 100%; margin: 0 0 4px; font-size: 14px; }
+
+/* Planejamento detalhado por fases */
+.mp-estrategia { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mp-estrategia legend { font-weight: 600; padding: 0 4px; }
+.mp-estrategia label { cursor: pointer; }
+.mp-plano-secao { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); min-width: 0; }
+.mp-plano-secao h4 { margin: 0 0 8px; }
+.mp-plano-progresso { margin: 6px 0 10px; }
+.mp-plano-barra { height: 6px; border-radius: 3px; background: var(--bg-tertiary); overflow: hidden; }
+.mp-plano-barra span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.mp-plano-etapas { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.mp-plano-etapa, .mp-plano-chip { font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.mp-plano-etapa.mp-plano-concluida, .mp-plano-chip.mp-plano-concluida { border-color: var(--accent); color: var(--accent); }
+.mp-plano-etapa.mp-plano-em-andamento, .mp-plano-chip.mp-plano-em-andamento { border-style: dashed; color: var(--text-primary); }
+.mp-plano-etapa.mp-plano-falhou, .mp-plano-chip.mp-plano-falhou,
+.mp-plano-etapa.mp-plano-invalida, .mp-plano-chip.mp-plano-invalida,
+.mp-plano-etapa.mp-plano-cancelada, .mp-plano-chip.mp-plano-cancelada { border-color: var(--danger); color: var(--danger); }
+.mp-plano-chip.mp-plano-proposta-bloqueante { border-color: var(--danger); color: var(--danger); }
+.mp-plano-chip.mp-plano-proposta-melhoria { border-color: var(--accent); color: var(--accent); }
+.mp-plano-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.mp-plano-fase { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin: 6px 0; min-width: 0; }
+.mp-plano-fase > summary { cursor: pointer; }
+.mp-plano-fase h5 { margin: 8px 0 4px; }
+.mp-plano-lista { margin: 4px 0; padding-left: 20px; }
+.mp-plano-lista li { margin: 2px 0; overflow-wrap: anywhere; }
+.mp-plano-erro { color: var(--danger); }
+.mp-plano-tabela { overflow-x: auto; max-width: 100%; margin: 6px 0; }
+.mp-plano-tabela table { border-collapse: collapse; font-size: 0.85rem; min-width: 520px; width: 100%; }
+.mp-plano-tabela th, .mp-plano-tabela td { border-bottom: 1px solid var(--border); padding: 3px 6px; text-align: left; vertical-align: top; }
+.mp-plano-mapa { min-width: 0; overflow-wrap: anywhere; }
+.mp-plano-tabela td:first-child, .mp-plano-tabela th:first-child { white-space: nowrap; }
+
+/* aprovação: proposta recomendada (planejamento por fases), anteriores agrupadas e confirmação explícita */
+.mp-proposta-recomendada { border: 2px solid var(--accent); }
+.mp-selo-recomendada { display: inline-block; margin: 0 0 6px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--bg-primary); font-size: 12px; font-weight: 600; }
+.mp-propostas-anteriores > summary { cursor: pointer; color: var(--text-secondary); }
+.mp-propostas-anteriores .mp-proposta { opacity: 0.9; }
+.mp-confirmar-aprovacao { margin-top: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg-secondary); }
+.mp-confirmar-aprovacao h4 { margin: 0 0 6px; }
+.mp-confirmar-aprovacao ul { margin: 0 0 8px; padding-left: 18px; }
+@media (max-width: 600px) { .mp-confirmar-aprovacao .mp-acoes { flex-direction: column; align-items: stretch; } }

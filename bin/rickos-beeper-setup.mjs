@@ -48,7 +48,16 @@ const opt = (n, d) => {
 const env = (k, d = '') => (process.env[k] ?? d).trim()
 
 const RICKOS_URL = env('RICKOS_URL', 'http://127.0.0.1:4318').replace(/\/+$/, '')
-const RICKOS_TOKEN = env('RICKOS_TOKEN')
+// Credencial do rickOS: RICKOS_TOKEN, ou a chave local (access.key) do diretório de dados do servidor.
+const DATA_DIR = env('RICKOS_DATA_DIR') || (process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'time-tracker') : process.platform === 'win32' ? path.join(process.env.APPDATA || os.homedir(), 'time-tracker') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'time-tracker'))
+const chaveLocal = () => {
+  try {
+    return fs.readFileSync(path.join(DATA_DIR, 'access.key'), 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
+const RICKOS_TOKEN = env('RICKOS_TOKEN') || chaveLocal()
 const BEEPER_URL = env('BEEPER_URL', 'http://127.0.0.1:23373').replace(/\/+$/, '')
 const CONF_DIR = path.join(os.homedir(), '.config', 'rickos')
 const TOKEN_FILE = path.join(CONF_DIR, 'beeper.json')
@@ -308,7 +317,7 @@ async function rpc(channel, ...a) {
     body: JSON.stringify({ args: a }),
     signal: AbortSignal.timeout(120_000)
   })
-  if (r.status === 401) die('O rickOS recusou o acesso: defina RICKOS_TOKEN (o mesmo do servidor).')
+  if (r.status === 401) die('O rickOS recusou o acesso: defina RICKOS_TOKEN (o mesmo do servidor) ou RICKOS_DATA_DIR (para ler a chave local access.key).')
   const j = await r.json().catch(() => ({}))
   if (!j.ok) throw new Error(j.error || `HTTP ${r.status}`)
   return j.result
@@ -349,7 +358,8 @@ async function configureAgent(tok) {
   const lines = [
     '# Gerado por bin/rickos-beeper-setup.mjs — contém segredos (0600).',
     `RICKOS_URL=${RICKOS_URL}`,
-    RICKOS_TOKEN ? `RICKOS_TOKEN=${RICKOS_TOKEN}` : '# RICKOS_TOKEN=',
+    // o agente se autentica pela chave própria; a chave local do servidor não vai para o arquivo do agente
+    env('RICKOS_TOKEN') ? `RICKOS_TOKEN=${env('RICKOS_TOKEN')}` : '# RICKOS_TOKEN=',
     `RICKOS_AGENT_KEY=${key}`,
     `BEEPER_TOKEN=${tok.token}`,
     `BEEPER_URL=${BEEPER_URL}`,

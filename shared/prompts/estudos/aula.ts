@@ -27,7 +27,7 @@ ${B_AULA}
 {{pedido}}
 
 ## Contrato de saída
-JSON: resposta (o seu turno, em Markdown), tipo, minhaResposta ({entendi, corrigir, proximaTentativa} quando eu respondi algo; senão null), hipoteses, perguntaAberta, pontoDeRetorno, fraseDeRetomada.`,
+JSON: resposta (o seu turno, em Markdown), tipo, minhaResposta ({entendi, corrigir, proximaTentativa} quando eu respondi algo; senão null), hipoteses, perguntaAberta, pontoDeRetorno, fraseDeRetomada, recalibrar (só se eu disse que ficou avançado demais ou que me falta base; senão null).`,
   preparar: prepararTutor,
   exemplo: { idioma: 'pt-BR', idiomaAlvo: '—', contexto: ex('módulo + turnos'), pedido: ex('minha mensagem') }
 })

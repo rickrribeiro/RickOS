@@ -1,6 +1,8 @@
 import type { Database } from 'sql.js'
 import {
   groupOf,
+  START_MODES,
+  type StartMode,
   localDate,
   nodeMinutes,
   schedule,
@@ -134,6 +136,7 @@ export async function getTopic(id: number): Promise<TopicRow | null> {
 
 
 const clean = (s: string | null | undefined): string | null => (s == null ? null : s.trim() || null)
+const startMode = (m: unknown): StartMode | null => (START_MODES.includes(m as StartMode) ? (m as StartMode) : null)
 
 export async function createTopic(input: TopicInput): Promise<TopicRow> {
   const name = (input.name ?? '').trim()
@@ -142,8 +145,8 @@ export async function createTopic(input: TopicInput): Promise<TopicRow> {
   return tx((db) => {
     const id = exec(
       db,
-      `INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt, kind, targetLanguage, explanationLanguage, goal, reviewWhenArchived, readingMode, uid)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8))))`,
+      `INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt, kind, targetLanguage, explanationLanguage, goal, reviewWhenArchived, readingMode, startMode, startText, uid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8))))`,
       [
         name,
         clean(input.category),
@@ -157,7 +160,9 @@ export async function createTopic(input: TopicInput): Promise<TopicRow> {
         clean(input.explanationLanguage),
         clean(input.goal),
         input.reviewWhenArchived ? 1 : 0,
-        input.readingMode === 'visible' ? 'visible' : 'hidden'
+        input.readingMode === 'visible' ? 'visible' : 'hidden',
+        startMode(input.startMode),
+        clean(input.startText)
       ]
     )
     return one<TopicRow>(db, 'SELECT * FROM study_topics WHERE id = ?', [id])!
@@ -179,7 +184,7 @@ export async function updateTopic(id: number, patch: Partial<TopicInput>): Promi
     exec(
       db,
       `UPDATE study_topics SET name = ?, category = ?, status = ?, targetDate = ?, priority = ?, color = ?, kind = ?, targetLanguage = ?,
-       explanationLanguage = ?, goal = ?, reviewWhenArchived = ?, readingMode = ? WHERE id = ?`,
+       explanationLanguage = ?, goal = ?, reviewWhenArchived = ?, readingMode = ?, startMode = ?, startText = ? WHERE id = ?`,
       [
         name,
         has('category') ? clean(patch.category) : cur.category,
@@ -193,6 +198,8 @@ export async function updateTopic(id: number, patch: Partial<TopicInput>): Promi
         has('goal') ? clean(patch.goal) : cur.goal,
         has('reviewWhenArchived') ? (patch.reviewWhenArchived ? 1 : 0) : cur.reviewWhenArchived,
         has('readingMode') ? (patch.readingMode === 'visible' ? 'visible' : 'hidden') : cur.readingMode,
+        has('startMode') ? startMode(patch.startMode) : cur.startMode,
+        has('startText') ? clean(patch.startText) : cur.startText,
         id
       ]
     )
@@ -282,6 +289,9 @@ function activeTopics(db: Database): TopicRow[] {
   return all<TopicRow>(db, "SELECT * FROM study_topics WHERE status = 'studying' ORDER BY priority DESC, name COLLATE NOCASE ASC, id ASC")
 }
 
+/** Estudo guiado (Learning Engine novo): tem continuidade própria; as heurísticas do caderno não se aplicam. */
+export const ehGuiado = (t: { engine?: string | null }): boolean => t.engine === 'v2'
+
 function nodeTitle(db: Database, id: number | null): string | null {
   return id == null ? null : one<{ title: string }>(db, 'SELECT title FROM study_nodes WHERE id = ?', [id])?.title ?? null
 }
@@ -307,8 +317,11 @@ export async function getContinue(): Promise<ContinueAction> {
       const t = one<TopicRow>(db, 'SELECT * FROM study_topics WHERE id = ?', [p.topicId])
       if (t) return { ...base(t), reason: 'pinned', nodeId: p.nodeId, nodeTitle: nodeTitle(db, p.nodeId), target: p.target, refId: p.refId }
     }
-    const topics = activeTopics(db)
-    if (!topics.length) return { ...base(null), reason: 'nothing' }
+    const ativos = activeTopics(db)
+    if (!ativos.length) return { ...base(null), reason: 'nothing' }
+    // checkpoint, roteiro e "tópico vazio" são do Estudo livre; um estudo guiado só entra como último recurso
+    const topics = ativos.filter((t) => !ehGuiado(t))
+    if (!topics.length) return { ...base(ativos[0]), reason: 'guided' }
     const ids = topics.map((t) => t.id)
     const ph = ids.map(() => '?').join(',')
     const cp = one<CheckpointRow>(db, `SELECT * FROM study_checkpoints WHERE topicId IN (${ph}) ORDER BY updatedAt DESC, id DESC LIMIT 1`, ids)
@@ -359,6 +372,7 @@ export async function getTimeOptions(minutes: number, filters: TimeFilters = {})
     const topics = activeTopics(db).filter((t) => topicMatches(t, filters))
     const fits: TimeOption[] = []
     for (const t of topics) {
+      if (ehGuiado(t)) continue // estudo guiado: o próximo passo vem da formação, não de nós com estimativa
       const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [t.id])
       const pendingChildren = new Set<number>()
       for (const n of nodes) if (n.status !== 'done' && n.parentId != null) pendingChildren.add(n.parentId)
@@ -620,6 +634,11 @@ export async function getReviewQueue(f: QueueFilters = {}, now: Date = new Date(
     if (f.nodeId != null) {
       where.push('c.nodeId = ?')
       params.push(f.nodeId)
+    }
+    if (f.nodeIds) {
+      // escopo explícito (lista vazia = nenhum cartão, nunca "todos")
+      where.push(f.nodeIds.length ? `c.nodeId IN (${f.nodeIds.map(() => '?').join(',')})` : '0')
+      params.push(...f.nodeIds)
     }
     if (f.categoryId === 'none') where.push('c.categoryId IS NULL')
     else if (f.categoryId != null) {

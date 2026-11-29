@@ -1,0 +1,322 @@
+{
+  "type": "object",
+  "properties": {
+    "titulo": {
+      "type": "string",
+      "description": "Nome da formação"
+    },
+    "objetivoInterpretado": {
+      "type": "string",
+      "description": "Destino operacional e limites do objetivo declarado"
+    },
+    "calibracao": {
+      "type": "object",
+      "properties": {
+        "pontoDePartida": {
+          "type": "string",
+          "description": "Autonomia específica atual com base no perfil, sem inventar"
+        },
+        "conhecimentosAdjacentes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Conhecimento declarado e como servirá de ponte"
+          }
+        },
+        "evidenciasUtilizadas": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Evidência de aprendizagem efetivamente fornecida; vazio se não houver"
+          }
+        },
+        "hipoteses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hipotese": {
+                "type": "string",
+                "description": "Hipótese não confirmada"
+              },
+              "base": {
+                "type": "string",
+                "description": "Por que é plausível com base nos dados"
+              },
+              "consequencia": {
+                "type": "string",
+                "description": "Como afeta o percurso ou como verificar"
+              }
+            },
+            "required": [
+              "hipotese",
+              "base",
+              "consequencia"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "estrategia": {
+          "type": "string",
+          "description": "Como retomar, diagnosticar e ajustar o percurso sem presumir domínio"
+        }
+      },
+      "required": [
+        "pontoDePartida",
+        "conhecimentosAdjacentes",
+        "evidenciasUtilizadas",
+        "hipoteses",
+        "estrategia"
+      ],
+      "additionalProperties": false
+    },
+    "competencias": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID de competência único, por exemplo C01"
+          },
+          "descricao": {
+            "type": "string",
+            "description": "Capacidade observável necessária ao objetivo"
+          },
+          "prioridade": {
+            "type": "string",
+            "enum": [
+              "essencial",
+              "opcional"
+            ],
+            "description": "Necessidade para atingir o objetivo"
+          },
+          "evidenciaDominio": {
+            "type": "string",
+            "description": "Demonstração que comprova a competência"
+          }
+        },
+        "required": [
+          "id",
+          "descricao",
+          "prioridade",
+          "evidenciaDominio"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID único de fase"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título da fase"
+          },
+          "resultado": {
+            "type": "string",
+            "description": "Resultado concreto esperado ao concluir a fase"
+          },
+          "unidades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "ID único da unidade, por exemplo U01"
+                },
+                "titulo": {
+                  "type": "string",
+                  "description": "Título concreto"
+                },
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "aula",
+                    "workshop",
+                    "diagnostico"
+                  ],
+                  "description": "Tipo da unidade"
+                },
+                "prioridade": {
+                  "type": "string",
+                  "enum": [
+                    "essencial",
+                    "opcional"
+                  ],
+                  "description": "Necessidade da unidade"
+                },
+                "perguntaCentral": {
+                  "type": "string",
+                  "description": "Pergunta que motiva e delimita a unidade"
+                },
+                "objetivos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Capacidade observável ao final da unidade"
+                  }
+                },
+                "conceitos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Conceito a ensinar ou consolidar, com recorte quando necessário"
+                  }
+                },
+                "relacoes": {
+                  "type": "string",
+                  "description": "Como os conceitos se conectam e por que importam"
+                },
+                "limitesEscopo": {
+                  "type": "string",
+                  "description": "O que fica fora desta unidade ou é aprofundado em outra"
+                },
+                "exemplo": {
+                  "type": "string",
+                  "description": "Situação ou exemplo concreto a desenvolver"
+                },
+                "atividade": {
+                  "type": "string",
+                  "description": "Tarefa, condições e entregável esperado; não a solução"
+                },
+                "perguntaDiagnostica": {
+                  "type": "string",
+                  "description": "Questão que revela uma confusão relevante"
+                },
+                "criteriosDominio": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Evidência observável de domínio nesta unidade"
+                  }
+                },
+                "competencias": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "ID de competência abordada"
+                  }
+                },
+                "preRequisitos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "ID de unidade anterior necessária, não mera relação útil"
+                  }
+                },
+                "preRequisitosExternos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Condição externa necessária e ponte ou checagem correspondente"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "titulo",
+                "tipo",
+                "prioridade",
+                "perguntaCentral",
+                "objetivos",
+                "conceitos",
+                "relacoes",
+                "limitesEscopo",
+                "exemplo",
+                "atividade",
+                "perguntaDiagnostica",
+                "criteriosDominio",
+                "competencias",
+                "preRequisitos",
+                "preRequisitosExternos"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "resultado",
+          "unidades"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "entregaFinal": {
+      "type": "object",
+      "properties": {
+        "descricao": {
+          "type": "string",
+          "description": "Demonstração integradora adequada ao objetivo e viável"
+        },
+        "criterios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Critério observável de sucesso"
+          }
+        },
+        "competencias": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "ID de competência demonstrada; todas as essenciais devem ser avaliadas nesta entrega ou nas evidências acumuladas explicitamente incorporadas"
+          }
+        }
+      },
+      "required": [
+        "descricao",
+        "criterios",
+        "competencias"
+      ],
+      "additionalProperties": false
+    },
+    "decisoesEmAberto": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Decisão que não deve ser fechada pelo arquiteto"
+      }
+    },
+    "lacunasEVerificacoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "type": "string",
+            "description": "Lacuna, dependência externa ou fato a verificar"
+          },
+          "impacto": {
+            "type": "string",
+            "description": "Consequência e modo de tratar ou verificar"
+          }
+        },
+        "required": [
+          "descricao",
+          "impacto"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "titulo",
+    "objetivoInterpretado",
+    "calibracao",
+    "competencias",
+    "fases",
+    "entregaFinal",
+    "decisoesEmAberto",
+    "lacunasEVerificacoes"
+  ],
+  "additionalProperties": false
+}

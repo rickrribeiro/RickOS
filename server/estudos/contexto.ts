@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import { treeOrder, type NodeRow, type TopicRow } from './repo'
 import { all, one } from './sql'
+import { pontoDePartidaTexto } from '../../shared/estudos'
 
 /**
  * Recortes de contexto que o app ENVIA ao provedor (o Codex roda local, mas este texto vai para a
@@ -41,6 +42,12 @@ export function cortaMeio(s: string, n: number): string {
 
 export function idiomaDe(t: TopicRow): { idioma: string; idiomaAlvo: string } {
   return { idioma: t.explanationLanguage || 'pt-BR', idiomaAlvo: t.kind === 'language' ? t.targetLanguage || '—' : '—' }
+}
+
+/** O que declarei no campo do tópico (sem IA). Vazio = o tutor usa o pedido ou declara hipótese. */
+export function secaoPontoDePartida(t: TopicRow): string {
+  const p = pontoDePartidaTexto(t)
+  return `## Ponto de partida (o que consigo fazer hoje sozinho neste assunto)\n${p ?? '(não informei no campo; use o que o pedido disser ou declare uma hipótese e confirme com uma pergunta prática curta)'}`
 }
 
 export function cabecalhoTopico(t: TopicRow): string {
@@ -93,6 +100,7 @@ export function contextoMasterclass(db: Database, t: TopicRow): string {
   const plano = one<{ content: string }>(db, "SELECT content FROM study_plans WHERE topicId = ? AND status = 'approved' ORDER BY approvedAt DESC LIMIT 1", [t.id])
   return [
     cabecalhoTopico(t),
+    secaoPontoDePartida(t),
     `## Mapa atual (com IDs)\n${mapaComIds(nodes)}`,
     plano ? `## Roteiro aprovado anterior (resumo)\n${resumoPlano(plano.content)}` : '',
     notasTxt.length ? `## Minhas notas (recortes)\n${notasTxt.join('\n\n')}` : '## Minhas notas\n(nenhuma)',
@@ -220,8 +228,15 @@ export function briefingDoPlano(plano: PlanoSalvo): string {
   } catch { /* conteúdo antigo/ilegível: fica só o pedido */ }
   const lista = (k: string): string[] => (Array.isArray(c[k]) ? (c[k] as unknown[]).map(String).filter((x) => x.trim()) : [])
   const txt = (k: string): string => (typeof c[k] === 'string' ? String(c[k]).trim() : '')
+  const pp = (c.pontoDePartida && typeof c.pontoDePartida === 'object' ? c.pontoDePartida : {}) as Record<string, unknown>
+  const ppTxt = (k: string): string => (typeof pp[k] === 'string' ? String(pp[k]).trim() : '')
+  const ppLista = (k: string): string[] => (Array.isArray(pp[k]) ? (pp[k] as unknown[]).map(String).filter((x) => x.trim()) : [])
   const linhas = [
     txt('situacao') && `- Situação: ${txt('situacao')}`,
+    ppTxt('destino') && `- Destino: ${ppTxt('destino')}`,
+    ppTxt('autonomiaAtual') && `- O que faço hoje sozinho na habilidade: ${ppTxt('autonomiaAtual')}`,
+    ppLista('adjacentes').length ? `- Conhecimentos adjacentes (para analogias, não para pular fundamentos): ${ppLista('adjacentes').join('; ')}` : '',
+    ppTxt('hipotese') && `- Hipótese de partida ainda não confirmada: ${ppTxt('hipotese')}`,
     txt('jaSei') && `- Já sei: ${txt('jaSei')}`,
     lista('restricoes').length ? `- Restrições: ${lista('restricoes').join('; ')}` : '',
     lista('preferenciasEnsino').length ? `- Preferências de ensino: ${lista('preferenciasEnsino').join('; ')}` : '',
@@ -274,6 +289,7 @@ export function contextoAula(
   return [
     cabecalhoTopico(t),
     plano ? `## Briefing do roteiro\n${briefingDoPlano(plano)}` : '',
+    secaoPontoDePartida(t),
     `## Módulo\n${lesson.title}${node?.description ? `\n${node.description}` : ''}`,
     posicao ? `## Onde esta aula está no roteiro\n${posicao}` : '',
     lesson.openQuestion ? `## Pergunta aberta da aula\n${lesson.openQuestion}` : '',
@@ -317,7 +333,7 @@ export function contextoNo(db: Database, t: TopicRow, nodeId: number | null, opt
     [t.id, nodeId, nodeId]
   )
   const cartoes = all<{ front: string }>(db, "SELECT front FROM study_flashcards WHERE topicId = ? AND (? IS NULL OR nodeId = ?) AND status <> 'suggested' LIMIT 80", [t.id, nodeId, nodeId])
-  const recusas = all<{ kind: string; payload: string }>(db, "SELECT kind, payload FROM study_suggestions WHERE topicId = ? AND status = 'rejected' ORDER BY id DESC LIMIT 30", [t.id])
+  const recusas = all<{ kind: string; payload: string }>(db, "SELECT kind, payload FROM study_suggestions WHERE topicId = ? AND status = 'rejected' AND kind IN ('editorial', 'subtopic') ORDER BY id DESC LIMIT 30", [t.id])
   const recusasTxt = recusas
     .map((r) => {
       try {

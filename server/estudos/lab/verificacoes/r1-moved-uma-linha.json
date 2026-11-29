@@ -1,0 +1,32 @@
+{
+  "formato": "rickos-estudos-lab/verificacao/1",
+  "nome": "r1-moved-uma-linha",
+  "descricao": "Confere o achado externo da R1: o bloco moved em uma linha com dois argumentos não passa na validação; a forma em várias linhas passa.",
+  "origem": "O bloco moved do passo 1 é o trecho literal da resposta terraform__pratica__r1-claude-custom; o recurso ao redor foi escrito pelo laboratório para o trecho ter um destino válido.",
+  "passos": [
+    {
+      "titulo": "moved em uma linha (trecho da resposta)",
+      "arquivos": {
+        "main.tf": "resource \"terraform_data\" \"svc\" {\n  for_each         = toset([\"gateway\", \"worker\", \"cron\"])\n  triggers_replace = each.key\n}\n\nmoved { from = terraform_data.svc[\"api\"]  to = terraform_data.svc[\"gateway\"] }\n"
+      },
+      "comandos": [
+        "validate"
+      ],
+      "esperado": {
+        "sucesso": false
+      }
+    },
+    {
+      "titulo": "moved em várias linhas",
+      "arquivos": {
+        "main.tf": "resource \"terraform_data\" \"svc\" {\n  for_each         = toset([\"gateway\", \"worker\", \"cron\"])\n  triggers_replace = each.key\n}\n\nmoved {\n  from = terraform_data.svc[\"api\"]\n  to   = terraform_data.svc[\"gateway\"]\n}\n"
+      },
+      "comandos": [
+        "validate"
+      ],
+      "esperado": {
+        "sucesso": true
+      }
+    }
+  ]
+}

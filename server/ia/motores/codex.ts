@@ -37,6 +37,7 @@ export const motorCodex: MotorExecutor = {
       ...(req.effort ? ['-c', `model_reasoning_effort="${req.effort.replace(/[^a-z]/gi, '')}"`] : []),
       ...(cwd ? ['-C', cwd] : []),
       ...(schemaFile ? ['--output-schema', schemaFile] : []),
+      ...(req.codexArgs ?? []),
       '-'
     ]
     const entrada = req.sistema ? `${req.sistema}\n\n---\n\n${req.prompt}` : req.prompt

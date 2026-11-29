@@ -17,7 +17,7 @@ import { renderizarTemplate, variaveisDoTemplate } from '../../../shared/prompts
 const ROOT = path.resolve(__dirname, '../../..')
 
 /** Acesso cru a um CLI/SDK de IA. */
-const CRUAS: RegExp[] = [/\brunClaude\(/, /\bgenerateContent\(/, /spawn\([^)]*(claude|codex)/i]
+const CRUAS: RegExp[] = [/\brunClaude\(/, /\bgenerateContent\(/, /spawn\([^)]*(claude|codex)/i, /\/v1\/responses\b|\$\{API\}\/responses/]
 
 /** API do gateway (dispara uma chamada do catálogo). */
 const ENTRADAS: RegExp[] = [
@@ -36,6 +36,7 @@ const TRANSPORTE = new Set([
   'server/services/claude.ts', // runClaude (usado pelo motor Claude Code)
   'server/ia/motores/claudeCode.ts', // motor Claude Code
   'server/ia/motores/codex.ts', // motor Codex
+  'server/ia/motores/chatgpt.ts', // motor ChatGPT (Responses API com o plano do usuário, Sign in with ChatGPT)
   'server/ia/gateway.ts', // o próprio gateway
   'server/aiconv/runner.ts', // CLI das conversas do Prompt Runner (system prompt vem do gateway: promptRunner.conversa)
   'server/aiconv/usageLimits.ts', // abre o Codex/Claude só para LER limites de uso; não envia prompt
@@ -57,6 +58,10 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'src/modules/estudos/components/QuizModal.tsx': ['estudos.quiz'],
   'server/estudos/tutor.ts': ['estudos.masterclass', 'estudos.aula'],
   'server/estudos/material.ts': ['estudos.pacoteNo', 'estudos.secaoNo', 'estudos.revisaoEditorial', 'estudos.subtopicos'],
+  'server/estudos/recalibrar.ts': ['estudos.recalibrar'],
+  'server/estudos/lab/executar.ts': ['estudos.laboratorio'],
+  'server/estudos/v2/executor.ts': ['estudos.v2.arquitetoV13', 'estudos.v2.revisorV11', 'estudos.v2.correcao', 'estudos.v2.diagnostico', 'estudos.v2.aulaV11', 'estudos.v2.pratica', 'estudos.v2.avaliacao', 'estudos.v2.workshop', 'estudos.v2.revisaoTecnica', 'estudos.v2.tutor', 'estudos.v2.calibracao', 'estudos.v2.planner', 'estudos.v2.phaseDesigner'],
+  'server/ia/chatgpt/poc.ts': ['ia.chatgptPoc'],
   'src/modules/projects/pages/ProjectDetailPage.tsx': ['projetos.plano', 'projetos.ondePareiProjeto'],
   'src/modules/projects/components/NextActionModal.tsx': ['projetos.proximaAcao'],
   'src/modules/projects/components/SaveContextModal.tsx': ['projetos.ondePareiTimer'],
@@ -73,6 +78,7 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'server/memory/ai.ts': ['memoria.extracaoTexto', 'memoria.extracaoAgente'],
   'server/memory/agent.ts': ['memoria.analise'],
   'server/memory/cognitive.ts': ['memoria.lacunas', 'memoria.entrevista'],
+  'server/memory/studyBriefing.ts': ['memoria.briefingEstudo'],
   'server/flights/ai.ts': ['passagens.criarMonitor', 'passagens.importarAlerta', 'passagens.analiseOfertas'],
   'server/flights/assisted.ts': ['passagens.skyscanner'],
   'src/modules/travel-stays/pages/StayFinderPage.tsx': ['viagens.hospedagem'],
