@@ -117,11 +117,17 @@ describe('reparação de órfãos · plano derivado do banco atual', () => {
     assert.ok(p.bloqueios.some((b) => b.startsWith('ligacao#1') && b.includes('NO ACTION')))
   })
 
-  it('o plano muda se o banco muda: um órfão novo gera outro sha (aplicar exige o sha aprovado)', async () => {
+  it('o sha do plano vincula conjunto, ações e CONTEÚDO dos afetados; mudança em registro não afetado não o altera', async () => {
     const db = await banco()
-    const a = planejar(db).sha
+    const a = planejar(db)
+    db.run("UPDATE outra SET x = 'mudou' WHERE id = 1")
+    assert.equal(planejar(db).sha, a.sha, 'registro fora do plano não muda o sha (e não é tocado)')
+    db.run("UPDATE project_events SET kind = 'editado' WHERE id = 2")
+    const b = planejar(db)
+    assert.notEqual(b.sha, a.sha, 'conteúdo de registro afetado muda o sha')
+    assert.equal(b.shaEstrutural, a.shaEstrutural, 'a estrutura (tabela, linha, ação) é a mesma')
     db.run("PRAGMA foreign_keys = OFF; INSERT INTO project_events VALUES (4, 2, 'novo'); PRAGMA foreign_keys = ON")
-    assert.notEqual(planejar(db).sha, a)
+    assert.notEqual(planejar(db).shaEstrutural, a.shaEstrutural, 'registro afetado novo muda a estrutura')
   })
 })
 
@@ -149,6 +155,39 @@ describe('reparação de órfãos · CLI (scripts/reparar-orfaos.ts)', () => {
     assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('b.db.pre-orfaos-')), 'cópia de segurança antes de gravar')
     assert.match(cli().stdout, /nada a fazer/)
     fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('falha na verificação do temporário ou na verificação final: o banco fica (ou volta) exatamente como estava', async () => {
+    for (const falha of ['temporario', 'final']) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orfaos-falha-'))
+      const arq = path.join(dir, 'b.db')
+      fs.writeFileSync(arq, Buffer.from((await banco()).export()))
+      const antes = crypto.createHash('sha256').update(fs.readFileSync(arq)).digest('hex')
+      const run = (env: Record<string, string>, ...a: string[]) => spawnSync(process.execPath, ['--import', 'tsx', path.resolve(__dirname, '../../scripts/reparar-orfaos.ts'), '--banco', arq, '--saida', path.join(dir, 'saida'), ...a], { encoding: 'utf8', env: { ...process.env, ...env } })
+      const plano = (JSON.parse(run({}).stdout) as { planoSha: string }).planoSha
+      const r = run({ RICKOS_TESTE_FALHA_REPARO: falha }, '--aplicar', '--plano', plano)
+      assert.equal(r.status, 2)
+      assert.match(r.stderr, falha === 'temporario' ? /o original não foi tocado/ : /restaurado da cópia .* \(sha confere\)/)
+      assert.equal(crypto.createHash('sha256').update(fs.readFileSync(arq)).digest('hex'), antes, falha)
+      assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('.tmp-')), [], 'sem temporários')
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('escritor vivo sem trava e sem arquivo aberto (sql.js em memória): detectado pelo processo e pelo diretório de dados', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orfaos-escritor-'))
+    const arq = path.join(dir, 'b.db')
+    fs.writeFileSync(arq, Buffer.from((await banco()).export()))
+    const { spawn } = await import('node:child_process')
+    const falso = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'server/main.ts'], { env: { ...process.env, RICKOS_DATA_DIR: fs.realpathSync(dir) }, stdio: 'ignore' })
+    try {
+      await new Promise((r) => setTimeout(r, 300))
+      const cli = spawnSync(process.execPath, ['--import', 'tsx', path.resolve(__dirname, '../../scripts/reparar-orfaos.ts'), '--banco', arq, '--saida', path.join(dir, 'saida'), '--aplicar', '--plano', 'x'], { encoding: 'utf8' })
+      assert.match(cli.stderr, new RegExp(`processos que podem escrever neste banco.*pid ${falso.pid}`))
+    } finally {
+      falso.kill()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

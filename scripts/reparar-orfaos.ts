@@ -6,13 +6,16 @@
  *
  * - Simulação: deriva o plano do banco ATUAL, grava o arquivo de recuperação (0600, pasta 0700) e o
  *   relatório, executa tudo numa transação e faz ROLLBACK. O arquivo do banco não é tocado.
- * - Aplicar: exige `--plano <sha>` igual ao da simulação aprovada (o banco não mudou desde então), recusa
- *   se algum processo vivo detém `<banco>.lock` (app aberto), copia o banco para `<banco>.pre-orfaos-<data>.db`,
- *   confere o arquivo de recuperação, grava de forma atômica e reabre o arquivo para conferir.
+ * - Aplicar: exige `--plano <sha>` igual ao da simulação aprovada (o sha cobre o conjunto, as ações e o
+ *   CONTEÚDO dos registros afetados); recusa se algum processo vivo detém `<banco>.lock` ou se há servidor/app
+ *   do rickOS vivo apontando para este diretório de dados; copia o banco para `<banco>.pre-orfaos-<data>.db`;
+ *   grava o novo conteúdo num temporário (fsync) e o verifica ANTES de substituir; confere a origem logo antes
+ *   da troca (alteração concorrente → recusa); troca por rename; verifica de novo e, se falhar, volta a cópia.
  * - Banco real (diretório de dados padrão): além disso exige `--autorizo-banco-real <caminho canônico>`.
  * - Idempotente: sem violações, não faz nada e diz isso.
  * Nada de conteúdo vai para a saída padrão nem para o relatório: só tabelas, IDs de linha e contagens.
  */
+import { execFileSync } from 'child_process'
 import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
@@ -52,7 +55,51 @@ if (aplicar && fs.existsSync(trava)) {
   if (vivo) falhar(`o processo ${pid} detém ${path.basename(trava)}: pare o app antes de aplicar`)
 }
 
+/**
+ * Processos que podem escrever neste banco. O sql.js mantém o banco em memória e grava o arquivo inteiro a
+ * cada save sem mantê-lo aberto, então `lsof` não basta: procuramos servidores e apps do rickOS vivos cujo
+ * diretório de dados (RICKOS_DATA_DIR, ou o padrão) é o deste banco, além de qualquer coisa escutando na porta
+ * padrão quando o banco é o real.
+ */
+function escritoresVivos(): string[] {
+  const dir = path.dirname(banco)
+  const achados: string[] = []
+  let ps = ''
+  try {
+    ps = execFileSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' })
+  } catch {
+    return ['não foi possível listar processos (ps); confira manualmente']
+  }
+  for (const l of ps.split('\n')) {
+    const m = l.trim().match(/^(\d+)\s+(.*)$/)
+    if (!m || Number(m[1]) === process.pid) continue
+    if (!/server\/main\.ts|dist-server\/main|TimeTracker\.app|time-tracker.*(electron|dist-electron)|electron-vite/i.test(m[2])) continue
+    let env = ''
+    try {
+      env = execFileSync('ps', ['eww', '-p', m[1], '-o', 'command='], { encoding: 'utf8' })
+    } catch {
+      continue // terminou entre as duas leituras
+    }
+    const d = env.match(/RICKOS_DATA_DIR=(\S+)/)?.[1]
+    const alvo = d ? (fs.existsSync(d) ? fs.realpathSync(d) : d) : path.dirname(fs.existsSync(padrao) ? fs.realpathSync(padrao) : padrao)
+    if (alvo === dir) achados.push(`pid ${m[1]}: ${m[2].slice(0, 80)}`)
+  }
+  if (real) {
+    try {
+      execFileSync('lsof', ['-nP', '-iTCP:4318', '-sTCP:LISTEN'], { encoding: 'utf8' })
+      achados.push('algo escuta em :4318 (servidor do rickOS)')
+    } catch {
+      /* nada escutando */
+    }
+  }
+  return achados
+}
+
 const main = async (): Promise<void> => {
+  if (aplicar) {
+    const vivos = escritoresVivos()
+    if (vivos.length) falhar(`há processos que podem escrever neste banco; pare-os antes de aplicar: ${vivos.join(' · ')}`)
+  }
   const SQL = await initSqlJs({ locateFile: () => path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm') })
   const bytes = fs.readFileSync(banco)
   const origem = { arquivo: path.basename(banco), sha256: sha(bytes) }
@@ -76,6 +123,7 @@ const main = async (): Promise<void> => {
     banco: { ...origem, real },
     integridade: integ,
     planoSha: p.sha,
+    planoShaEstrutural: p.shaEstrutural,
     violacoes: p.violacoes,
     registrosDistintos: p.registros.length,
     registrosVioladores: p.registros.filter((r) => r.origem === 'violacao').length,
@@ -110,18 +158,61 @@ const main = async (): Promise<void> => {
     falhar(`conferência falhou (violações depois: ${r.violacoesDepois}; efeitos inesperados: ${r.efeitosInesperados.length}); ROLLBACK, nada gravado`)
   }
   if (aplicar) {
+    const mesmoArquivo = (): boolean => sha(fs.readFileSync(banco)) === origem.sha256
+    // 1. cópia de segurança conferida
     const copia = `${banco}.pre-orfaos-${carimbo()}.db`
     fs.copyFileSync(banco, copia, fs.constants.COPYFILE_EXCL)
+    fs.chmodSync(copia, 0o600)
     if (sha(fs.readFileSync(copia)) !== origem.sha256) falhar('a cópia de segurança não confere; nada gravado')
-    if (sha(fs.readFileSync(banco)) !== origem.sha256) falhar('o banco mudou durante a execução; nada gravado')
+    // 2. novo conteúdo num temporário, com fsync, e verificado ANTES de substituir o original
+    const novo = Buffer.from(db.export())
     const tmp = `${banco}.tmp-orfaos-${process.pid}`
-    fs.writeFileSync(tmp, Buffer.from(db.export()), { mode: 0o600 })
+    const fd = fs.openSync(tmp, 'w', 0o600)
+    try {
+      fs.writeSync(fd, novo)
+      fs.fsyncSync(fd)
+    } finally {
+      fs.closeSync(fd)
+    }
+    const conferir = (bytes: Buffer): { integridade: string; violacoes: number } => {
+      const d = new SQL.Database(bytes)
+      d.run('PRAGMA foreign_keys = ON')
+      const r = { integridade: String(d.exec('PRAGMA integrity_check')[0].values[0][0]), violacoes: violacoes(d).length }
+      d.close()
+      return r
+    }
+    const doTmp = fs.readFileSync(tmp)
+    const vt = conferir(doTmp)
+    const falhaInjetada = process.env.RICKOS_TESTE_FALHA_REPARO // só nos testes: exercita a recuperação
+    if (sha(doTmp) !== sha(novo) || vt.integridade !== 'ok' || vt.violacoes !== 0 || falhaInjetada === 'temporario') {
+      fs.rmSync(tmp, { force: true })
+      falhar(`o arquivo novo não passou na verificação (integridade ${vt.integridade}, violações ${vt.violacoes}); o original não foi tocado`)
+    }
+    // 3. alteração concorrente? confere a origem imediatamente antes de substituir
+    if (!mesmoArquivo() || escritoresVivos().length) {
+      fs.rmSync(tmp, { force: true })
+      falhar('o banco mudou (ou um escritor apareceu) durante a execução; nada gravado')
+    }
     fs.renameSync(tmp, banco)
-    const db2 = new SQL.Database(fs.readFileSync(banco))
-    db2.run('PRAGMA foreign_keys = ON')
-    relatorio.verificacaoFinal = { integridade: String(db2.exec('PRAGMA integrity_check')[0].values[0][0]), violacoes: violacoes(db2).length, copiaDeSeguranca: path.basename(copia), sha256Depois: sha(fs.readFileSync(banco)) }
+    try {
+      const dir = fs.openSync(path.dirname(banco), 'r')
+      fs.fsyncSync(dir)
+      fs.closeSync(dir)
+    } catch {
+      /* fsync de diretório indisponível */
+    }
+    // 4. verificação final; se falhar, volta a cópia de segurança (atômico) e avisa
+    const final = fs.readFileSync(banco)
+    const vf = conferir(final)
+    if (sha(final) !== sha(novo) || vf.integridade !== 'ok' || vf.violacoes !== 0 || falhaInjetada === 'final') {
+      const volta = `${banco}.tmp-volta-${process.pid}`
+      fs.copyFileSync(copia, volta)
+      fs.renameSync(volta, banco)
+      falhar(`verificação final falhou; o banco foi restaurado da cópia ${path.basename(copia)} (sha ${sha(fs.readFileSync(banco)) === origem.sha256 ? 'confere' : 'NÃO confere: restaure manualmente'})`)
+    }
+    relatorio.verificacaoFinal = { ...vf, copiaDeSeguranca: path.basename(copia), sha256Depois: sha(final) }
   }
   fs.writeFileSync(nome('relatorio.json'), JSON.stringify(relatorio, null, 2), { mode: 0o600 })
-  console.log(JSON.stringify({ modo: relatorio.modo, planoSha: p.sha, violacoes: p.violacoes, registros: p.registros.length, excluir: relatorio.excluir, anular: relatorio.anular, violacoesDepois: r.violacoesDepois, efeitosInesperados: r.efeitosInesperados.length, aplicado: r.aplicado, verificacaoFinal: relatorio.verificacaoFinal ?? null }, null, 2))
+  console.log(JSON.stringify({ modo: relatorio.modo, planoSha: p.sha, planoShaEstrutural: p.shaEstrutural, violacoes: p.violacoes, registros: p.registros.length, excluir: relatorio.excluir, anular: relatorio.anular, violacoesDepois: r.violacoesDepois, efeitosInesperados: r.efeitosInesperados.length, aplicado: r.aplicado, verificacaoFinal: relatorio.verificacaoFinal ?? null }, null, 2))
 }
 void main()

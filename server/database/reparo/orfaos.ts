@@ -53,8 +53,14 @@ export interface Plano {
   paisAusentes: Record<string, number>
   /** problemas que exigem decisão humana (plano não executável). */
   bloqueios: string[]
-  /** sha do plano canônico (tabela, rowid, ação): o que foi aprovado na simulação. */
+  /**
+   * sha do plano: (tabela, rowid, ação, hash do CONTEÚDO da linha) de cada registro afetado — o que foi
+   * aprovado na simulação. Muda se mudar o conjunto, a ação ou o conteúdo de um registro afetado. Mudanças em
+   * registros NÃO afetados não mudam o sha (nem são tocadas pela reparação).
+   */
   sha: string
+  /** sha só da estrutura (tabela, rowid, ação), sem conteúdo: o formato da primeira simulação (d87af5c0…). */
+  shaEstrutural: string
 }
 export interface Grupo {
   filho: string
@@ -97,6 +103,8 @@ export function violacoes(db: Database): Violacao[] {
   return rows(db, 'PRAGMA foreign_key_check').map((r) => ({ tabela: String(r.table), rowid: Number(r.rowid), pai: String(r.parent), fk: Number(r.fkid) }))
 }
 
+const valorCanonico = (v: SqlValue): unknown => (v instanceof Uint8Array ? { b64: Buffer.from(v).toString('base64') } : v)
+const shaLinha = (l: Linha | null): string => sha(JSON.stringify(Object.entries(l ?? {}).map(([k, v]) => [k, valorCanonico(v)])))
 const existe = (db: Database, tabela: string, coluna: string, valor: SqlValue): boolean => rows(db, `SELECT 1 AS x FROM ${q(tabela)} WHERE ${q(coluna)} = ? LIMIT 1`, [valor]).length > 0
 const linha = (db: Database, tabela: string, rowid: number): Linha | null => rows(db, `SELECT * FROM ${q(tabela)} WHERE rowid = ?`, [rowid])[0] ?? null
 
@@ -157,7 +165,8 @@ export function planejar(db: Database): Plano {
   cascata(db, registros, bloqueios, fkDe)
   registros.sort((a, b) => a.tabela.localeCompare(b.tabela) || a.rowid - b.rowid)
   const canon = registros.map((r) => [r.tabela, r.rowid, r.acao.tipo, r.acao.tipo === 'anular' ? r.acao.colunas : []])
-  return { violacoes: vs.length, registros, paisAusentes: Object.fromEntries([...ausentes].map(([t, s]) => [t, s.size]).sort()), bloqueios, sha: sha(JSON.stringify(canon)) }
+  const conteudo = registros.map((r, i) => [...canon[i], shaLinha(linha(db, r.tabela, r.rowid))])
+  return { violacoes: vs.length, registros, paisAusentes: Object.fromEntries([...ausentes].map(([t, s]) => [t, s.size]).sort()), bloqueios, sha: sha(JSON.stringify(conteudo)), shaEstrutural: sha(JSON.stringify(canon)) }
 }
 
 /**
@@ -230,7 +239,6 @@ export function grupos(db: Database, p: Plano): Grupo[] {
 
 // ── fotografia linha a linha (para provar que nada além do planejado mudou) ──
 
-const valorCanonico = (v: SqlValue): unknown => (v instanceof Uint8Array ? { b64: Buffer.from(v).toString('base64') } : v)
 export function fotografia(db: Database): Map<string, Map<number, string>> {
   const out = new Map<string, Map<number, string>>()
   for (const t of tabelas(db)) {
@@ -241,7 +249,7 @@ export function fotografia(db: Database): Map<string, Map<number, string>> {
         const r = st.getAsObject() as Linha
         const id = Number(r.__rowid)
         delete r.__rowid
-        m.set(id, sha(JSON.stringify(Object.entries(r).map(([k, v]) => [k, valorCanonico(v)]))))
+        m.set(id, shaLinha(r))
       }
     } finally {
       st.free()

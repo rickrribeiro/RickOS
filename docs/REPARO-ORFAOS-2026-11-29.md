@@ -23,7 +23,10 @@ Nada sai de IDs fixos da auditoria anterior. O plano é derivado do `PRAGMA fore
 2. `foreign_key_check` lista as violações. Para cada uma, o script lê a FK em `foreign_key_list` e confere por consulta própria que o pai realmente não existe.
 3. Cada registro distinto recebe uma ação. Violações e registros são contados separadamente, porque um registro pode violar mais de uma FK.
 4. **Fecho da cascata:** os filhos de um registro a excluir (cujo pai existe, então não aparecem no check) entram explicitamente no plano, com a ação declarada e a mesma conferência de dono. Na primeira simulação o script ainda não fazia isso: a conferência detectou 6 exclusões fora do plano e fez ROLLBACK. Foi o que levou a este passo.
-5. O plano canônico (tabela, linha, ação) tem um sha. Aplicar exige `--plano <sha>` igual ao aprovado. Se o banco mudou desde a simulação, o sha muda e a aplicação é recusada.
+5. O plano tem um sha que vincula, para cada registro afetado, a tabela, a linha, a ação **e o hash do conteúdo da linha**. Aplicar exige `--plano <sha>` igual ao aprovado.
+   - O sha muda se mudarem o conjunto, as ações ou o conteúdo dos registros afetados.
+   - Mudanças em registros **não afetados** não mudam o sha. A reparação também não toca nesses registros.
+   - O relatório traz ainda o `planoShaEstrutural` (só tabela, linha e ação), que é o formato do sha aprovado `d87af5c0…`.
 
 Execução (simulação e aplicação):
 - uma transação só;
@@ -135,6 +138,22 @@ Todas ficam em `<diretório de dados>/reparo-orfaos-20261129/`, uma pasta 0700 c
   - bloqueio por NO ACTION;
   - sha que muda com o banco;
   - CLI: trava, plano errado, cópia de segurança e reexecução.
+
+## Cuidados finais (2026-11-29, depois da aprovação)
+
+1. **Sha com conteúdo:** na mesma cópia, o sha estrutural é `d87af5c0…`, o aprovado, e o sha que vincula o conteúdo é `f3b86c96535a46c4c6a703550e676a657da365e34cb4348be1f877bc205312dd`. Na simulação sobre o real, os dois precisam bater.
+2. **Arquivo de recuperação:** verificável (`registrosSha256` e `.sha256`), com permissão 0600 numa pasta 0700, fora do git.
+3. **Escritores:** `lsof` não basta, porque o sql.js mantém o banco em memória e não deixa o arquivo aberto. O script recusa aplicar se encontrar:
+   - um servidor ou app do rickOS vivo (`server/main.ts`, `dist-server`, TimeTracker.app, Electron) cujo diretório de dados (`RICKOS_DATA_DIR` ou o padrão) seja o do banco;
+   - algo escutando em :4318, quando o banco é o real;
+   - uma trava `<banco>.lock` de processo vivo.
+4. **Alteração concorrente:** o sha do arquivo de origem é conferido de novo logo antes da troca, junto com uma nova busca de escritores. Se divergir, nada é gravado.
+5. **Recuperação em caso de falha:**
+   - o conteúdo novo vai para um temporário com fsync e é verificado (`integrity_check`, check = 0) **antes** de substituir o original;
+   - a troca é por rename;
+   - depois da troca há nova verificação, e se ela falhar a cópia `pre-orfaos` volta de forma atômica, com o sha conferido.
+
+   Ensaiado com falha injetada nos dois pontos: o banco fica, ou volta, exatamente como estava, sem temporários.
 
 ## Para aplicar no real (depois da sua aprovação)
 
