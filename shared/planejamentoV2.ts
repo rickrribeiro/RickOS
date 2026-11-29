@@ -118,7 +118,6 @@ export interface Problema {
   mensagem: string
 }
 
-export const erros = (ps: Problema[]): Problema[] => ps.filter((p) => p.nivel === 'erro')
 export type ProblemaPlano = Problema
 
 /** Contrato da fase entregue ao Phase Designer: derivado do mapa, sem texto livre novo. */

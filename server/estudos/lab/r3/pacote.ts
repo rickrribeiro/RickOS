@@ -13,12 +13,6 @@ import { gravar } from '../registro'
 export const DIR_R3 = __dirname
 export const DIR_PACOTE = path.join(DIR_R3, 'pacote')
 export const SHA256SUMS = 'SHA256SUMS'
-/** Todo arquivo de texto do pacote passa pelo gravar() (conteúdo produzido fora do laboratório). */
-export const gravarTextos = (a: string): boolean => TEXTO.test(a)
-
-/** Arquivos que são material do AVALIADOR: nunca entram em prompt de motor avaliado. */
-export const SOMENTE_AVALIADOR = ['RUBRICAS-R3.md', 'ESPECIFICACAO-R3.md']
-
 const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b).digest('hex')
 
 export interface EntradaSums {
@@ -77,7 +71,6 @@ function listarArquivos(dir: string, base = ''): string[] {
  * o espelho já existir com conteúdo diferente, ou se a redação alterar uma avaliação integral.
  */
 /** Textos que entram pelo gravar() (com conferência de bytes); o resto é copiado como veio. */
-const TEXTO = /\.(md|json|patch|diff|txt)$/i
 
 export function importarPacote(origem: string, destino = DIR_PACOTE, porGravar: (arquivo: string) => boolean = (a) => a.startsWith('avaliacoes-pendentes/')): ConferenciaPacote {
   const c = conferirPacote(origem)

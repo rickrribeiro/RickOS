@@ -12,7 +12,6 @@ export * from '../../v2/contrato'
  * ausência do problema.
  */
 export type OperacaoR3 = 'curriculum-architect' | 'curriculum-reviewer'
-export const OPERACOES_R3: OperacaoR3[] = ['curriculum-architect', 'curriculum-reviewer']
 
 export const ARQUIVO_SCHEMA: Record<OperacaoR3, string> = {
   'curriculum-architect': 'contratos/curriculum-architect.v1.schema.json',

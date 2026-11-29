@@ -26,7 +26,6 @@ export const ARQUIVO_TEMPLATE: Record<OperacaoR3, string> = {
 }
 
 export const CENARIOS_R3 = ['terraform', 'mandarim', 'backend-jogos', 'sistemas-distribuidos', 'escopo-curto-controle'] as const
-export type CenarioR3 = (typeof CENARIOS_R3)[number]
 
 export interface FixtureR3 {
   id: string

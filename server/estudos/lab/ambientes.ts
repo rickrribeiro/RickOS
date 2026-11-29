@@ -21,7 +21,6 @@ export type Ambiente = 'native' | 'custom'
 // Peças do ambiente custom compartilhadas com a produção do v2 (server/estudos/v2/ambiente.ts)
 export { FEATURES_CODEX_DESLIGADAS, argsCodexCustom, rodar, promptInputCodex, skillsDoCodex } from '../v2/ambiente'
 import { rodar } from '../v2/ambiente'
-export const AMBIENTES: Ambiente[] = ['native', 'custom']
 
 export function argsClaude(ambiente: Ambiente, instrucoesBaseAbs: string | null, schema: Record<string, unknown> | null): string[] {
   const comum = ['--no-session-persistence', ...(schema ? ['--json-schema', JSON.stringify(schema)] : [])]
