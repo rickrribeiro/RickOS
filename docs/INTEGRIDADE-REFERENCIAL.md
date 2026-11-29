@@ -64,7 +64,7 @@ O banco tem 111 tabelas: 64 com FK, 90 FKs declaradas (66 CASCADE, 14 SET NULL, 
 | project_events.projectId → projects (CASCADE) | 2 | 1 | Projetos |
 
 **Leitura:**
-- São sobras de **2 tópicos de estudo excluídos** e de **1 projeto excluído**. A cascata nunca disparou.
+- São sobras de **3 tópicos de estudo excluídos** (no máximo 2 por grupo; a união dá 3; corrigido em 2026-11-29, ver `docs/REPARO-ORFAOS-2026-11-29.md`) e de **1 projeto excluído**. A cascata nunca disparou.
 - Nenhuma violação no Estudo guiado (v2), na Memória, em Mensagens, em Finanças ou em Passagens.
 - Nenhum conteúdo foi lido além dos IDs das chaves. Nada foi apagado ou reassociado.
 
@@ -108,11 +108,13 @@ O banco tem 111 tabelas: 64 com FK, 90 FKs declaradas (66 CASCADE, 14 SET NULL, 
 
 ## 5. Plano de tratamento dos órfãos (só com aprovação humana)
 
+> **Atualização (2026-11-29):** você escolheu a estratégia: recuperação antes, CASCADE excluído, SET NULL só com dono válido, sem tópico "Recuperado". O script e a simulação em cópia estão em `docs/REPARO-ORFAOS-2026-11-29.md`. As opções abaixo ficam como histórico.
+
 Nada é automático. Proposta para depois da sua aprovação:
 
 1. Backup completo do banco real (`backupDbFile('pre-orfaos')`) e conferência do `foreign_key_check` nessa cópia.
 2. Por grupo:
-   - **CASCADE de tópicos de estudo excluídos** (83 linhas, 2 tópicos):
+   - **CASCADE de tópicos de estudo excluídos** (83 linhas, 3 tópicos):
      - **(a)** Opção recomendada: apagar, porque é o que a exclusão do tópico deveria ter feito.
      - **(b)** Alternativa: antes de apagar, exportar notas, materiais e lições desses 2 tópicos para um arquivo de recuperação.
      - **(c)** Alternativa: reassociar a um tópico "Recuperado" se você quiser rever o conteúdo.
