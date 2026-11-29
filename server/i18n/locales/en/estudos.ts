@@ -83,6 +83,7 @@ export const estudos: Record<K, string> = {
   'estudos.plano.indisponivel': 'Phased planning is not enabled on this instance.',
   'estudos.plano.inexistente': 'There is no active plan for this study.',
   'estudos.plano.mapaInvalido': 'There is no valid global map: fix the problems or generate it again.',
+  'estudos.v2.aprovacaoDivergente': 'The confirmation was for version v{versao}, which is not the selected version. Nothing was approved: reload and confirm again.',
   'estudos.plano.mapaMudou': 'The map changed after it was shown; review the current version.',
   'estudos.plano.emendaInvalida': 'Invalid phase amendment: {erros}',
   'estudos.plano.emendaBaseMudou': 'Phase {fase} changed since the amendment was approved (expected base {base}, current {atual}); the amendment was not applied.',

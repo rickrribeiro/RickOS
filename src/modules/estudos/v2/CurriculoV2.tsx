@@ -5,6 +5,7 @@ import { PontoDePartidaV2 } from './CalibracaoV2'
 import { rodando, StatusRun } from './FormacaoV2'
 import { definirEstrategiaPlanejamento, definirVersaoArquiteto, estrategiaPlanejamento, versaoArquiteto, type EstrategiaPlanejamento, type VersaoArquitetoUi } from './versaoPrompt'
 import { PlanejamentoV2 } from './PlanejamentoV2'
+import { agruparPropostas, resumoAprovacao, type ResumoAprovacao } from '../../../../shared/aprovacaoCurriculo'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
@@ -86,9 +87,23 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
       </>
       )}
 
-      {painel.propostas.map((p) => (
-        <Proposta key={p.id} painel={painel} p={p} acao={acao} />
-      ))}
+      {(() => {
+        // proposta do planejamento por fases em destaque; as demais continuam acessíveis, agrupadas à parte
+        const { recomendada, demais } = agruparPropostas(painel.propostas)
+        if (!recomendada) return painel.propostas.map((p) => <Proposta key={p.id} painel={painel} p={p} acao={acao} />)
+        return (
+          <>
+            <Proposta key={recomendada.id} painel={painel} p={recomendada} acao={acao} recomendada />
+            {demais.length > 0 && (
+              <details className="mp-bloco mp-propostas-anteriores">
+                <summary>{t('mp.propostasAnteriores', { n: demais.length })}</summary>
+                <p className="mp-dica">{t('mp.propostasAnterioresDica')}</p>
+                {demais.map((p) => <Proposta key={p.id} painel={painel} p={p} acao={acao} />)}
+              </details>
+            )}
+          </>
+        )
+      })()}
 
       {painel.ativa && (
         <section className="mp-bloco">
@@ -118,8 +133,9 @@ export function CurriculoV2({ painel, acao }: { painel: PainelV2; acao: Acao }):
   )
 }
 
-function Proposta({ painel, p, acao }: { painel: PainelV2; p: PropostaV2; acao: Acao }): React.ReactElement {
+function Proposta({ painel, p, acao, recomendada = false }: { painel: PainelV2; p: PropostaV2; acao: Acao; recomendada?: boolean }): React.ReactElement {
   const [diff, setDiff] = useState<DiffV2 | null | undefined>(undefined)
+  const [confirmando, setConfirmando] = useState<{ resumo: ResumoAprovacao; semRevisao: boolean } | null>(null)
   const [notas, setNotas] = useState<Record<number, string>>({})
   const rev = painel.runs.find((r) => r.requestKey === `revisor:${p.uid}`) ?? null
   const cor = painel.runs.find((r) => r.requestKey === `correcao:${p.uid}`) ?? null
@@ -127,14 +143,20 @@ function Proposta({ painel, p, acao }: { painel: PainelV2; p: PropostaV2; acao: 
   const bloqueante = p.achados.some((a) => a.severity === 'bloqueante' && a.status !== 'recusado')
   const impedido = cor?.status === 'ok' && !cor.resultUid ? (JSON.parse(cor.validation ?? '{}') as { extra?: { pendencias?: { motivo: string; decisaoNecessaria: string }[] } }).extra?.pendencias ?? [] : []
 
-  async function aprovar(semRevisao: boolean): Promise<void> {
-    if (semRevisao && !window.confirm(t('mp.confirmarSemRevisao'))) return
-    if (bloqueante && !window.confirm(t('mp.temBloqueante'))) return
-    await acao(() => window.api.estudos.v2Aprovar(painel.topico.id, p.id, painel.ativa?.id ?? null, semRevisao))
+  // aprovar sempre passa por uma confirmação explícita do que está sendo aprovado, presa a esta versão exata
+  function pedirAprovacao(semRevisao: boolean): void {
+    setConfirmando({ resumo: resumoAprovacao(painel.topico.nome, p, painel.propostas, painel.ativa), semRevisao })
+  }
+  async function confirmar(): Promise<void> {
+    if (!confirmando) return
+    const { resumo, semRevisao } = confirmando
+    setConfirmando(null)
+    await acao(() => window.api.estudos.v2Aprovar(painel.topico.id, resumo.confirmacao.curriculumId, painel.ativa?.id ?? null, semRevisao, { uid: resumo.confirmacao.uid, versao: resumo.confirmacao.versao }))
   }
 
   return (
-    <section className="mp-bloco mp-proposta">
+    <section className={`mp-bloco mp-proposta${recomendada ? ' mp-proposta-recomendada' : ''}`}>
+      {recomendada && <p className="mp-selo-recomendada">{t('mp.recomendada')}</p>}
       <h3>
         {t('mp.proposta', { versao: p.version })} · <span className="mp-dica">{t(`mp.origem.${p.origin}` as 'mp.origem.arquiteto')}</span>
       </h3>
@@ -218,13 +240,39 @@ function Proposta({ painel, p, acao }: { painel: PainelV2; p: PropostaV2; acao: 
           </button>
         )}
         {p.revisao ? (
-          <button className="btn btn-primary btn-sm" onClick={() => aprovar(false)}>{t('mp.aprovar')}</button>
+          <button className={`btn ${recomendada || !agruparPropostas(painel.propostas).recomendada ? 'btn-primary' : 'btn-secondary'} btn-sm`} onClick={() => pedirAprovacao(false)}>{t('mp.aprovar')} (v{p.version})</button>
         ) : (
-          <button className="btn btn-secondary btn-sm" onClick={() => aprovar(true)}>{t('mp.aprovarSemRevisao')}</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => pedirAprovacao(true)}>{t('mp.aprovarSemRevisao')} (v{p.version})</button>
         )}
         <button className="btn btn-secondary btn-sm" onClick={() => acao(() => window.api.estudos.v2Descartar(p.id))}>{t('mp.descartar')}</button>
       </div>
+      {confirmando && <ConfirmarAprovacao r={confirmando.resumo} semRevisao={confirmando.semRevisao} bloqueante={bloqueante} onConfirmar={confirmar} onCancelar={() => setConfirmando(null)} />}
     </section>
+  )
+}
+
+/** Confirmação explícita: o que exatamente será aprovado e o que acontece com as demais propostas. */
+function ConfirmarAprovacao({ r, semRevisao, bloqueante, onConfirmar, onCancelar }: { r: ResumoAprovacao; semRevisao: boolean; bloqueante: boolean; onConfirmar: () => void; onCancelar: () => void }): React.ReactElement {
+  const origem = r.origem === 'outra' ? t(`mp.origem.${r.origemBruta}` as 'mp.origem.arquiteto') : t(`mp.conf.origem.${r.origem}`)
+  return (
+    <div className="mp-confirmar-aprovacao" role="alertdialog" aria-labelledby={`conf-${r.confirmacao.curriculumId}`}>
+      <h4 id={`conf-${r.confirmacao.curriculumId}`}>{t('mp.conf.titulo')}</h4>
+      <ul>
+        <li>{t('mp.conf.formacao', { nome: r.formacao })}</li>
+        <li><strong>{t('mp.conf.versao', { versao: r.confirmacao.versao, id: r.confirmacao.curriculumId })}</strong></li>
+        <li>{t('mp.conf.origem', { origem })}</li>
+        <li>{t('mp.conf.estrutura', { fases: r.fases, unidades: r.unidades, aulas: r.aulas, workshops: r.workshops, diagnosticos: r.diagnosticos })}</li>
+        <li>{r.descartadas.length ? t('mp.conf.descarta', { versoes: r.descartadas.map((v) => `v${v}`).join(', ') }) : t('mp.conf.naoDescarta')}</li>
+        {r.substitui != null && <li>{t('mp.conf.substitui', { versao: r.substitui })}</li>}
+        {semRevisao && <li className="mp-aviso">{t('mp.conf.semRevisao')}</li>}
+        {bloqueante && <li className="mp-aviso">{t('mp.conf.bloqueante')}</li>}
+      </ul>
+      <p className="mp-dica">{t('mp.conf.naoDeclara')}</p>
+      <div className="mp-acoes">
+        <button className="btn btn-primary btn-sm" onClick={onConfirmar}>{t('mp.conf.confirmar', { versao: r.confirmacao.versao })}</button>
+        <button className="btn btn-secondary btn-sm" onClick={onCancelar}>{t('mp.conf.cancelar')}</button>
+      </div>
+    </div>
   )
 }
 

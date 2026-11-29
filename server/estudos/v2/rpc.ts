@@ -177,8 +177,9 @@ export function registerEstudosV2Rpc(handle: Handle): void {
     changed(v.topicId)
     return v.id
   })
-  handle('estudos:v2Aprovar', async (_e, topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean) => {
-    const v = await fluxo.aprovar(id(topicId), id(curriculumId), ativoEsperado == null ? null : id(ativoEsperado), !!semRevisao)
+  handle('estudos:v2Aprovar', async (_e, topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean, confirmacao?: { uid?: unknown; versao?: unknown } | null) => {
+    const conf = confirmacao ? { uid: texto(confirmacao.uid, 80), versao: Number(confirmacao.versao) } : undefined
+    const v = await fluxo.aprovar(id(topicId), id(curriculumId), ativoEsperado == null ? null : id(ativoEsperado), !!semRevisao, conf)
     broadcast('estudos:updated', { kind: 'nodes', topicId: v.topicId })
     changed(v.topicId)
     return v.id

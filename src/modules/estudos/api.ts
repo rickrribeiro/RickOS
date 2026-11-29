@@ -180,7 +180,7 @@ export interface EstudosApi {
   v2PlanoArquivar(topicId: number, planUid: string): Promise<void>
   v2PlanoDecidirProposta(topicId: number, planUid: string, parteUid: string, chave: string, decisao: 'resolvida' | 'rejeitada' | null, nota?: string | null): Promise<{ publicado: boolean; motivo: string | null }>
   v2Editar(curriculumId: number, conteudo: unknown, motivo?: string | null): Promise<number>
-  v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean): Promise<number>
+  v2Aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao?: boolean, confirmacao?: { uid: string; versao: number }): Promise<number>
   v2Descartar(curriculumId: number): Promise<void>
   v2Diff(curriculumId: number): Promise<DiffV2 | null>
   v2GerarDiagnostico(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>

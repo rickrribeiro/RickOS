@@ -83,6 +83,7 @@ export const estudos: Record<K, string> = {
   'estudos.plano.indisponivel': 'La planificación detallada por fases no está habilitada en esta instancia.',
   'estudos.plano.inexistente': 'No hay un plan activo para este estudio.',
   'estudos.plano.mapaInvalido': 'No hay un mapa global válido: corrige los problemas o genéralo de nuevo.',
+  'estudos.v2.aprovacaoDivergente': 'La confirmación era de la versión v{versao}, que no es la versión seleccionada. No se aprobó nada: recarga y confirma de nuevo.',
   'estudos.plano.mapaMudou': 'El mapa cambió después de mostrarse; revisa la versión actual.',
   'estudos.plano.emendaInvalida': 'Enmienda de fase inválida: {erros}',
   'estudos.plano.emendaBaseMudou': 'La fase {fase} cambió desde la aprobación de la enmienda (base esperada {base}, vigente {atual}); la enmienda no se aplicó.',

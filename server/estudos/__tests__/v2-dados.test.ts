@@ -88,9 +88,12 @@ describe('v2 · versões, aprovação e projeção', () => {
     const { topicId, v1 } = await topicoComVersao()
     await assert.rejects(tx((db) => repo.aprovarVersao(db, topicId, v1.id, null)), /não foi revisada/)
     await assert.rejects(tx((db) => repo.aprovarVersao(db, topicId, v1.id, 999, { semRevisao: true })), /Outra versão/)
+    // confirmação presa à versão exata exibida: uid ou número da versão diferentes → nada é aprovado
+    await assert.rejects(tx((db) => repo.aprovarVersao(db, topicId, v1.id, null, { semRevisao: true, confirmacao: { uid: v1.uid, versao: v1.version + 1 } })), /não é a versão selecionada/)
+    await assert.rejects(tx((db) => repo.aprovarVersao(db, topicId, v1.id, null, { semRevisao: true, confirmacao: { uid: 'outro', versao: v1.version } })), /não é a versão selecionada/)
     assert.equal((await um<{ status: string }>('SELECT status FROM study_v2_curricula WHERE id = ?', [v1.id]))?.status, 'proposto')
     assert.equal((await um<{ n: number }>('SELECT COUNT(*) AS n FROM study_nodes WHERE topicId = ?', [topicId]))?.n, 0)
-    const ap = await tx((db) => repo.aprovarVersao(db, topicId, v1.id, null, { semRevisao: true }))
+    const ap = await tx((db) => repo.aprovarVersao(db, topicId, v1.id, null, { semRevisao: true, confirmacao: { uid: v1.uid, versao: v1.version } }))
     assert.equal(ap.status, 'aprovado')
     assert.equal(ap.approvedUnreviewed, 1)
     const nos = await sql.read((db) => sql.all<{ title: string; v2EntityUid: string; parentId: number | null }>(db, 'SELECT title, v2EntityUid, parentId FROM study_nodes WHERE topicId = ? ORDER BY id', [topicId]))

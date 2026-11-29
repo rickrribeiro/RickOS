@@ -250,3 +250,13 @@
 .mp-plano-tabela th, .mp-plano-tabela td { border-bottom: 1px solid var(--border); padding: 3px 6px; text-align: left; vertical-align: top; }
 .mp-plano-mapa { min-width: 0; overflow-wrap: anywhere; }
 .mp-plano-tabela td:first-child, .mp-plano-tabela th:first-child { white-space: nowrap; }
+
+/* aprovação: proposta recomendada (planejamento por fases), anteriores agrupadas e confirmação explícita */
+.mp-proposta-recomendada { border: 2px solid var(--accent); }
+.mp-selo-recomendada { display: inline-block; margin: 0 0 6px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--bg-primary); font-size: 12px; font-weight: 600; }
+.mp-propostas-anteriores > summary { cursor: pointer; color: var(--text-secondary); }
+.mp-propostas-anteriores .mp-proposta { opacity: 0.9; }
+.mp-confirmar-aprovacao { margin-top: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg-secondary); }
+.mp-confirmar-aprovacao h4 { margin: 0 0 6px; }
+.mp-confirmar-aprovacao ul { margin: 0 0 8px; padding-left: 18px; }
+@media (max-width: 600px) { .mp-confirmar-aprovacao .mp-acoes { flex-direction: column; align-items: stretch; } }

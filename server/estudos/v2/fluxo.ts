@@ -280,8 +280,8 @@ export async function importarCurriculo(topicId: number, conteudo: string, motiv
   })
 }
 
-export async function aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao: boolean): Promise<repo.CurriculoRow> {
-  return tx((db) => repo.aprovarVersao(db, topicId, curriculumId, ativoEsperado, { semRevisao }))
+export async function aprovar(topicId: number, curriculumId: number, ativoEsperado: number | null, semRevisao: boolean, confirmacao?: { uid: string; versao: number }): Promise<repo.CurriculoRow> {
+  return tx((db) => repo.aprovarVersao(db, topicId, curriculumId, ativoEsperado, { semRevisao, confirmacao }))
 }
 
 export async function descartar(curriculumId: number): Promise<void> {

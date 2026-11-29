@@ -79,6 +79,7 @@ export const estudos = {
   'estudos.plano.indisponivel': 'O planejamento detalhado por fases não está habilitado nesta instância.',
   'estudos.plano.inexistente': 'Não há plano ativo para este estudo.',
   'estudos.plano.mapaInvalido': 'Não há mapa global válido: corrija os problemas ou gere de novo.',
+  'estudos.v2.aprovacaoDivergente': 'A confirmação era da versão v{versao}, que não é a versão selecionada. Nada foi aprovado: recarregue e confirme de novo.',
   'estudos.plano.mapaMudou': 'O mapa mudou depois de exibido; revise a versão atual.',
   'estudos.plano.emendaInvalida': 'Emenda de fase inválida: {erros}',
   'estudos.plano.emendaBaseMudou': 'A fase {fase} mudou desde a aprovação da emenda (base esperada {base}, vigente {atual}); a emenda não foi aplicada.',
