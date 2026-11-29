@@ -1,7 +1,0 @@
-# Importar avaliação e iniciar integração controlada
-
-1. Validar SHA256SUMS e importar as três fichas sem alteração (A 86,5; B 91,5; C 89,0). Preservar a versão V1.1 e os prompts anteriores. Conferir evidências e totais. O modelo de listas vazias usa representação portátil; adaptar só representação, registrar divergências. Não rodar novos benchmarks.
-2. Ler REVISAO-TECNICA-INTEGRACAO.md integralmente, incorporar correções ao design e registrar decisões §6. Memória Pessoal global explicitamente nenhuma. Nenhuma migração real ou lançamento.
-3. Importar 4 prompts externos e 3 schemas como candidatos independentes; validar placeholders, JSON Schema, referências, condições semânticas, compatibilidade do executor. Não reescrever instruções pedagógicas. Revisão de currículo produz proposta completa e mapeamento; diagnóstico/workshop separados, contrato comum; avaliação não promove competência inteira.
-4. Implementar F1/F2 em fases e commits pequenos (banco temporário); F3 e F4 em dev/test após os gates. Testar com fake antes das chamadas reais. Não modificar o fluxo v1, configurações globais, memória de outros módulos, banco real ou prompts congelados. F5/F7 após fatia inicial, Technical Reviewer/Tutor em pacote seguinte.
-5. Entregar relatório de implementação, diffs/decisões, testes/typechecks, migrations e round-trip, telas/fluxo demonstrável, limitações e checklist do próximo gate. Sem push automático. Não usar avaliação IA como aprovação humana.

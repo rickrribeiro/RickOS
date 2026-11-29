@@ -1,7 +1,0 @@
-# R3B mandarim — importação e continuidade
-
-1. Extraia e valide SHA256SUMS. O ZIP Terraform/V1.1 original está incluído intacto em `pacote-anterior/`. Importe esse pacote conforme suas instruções originais e valide seu manifesto interno. Não reconstrua o V1.1.
-2. Importe as seis fichas de mandarim na rodada separada `2026-11-28-r3b-mandarim` e o relatório. Confira somas, IDs, caminhos, literais, hashes e identidade R1–R6. Use a representação dos achados já adotada em Terraform. Registre `metricas-complementares.json` como suplemento, sem mudar silenciosamente o contrato das fichas. Não converta o indeterminado R6 A01 em falso ou verdadeiro.
-3. Preserve os resultados originais. Registre recall diagnóstico 4/4, aceite estrito 2/4, severidade 4/4, precisão 11/11 adjudicados (1 indeterminado), 7 ocorrências preexistentes confirmadas; nenhum erro eliminatório. Gabarito fonético: as correções recuperam o mecanismo mas não explicitam todo o escopo. Não force ID removido nem identidade textual de U02.
-4. Execute apenas o experimento pareado V1 × V1.1 já especificado no pacote anterior: quatro gerações Terraform, mesmos fixture, schema, medium, custom e busca desligada, V1 contemporâneo. Exportar pacote cego e identificado completos, indicadores de handoff e granularidade. Não repetir R3B nem executar R3A2.
-5. Mantenha Reviewer V1, os demais prompts, rodadas e produção intactos. Testes e typechecks, hashes, commits pequenos sem push.
