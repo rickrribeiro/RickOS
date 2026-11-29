@@ -14,7 +14,7 @@ import { buildPath } from '../../services/claude'
  */
 export const AMBIENTE_V2 = 'codex-custom-neutra-v1-sem-busca'
 
-/** Texto idêntico a server/estudos/lab/instrucoes-base/neutra-v1.md (o teste confere). */
+/** Texto idêntico a shared/prompts/estudos/v2/fontes/instrucoes-base/neutra-v1.md (o teste confere). */
 export const INSTRUCOES_BASE_NEUTRA = 'Você é um assistente de IA de uso geral.\nSiga as instruções da mensagem do usuário e responda diretamente a ela.\n'
 
 /** Features do Codex desligadas no custom (todas "stable" em `codex features list`, codex-cli 0.172). */

@@ -75,7 +75,7 @@ describe('lab · piloto Phase Designer', () => {
     const raiz = path.resolve(__dirname, '../../..')
     const ler = (p: string): string => fs.readFileSync(path.join(raiz, p), 'utf8')
     // schemas do pacote = rascunhos versionados, byte a byte
-    for (const f of ['phase-designer.rascunho.schema.json', 'curriculum-planner.rascunho.schema.json']) assert.equal(fs.readFileSync(path.join(pd.DIR_PACOTE_PHASE_DESIGNER, 'contratos', f), 'utf8'), ler(`docs/studies/planejamento-hierarquico/contratos/${f}`), f)
+    for (const f of ['phase-designer.rascunho.schema.json', 'curriculum-planner.rascunho.schema.json']) assert.equal(fs.readFileSync(path.join(pd.DIR_PACOTE_PHASE_DESIGNER, 'contratos', f), 'utf8'), ler(`shared/prompts/estudos/v2/fontes/proveniencia/planejamento/${f}`), f)
     assert.ok(!('$comment' in pd.schemaParaMotor()))
   })
 

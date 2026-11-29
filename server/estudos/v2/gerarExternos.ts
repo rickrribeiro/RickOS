@@ -1,57 +1,56 @@
 import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import { blocosDelimitados, lerFrontmatterV1, validarTemplateV1 } from '../lab/prompts'
+import { blocosDelimitados, lerFrontmatterV1, validarTemplateV1 } from './templateV1'
 
 /**
  * Gera shared/prompts/estudos/v2/externos.gerado.ts com os prompts e contratos EXTERNOS usados pelo
- * Learning Engine v2, copiados BYTE A BYTE das fontes preservadas no laboratório (cada uma já
- * conferida contra o SHA256SUMS do seu pacote). O texto vai como string TS porque o catálogo de IA
+ * Learning Engine v2, copiados BYTE A BYTE das fontes congeladas em shared/prompts/estudos/v2/fontes/
+ * (conferidas contra o SHA256SUMS da pasta; proveniência em PROVENIENCIA.json). O texto vai como string TS porque o catálogo de IA
  * também roda no front (Configurações → IA), onde não há leitura de arquivo.
  *
  * Rodar: npx tsx server/estudos/v2/gerarExternos.ts   (o teste de v2 confere que o gerado bate
  * com as fontes; nunca edite o arquivo gerado à mão).
  */
 const RAIZ = path.resolve(__dirname, '../../..')
-const LAB = 'server/estudos/lab'
-const PLAN = 'docs/studies/planejamento-hierarquico'
+const FONTES = 'shared/prompts/estudos/v2/fontes'
 
 export const FONTES_PROMPTS: Record<string, string> = {
-  'curriculum-architect.v1.1': `${LAB}/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md`,
-  'curriculum-architect.v1.2': `${LAB}/r3/pacote-masterclass-vnext/prompts/curriculum-architect.v1.2.md`,
-  'curriculum-architect.v1.3': `${LAB}/r3/derivados/curriculum-architect-v1.3/curriculum-architect.v1.3.md`,
-  'curriculum-reviewer.v1': `${LAB}/r3/pacote/prompts/curriculum-reviewer.v1.md`,
-  'curriculum-reviewer.v1.1': `${LAB}/r3/derivados/curriculum-reviewer-v1.1/curriculum-reviewer.v1.1.md`,
-  'curriculum-revision.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/curriculum-revision.v1.md`,
-  'diagnostic-designer.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/diagnostic-designer.v1.md`,
-  'workshop-designer.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/workshop-designer.v1.md`,
-  'learning-assessor.v1': `${LAB}/r3/pacote-viabilidade-integracao/prompts/learning-assessor.v1.md`,
-  'aula-completa.v1-json': `${LAB}/prompts/v1-externo-json/aula-completa.v1-json.md`,
-  'aula-completa.v1.1-json': `${LAB}/r3/derivados/aula-completa-v1.1-json/aula-completa.v1.1-json.md`,
+  'curriculum-architect.v1.1': `${FONTES}/prompts/curriculum-architect.v1.1.md`,
+  'curriculum-architect.v1.2': `${FONTES}/prompts/curriculum-architect.v1.2.md`,
+  'curriculum-architect.v1.3': `${FONTES}/prompts/curriculum-architect.v1.3.md`,
+  'curriculum-reviewer.v1': `${FONTES}/prompts/curriculum-reviewer.v1.md`,
+  'curriculum-reviewer.v1.1': `${FONTES}/prompts/curriculum-reviewer.v1.1.md`,
+  'curriculum-revision.v1': `${FONTES}/prompts/curriculum-revision.v1.md`,
+  'diagnostic-designer.v1': `${FONTES}/prompts/diagnostic-designer.v1.md`,
+  'workshop-designer.v1': `${FONTES}/prompts/workshop-designer.v1.md`,
+  'learning-assessor.v1': `${FONTES}/prompts/learning-assessor.v1.md`,
+  'aula-completa.v1-json': `${FONTES}/prompts/aula-completa.v1-json.md`,
+  'aula-completa.v1.1-json': `${FONTES}/prompts/aula-completa.v1.1-json.md`,
   // Markdown puro (sem envelope): só para a autoria externa (copiar prompt e gerar fora do rickOS)
-  'aula-completa.v1': `${LAB}/prompts/v1-externo/aula-completa.v1.md`,
-  'aula-completa.v1.1': `${LAB}/r3/pacote-masterclass-vnext/prompts/aula-completa.v1.1.md`,
-  'material-pratica.v1': `${LAB}/prompts/v1-externo/material-pratica.v1.md`,
-  'technical-reviewer.v1': `${LAB}/r3/pacote-f8/prompts/technical-reviewer.v1.md`,
-  'interactive-tutor.v1': `${LAB}/r3/pacote-f8/prompts/interactive-tutor.v1.md`,
-  'initial-calibration.v1': `${LAB}/r3/pacote-calibracao/prompts/initial-calibration.v1.md`,
+  'aula-completa.v1': `${FONTES}/prompts/aula-completa.v1.md`,
+  'aula-completa.v1.1': `${FONTES}/prompts/aula-completa.v1.1.md`,
+  'material-pratica.v1': `${FONTES}/prompts/material-pratica.v1.md`,
+  'technical-reviewer.v1': `${FONTES}/prompts/technical-reviewer.v1.md`,
+  'interactive-tutor.v1': `${FONTES}/prompts/interactive-tutor.v1.md`,
+  'initial-calibration.v1': `${FONTES}/prompts/initial-calibration.v1.md`,
   // planejamento por fases (aprovados com ajustes em 2026-11-29; propostas preservadas ao lado)
-  'curriculum-planner.v1': `${PLAN}/prompts/curriculum-planner.v1.md`,
-  'phase-designer.v1': `${PLAN}/prompts/phase-designer.v1.md`
+  'curriculum-planner.v1': `${FONTES}/prompts/curriculum-planner.v1.md`,
+  'phase-designer.v1': `${FONTES}/prompts/phase-designer.v1.md`
 }
 
 export const FONTES_SCHEMAS: Record<string, string> = {
-  'curriculum-architect.v1': `${LAB}/r3/pacote/contratos/curriculum-architect.v1.schema.json`,
-  'curriculum-reviewer.v1': `${LAB}/r3/pacote/contratos/curriculum-reviewer.v1.schema.json`,
-  'curriculum-revision.v1': `${LAB}/r3/pacote-viabilidade-integracao/contratos/curriculum-revision.v1.schema.json`,
-  'unit-execution.v1': `${LAB}/r3/pacote-viabilidade-integracao/contratos/unit-execution.v1.schema.json`,
-  'learning-assessor.v1': `${LAB}/r3/pacote-viabilidade-integracao/contratos/learning-assessor.v1.schema.json`,
-  'json-markdown': `${LAB}/contratos/json-markdown.schema.json`,
-  'technical-reviewer.v1': `${LAB}/r3/pacote-f8/contratos/technical-reviewer.v1.schema.json`,
-  'interactive-tutor.v1': `${LAB}/r3/pacote-f8/contratos/interactive-tutor.v1.schema.json`,
-  'initial-calibration.v1': `${LAB}/r3/pacote-calibracao/contratos/initial-calibration.v1.schema.json`,
-  'curriculum-planner.v1': `${PLAN}/contratos/curriculum-planner.v1.schema.json`,
-  'phase-designer.v1': `${PLAN}/contratos/phase-designer.v1.schema.json`
+  'curriculum-architect.v1': `${FONTES}/contratos/curriculum-architect.v1.schema.json`,
+  'curriculum-reviewer.v1': `${FONTES}/contratos/curriculum-reviewer.v1.schema.json`,
+  'curriculum-revision.v1': `${FONTES}/contratos/curriculum-revision.v1.schema.json`,
+  'unit-execution.v1': `${FONTES}/contratos/unit-execution.v1.schema.json`,
+  'learning-assessor.v1': `${FONTES}/contratos/learning-assessor.v1.schema.json`,
+  'json-markdown': `${FONTES}/contratos/json-markdown.schema.json`,
+  'technical-reviewer.v1': `${FONTES}/contratos/technical-reviewer.v1.schema.json`,
+  'interactive-tutor.v1': `${FONTES}/contratos/interactive-tutor.v1.schema.json`,
+  'initial-calibration.v1': `${FONTES}/contratos/initial-calibration.v1.schema.json`,
+  'curriculum-planner.v1': `${FONTES}/contratos/curriculum-planner.v1.schema.json`,
+  'phase-designer.v1': `${FONTES}/contratos/phase-designer.v1.schema.json`
 }
 
 const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b).digest('hex')
@@ -73,8 +72,8 @@ export function gerarExternos(): string {
   }
   return `/* eslint-disable */
 // ARQUIVO GERADO por server/estudos/v2/gerarExternos.ts — NÃO EDITE À MÃO.
-// Prompts e contratos externos do Learning Engine v2, byte a byte das fontes preservadas no
-// laboratório (cada \`texto\` é o arquivo integral; \`sha256\` é a hash dos bytes da fonte).
+// Prompts e contratos externos do Learning Engine v2, byte a byte das fontes congeladas em
+// shared/prompts/estudos/v2/fontes/ (cada \`texto\` é o arquivo integral; \`sha256\` é a hash dos bytes da fonte).
 
 export interface PromptExterno {
   fonte: string

@@ -21,7 +21,8 @@ const planoMod = async (): Promise<typeof import('../v2/planejamento/plano')> =>
 void (null as unknown as Tipos)
 
 const RAIZ = path.resolve(__dirname, '../../..')
-const DIR = path.join(RAIZ, 'docs/studies/planejamento-hierarquico')
+const FONTES = 'shared/prompts/estudos/v2/fontes'
+const DIR = path.join(RAIZ, FONTES)
 const lerJson = (p: string): Record<string, unknown> => JSON.parse(fs.readFileSync(path.join(DIR, p), 'utf8')) as Record<string, unknown>
 const sha = (p: string): string => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, p))).digest('hex')
 
@@ -29,9 +30,9 @@ import { expansoes, fase, K, mapa, U } from './fixtures-planejamento'
 
 describe('planejamento · contratos propostos', () => {
   it('rascunhos preservados byte a byte; propostas v1 estritas; unidade = curriculum-architect.v1 + 3 campos', async () => {
-    assert.equal(sha('contratos/curriculum-planner.rascunho.schema.json'), '52ee004e8d2e3fd98bf6d88e73e2a318cbeffab64bd4685cf4ad28e5783d5b27')
-    assert.equal(sha('contratos/phase-designer.rascunho.schema.json'), '894311cf061f79547ef2b09451c6540d973b49ee9cab982da807d652c179c411')
-    assert.equal(sha('prompts/phase-designer.rascunho.md'), 'a26f4a52a0a0f3935bb343673a26a523559723186fe483cc0174e32df17ca154')
+    assert.equal(sha('proveniencia/planejamento/curriculum-planner.rascunho.schema.json'), '52ee004e8d2e3fd98bf6d88e73e2a318cbeffab64bd4685cf4ad28e5783d5b27')
+    assert.equal(sha('proveniencia/planejamento/phase-designer.rascunho.schema.json'), '894311cf061f79547ef2b09451c6540d973b49ee9cab982da807d652c179c411')
+    assert.equal(sha('proveniencia/planejamento/phase-designer.rascunho.md'), 'a26f4a52a0a0f3935bb343673a26a523559723186fe483cc0174e32df17ca154')
     type No = { type?: string; properties?: Record<string, No>; required?: string[]; additionalProperties?: boolean; items?: No }
     const estrito = (s: No, onde = '$'): string[] => {
       const e: string[] = []
@@ -43,8 +44,8 @@ describe('planejamento · contratos propostos', () => {
       if (s.type === 'array' && s.items) e.push(...estrito(s.items, onde + '[]'))
       return e
     }
-    const pl = lerJson('contratos/curriculum-planner.v1.proposta.schema.json') as No
-    const pd = lerJson('contratos/phase-designer.v1.proposta.schema.json') as No
+    const pl = lerJson('proveniencia/planejamento/curriculum-planner.v1.proposta.schema.json') as No
+    const pd = lerJson('proveniencia/planejamento/phase-designer.v1.proposta.schema.json') as No
     assert.deepEqual(estrito(pl), [])
     assert.deepEqual(estrito(pd), [])
     const { contratoExterno } = await import('../../../shared/prompts/estudos/v2/base')
@@ -72,7 +73,7 @@ describe('planejamento · contratos propostos', () => {
       const { $comment: _c, ...r } = s
       return r
     }
-    assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('contratos/curriculum-planner.v1.proposta.schema.json')) as never), [])
+    assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('proveniencia/planejamento/curriculum-planner.v1.proposta.schema.json')) as never), [])
     assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('contratos/curriculum-planner.v1.schema.json')) as never), [])
     for (const e of Object.values(expansoes())) assert.deepEqual(validarEstrutura(e, strip(lerJson('contratos/phase-designer.v1.schema.json')) as never), [])
   })
@@ -80,27 +81,27 @@ describe('planejamento · contratos propostos', () => {
 
 describe('planejamento · prompts propostos (não ativados)', () => {
   it('Planner V1 e Phase Designer V1 válidos como template; fontes (piloto e Architect V1.3) intactas; sem quotas', async () => {
-    const { lerFrontmatterV1, validarTemplateV1 } = await import('../lab/prompts')
+    const { lerFrontmatterV1, validarTemplateV1 } = await import('../v2/templateV1')
     const ler = (p: string): string => fs.readFileSync(path.join(RAIZ, p), 'utf8')
     const shaTxt = (t: string): string => crypto.createHash('sha256').update(t).digest('hex')
-    assert.equal(shaTxt(ler('server/estudos/lab/r3/pacote-phase-designer-piloto/prompts/phase-designer.v1-piloto.md')), '40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a')
-    assert.equal(shaTxt(ler('server/estudos/lab/r3/derivados/curriculum-architect-v1.3/curriculum-architect.v1.3.md')), '2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a')
-    for (const [f, vars] of [['curriculum-planner.v1.proposta.md', 9], ['phase-designer.v1.proposta.md', 11], ['curriculum-planner.v1.md', 9], ['phase-designer.v1.md', 11]] as const) {
-      const t = ler(`docs/studies/planejamento-hierarquico/prompts/${f}`)
+    assert.equal(shaTxt(ler(`${FONTES}/proveniencia/planejamento/phase-designer.v1-piloto.md`)), '40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a')
+    assert.equal(shaTxt(ler(`${FONTES}/prompts/curriculum-architect.v1.3.md`)), '2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a')
+    for (const [f, vars] of [['proveniencia/planejamento/curriculum-planner.v1.proposta.md', 9], ['proveniencia/planejamento/phase-designer.v1.proposta.md', 11], ['prompts/curriculum-planner.v1.md', 9], ['prompts/phase-designer.v1.md', 11]] as const) {
+      const t = ler(`${FONTES}/${f}`)
       const { meta, variaveis, corpo } = lerFrontmatterV1(t)
       assert.deepEqual(validarTemplateV1(meta, variaveis, corpo), [], f)
       assert.equal(Object.keys(variaveis).length, vars, f)
       assert.equal(meta.version, '1.0.0')
       assert.ok(!/\b(no máximo|no mínimo|pelo menos) \d/i.test(corpo), `${f}: sem quotas numéricas`)
     }
-    const pd = ler('docs/studies/planejamento-hierarquico/prompts/phase-designer.v1.proposta.md')
+    const pd = ler(`${FONTES}/proveniencia/planejamento/phase-designer.v1.proposta.md`)
     for (const trecho of ['`aplica`', '`entregas`', '`naoCobertos`', 'fragmentação', 'integração apenas para o fim', 'suficiência da evidência', '`propostasDeRevisaoDoMapa`']) assert.ok(pd.includes(trecho), trecho)
     assert.ok(!pd.includes('coberturaDaFase'), 'cobertura não é mais declarada')
-    const fin = ler('docs/studies/planejamento-hierarquico/prompts/phase-designer.v1.md')
+    const fin = ler(`${FONTES}/prompts/phase-designer.v1.md`)
     for (const trecho of ['na mesma sessão', '`marcos`', 'modalidade principal'.replace('modalidade principal', 'registre a principal'), 'direta ou indiretamente', 'apresentação contextual nunca satisfaz']) assert.ok(fin.includes(trecho), trecho)
     // propostas preservadas
     assert.equal(shaTxt(pd), 'e8125c1d0ffb03fe6fc03caacb01342b90ac07b9d5b645a025a9fbe9fbcea6c1')
-    assert.equal(shaTxt(ler('docs/studies/planejamento-hierarquico/prompts/curriculum-planner.v1.proposta.md')), 'd5a480907a0de8f29d63e33db1cc3ed6bf925c266d03fc3050f0fdd94352d9e0')
+    assert.equal(shaTxt(ler(`${FONTES}/proveniencia/planejamento/curriculum-planner.v1.proposta.md`)), 'd5a480907a0de8f29d63e33db1cc3ed6bf925c266d03fc3050f0fdd94352d9e0')
   })
 })
 

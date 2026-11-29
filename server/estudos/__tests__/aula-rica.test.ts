@@ -7,14 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { calcularDelta, linguagemDoBloco, mdParaContexto, realcar, validarMermaid, validarStudyBlock, LIMITES_AULA_RICA } from '../../../shared/aulaRica'
 
 /**
- * Aula rica (renderizador rickos-lesson-renderer/1, sem IA): contrato study-block.v1 congelado no
- * pacote masterclass vNext, filtro de Mermaid, realce sem perda, texto para outras chamadas de IA e
+ * Aula rica (renderizador rickos-lesson-renderer/1, sem IA): contrato study-block.v1 congelado nas
+ * fontes do Learning Engine, filtro de Mermaid, realce sem perda, texto para outras chamadas de IA e
  * a aula de referência renderizada (sem script, sem HTML ativo, com fallback quando algo falha).
  */
 const RAIZ = path.resolve(__dirname, '../../..')
-const PACOTE = path.join(RAIZ, 'server/estudos/lab/r3/pacote-masterclass-vnext')
-const REFERENCIA = fs.readFileSync(path.join(PACOTE, 'referencia/terraform-introducao.md'), 'utf8')
-const SCHEMA = JSON.parse(fs.readFileSync(path.join(PACOTE, 'contratos/study-block.v1.schema.json'), 'utf8')) as { oneOf: { properties: Record<string, { const?: unknown; type?: string; minLength?: number; maxLength?: number; minimum?: number; maximum?: number; minItems?: number; maxItems?: number }>; required: string[] }[] }
+const FONTES = path.join(RAIZ, 'shared/prompts/estudos/v2/fontes')
+const REFERENCIA = fs.readFileSync(path.join(__dirname, 'fixtures-v2/aula-referencia-terraform.md'), 'utf8')
+const SCHEMA = JSON.parse(fs.readFileSync(path.join(FONTES, 'contratos/study-block.v1.schema.json'), 'utf8')) as { oneOf: { properties: Record<string, { const?: unknown; type?: string; minLength?: number; maxLength?: number; minimum?: number; maximum?: number; minItems?: number; maxItems?: number }>; required: string[] }[] }
 
 function fences(md: string, lang: string): string[] {
   const out: string[] = []
@@ -50,7 +50,7 @@ async function renderizar(md: string): Promise<string> {
   return renderToStaticMarkup(React.createElement(React.Fragment, null, renderMarkdown(md, { rico: true })))
 }
 
-describe('study-block.v1 (contrato do pacote)', () => {
+describe('study-block.v1 (contrato congelado)', () => {
   it('os exemplos da aula de referência e do prompt são válidos', () => {
     const blocos = fences(REFERENCIA, 'study-block')
     assert.equal(blocos.length, 2)

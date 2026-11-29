@@ -1,0 +1,196 @@
+{
+  "type": "object",
+  "properties": {
+    "versaoId": {
+      "type": "string"
+    },
+    "tipoArtefato": {
+      "type": "string",
+      "enum": [
+        "aula",
+        "pratica"
+      ]
+    },
+    "veredito": {
+      "type": "string",
+      "enum": [
+        "aprovavel",
+        "revisar",
+        "bloqueado"
+      ]
+    },
+    "justificativa": {
+      "type": "string"
+    },
+    "achados": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": "string",
+            "enum": [
+              "erro-factual",
+              "imprecisao",
+              "desatualizado",
+              "pedagogico",
+              "escopo",
+              "pratica-inconsistente"
+            ]
+          },
+          "severidade": {
+            "type": "string",
+            "enum": [
+              "bloqueante",
+              "importante",
+              "menor"
+            ]
+          },
+          "evidencias": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "origem": {
+                  "type": "string",
+                  "enum": [
+                    "artefato",
+                    "aula-referencia",
+                    "fonte"
+                  ]
+                },
+                "referenciaId": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "literal",
+                    "ausencia"
+                  ]
+                },
+                "ancora": {
+                  "type": "string"
+                },
+                "trecho": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origem",
+                "referenciaId",
+                "tipo",
+                "ancora",
+                "trecho",
+                "descricao"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "impacto": {
+            "type": "string"
+          },
+          "correcaoProposta": {
+            "type": "string"
+          },
+          "comoVerificar": {
+            "type": "string"
+          },
+          "dependeDeVersao": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "categoria",
+          "severidade",
+          "evidencias",
+          "impacto",
+          "correcaoProposta",
+          "comoVerificar",
+          "dependeDeVersao"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pontosFortes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "type": "string"
+          },
+          "evidencia": {
+            "type": "object",
+            "properties": {
+              "origem": {
+                "type": "string",
+                "enum": [
+                  "artefato",
+                  "aula-referencia",
+                  "fonte"
+                ]
+              },
+              "referenciaId": {
+                "type": "string"
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "literal",
+                  "ausencia"
+                ]
+              },
+              "ancora": {
+                "type": "string"
+              },
+              "trecho": {
+                "type": "string"
+              },
+              "descricao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "origem",
+              "referenciaId",
+              "tipo",
+              "ancora",
+              "trecho",
+              "descricao"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "descricao",
+          "evidencia"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "incertezas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "versaoId",
+    "tipoArtefato",
+    "veredito",
+    "justificativa",
+    "achados",
+    "pontosFortes",
+    "incertezas"
+  ],
+  "additionalProperties": false
+}

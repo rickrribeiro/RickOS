@@ -14,7 +14,7 @@ isolateDb('estudos-v2-autoria-externa')
 process.env.RICKOS_ESTUDOS_V2_SEM_DESCOBERTA = '1'
 const RAIZ = path.resolve(__dirname, '../../..')
 const B = fs.readFileSync(path.join(RAIZ, 'server/estudos/__tests__/fixtures-v2/escopo-curto.curriculo.json'), 'utf8')
-const REFERENCIA = fs.readFileSync(path.join(RAIZ, 'server/estudos/lab/r3/pacote-masterclass-vnext/referencia/terraform-introducao.md'), 'utf8')
+const REFERENCIA = fs.readFileSync(path.join(__dirname, 'fixtures-v2/aula-referencia-terraform.md'), 'utf8')
 const AULA_GERADA = `# Aula gerada\n\n${'Mecanismo de identidade explicado pelo motor. '.repeat(20)}`
 const PRATICA = `## Preparação e competências\nx\n## Exercícios\n### E-1 — Remoção\nRemova b. O que acontece?\n## Gabarito comentado\n### E-1 — Remoção\nGABARITO-SECRETO: c passa ao índice 1.\n## Flashcards sugeridos\nNenhum.`
 

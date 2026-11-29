@@ -1,0 +1,211 @@
+{
+  "type": "object",
+  "properties": {
+    "operacao": {
+      "type": "string",
+      "enum": [
+        "planejar",
+        "interpretar"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "suficiente",
+        "sondar",
+        "interpretado"
+      ]
+    },
+    "pontoDePartida": {
+      "type": "object",
+      "properties": {
+        "resumo": {
+          "type": "string"
+        },
+        "porArea": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "area": {
+                "type": "string"
+              },
+              "situacao": {
+                "type": "string",
+                "enum": [
+                  "declarado",
+                  "experiencia",
+                  "hipotese",
+                  "ausente",
+                  "amostra-textual",
+                  "evidencia-anterior"
+                ]
+              },
+              "base": {
+                "type": "string"
+              },
+              "consequenciaPedagogica": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "area",
+              "situacao",
+              "base",
+              "consequenciaPedagogica"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "resumo",
+        "porArea"
+      ],
+      "additionalProperties": false
+    },
+    "incertezas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "impactoNoCurriculo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "descricao",
+          "impactoNoCurriculo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sondas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "incertezaId": {
+            "type": "string"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "pergunta",
+              "tarefa-curta"
+            ]
+          },
+          "enunciadoMarkdown": {
+            "type": "string"
+          },
+          "tempoEstimadoMin": {
+            "type": "integer"
+          },
+          "oQueDiscrimina": {
+            "type": "string"
+          },
+          "indicadoresInterpretacao": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "incertezaId",
+          "formato",
+          "enunciadoMarkdown",
+          "tempoEstimadoMin",
+          "oQueDiscrimina",
+          "indicadoresInterpretacao"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evidencias": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "sondaId": {
+            "type": "string"
+          },
+          "trechoLiteral": {
+            "type": "string"
+          },
+          "natureza": {
+            "type": "string",
+            "enum": [
+              "declaracao",
+              "amostra-textual"
+            ]
+          },
+          "forca": {
+            "type": "string",
+            "enum": [
+              "fraca",
+              "moderada"
+            ]
+          },
+          "limites": {
+            "type": "string"
+          },
+          "impactoNoCurriculo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "observacao",
+          "sondaId",
+          "trechoLiteral",
+          "natureza",
+          "forca",
+          "limites",
+          "impactoNoCurriculo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "hipotesesDeTrabalho": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ausencias": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "operacao",
+    "status",
+    "pontoDePartida",
+    "incertezas",
+    "sondas",
+    "evidencias",
+    "hipotesesDeTrabalho",
+    "ausencias"
+  ],
+  "additionalProperties": false
+}

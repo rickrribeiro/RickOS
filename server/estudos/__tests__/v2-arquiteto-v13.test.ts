@@ -19,11 +19,11 @@ process.env.RICKOS_ESTUDOS_V2_SEM_DESCOBERTA = '1'
 const RAIZ = path.resolve(__dirname, '../../..')
 const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b).digest('hex')
 const ler = (rel: string): string => fs.readFileSync(path.join(RAIZ, rel), 'utf8')
-const R3 = 'server/estudos/lab/r3'
-const V12 = `${R3}/pacote-masterclass-vnext/prompts/curriculum-architect.v1.2.md`
-const V13D = `${R3}/derivados/curriculum-architect-v1.3`
-const RV1 = `${R3}/pacote/prompts/curriculum-reviewer.v1.md`
-const RV11D = `${R3}/derivados/curriculum-reviewer-v1.1`
+const FONTES = 'shared/prompts/estudos/v2/fontes'
+const PR = `${FONTES}/prompts`
+const PROV = `${FONTES}/proveniencia`
+const V12 = `${PR}/curriculum-architect.v1.2.md`
+const RV1 = `${PR}/curriculum-reviewer.v1.md`
 
 /** Linhas acrescentadas/removidas de um diff unificado (sem cabeçalhos). */
 function linhasDoDiff(diff: string): { mais: string[]; menos: string[] } {
@@ -41,24 +41,25 @@ function semAcrescimos(derivado: string, base: string): string[] {
 }
 
 describe('Architect V1.3 e Reviewer V1.1 · prompts derivados', () => {
-  it('manifestos conferem com os bytes; bases preservadas com as hashes anteriores', () => {
-    for (const [dir, arq, diff] of [[V13D, 'curriculum-architect.v1.3.md', 'curriculum-architect.v1.3.diff'], [RV11D, 'curriculum-reviewer.v1.1.md', 'curriculum-reviewer.v1.1.diff']] as const) {
-      const man = JSON.parse(ler(`${dir}/manifesto.json`)) as { sha256: string; derivadoDe: { arquivo: string; sha256: string }; diff: { sha256: string } }
-      assert.equal(man.sha256, sha(fs.readFileSync(path.join(RAIZ, dir, arq))), arq)
-      assert.equal(man.diff.sha256, sha(fs.readFileSync(path.join(RAIZ, dir, diff))), diff)
-      assert.equal(man.derivadoDe.sha256, sha(fs.readFileSync(path.join(RAIZ, R3, man.derivadoDe.arquivo))), man.derivadoDe.arquivo)
+  it('proveniência confere com os bytes; bases preservadas com as hashes anteriores', () => {
+    const prov = (JSON.parse(ler(`${FONTES}/PROVENIENCIA.json`)) as { prompts: Record<string, { arquivo: string; sha256: string; derivadoDe: { id: string; sha256: string }; diff: { arquivo: string; sha256: string } }> }).prompts
+    for (const [id, base] of [['curriculum-architect.v1.3', V12], ['curriculum-reviewer.v1.1', RV1]] as const) {
+      const man = prov[id]
+      assert.equal(man.sha256, sha(fs.readFileSync(path.join(RAIZ, FONTES, man.arquivo))), id)
+      assert.equal(man.diff.sha256, sha(fs.readFileSync(path.join(RAIZ, FONTES, man.diff.arquivo))), man.diff.arquivo)
+      assert.equal(man.derivadoDe.sha256, sha(fs.readFileSync(path.join(RAIZ, base))), man.derivadoDe.id)
     }
     assert.equal(sha(fs.readFileSync(path.join(RAIZ, V12))), 'd86fa7d646f475258db0c9701b653c3aa65ba937cfc74abb5d2df7054e1cd4eb', 'V1.2 intacta')
     assert.equal(sha(fs.readFileSync(path.join(RAIZ, RV1))), '442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c', 'Reviewer V1 intacto')
-    assert.equal(sha(fs.readFileSync(path.join(RAIZ, R3, 'derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md'))), '1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20', 'V1.1 intacta')
+    assert.equal(sha(fs.readFileSync(path.join(RAIZ, PR, 'curriculum-architect.v1.1.md'))), '1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20', 'V1.1 intacta')
   })
 
   it('o diff só acrescenta (a única linha trocada é a versão do frontmatter) e reproduz a base', () => {
-    for (const [base, dir, arq, de, para] of [[V12, V13D, 'curriculum-architect.v1.3', '1.2.0', '1.3.0'], [RV1, RV11D, 'curriculum-reviewer.v1.1', '1.0.0', '1.1.0']] as const) {
-      const d = linhasDoDiff(ler(`${dir}/${arq}.diff`))
+    for (const [base, arq, de, para] of [[V12, 'curriculum-architect.v1.3', '1.2.0', '1.3.0'], [RV1, 'curriculum-reviewer.v1.1', '1.0.0', '1.1.0']] as const) {
+      const d = linhasDoDiff(ler(`${PROV}/${arq}.diff`))
       assert.deepEqual(d.menos, [`version: "${de}"`], arq)
       assert.ok(d.mais.includes(`version: "${para}"`), arq)
-      const derivado = ler(`${dir}/${arq}.md`)
+      const derivado = ler(`${PR}/${arq}.md`)
       const baseTroca = ler(base).replace(`version: "${de}"`, `version: "${para}"`)
       assert.deepEqual(semAcrescimos(derivado, baseTroca), baseTroca.split('\n'), `${arq}: a base inteira aparece, na ordem, dentro do derivado`)
       assert.equal(derivado.split('\n').length, baseTroca.split('\n').length + d.mais.length - 1, `${arq}: nada além dos acréscimos`)
@@ -66,7 +67,7 @@ describe('Architect V1.3 e Reviewer V1.1 · prompts derivados', () => {
   })
 
   it('redação aprovada presente, cada seção uma vez e na posição prevista', () => {
-    const t = ler(`${V13D}/curriculum-architect.v1.3.md`)
+    const t = ler(`${PR}/curriculum-architect.v1.3.md`)
     const ordem = ['## Percurso como experiência de ensino', '### Entrada na formação', '### Prática progressiva e integração', '### Continuidade', '## Planejamento por competências', '## Adaptação ao domínio', '### Outros domínios', '### Ecossistema e capacidade de decisão', '## Como especificar cada unidade', '### Dimensionamento pedagógico', '### Teste de separação pedagógica', '## Formato', '## Dados de entrada']
     let pos = -1
     for (const h of ordem) {
@@ -87,7 +88,7 @@ describe('Architect V1.3 e Reviewer V1.1 · prompts derivados', () => {
       'Não converter a formação em um catálogo de ferramentas nem impor stacks específicas sem justificativa.'
     ])
       assert.ok(t.includes(frase), frase)
-    const r = ler(`${RV11D}/curriculum-reviewer.v1.1.md`)
+    const r = ler(`${PR}/curriculum-reviewer.v1.1.md`)
     assert.ok(r.indexOf('### Viabilidade pedagógica e granularidade') > r.indexOf('7. Registre achados acionáveis'))
     assert.ok(r.indexOf('### Viabilidade pedagógica e granularidade') < r.indexOf('## Severidade e decisão'))
     for (const frase of ['A uniformidade é um sinal para investigação, não um erro automático.', 'Não exigir um número mínimo ou máximo de aulas, conceitos, critérios ou workshops.', 'Um problema sistemático de densidade não precisa ser tratado como menor apenas por não constituir erro técnico.', 'Não apresentar referências inexistentes, não inventar índices e não substituir evidência literal por paráfrase.'])
