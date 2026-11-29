@@ -112,8 +112,9 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   })
   handle('estudos:v2Painel', (_e, topicId: number) => fluxo.painel(id(topicId)))
   handle('estudos:v2CartoesPorUnidade', (_e, topicId: number) => cartoesPorUnidade(id(topicId)))
-  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.2' || versaoPrompt === '1.3' ? versaoPrompt : '1.1' }))
-  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean, versaoPrompt?: string) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova, versaoPrompt: versaoPrompt === '1.0' || versaoPrompt === '1.1' ? versaoPrompt : undefined }))
+  // versão única de produção por agente: um argumento de versão de clientes antigos é ignorado
+  handle('estudos:v2GerarCurriculo', (_e, topicId: number, forcarNova?: boolean) => fluxo.gerarCurriculo(id(topicId), { forcarNova: !!forcarNova }))
+  handle('estudos:v2Revisar', (_e, curriculumId: number, forcarNova?: boolean) => fluxo.revisar(id(curriculumId), { forcarNova: !!forcarNova }))
   handle('estudos:v2DecidirAchado', async (_e, findingId: number, decisao: string, nota?: string | null) => {
     if (!['aceito', 'recusado', 'pendente'].includes(decisao)) throw new StudyError('Decisão inválida.')
     const f = await fluxo.decidirAchado(id(findingId), decisao as 'aceito' | 'recusado' | 'pendente', nota == null ? null : texto(nota, 2000))
@@ -190,12 +191,12 @@ export function registerEstudosV2Rpc(handle: Handle): void {
   })
   handle('estudos:v2Diff', (_e, curriculumId: number) => fluxo.diff(id(curriculumId)))
   handle('estudos:v2GerarDiagnostico', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarDiagnostico(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
-  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: string }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000), versaoPrompt: opts?.versaoPrompt === '1.1' ? '1.1' : '1.0' }))
+  handle('estudos:v2GerarAula', (_e, topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }) => fluxo.gerarAula(id(topicId), texto(unitUid, 64), { forcarNova: !!opts?.forcarNova, pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) }))
   handle('estudos:v2Abrir', (_e, artifactId: number) => fluxo.abrirArtefato(id(artifactId)))
   handle('estudos:v2Versoes', (_e, unitUid: string, kind: string) => fluxo.versoesDaUnidade(texto(unitUid, 64), (['diagnostico', 'aula', 'workshop', 'pratica'].includes(kind) ? kind : 'aula') as 'aula'))
   // ── Autoria externa (sem IA): copiar o briefing da aula e importar a aula gerada fora ──
-  handle('estudos:v2ExportarAula', (_e, topicId: number, unitUid: string, opts?: { versao?: string; pedido?: string | null }) =>
-    autoria.exportarBriefingAula(id(topicId), texto(unitUid, 64), { versao: opts?.versao === '1.0' ? '1.0' : '1.1', pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) })
+  handle('estudos:v2ExportarAula', (_e, topicId: number, unitUid: string, opts?: { pedido?: string | null }) =>
+    autoria.exportarBriefingAula(id(topicId), texto(unitUid, 64), { pedido: opts?.pedido == null ? null : texto(opts.pedido, 2000) })
   )
   handle('estudos:v2ImportarAula', async (_e, input: { topicId: number; unitUid: string; markdown: string; origemDeclarada?: string | null; curriculoIdEsperado: number; briefing?: { promptId: string; sha256: string } | null }) => {
     const b = input?.briefing && typeof input.briefing.sha256 === 'string' && /^[0-9a-f]{64}$/.test(input.briefing.sha256) ? { promptId: texto(input.briefing.promptId, 64), sha256: input.briefing.sha256 } : null

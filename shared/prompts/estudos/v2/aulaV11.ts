@@ -3,10 +3,10 @@ import { definirChamada } from '../../definicao'
 import { corpoDoPrompt, exemploExterno, prepararExterno, type DadosV2 } from './base'
 
 /**
- * Estudos v2 → Lesson Author V1.1 CANDIDATO (pacote masterclass vNext), serializado em {conteudoMarkdown} pela mesma
- * regra da V1.0-json: experiência de ensino (abertura, camadas, analogias) e Markdown enriquecido (código com
- * linguagem, Mermaid restrito, callouts, study-block). Só roda quando o estudante escolhe a V1.1 ao gerar a aula.
- * Modelo/effort próprios (astra, medium por padrão; high configurável) para não mexer na V1.0 nem em outras chamadas.
+ * Estudos v2 → Lesson Author V1.1, versão de PRODUÇÃO (única) das aulas geradas no app, serializada em
+ * {conteudoMarkdown}: experiência de ensino (abertura, camadas, analogias) e Markdown enriquecido (código com
+ * linguagem, Mermaid restrito, callouts, study-block). A V1.0-json foi aposentada (aulas antigas mantêm o rótulo).
+ * Modelo/effort próprios (astra, medium por padrão; high configurável).
  * Template: prompt externo `aula-completa.v1.1-json` (shared/prompts/estudos/v2/externos.gerado.ts), sem alteração.
  * Usado em: server/estudos/v2/executor.ts (pedidos de server/estudos/v2/fluxo.ts).
  */

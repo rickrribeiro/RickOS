@@ -22,17 +22,13 @@ import { estudosRevisaoEditorial } from './estudos/revisaoEditorial'
 import { estudosSubtopicos } from './estudos/subtopicos'
 import { estudosRecalibrar } from './estudos/recalibrar'
 import { estudosLaboratorio } from './estudos/laboratorio'
-import { estudosV2Arquiteto } from './estudos/v2/arquiteto'
 import { iaChatgptPoc } from './ia/chatgptPoc'
-import { estudosV2ArquitetoV12 } from './estudos/v2/arquitetoV12'
 import { estudosV2ArquitetoV13 } from './estudos/v2/arquitetoV13'
 import { estudosV2Planner } from './estudos/v2/planner'
 import { estudosV2PhaseDesigner } from './estudos/v2/phaseDesigner'
 import { estudosV2RevisorV11 } from './estudos/v2/revisorV11'
-import { estudosV2Revisor } from './estudos/v2/revisor'
 import { estudosV2Correcao } from './estudos/v2/correcao'
 import { estudosV2Diagnostico } from './estudos/v2/diagnostico'
-import { estudosV2Aula } from './estudos/v2/aula'
 import { estudosV2AulaV11 } from './estudos/v2/aulaV11'
 import { estudosV2Pratica } from './estudos/v2/pratica'
 import { estudosV2Avaliacao } from './estudos/v2/avaliacao'
@@ -102,17 +98,13 @@ export const DEFINICOES = {
   'estudos.subtopicos': estudosSubtopicos,
   'estudos.recalibrar': estudosRecalibrar,
   'estudos.laboratorio': estudosLaboratorio,
-  'estudos.v2.arquiteto': estudosV2Arquiteto,
   'ia.chatgptPoc': iaChatgptPoc,
-  'estudos.v2.arquitetoV12': estudosV2ArquitetoV12,
   'estudos.v2.arquitetoV13': estudosV2ArquitetoV13,
   'estudos.v2.planner': estudosV2Planner,
   'estudos.v2.phaseDesigner': estudosV2PhaseDesigner,
-  'estudos.v2.revisor': estudosV2Revisor,
   'estudos.v2.revisorV11': estudosV2RevisorV11,
   'estudos.v2.correcao': estudosV2Correcao,
   'estudos.v2.diagnostico': estudosV2Diagnostico,
-  'estudos.v2.aula': estudosV2Aula,
   'estudos.v2.aulaV11': estudosV2AulaV11,
   'estudos.v2.pratica': estudosV2Pratica,
   'estudos.v2.avaliacao': estudosV2Avaliacao,

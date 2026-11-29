@@ -69,30 +69,54 @@ export interface TemplateR3 {
 }
 
 /**
- * Versões DERIVADAS de um template externo (ex.: Curriculum Architect V1.1) são fontes congeladas de
- * produção: o arquivo fica em shared/prompts/estudos/v2/fontes/prompts/ e a proveniência (base, diff e
- * SHA-256) em fontes/PROVENIENCIA.json. A versão `curriculum-architect-v1.1` corresponde ao ID
- * `curriculum-architect.v1.1`. Sem `versao`, carrega o template original do pacote R3.
+ * Versões DERIVADAS de um template externo (ex.: Curriculum Architect V1.1 ou V1.3), descritas em
+ * shared/prompts/estudos/v2/fontes/PROVENIENCIA.json. A versão `curriculum-architect-v1.1` corresponde ao ID
+ * `curriculum-architect.v1.1`. Vigente: o arquivo está nas fontes de produção. Aposentada: o laboratório usa a
+ * cópia registrada em `laboratorio` (com o hash conferido); sem cópia, a versão só existe no histórico Git
+ * (`commit` + `caminhoNoCommit`) e não é carregada. Sem `versao`, carrega o template original do pacote R3.
  */
 export interface ManifestoDerivado {
   versao: string
   operacao: OperacaoR3
   origem: string
+  situacao: 'vigente' | 'aposentada'
+  /** caminho absoluto do arquivo usado (fontes de produção ou cópia do laboratório) */
+  caminho: string
   arquivo: string
   sha256: string
   derivadoDe: { id: string; sha256: string }
-  diff: { arquivo: string; sha256: string } | null
+  diff: { caminho: string; sha256: string } | null
 }
+
+interface EntradaProveniencia {
+  situacao: 'vigente' | 'aposentada'
+  sha256: string
+  origem: string
+  arquivo?: string
+  derivadoDe?: { id: string; sha256: string }
+  commit?: string
+  caminhoNoCommit?: string
+  laboratorio?: { arquivo: string; diff?: { arquivo: string; sha256: string } } | null
+}
+
+const RAIZ_REPO = path.resolve(__dirname, '../../../..')
 
 export function lerManifestoDerivado(versao: string): ManifestoDerivado {
   if (!/^[a-z0-9.-]+$/i.test(versao)) throw new Error(`Versão inválida: ${versao}`)
   const id = versao.replace(/-v(\d)/, '.v$1')
-  const prov = JSON.parse(fs.readFileSync(path.join(DIR_FONTES, 'PROVENIENCIA.json'), 'utf8')) as { prompts: Record<string, { arquivo: string; sha256: string; origem: string; derivadoDe?: { id: string; sha256: string }; diff?: { arquivo: string; sha256: string } }> }
+  const prov = JSON.parse(fs.readFileSync(path.join(DIR_FONTES, 'PROVENIENCIA.json'), 'utf8')) as { prompts: Record<string, EntradaProveniencia> }
   const e = prov.prompts[id]
   if (!e?.derivadoDe) throw new Error(`Versão derivada inexistente: ${versao} (esperado ${id} com derivadoDe em PROVENIENCIA.json).`)
   const operacao = (Object.keys(ARQUIVO_TEMPLATE) as OperacaoR3[]).find((op) => id.startsWith(op))
   if (!operacao) throw new Error(`${versao}: operação desconhecida.`)
-  return { versao, operacao, origem: e.origem, arquivo: e.arquivo, sha256: e.sha256, derivadoDe: e.derivadoDe, diff: e.diff ?? null }
+  let caminho: string
+  let diff: ManifestoDerivado['diff'] = null
+  if (e.situacao === 'vigente' && e.arquivo) caminho = path.join(DIR_FONTES, e.arquivo)
+  else if (e.laboratorio) {
+    caminho = path.join(RAIZ_REPO, e.laboratorio.arquivo)
+    if (e.laboratorio.diff) diff = { caminho: path.join(RAIZ_REPO, e.laboratorio.diff.arquivo), sha256: e.laboratorio.diff.sha256 }
+  } else throw new Error(`${id} foi aposentada e não tem cópia no laboratório: consulte o Git (${e.commit?.slice(0, 12)} · ${e.caminhoNoCommit}).`)
+  return { versao, operacao, origem: e.origem, situacao: e.situacao, caminho, arquivo: path.relative(RAIZ_REPO, caminho), sha256: e.sha256, derivadoDe: e.derivadoDe, diff }
 }
 
 export function carregarTemplateR3(op: OperacaoR3, versao?: string): TemplateR3 {
@@ -103,18 +127,16 @@ export function carregarTemplateR3(op: OperacaoR3, versao?: string): TemplateR3 
     const m = lerManifestoDerivado(versao)
     if (m.operacao !== op) throw new Error(`A versão ${versao} é da operação ${m.operacao}, não de ${op}.`)
     const hash = (f: string): string => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
-    const base = path.join(DIR_FONTES, 'prompts', `${m.derivadoDe.id}.md`)
-    const shaBase = fs.existsSync(base) ? hash(base) : lerDoPacote(ARQUIVO_TEMPLATE[op]).sha256
-    if (shaBase !== m.derivadoDe.sha256) throw new Error(`${versao}: a base ${m.derivadoDe.id} não bate com a hash registrada.`)
-    const b = fs.readFileSync(path.join(DIR_FONTES, m.arquivo))
+    // a base só é conferida quando está disponível (fontes vigentes ou o pacote R3); bases aposentadas ficam no Git
+    const baseFontes = path.join(DIR_FONTES, 'prompts', `${m.derivadoDe.id}.md`)
+    const shaBase = fs.existsSync(baseFontes) ? hash(baseFontes) : m.derivadoDe.id === ARQUIVO_TEMPLATE[op].replace(/^prompts\/|\.md$/g, '') ? lerDoPacote(ARQUIVO_TEMPLATE[op]).sha256 : null
+    if (shaBase !== null && shaBase !== m.derivadoDe.sha256) throw new Error(`${versao}: a base ${m.derivadoDe.id} não bate com a hash registrada.`)
+    const b = fs.readFileSync(m.caminho)
     sha256 = crypto.createHash('sha256').update(b).digest('hex')
     if (sha256 !== m.sha256) throw new Error(`${m.arquivo} foi alterado (SHA-256 ${sha256.slice(0, 12)}…, proveniência ${m.sha256.slice(0, 12)}…).`)
-    if (m.diff) {
-      const d = path.join(DIR_FONTES, m.diff.arquivo)
-      if (!fs.existsSync(d) || hash(d) !== m.diff.sha256) throw new Error(`${versao}: diff ausente ou alterado.`)
-    }
+    if (m.diff && (!fs.existsSync(m.diff.caminho) || hash(m.diff.caminho) !== m.diff.sha256)) throw new Error(`${versao}: diff ausente ou alterado.`)
     texto = b.toString('utf8')
-    arquivo = `fontes/${m.arquivo}`
+    arquivo = m.arquivo
   } else ({ texto, sha256 } = lerDoPacote(arquivo))
   const { meta, variaveis, corpo } = lerFrontmatterV1(texto)
   const erros = validarTemplateV1(meta, variaveis, corpo)

@@ -16,25 +16,20 @@ const RAIZ = path.resolve(__dirname, '../../..')
 const FONTES = 'shared/prompts/estudos/v2/fontes'
 
 export const FONTES_PROMPTS: Record<string, string> = {
-  'curriculum-architect.v1.1': `${FONTES}/prompts/curriculum-architect.v1.1.md`,
-  'curriculum-architect.v1.2': `${FONTES}/prompts/curriculum-architect.v1.2.md`,
   'curriculum-architect.v1.3': `${FONTES}/prompts/curriculum-architect.v1.3.md`,
-  'curriculum-reviewer.v1': `${FONTES}/prompts/curriculum-reviewer.v1.md`,
   'curriculum-reviewer.v1.1': `${FONTES}/prompts/curriculum-reviewer.v1.1.md`,
   'curriculum-revision.v1': `${FONTES}/prompts/curriculum-revision.v1.md`,
   'diagnostic-designer.v1': `${FONTES}/prompts/diagnostic-designer.v1.md`,
   'workshop-designer.v1': `${FONTES}/prompts/workshop-designer.v1.md`,
   'learning-assessor.v1': `${FONTES}/prompts/learning-assessor.v1.md`,
-  'aula-completa.v1-json': `${FONTES}/prompts/aula-completa.v1-json.md`,
   'aula-completa.v1.1-json': `${FONTES}/prompts/aula-completa.v1.1-json.md`,
   // Markdown puro (sem envelope): só para a autoria externa (copiar prompt e gerar fora do rickOS)
-  'aula-completa.v1': `${FONTES}/prompts/aula-completa.v1.md`,
   'aula-completa.v1.1': `${FONTES}/prompts/aula-completa.v1.1.md`,
   'material-pratica.v1': `${FONTES}/prompts/material-pratica.v1.md`,
   'technical-reviewer.v1': `${FONTES}/prompts/technical-reviewer.v1.md`,
   'interactive-tutor.v1': `${FONTES}/prompts/interactive-tutor.v1.md`,
   'initial-calibration.v1': `${FONTES}/prompts/initial-calibration.v1.md`,
-  // planejamento por fases (aprovados com ajustes em 2026-11-29; propostas preservadas ao lado)
+  // planejamento por fases (aprovados com ajustes em 2026-11-29; propostas no histórico, ver PROVENIENCIA.json)
   'curriculum-planner.v1': `${FONTES}/prompts/curriculum-planner.v1.md`,
   'phase-designer.v1': `${FONTES}/prompts/phase-designer.v1.md`
 }

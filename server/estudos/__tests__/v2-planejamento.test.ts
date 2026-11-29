@@ -28,11 +28,8 @@ const sha = (p: string): string => crypto.createHash('sha256').update(fs.readFil
 
 import { expansoes, fase, K, mapa, U } from './fixtures-planejamento'
 
-describe('planejamento · contratos propostos', () => {
-  it('rascunhos preservados byte a byte; propostas v1 estritas; unidade = curriculum-architect.v1 + 3 campos', async () => {
-    assert.equal(sha('proveniencia/planejamento/curriculum-planner.rascunho.schema.json'), '52ee004e8d2e3fd98bf6d88e73e2a318cbeffab64bd4685cf4ad28e5783d5b27')
-    assert.equal(sha('proveniencia/planejamento/phase-designer.rascunho.schema.json'), '894311cf061f79547ef2b09451c6540d973b49ee9cab982da807d652c179c411')
-    assert.equal(sha('proveniencia/planejamento/phase-designer.rascunho.md'), 'a26f4a52a0a0f3935bb343673a26a523559723186fe483cc0174e32df17ca154')
+describe('planejamento · contratos vigentes', () => {
+  it('contratos v1 estritos; unidade da fase = unidade do curriculum-architect.v1 + vínculos, requisitos, prática e marcos', async () => {
     type No = { type?: string; properties?: Record<string, No>; required?: string[]; additionalProperties?: boolean; items?: No }
     const estrito = (s: No, onde = '$'): string[] => {
       const e: string[] = []
@@ -44,49 +41,63 @@ describe('planejamento · contratos propostos', () => {
       if (s.type === 'array' && s.items) e.push(...estrito(s.items, onde + '[]'))
       return e
     }
-    const pl = lerJson('proveniencia/planejamento/curriculum-planner.v1.proposta.schema.json') as No
-    const pd = lerJson('proveniencia/planejamento/phase-designer.v1.proposta.schema.json') as No
+    const pl = lerJson('contratos/curriculum-planner.v1.schema.json') as No
+    const pd = lerJson('contratos/phase-designer.v1.schema.json') as No
     assert.deepEqual(estrito(pl), [])
     assert.deepEqual(estrito(pd), [])
     const { contratoExterno } = await import('../../../shared/prompts/estudos/v2/base')
     const arq = contratoExterno('curriculum-architect.v1') as No
     const ua = arq.properties!.fases.items!.properties!.unidades.items!
     const ud = pd.properties!.unidades.items!
-    const { conhecimentos, requisitosDeOutrasFases, pratica, ...resto } = ud.properties!
-    const fin = (lerJson('contratos/phase-designer.v1.schema.json') as No).properties!.unidades.items!
-    assert.deepEqual(Object.keys(fin.properties!).filter((k) => !(k in ud.properties!)), ['marcos'], 'final = proposta + marcos')
+    const { conhecimentos, requisitosDeOutrasFases, pratica, marcos, ...resto } = ud.properties!
     // mesma estrutura (tipos, enums, campos); só as descrições de id e preRequisitos dizem "local"
     const forma = (v: unknown): unknown => (Array.isArray(v) ? v.map(forma) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'description').map(([k, x]) => [k, forma(x)])) : v)
     assert.deepEqual(forma(resto), forma(ua.properties))
     assert.deepEqual(Object.keys(resto), Object.keys(ua.properties!))
     assert.deepEqual(Object.keys(conhecimentos.properties!), ['ensina', 'retoma', 'apresenta', 'aplica'])
-    assert.ok(requisitosDeOutrasFases && pratica)
+    assert.ok(requisitosDeOutrasFases && pratica && marcos)
     assert.ok(!('coberturaDaFase' in pd.properties!), 'cobertura é derivada, não declarada')
     assert.ok(!('entrega' in pl.properties!.fases.items!.properties!), 'responsabilidade só no inventário')
     // os campos reaproveitados do Architect continuam idênticos
     for (const k of ['titulo', 'objetivoInterpretado', 'calibracao', 'competencias', 'entregaFinal', 'decisoesEmAberto', 'lacunasEVerificacoes']) assert.deepEqual(pl.properties![k], arq.properties![k], k)
   })
 
-  it('fixture sintética passa na validação estrutural dos schemas propostos', async () => {
+  it('fixture sintética passa na validação estrutural dos contratos vigentes', async () => {
     const { validarEstrutura } = await import('../v2/contrato')
     const strip = (s: Record<string, unknown>): Record<string, unknown> => {
       const { $comment: _c, ...r } = s
       return r
     }
-    assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('proveniencia/planejamento/curriculum-planner.v1.proposta.schema.json')) as never), [])
     assert.deepEqual(validarEstrutura(mapa(), strip(lerJson('contratos/curriculum-planner.v1.schema.json')) as never), [])
     for (const e of Object.values(expansoes())) assert.deepEqual(validarEstrutura(e, strip(lerJson('contratos/phase-designer.v1.schema.json')) as never), [])
   })
+
+  it('propostas, rascunhos e piloto da aprovação ficam no histórico Git, com hash e caminho registrados', () => {
+    type H = { sha256: string; commit: string; caminhoNoCommit: string }
+    const prov = lerJson('PROVENIENCIA.json') as { prompts: Record<string, { derivadoDe?: H & { id: string } }>; contratos: Record<string, { derivadoDe?: H & { id: string } }>; historico: (H & { descricao: string })[] }
+    const registros: H[] = [...prov.historico, prov.prompts['curriculum-planner.v1'].derivadoDe!, prov.prompts['phase-designer.v1'].derivadoDe!, prov.contratos['curriculum-planner.v1'].derivadoDe!, prov.contratos['phase-designer.v1'].derivadoDe!]
+    for (const r of registros) {
+      assert.match(r.commit, /^[0-9a-f]{40}$/)
+      assert.match(r.sha256, /^[0-9a-f]{64}$/)
+      assert.ok(r.caminhoNoCommit.includes('/proveniencia/planejamento/'), r.caminhoNoCommit)
+      assert.ok(!fs.existsSync(path.join(RAIZ, r.caminhoNoCommit)), `${r.caminhoNoCommit} fora da árvore`)
+    }
+    const shas = Object.fromEntries(registros.map((r) => [path.basename(r.caminhoNoCommit), r.sha256]))
+    assert.equal(shas['curriculum-planner.rascunho.schema.json'], '52ee004e8d2e3fd98bf6d88e73e2a318cbeffab64bd4685cf4ad28e5783d5b27')
+    assert.equal(shas['phase-designer.rascunho.schema.json'], '894311cf061f79547ef2b09451c6540d973b49ee9cab982da807d652c179c411')
+    assert.equal(shas['phase-designer.v1-piloto.md'], '40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a')
+    assert.equal(shas['curriculum-planner.v1.proposta.md'], 'd5a480907a0de8f29d63e33db1cc3ed6bf925c266d03fc3050f0fdd94352d9e0')
+    assert.equal(shas['phase-designer.v1.proposta.md'], 'e8125c1d0ffb03fe6fc03caacb01342b90ac07b9d5b645a025a9fbe9fbcea6c1')
+  })
 })
 
-describe('planejamento · prompts propostos (não ativados)', () => {
-  it('Planner V1 e Phase Designer V1 válidos como template; fontes (piloto e Architect V1.3) intactas; sem quotas', async () => {
+describe('planejamento · prompts vigentes', () => {
+  it('Planner V1 e Phase Designer V1 válidos como template; Architect V1.3 intacta; sem quotas', async () => {
     const { lerFrontmatterV1, validarTemplateV1 } = await import('../v2/templateV1')
     const ler = (p: string): string => fs.readFileSync(path.join(RAIZ, p), 'utf8')
     const shaTxt = (t: string): string => crypto.createHash('sha256').update(t).digest('hex')
-    assert.equal(shaTxt(ler(`${FONTES}/proveniencia/planejamento/phase-designer.v1-piloto.md`)), '40dcfe300f641c0921182d724ef93404f7616fd4afeaab7a957167ae8c8a1c3a')
     assert.equal(shaTxt(ler(`${FONTES}/prompts/curriculum-architect.v1.3.md`)), '2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a')
-    for (const [f, vars] of [['proveniencia/planejamento/curriculum-planner.v1.proposta.md', 9], ['proveniencia/planejamento/phase-designer.v1.proposta.md', 11], ['prompts/curriculum-planner.v1.md', 9], ['prompts/phase-designer.v1.md', 11]] as const) {
+    for (const [f, vars] of [['prompts/curriculum-planner.v1.md', 9], ['prompts/phase-designer.v1.md', 11]] as const) {
       const t = ler(`${FONTES}/${f}`)
       const { meta, variaveis, corpo } = lerFrontmatterV1(t)
       assert.deepEqual(validarTemplateV1(meta, variaveis, corpo), [], f)
@@ -94,14 +105,9 @@ describe('planejamento · prompts propostos (não ativados)', () => {
       assert.equal(meta.version, '1.0.0')
       assert.ok(!/\b(no máximo|no mínimo|pelo menos) \d/i.test(corpo), `${f}: sem quotas numéricas`)
     }
-    const pd = ler(`${FONTES}/proveniencia/planejamento/phase-designer.v1.proposta.md`)
-    for (const trecho of ['`aplica`', '`entregas`', '`naoCobertos`', 'fragmentação', 'integração apenas para o fim', 'suficiência da evidência', '`propostasDeRevisaoDoMapa`']) assert.ok(pd.includes(trecho), trecho)
-    assert.ok(!pd.includes('coberturaDaFase'), 'cobertura não é mais declarada')
     const fin = ler(`${FONTES}/prompts/phase-designer.v1.md`)
-    for (const trecho of ['na mesma sessão', '`marcos`', 'modalidade principal'.replace('modalidade principal', 'registre a principal'), 'direta ou indiretamente', 'apresentação contextual nunca satisfaz']) assert.ok(fin.includes(trecho), trecho)
-    // propostas preservadas
-    assert.equal(shaTxt(pd), 'e8125c1d0ffb03fe6fc03caacb01342b90ac07b9d5b645a025a9fbe9fbcea6c1')
-    assert.equal(shaTxt(ler(`${FONTES}/proveniencia/planejamento/curriculum-planner.v1.proposta.md`)), 'd5a480907a0de8f29d63e33db1cc3ed6bf925c266d03fc3050f0fdd94352d9e0')
+    for (const trecho of ['`aplica`', '`entregas`', '`naoCobertos`', 'na mesma sessão', '`marcos`', 'registre a principal', 'direta ou indiretamente', 'apresentação contextual nunca satisfaz', '`propostasDeRevisaoDoMapa`']) assert.ok(fin.includes(trecho), trecho)
+    assert.ok(!fin.includes('coberturaDaFase'), 'cobertura não é declarada')
   })
 })
 

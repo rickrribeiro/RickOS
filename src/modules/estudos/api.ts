@@ -164,8 +164,8 @@ export interface EstudosApi {
   v2SemCalibracao(topicId: number, motivo: 'nao-necessaria' | 'pulada'): Promise<void>
   v2Painel(topicId: number): Promise<PainelV2>
   v2CartoesPorUnidade(topicId: number): Promise<{ unidadeUid: string; nodeId: number; ativos: number; sugeridos: number; vencidos: number; novos: number }[]>
-  v2GerarCurriculo(topicId: number, forcarNova?: boolean, versaoPrompt?: '1.1' | '1.2' | '1.3'): Promise<InicioV2View>
-  v2Revisar(curriculumId: number, forcarNova?: boolean, versaoPrompt?: '1.0' | '1.1'): Promise<InicioV2View>
+  v2GerarCurriculo(topicId: number, forcarNova?: boolean): Promise<InicioV2View>
+  v2Revisar(curriculumId: number, forcarNova?: boolean): Promise<InicioV2View>
   v2DecidirAchado(findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota?: string | null): Promise<unknown>
   v2Corrigir(curriculumId: number): Promise<InicioV2View>
   v2Plano(topicId: number): Promise<EstadoPlanoV2>
@@ -184,10 +184,10 @@ export interface EstudosApi {
   v2Descartar(curriculumId: number): Promise<void>
   v2Diff(curriculumId: number): Promise<DiffV2 | null>
   v2GerarDiagnostico(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
-  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null; versaoPrompt?: '1.0' | '1.1' }): Promise<InicioV2View>
+  v2GerarAula(topicId: number, unitUid: string, opts?: { forcarNova?: boolean; pedido?: string | null }): Promise<InicioV2View>
   v2Abrir(artifactId: number): Promise<ArtefatoVisivelV2>
   v2Versoes(unitUid: string, kind: string): Promise<{ id: number; version: number; createdAt: string; atual: boolean; promptId: string | null; importada: boolean }[]>
-  v2ExportarAula(topicId: number, unitUid: string, opts?: { versao?: '1.0' | '1.1'; pedido?: string | null }): Promise<BriefingExternoV2View>
+  v2ExportarAula(topicId: number, unitUid: string, opts?: { pedido?: string | null }): Promise<BriefingExternoV2View>
   v2ImportarAula(input: { topicId: number; unitUid: string; markdown: string; origemDeclarada: string | null; curriculoIdEsperado: number; briefing: { promptId: string; sha256: string } | null }): Promise<{ artifactId: number; versao: number; virouAtual: boolean; duplicada: boolean; avisos: string[]; ajustes: string[] }>
   v2Selecionar(artifactId: number): Promise<void>
   v2Material(artifactId: number): Promise<MaterialV2>

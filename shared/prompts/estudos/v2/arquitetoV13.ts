@@ -2,10 +2,9 @@ import { definirChamada } from '../../definicao'
 import { corpoDoPrompt, exemploExterno, prepararExterno, PERFIL_V2_SOL, type DadosV2 } from './base'
 
 /**
- * Estudos v2 → Curriculum Architect V1.3 CANDIDATO (granularidade pedagógica): mesmas variáveis e mesmo contrato
- * curriculum-architect.v1 da V1.2; acrescenta dimensionamento pelo conteúdo, teste de separação pedagógica, entrada
- * na formação, prática progressiva, continuidade e ecossistema. Só roda quando o estudante escolhe a V1.3 ao gerar
- * (a revisão automática dessa proposta usa o Reviewer V1.1); a V1.1 segue padrão.
+ * Estudos v2 → Curriculum Architect V1.3, versão de PRODUÇÃO do planejamento direto (única): contrato
+ * curriculum-architect.v1; dimensionamento pelo conteúdo, teste de separação pedagógica, entrada na formação, prática
+ * progressiva, continuidade e ecossistema. As versões V1.1 e V1.2 foram aposentadas (ver fontes/PROVENIENCIA.json).
  * Template: prompt derivado `curriculum-architect.v1.3` (shared/prompts/estudos/v2/externos.gerado.ts), sem alteração.
  * Usado em: server/estudos/v2/executor.ts (pedidos de server/estudos/v2/fluxo.ts).
  */

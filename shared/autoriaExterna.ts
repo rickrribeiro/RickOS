@@ -10,9 +10,8 @@ export const MAX_AULA_IMPORTADA = 300_000
 /** Promptid gravado no artefato importado: nunca finge modelo, execução ou revisão. */
 export const PROMPT_ID_IMPORTACAO = 'importacao-externa'
 
-/** Versões do Lesson Author (Markdown puro) que podem ser copiadas para gerar fora. */
-export const PROMPTS_AUTORIA_EXTERNA = { '1.0': 'aula-completa.v1', '1.1': 'aula-completa.v1.1' } as const
-export type VersaoAutoriaExterna = keyof typeof PROMPTS_AUTORIA_EXTERNA
+/** Lesson Author em Markdown puro copiado para gerar fora do rickOS (versão única de produção para autoria externa). */
+export const PROMPT_AUTORIA_EXTERNA = 'aula-completa.v1.1' as const
 
 /**
  * Normaliza o que o estudante colou/enviou, sem reescrever conteúdo: BOM, CRLF, espaços nas

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { MAX_AULA_IMPORTADA, normalizarAulaImportada, type BriefingExternoV2, type VersaoAutoriaExterna } from '../../../../shared/autoriaExterna'
+import { MAX_AULA_IMPORTADA, normalizarAulaImportada, type BriefingExternoV2 } from '../../../../shared/autoriaExterna'
 import { downloadText, pickFile } from '../../../api/files'
 import { fmtNumber, t } from '../../../i18n'
 import { copiarTexto } from '../aula/copiar'
@@ -11,7 +11,6 @@ import { renderMarkdown } from '../markdown'
  * enviar .md → prévia no MESMO renderizador → confirmação explícita → nova versão imutável.
  */
 export function AutoriaExternaV2({ topicId, unitUid, curriculoId, onImportada }: { topicId: number; unitUid: string; curriculoId: number; onImportada: (r: { artifactId: number; virouAtual: boolean }) => void }): React.ReactElement {
-  const [versao, setVersao] = useState<VersaoAutoriaExterna>('1.1')
   const [briefing, setBriefing] = useState<BriefingExternoV2 | null>(null)
   const [copiado, setCopiado] = useState(false)
   const [texto, setTexto] = useState('')
@@ -30,7 +29,7 @@ export function AutoriaExternaV2({ topicId, unitUid, curriculoId, onImportada }:
     setErro(null)
     setCopiado(false)
     try {
-      setBriefing(await window.api.estudos.v2ExportarAula(topicId, unitUid, { versao }))
+      setBriefing(await window.api.estudos.v2ExportarAula(topicId, unitUid, {}))
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e))
     }
@@ -70,10 +69,6 @@ export function AutoriaExternaV2({ topicId, unitUid, curriculoId, onImportada }:
       <section className="mp-ext-passo">
         <h4>{t('mp.ext.exportarTitulo')}</h4>
         <div className="mp-gerar">
-          <select value={versao} onChange={(e) => { setVersao(e.target.value as VersaoAutoriaExterna); setBriefing(null) }} aria-label={t('mp.versaoPromptAula')}>
-            <option value="1.1">{t('mp.autorV11')}</option>
-            <option value="1.0">{t('mp.autorV10')}</option>
-          </select>
           <button className="btn btn-secondary btn-sm" onClick={preparar}>{t('mp.ext.preparar')}</button>
         </div>
         {briefing && (

@@ -6,9 +6,8 @@ import { after, before, describe, it } from 'node:test'
 import { isolateDb } from './helpers'
 
 /**
- * Curriculum Architect V1.3 e Curriculum Reviewer V1.1 (sem IA): derivados conferidos contra as bases e
- * manifestos, só acréscimos com a redação aprovada, mesmas variáveis/blocos/contratos, catálogo sem trocar
- * a produção, par V1.3 → Reviewer V1.1. Capacidade estrutural com currículos SINTÉTICOS de 40 a 200
+ * Curriculum Architect V1.3 e Curriculum Reviewer V1.1 (sem IA), as versões únicas de produção: proveniência
+ * (bases aposentadas no Git), redação aprovada, catálogo e perfil de execução. Capacidade estrutural com currículos SINTÉTICOS de 40 a 200
  * unidades e motor falso: validação, identidade, revisor e correção com o currículo integral, Lesson
  * Author seletivo e nenhum truncamento silencioso.
  */
@@ -21,49 +20,26 @@ const sha = (b: Buffer | string): string => crypto.createHash('sha256').update(b
 const ler = (rel: string): string => fs.readFileSync(path.join(RAIZ, rel), 'utf8')
 const FONTES = 'shared/prompts/estudos/v2/fontes'
 const PR = `${FONTES}/prompts`
-const PROV = `${FONTES}/proveniencia`
-const V12 = `${PR}/curriculum-architect.v1.2.md`
-const RV1 = `${PR}/curriculum-reviewer.v1.md`
 
-/** Linhas acrescentadas/removidas de um diff unificado (sem cabeçalhos). */
-function linhasDoDiff(diff: string): { mais: string[]; menos: string[] } {
-  const l = diff.split('\n').filter((x) => !x.startsWith('+++') && !x.startsWith('---'))
-  return { mais: l.filter((x) => x.startsWith('+')).map((x) => x.slice(1)), menos: l.filter((x) => x.startsWith('-')).map((x) => x.slice(1)) }
-}
-
-/** Remove de `derivado` as linhas acrescentadas (na ordem) e devolve o resto: deve ser a base. */
-function semAcrescimos(derivado: string, base: string): string[] {
-  const b = base.split('\n')
-  const out: string[] = []
-  let j = 0
-  for (const linha of derivado.split('\n')) if (j < b.length && linha === b[j]) out.push(b[j++])
-  return out
-}
-
-describe('Architect V1.3 e Reviewer V1.1 · prompts derivados', () => {
-  it('proveniência confere com os bytes; bases preservadas com as hashes anteriores', () => {
-    const prov = (JSON.parse(ler(`${FONTES}/PROVENIENCIA.json`)) as { prompts: Record<string, { arquivo: string; sha256: string; derivadoDe: { id: string; sha256: string }; diff: { arquivo: string; sha256: string } }> }).prompts
-    for (const [id, base] of [['curriculum-architect.v1.3', V12], ['curriculum-reviewer.v1.1', RV1]] as const) {
-      const man = prov[id]
-      assert.equal(man.sha256, sha(fs.readFileSync(path.join(RAIZ, FONTES, man.arquivo))), id)
-      assert.equal(man.diff.sha256, sha(fs.readFileSync(path.join(RAIZ, FONTES, man.diff.arquivo))), man.diff.arquivo)
-      assert.equal(man.derivadoDe.sha256, sha(fs.readFileSync(path.join(RAIZ, base))), man.derivadoDe.id)
+describe('Architect V1.3 e Reviewer V1.1 · versões de produção', () => {
+  it('proveniência: V1.3 e Reviewer V1.1 vigentes; bases aposentadas registradas no Git (commit, caminho, substituta)', () => {
+    type E = { situacao: string; sha256: string; arquivo?: string; derivadoDe?: { id: string; sha256: string }; diffDeDerivacao?: { sha256: string; commit: string; caminhoNoCommit: string }; commit?: string; caminhoNoCommit?: string; substituidaPor?: string }
+    const prov = (JSON.parse(ler(`${FONTES}/PROVENIENCIA.json`)) as { prompts: Record<string, E> }).prompts
+    for (const [id, base] of [['curriculum-architect.v1.3', 'curriculum-architect.v1.2'], ['curriculum-reviewer.v1.1', 'curriculum-reviewer.v1']] as const) {
+      const e = prov[id]
+      assert.equal(e.situacao, 'vigente', id)
+      assert.equal(e.sha256, sha(fs.readFileSync(path.join(RAIZ, FONTES, e.arquivo!))), id)
+      assert.equal(e.derivadoDe?.id, base)
+      assert.equal(e.derivadoDe?.sha256, prov[base].sha256, `${id}: a base registrada é a aposentada`)
+      assert.match(e.diffDeDerivacao!.commit, /^[0-9a-f]{40}$/)
+      const b = prov[base]
+      assert.equal(b.situacao, 'aposentada')
+      assert.equal(b.substituidaPor, id)
+      assert.match(b.commit!, /^[0-9a-f]{40}$/)
+      assert.ok(!fs.existsSync(path.join(RAIZ, FONTES, 'prompts', `${base}.md`)), `${base} não fica nas fontes de produção`)
     }
-    assert.equal(sha(fs.readFileSync(path.join(RAIZ, V12))), 'd86fa7d646f475258db0c9701b653c3aa65ba937cfc74abb5d2df7054e1cd4eb', 'V1.2 intacta')
-    assert.equal(sha(fs.readFileSync(path.join(RAIZ, RV1))), '442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c', 'Reviewer V1 intacto')
-    assert.equal(sha(fs.readFileSync(path.join(RAIZ, PR, 'curriculum-architect.v1.1.md'))), '1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20', 'V1.1 intacta')
-  })
-
-  it('o diff só acrescenta (a única linha trocada é a versão do frontmatter) e reproduz a base', () => {
-    for (const [base, arq, de, para] of [[V12, 'curriculum-architect.v1.3', '1.2.0', '1.3.0'], [RV1, 'curriculum-reviewer.v1.1', '1.0.0', '1.1.0']] as const) {
-      const d = linhasDoDiff(ler(`${PROV}/${arq}.diff`))
-      assert.deepEqual(d.menos, [`version: "${de}"`], arq)
-      assert.ok(d.mais.includes(`version: "${para}"`), arq)
-      const derivado = ler(`${PR}/${arq}.md`)
-      const baseTroca = ler(base).replace(`version: "${de}"`, `version: "${para}"`)
-      assert.deepEqual(semAcrescimos(derivado, baseTroca), baseTroca.split('\n'), `${arq}: a base inteira aparece, na ordem, dentro do derivado`)
-      assert.equal(derivado.split('\n').length, baseTroca.split('\n').length + d.mais.length - 1, `${arq}: nada além dos acréscimos`)
-    }
+    assert.equal(prov['curriculum-architect.v1.3'].sha256, '2069635609c979a6dea9a8487e49638d684a145805613e93cca77870a55f780a', 'V1.3 intacta')
+    assert.equal(prov['curriculum-reviewer.v1.1'].sha256, '7fcc1fdda4d0fd8509fc0096cbaa76d4ba367c1e98df56445b34a3356455ac74', 'Reviewer V1.1 intacto')
   })
 
   it('redação aprovada presente, cada seção uma vez e na posição prevista', () => {
@@ -95,43 +71,34 @@ describe('Architect V1.3 e Reviewer V1.1 · prompts derivados', () => {
       assert.ok(r.includes(frase), frase)
   })
 
-  it('gerado = fontes; mesmas variáveis, blocos e contratos; candidatos no catálogo sem trocar a produção', async () => {
+  it('gerado = fontes; produção usa só o Architect V1.3 e o Reviewer V1.1, com o perfil sol de sempre', async () => {
     const ext = await import('../../../shared/prompts/estudos/v2/externos.gerado')
     const { gerarExternos } = await import('../v2/gerarExternos')
     assert.equal(gerarExternos(), ler('shared/prompts/estudos/v2/externos.gerado.ts'))
-    const P = ext.PROMPTS_EXTERNOS
-    assert.deepEqual(P['curriculum-architect.v1.3'].variaveis, P['curriculum-architect.v1.2'].variaveis)
-    assert.deepEqual(P['curriculum-architect.v1.3'].blocos, P['curriculum-architect.v1.2'].blocos)
-    assert.deepEqual(P['curriculum-reviewer.v1.1'].variaveis, P['curriculum-reviewer.v1'].variaveis)
-    assert.deepEqual(P['curriculum-reviewer.v1.1'].blocos, P['curriculum-reviewer.v1'].blocos)
-    assert.equal(P['curriculum-architect.v1.2'].sha256, 'd86fa7d646f475258db0c9701b653c3aa65ba937cfc74abb5d2df7054e1cd4eb')
-    assert.equal(P['curriculum-reviewer.v1'].sha256, '442348d1de63c75dc57c50eb938f4438d0c313010b23ee94bbe28e41919e165c')
+    const P = ext.PROMPTS_EXTERNOS as Record<string, unknown>
+    for (const id of ['curriculum-architect.v1.1', 'curriculum-architect.v1.2', 'curriculum-reviewer.v1']) assert.ok(!(id in P), `${id} fora da produção`)
     const ex = await import('../v2/executor')
     const { DEFINICOES: c } = await import('../../../shared/prompts/catalogo')
-    assert.equal(Object.keys(ex.VERSOES_PROMPT_V2.arquiteto)[0], '1.1', 'produção segue padrão')
-    assert.equal(Object.keys(ex.VERSOES_PROMPT_V2.revisor)[0], '1.0')
-    assert.equal(ex.VERSOES_PROMPT_V2.revisor['1.0'].chamada, ex.CHAMADAS_V2.revisor)
-    for (const [nova, ref] of [['estudos.v2.arquitetoV13', 'estudos.v2.arquitetoV12'], ['estudos.v2.revisorV11', 'estudos.v2.revisor']] as const) {
-      assert.equal(c[nova].motor, c[ref].motor, nova)
-      assert.equal(c[nova].modelo.setting, c[ref].modelo.setting, `${nova}: mesmo modelo e ambiente da geração anterior`)
-      assert.equal(c[nova].effort?.setting, c[ref].effort?.setting, nova)
+    assert.equal(ex.CHAMADAS_V2.arquiteto, 'estudos.v2.arquitetoV13')
+    assert.equal(ex.CHAMADAS_V2.revisor, 'estudos.v2.revisorV11')
+    assert.equal(ex.PROMPTS_V2.arquiteto, 'curriculum-architect.v1.3')
+    assert.equal(ex.PROMPTS_V2.revisor, 'curriculum-reviewer.v1.1')
+    for (const id of ['estudos.v2.arquiteto', 'estudos.v2.arquitetoV12', 'estudos.v2.revisor']) assert.ok(!(id in c), `${id} fora do catálogo`)
+    // modelo e effort continuam os do perfil sol (as chaves study_v2_sol_*), sem mudança de configuração
+    for (const id of ['estudos.v2.arquitetoV13', 'estudos.v2.revisorV11'] as const) {
+      assert.equal(c[id].motor, 'codex', id)
+      assert.equal(c[id].modelo.setting, 'study_v2_sol_model', id)
+      assert.equal(c[id].effort?.setting, 'study_v2_sol_effort', id)
     }
-    // par aprovado: V1.3 → Reviewer V1.1; o resto segue no V1; escolha explícita prevalece
-    assert.equal(ex.versaoRevisorPara('curriculum-architect.v1.3'), '1.1')
-    assert.equal(ex.versaoRevisorPara('curriculum-architect.v1.2'), '1.0')
-    assert.equal(ex.versaoRevisorPara(null), '1.0')
-    assert.equal(ex.versaoRevisorPara('curriculum-architect.v1.3', '1.0'), '1.0')
   })
 
-  it('mesmos dados montam V1.2 e V1.3 diferindo só nos acréscimos', async () => {
+  it('a V1.3 monta com a preferência de granularidade e sem frontmatter', async () => {
     const gw = await import('../../ia/gateway')
     const rec = await import('../v2/recortes')
-    const p = perfilTerraform()
-    const d = rec.dadosArquiteto(p, { competenciasDemonstradas: [], unidadesConcluidas: [], duvidasRegistradas: [], errosRegistrados: [] })
-    const a = await gw.montarChamada('estudos.v2.arquitetoV12', d as never)
+    const d = rec.dadosArquiteto(perfilTerraform(), { competenciasDemonstradas: [], unidadesConcluidas: [], duvidasRegistradas: [], errosRegistrados: [] })
     const b = await gw.montarChamada('estudos.v2.arquitetoV13', d as never)
-    assert.deepEqual(semAcrescimos(b.prompt, a.prompt), a.prompt.split('\n'))
-    assert.ok(b.prompt.includes('"granularidade": "focada"'), 'a preferência chega igual')
+    assert.ok(b.prompt.includes('"granularidade": "focada"'), 'a preferência chega ao prompt')
+    assert.ok(b.prompt.includes('Dimensione cada unidade pela natureza e complexidade do conhecimento necessário'))
     assert.ok(!b.prompt.startsWith('---'))
   })
 })
@@ -256,7 +223,7 @@ describe('capacidade estrutural · currículos extensos sintéticos (motor falso
   it('geração V1.3 de 120 unidades: materializa inteira, Reviewer V1.1 recebe os bytes integrais, aprovação, painel e exportação completos', async () => {
     proximo = sintetico(120)
     const topicId = await fluxo.criarTopico({ nome: 'sintético 120', perfil: perfilTerraform() })
-    const ini = await fluxo.gerarCurriculo(topicId, { versaoPrompt: '1.3' })
+    const ini = await fluxo.gerarCurriculo(topicId)
     assert.equal(ini.tipo, 'execucao')
     await aguardarOcioso(topicId)
     const runs = await sql.read((db) => sql.all<{ operation: string; chamada: string; promptId: string; status: string; contextChars: number }>(db, 'SELECT operation, chamada, promptId, status, contextChars FROM study_v2_runs WHERE topicId = ? ORDER BY id', [topicId]))
@@ -272,10 +239,10 @@ describe('capacidade estrutural · currículos extensos sintéticos (motor falso
     assert.ok(promptRevisor.includes(conteudo), 'o Reviewer recebe o currículo integral, byte a byte')
     assert.ok(promptRevisor.includes('### Viabilidade pedagógica e granularidade'))
     assert.ok(runs[1].contextChars > conteudo.length)
-    // nova revisão manual da mesma proposta continua no V1.1; escolha explícita do V1 é respeitada
-    const r2 = await fluxo.revisar(prop.id, { forcarNova: true, versaoPrompt: '1.0' })
+    // nova revisão manual da mesma proposta continua no V1.1 (versão única de produção)
+    const r2 = await fluxo.revisar(prop.id, { forcarNova: true })
     assert.equal(r2.tipo, 'execucao')
-    assert.equal((r2 as { run: { promptId: string } }).run.promptId, 'curriculum-reviewer.v1')
+    assert.equal((r2 as { run: { promptId: string } }).run.promptId, 'curriculum-reviewer.v1.1')
     await aguardarOcioso(topicId)
     // aprovação (aqui, no teste) projeta as 120 unidades na árvore; a exportação leva o conteúdo inteiro
     await fluxo.aprovar(topicId, prop.id, null, true)

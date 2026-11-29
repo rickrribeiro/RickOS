@@ -42,8 +42,8 @@ describe('granularidade · preferência estruturada', () => {
     const antes = { declaradas: ['sem custo'], decisoesReservadas: ['backend de estado'] }
     for (const variante of [antes, { ...antes, preferencias: null }, { ...antes, preferencias: {} }, { ...antes, preferencias: { granularidade: null, descricao: '  ' } }]) {
       assert.deepEqual(g.restricoesParaIA(variante as never), antes)
-      const a = await gw.montarChamada('estudos.v2.arquitetoV12', rec.dadosArquiteto(perfil(antes), estado) as never)
-      const b = await gw.montarChamada('estudos.v2.arquitetoV12', rec.dadosArquiteto(perfil(variante as never), estado) as never)
+      const a = await gw.montarChamada('estudos.v2.arquitetoV13', rec.dadosArquiteto(perfil(antes), estado) as never)
+      const b = await gw.montarChamada('estudos.v2.arquitetoV13', rec.dadosArquiteto(perfil(variante as never), estado) as never)
       assert.equal(b.prompt, a.prompt)
     }
   })
@@ -51,7 +51,7 @@ describe('granularidade · preferência estruturada', () => {
   it('focada: a orientação chega ao Architect (e Reviewer/calibração pela mesma variável); o Lesson Author não a vê', async () => {
     const { g, rec, gw, fluxo, sql } = await imp()
     const r = { declaradas: [], decisoesReservadas: [], preferencias: { granularidade: 'focada' as const, descricao: 'um mecanismo por aula' } }
-    const arq = await gw.montarChamada('estudos.v2.arquitetoV12', rec.dadosArquiteto(perfil(r), estado) as never)
+    const arq = await gw.montarChamada('estudos.v2.arquitetoV13', rec.dadosArquiteto(perfil(r), estado) as never)
     assert.ok(arq.prompt.includes('"granularidade": "focada"'))
     assert.ok(arq.prompt.includes('índice de um excelente livro técnico'))
     assert.ok(arq.prompt.includes('um mecanismo por aula'))

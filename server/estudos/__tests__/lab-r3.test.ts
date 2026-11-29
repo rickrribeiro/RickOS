@@ -546,12 +546,12 @@ describe('R3B · apresentação das revisões', () => {
 })
 
 describe('R3 · versão derivada do Curriculum Architect (V1.1)', () => {
-  it('a versão derivada vem das fontes congeladas, conferida pela proveniência (base, diff e hash)', () => {
+  it('a versão derivada aposentada vem da cópia do laboratório, conferida pela proveniência (base, diff e hash)', () => {
     const m = mon.lerManifestoDerivado(ex.VERSAO_V11)
     assert.equal(m.operacao, 'curriculum-architect')
     assert.equal(m.derivadoDe.sha256, pac.lerDoPacote('prompts/curriculum-architect.v1.md').sha256, 'a base é o V1 do pacote R3')
     const t = mon.carregarTemplateR3('curriculum-architect', ex.VERSAO_V11)
-    assert.equal(t.arquivo, 'fontes/prompts/curriculum-architect.v1.1.md')
+    assert.equal(t.arquivo, 'server/estudos/lab/r3/derivados/curriculum-architect-v1.1/curriculum-architect.v1.1.md', 'aposentada da produção: cópia do laboratório')
     assert.equal(t.sha256, m.sha256)
     assert.equal(t.meta.version, '1.1.0')
   })

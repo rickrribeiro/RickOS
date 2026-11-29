@@ -73,19 +73,30 @@ describe('v2 · prompts e contratos externos', () => {
     assert.ok(estrito.conferirSchemaEstrito({ type: 'object', properties: { a: { type: 'string' } } }).length >= 2)
   })
 
-  it('montagem de produção = montagem do laboratório, byte a byte (arquiteto V1.1 e revisor)', async () => {
+  it('montagem de produção = montagem do laboratório, byte a byte, nas versões VIGENTES (Architect V1.3 e Reviewer V1.1)', async () => {
     const { mon } = await imp()
-    const { estudosV2Arquiteto } = await import('../../../shared/prompts/estudos/v2/arquiteto')
-    const { estudosV2Revisor } = await import('../../../shared/prompts/estudos/v2/revisor')
+    const { DEFINICOES } = await import('../../../shared/prompts/catalogo')
+    const { CHAMADAS_V2 } = await import('../v2/executor')
+    const arquiteto = DEFINICOES[CHAMADAS_V2.arquiteto]
+    const revisor = DEFINICOES[CHAMADAS_V2.revisor]
     for (const cen of ['escopo-curto-controle', 'mandarim', 'backend-jogos']) {
       const f = mon.carregarFixture(cen)
-      const lab = mon.montarPromptR3('curriculum-architect', cen, { versao: 'curriculum-architect-v1.1' })
-      assert.equal(estudosV2Arquiteto.montar(f.variaveis).prompt, lab.prompt, cen)
-      assert.equal(estudosV2Arquiteto.montar(f.variaveis).sistema, null)
+      const lab = mon.montarPromptR3('curriculum-architect', cen, { versao: 'curriculum-architect-v1.3' })
+      assert.equal(arquiteto.montar(f.variaveis as never).prompt, lab.prompt, cen)
+      assert.equal(arquiteto.montar(f.variaveis as never).sistema, null)
     }
     const f = mon.carregarFixture('escopo-curto-controle')
     const cp = JSON.stringify(curriculoB(), null, 2)
-    assert.equal(estudosV2Revisor.montar({ ...f.variaveis, curriculo_proposto: cp }).prompt, mon.montarPromptR3('curriculum-reviewer', 'escopo-curto-controle', { curriculoProposto: cp }).prompt)
+    assert.equal(revisor.montar({ ...f.variaveis, curriculo_proposto: cp } as never).prompt, mon.montarPromptR3('curriculum-reviewer', 'escopo-curto-controle', { curriculoProposto: cp, versao: 'curriculum-reviewer-v1.1' }).prompt)
+  })
+
+  it('regressão histórica no laboratório: a Architect V1.1 aposentada continua montável pela cópia do lab, com o hash registrado', async () => {
+    const { mon } = await imp()
+    const t = mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.1')
+    assert.equal(t.sha256, '1c5d669aeac87d14f1f1bc3303452efb9920725c1d123f35c137c4b8699d1d20')
+    assert.ok(t.arquivo.startsWith('server/estudos/lab/'))
+    assert.ok(mon.montarPromptR3('curriculum-architect', 'mandarim', { versao: 'curriculum-architect-v1.1' }).prompt.length > 1000)
+    assert.throws(() => mon.carregarTemplateR3('curriculum-architect', 'curriculum-architect-v1.2'), /aposentada e não tem cópia no laboratório/)
   })
 
   it('serialização: null, lista vazia, objeto canônico; dado não fecha bloco; variável faltando é erro', async () => {
