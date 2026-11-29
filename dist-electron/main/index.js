@@ -3571,7 +3571,10 @@ const estudos$2 = {
   "estudos.plano.indisponivel": "O planejamento detalhado por fases não está habilitado nesta instância.",
   "estudos.plano.inexistente": "Não há plano ativo para este estudo.",
   "estudos.plano.mapaInvalido": "Não há mapa global válido: corrija os problemas ou gere de novo.",
+  "estudos.v2.aprovacaoDivergente": "A confirmação era da versão v{versao}, que não é a versão selecionada. Nada foi aprovado: recarregue e confirme de novo.",
   "estudos.plano.mapaMudou": "O mapa mudou depois de exibido; revise a versão atual.",
+  "estudos.plano.emendaInvalida": "Emenda de fase inválida: {erros}",
+  "estudos.plano.emendaBaseMudou": "A fase {fase} mudou desde a aprovação da emenda (base esperada {base}, vigente {atual}); a emenda não foi aplicada.",
   "estudos.plano.mapaNaoAprovado": "Aprove o mapa global antes de expandir as fases.",
   "estudos.plano.faseInexistente": "Fase inexistente no mapa: {fase}",
   "estudos.plano.faseSemExpansao": "A fase {fase} ainda não tem expansão válida e vigente.",
@@ -3934,7 +3937,10 @@ const estudos$1 = {
   "estudos.plano.indisponivel": "Phased planning is not enabled on this instance.",
   "estudos.plano.inexistente": "There is no active plan for this study.",
   "estudos.plano.mapaInvalido": "There is no valid global map: fix the problems or generate it again.",
+  "estudos.v2.aprovacaoDivergente": "The confirmation was for version v{versao}, which is not the selected version. Nothing was approved: reload and confirm again.",
   "estudos.plano.mapaMudou": "The map changed after it was shown; review the current version.",
+  "estudos.plano.emendaInvalida": "Invalid phase amendment: {erros}",
+  "estudos.plano.emendaBaseMudou": "Phase {fase} changed since the amendment was approved (expected base {base}, current {atual}); the amendment was not applied.",
   "estudos.plano.mapaNaoAprovado": "Approve the global map before expanding the phases.",
   "estudos.plano.faseInexistente": "Phase not in the map: {fase}",
   "estudos.plano.faseSemExpansao": "Phase {fase} has no valid, current expansion yet.",
@@ -4314,7 +4320,10 @@ const estudos = {
   "estudos.plano.indisponivel": "La planificación detallada por fases no está habilitada en esta instancia.",
   "estudos.plano.inexistente": "No hay un plan activo para este estudio.",
   "estudos.plano.mapaInvalido": "No hay un mapa global válido: corrige los problemas o genéralo de nuevo.",
+  "estudos.v2.aprovacaoDivergente": "La confirmación era de la versión v{versao}, que no es la versión seleccionada. No se aprobó nada: recarga y confirma de nuevo.",
   "estudos.plano.mapaMudou": "El mapa cambió después de mostrarse; revisa la versión actual.",
+  "estudos.plano.emendaInvalida": "Enmienda de fase inválida: {erros}",
+  "estudos.plano.emendaBaseMudou": "La fase {fase} cambió desde la aprobación de la enmienda (base esperada {base}, vigente {atual}); la enmienda no se aplicó.",
   "estudos.plano.mapaNaoAprovado": "Aprueba el mapa global antes de expandir las fases.",
   "estudos.plano.faseInexistente": "Fase inexistente en el mapa: {fase}",
   "estudos.plano.faseSemExpansao": "La fase {fase} aún no tiene una expansión válida y vigente.",
@@ -7134,7 +7143,7 @@ JSON: resposta (o seu turno, em Markdown), tipo, minhaResposta ({entendi, corrig
 });
 const str$3 = (description) => ({ type: "string", ...description ? { description } : {} });
 const strOrNull = (description) => ({ type: ["string", "null"], ...description ? { description } : {} });
-const num$1 = () => ({ type: ["number", "null"] });
+const num$2 = () => ({ type: ["number", "null"] });
 const bool$2 = () => ({ type: "boolean" });
 const arr$1 = (items, description) => ({ type: "array", items, ...description ? { description } : {} });
 function obj(props, description) {
@@ -7159,7 +7168,7 @@ const MODULO = obj({
   perguntaDiagnostica: str$3(),
   criterioAvanco: str$3("critério observável para avançar"),
   opcional: bool$2(),
-  minutos: num$1(),
+  minutos: num$2(),
   prerequisitos: arr$1(str$3())
 });
 const ABERTURA = obj({
@@ -10126,7 +10135,7 @@ function cofreDoSistema() {
 const chaveEmArquivoPermitida = () => process.env.RICKOS_SIWC_CHAVE_EM_ARQUIVO === "1";
 const AUTH = "https://auth.openai.com";
 const AUTHORIZE = `${AUTH}/api/accounts/authorize`;
-const TOKEN = `${AUTH}/api/accounts/oauth/token`;
+const TOKEN$1 = `${AUTH}/api/accounts/oauth/token`;
 const DISCOVERY = `${AUTH}/.well-known/openid-configuration`;
 const API = "https://api.openai.com/v1";
 const ESCOPOS = ["openid", "profile", "email", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"];
@@ -10303,7 +10312,7 @@ async function validarIdToken(idToken, clientId, nonce) {
   return { sub: claims.sub, email: claims.email ?? null, iss: claims.iss };
 }
 async function postToken(campos2) {
-  const r = await http_(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: new URLSearchParams(campos2).toString() });
+  const r = await http_(TOKEN$1, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: new URLSearchParams(campos2).toString() });
   const corpo = await r.json().catch(() => ({}));
   if (!r.ok || !corpo.access_token) throw Object.assign(new Error(tt("chatgpt.erroToken", { codigo: corpo.error ?? String(r.status) })), { codigo: corpo.error ?? null, status: r.status });
   return corpo;
@@ -89045,7 +89054,7 @@ function registerMemoryIntegrations(handle) {
 }
 const owner = () => currentOwner();
 const changed$3 = (kind) => broadcast("memory:updated", { kind });
-const num = (v) => {
+const num$1 = (v) => {
   const n = Number(v);
   if (!Number.isInteger(n) || n <= 0) throw new MemoryError("Identificador inválido.");
   return n;
@@ -89189,55 +89198,55 @@ function registerMemoryRpc(handle) {
     return c;
   });
   handle("memory:updateCategory", async (_e, id2, input) => {
-    const c = await updateCategory(owner(), num(id2), input ?? {});
+    const c = await updateCategory(owner(), num$1(id2), input ?? {});
     changed$3("categories");
     return c;
   });
   handle("memory:reorderCategories", async (_e, ids2) => {
-    await reorderCategories(owner(), (Array.isArray(ids2) ? ids2 : []).map(num));
+    await reorderCategories(owner(), (Array.isArray(ids2) ? ids2 : []).map(num$1));
     changed$3("categories");
   });
   handle("memory:list", (_e, filter) => listMemories(owner(), filter ?? {}));
-  handle("memory:get", (_e, id2) => getMemoryDetail(owner(), num(id2)));
+  handle("memory:get", (_e, id2) => getMemoryDetail(owner(), num$1(id2)));
   handle("memory:create", async (_e, input) => {
     const m = await createMemory(owner(), input);
     changed$3("memories");
     return m;
   });
   handle("memory:update", async (_e, id2, patch, expectedVersion) => {
-    const m = await updateMemory(owner(), num(id2), patch, { actor: "user", expectedVersion: expectedVersion ?? void 0 });
+    const m = await updateMemory(owner(), num$1(id2), patch, { actor: "user", expectedVersion: expectedVersion ?? void 0 });
     changed$3("memories");
     return m;
   });
   handle("memory:setStatus", async (_e, id2, status2, reason) => {
     const allowed = ["active", "archived", "outdated", "unconfirmed"];
     if (!allowed.includes(status2)) throw new MemoryError("Status inválido.");
-    const m = await setStatus(owner(), num(id2), status2, { actor: "user", reason: reason ?? null });
+    const m = await setStatus(owner(), num$1(id2), status2, { actor: "user", reason: reason ?? null });
     changed$3("memories");
     return m;
   });
   handle("memory:confirm", async (_e, id2) => {
-    const m = await confirmMemory(owner(), num(id2));
+    const m = await confirmMemory(owner(), num$1(id2));
     changed$3("memories");
     return m;
   });
   handle("memory:pin", async (_e, id2, pinned2) => {
-    const m = await setPinned$1(owner(), num(id2), !!pinned2);
+    const m = await setPinned$1(owner(), num$1(id2), !!pinned2);
     changed$3("memories");
     return m;
   });
   handle("memory:delete", async (_e, id2) => {
-    const ok = await hardDelete(owner(), num(id2));
+    const ok = await hardDelete(owner(), num$1(id2));
     changed$3("memories");
     return ok;
   });
   handle("memory:addRelation", async (_e, fromId, toId, kind, note) => {
     if (!RELATION_KINDS.includes(kind)) throw new MemoryError("Tipo de relação inválido.");
-    await addRelation(owner(), num(fromId), num(toId), kind, note ?? null);
+    await addRelation(owner(), num$1(fromId), num$1(toId), kind, note ?? null);
     changed$3("relations");
   });
   handle("memory:removeRelation", async (_e, id2) => {
-    await removeRelation(owner(), num(id2));
+    await removeRelation(owner(), num$1(id2));
     changed$3("relations");
   });
   handle("memory:graph", async () => {
@@ -89247,32 +89256,32 @@ function registerMemoryRpc(handle) {
   });
   handle("memory:suggestions", (_e, f) => listSuggestions(owner(), f ?? {}));
   handle("memory:approve", async (_e, id2, opts) => {
-    const r = await approve(owner(), num(id2), opts ?? {});
+    const r = await approve(owner(), num$1(id2), opts ?? {});
     changed$3("suggestions");
     return r;
   });
   handle("memory:approveMany", async (_e, ids2) => {
-    const r = await approveMany(owner(), (Array.isArray(ids2) ? ids2 : []).map(num));
+    const r = await approveMany(owner(), (Array.isArray(ids2) ? ids2 : []).map(num$1));
     changed$3("suggestions");
     return r;
   });
   handle("memory:reject", async (_e, id2, verdict, note) => {
-    const r = await reject(owner(), num(id2), verdict ?? "rejected", note ?? null);
+    const r = await reject(owner(), num$1(id2), verdict ?? "rejected", note ?? null);
     changed$3("suggestions");
     return r;
   });
   handle("memory:snooze", async (_e, id2, days2) => {
-    const r = await snooze(owner(), num(id2), Number(days2) || 7);
+    const r = await snooze(owner(), num$1(id2), Number(days2) || 7);
     changed$3("suggestions");
     return r;
   });
   handle("memory:needsInfo", async (_e, id2, note) => {
-    const r = await needsInfo(owner(), num(id2), String(note ?? ""));
+    const r = await needsInfo(owner(), num$1(id2), String(note ?? ""));
     changed$3("suggestions");
     return r;
   });
   handle("memory:undo", async (_e, id2) => {
-    const r = await undo(owner(), num(id2));
+    const r = await undo(owner(), num$1(id2));
     changed$3("suggestions");
     return r;
   });
@@ -89285,7 +89294,7 @@ function registerMemoryRpc(handle) {
   handle("memory:analyze", () => startManualJob("analyze", () => analyzeMemories("memory.analyze")));
   handle("memory:consolidateNow", () => startManualJob("consolidation", () => analyzeMemories("memory.consolidation")));
   handle("memory:jobs", (_e, limit) => listJobs(Number(limit) || 30));
-  handle("memory:job", (_e, id2) => getJob(num(id2)));
+  handle("memory:job", (_e, id2) => getJob(num$1(id2)));
   handle("memory:legacyStatus", () => legacyStatus());
   handle("memory:migrate", async (_e, opts) => {
     if (opts?.ai) return { jobId: await startManualJob("migration", () => migrateLegacy({ ai: true, force: !!opts.force })) };
@@ -89317,23 +89326,23 @@ function registerMemoryRpc(handle) {
   handle("memory:detectGaps", () => startManualJob("gaps", () => detectGaps()));
   handle("memory:gapStatus", async (_e, id2, status2) => {
     if (!["dismissed", "irrelevant", "open"].includes(status2)) throw new MemoryError("Status inválido.");
-    await setGapStatus(num(id2), status2);
+    await setGapStatus(num$1(id2), status2);
     changed$3("gaps");
   });
   handle("memory:answerGap", (_e, id2, answer) => {
     const a = String(answer ?? "").trim();
     if (!a) throw new MemoryError("Resposta vazia.");
-    return startManualJob("gap-answer", () => answerGap(num(id2), a));
+    return startManualJob("gap-answer", () => answerGap(num$1(id2), a));
   });
   handle("memory:interviews", () => listInterviews());
-  handle("memory:startInterview", (_e, topic, categoryId) => startInterview(String(topic ?? ""), categoryId ? num(categoryId) : null));
+  handle("memory:startInterview", (_e, topic, categoryId) => startInterview(String(topic ?? ""), categoryId ? num$1(categoryId) : null));
   handle("memory:answerInterview", async (_e, id2, answer) => {
-    const r = await answerInterview(num(id2), String(answer ?? ""));
+    const r = await answerInterview(num$1(id2), String(answer ?? ""));
     changed$3("suggestions");
     return r;
   });
-  handle("memory:skipInterview", (_e, id2) => skipInterview(num(id2)));
-  handle("memory:endInterview", (_e, id2) => endInterview(num(id2)));
+  handle("memory:skipInterview", (_e, id2) => skipInterview(num$1(id2)));
+  handle("memory:endInterview", (_e, id2) => endInterview(num$1(id2)));
   handle("memory:timeline", (_e, opts) => timeline(opts ?? {}));
   handle("memory:overview", () => overview());
   handle("memory:settings", () => readSettings$1());
@@ -92712,6 +92721,22 @@ function ciclos(arestas) {
   for (const n of arestas.keys()) if (!cor.get(n)) visitar(n);
   return achados2;
 }
+function problemasDeCamposDaUnidade(u, caminho) {
+  const P = [];
+  camposDaUnidade(u, caminho, (nivel, regra, c, mensagem) => void P.push({ nivel, regra, caminho: ponteiro(c), mensagem }));
+  return P;
+}
+function camposDaUnidade(u, caminho, add) {
+  for (const k of ["titulo", "perguntaCentral", "relacoes", "limitesEscopo", "exemplo", "atividade", "perguntaDiagnostica"]) if (vazio(u[k])) add("erro", "texto-essencial-vazio", [...caminho, k], `${k} vazio`);
+  const listaSemVazios = (l, base2) => {
+    if (Array.isArray(l)) l.forEach((x, i) => typeof x === "string" && !x.trim() && add("erro", "item-vazio", [...base2, i], "item de lista vazio"));
+  };
+  for (const k of ["objetivos", "conceitos", "criteriosDominio", "competencias"]) {
+    if (!u[k]?.length) add("erro", "lista-essencial-vazia", [...caminho, k], `${u.id}: ${k} vazio`);
+    listaSemVazios(u[k], [...caminho, k]);
+  }
+  listaSemVazios(u.preRequisitosExternos, [...caminho, "preRequisitosExternos"]);
+}
 function validarCurriculo(c) {
   const P = [];
   const add = (nivel, regra, caminho, mensagem) => {
@@ -92760,12 +92785,7 @@ function validarCurriculo(c) {
   const referenciadas = /* @__PURE__ */ new Set();
   const arestas = /* @__PURE__ */ new Map();
   for (const { u, caminho, posicao } of ordem) {
-    textos(u, ["titulo", "perguntaCentral", "relacoes", "limitesEscopo", "exemplo", "atividade", "perguntaDiagnostica"], caminho);
-    for (const k of ["objetivos", "conceitos", "criteriosDominio", "competencias"]) {
-      if (!u[k]?.length) add("erro", "lista-essencial-vazia", [...caminho, k], `${u.id}: ${k} vazio`);
-      listaSemVazios(u[k], [...caminho, k]);
-    }
-    listaSemVazios(u.preRequisitosExternos, [...caminho, "preRequisitosExternos"]);
+    camposDaUnidade(u, caminho, add);
     const repetidas = (u.competencias ?? []).filter((x, i, a) => a.indexOf(x) !== i);
     if (repetidas.length) add("aviso", "referencia-repetida", [...caminho, "competencias"], `${u.id}: competência repetida ${[...new Set(repetidas)].join(", ")}`);
     (u.competencias ?? []).forEach((k, i) => {
@@ -93562,6 +93582,7 @@ function decidirAchado$1(db2, findingId, decisao, nota) {
 function aprovarVersao(db2, topicId, curriculumId, ativoEsperado, opts = {}) {
   const v = versao(db2, curriculumId);
   if (v.topicId !== topicId) throw new StudyError("Versão de outro tópico.");
+  if (opts.confirmacao && (opts.confirmacao.uid !== v.uid || opts.confirmacao.versao !== v.version)) throw new StudyError(tt("estudos.v2.aprovacaoDivergente", { versao: String(opts.confirmacao.versao) }));
   if (v.status !== "proposto") throw new StudyError("Só uma proposta pode ser aprovada.");
   const st2 = estadoTopico(db2, topicId);
   if ((st2.activeCurriculumId ?? null) !== (ativoEsperado ?? null)) throw new StudyError("Outra versão foi aprovada enquanto você revisava. Recarregue e compare de novo.");
@@ -95172,8 +95193,8 @@ async function editarCurriculo(curriculumId, conteudo, motivo) {
   if (r.auto) await revisar(r.nova.id);
   return r.nova;
 }
-async function aprovar(topicId, curriculumId, ativoEsperado, semRevisao) {
-  return tx((db2) => aprovarVersao(db2, topicId, curriculumId, ativoEsperado, { semRevisao }));
+async function aprovar(topicId, curriculumId, ativoEsperado, semRevisao, confirmacao) {
+  return tx((db2) => aprovarVersao(db2, topicId, curriculumId, ativoEsperado, { semRevisao, confirmacao }));
 }
 async function descartar(curriculumId) {
   await tx((db2) => descartarVersao(db2, curriculumId));
@@ -96102,9 +96123,29 @@ function mapaCompacto(m) {
   };
 }
 const shaContrato = (c) => shaCanonico(c);
+const ehUltimaFase = (m, faseId) => m.fases[m.fases.length - 1]?.id === faseId;
 const marcosDoMapa = (m) => m.fases.flatMap((f) => f.marcosPraticos.map((x) => ({ id: x.id, fase: f.id })));
+function projetarUnidade(u, inventario) {
+  const { conhecimentos, requisitosDeOutrasFases: _r, marcos: _m, pratica: _p, ...base2 } = u;
+  const unidade = { ...base2 };
+  if (u.tipo !== "workshop" || (u.conceitos?.length ?? 0) > 0) return { unidade, derivacao: null };
+  const nomes = new Map(inventario.filter((k) => typeof k.nome === "string" && k.nome.trim()).map((k) => [k.id, k.nome.trim()]));
+  const ids2 = [];
+  const conceitos = [];
+  for (const k of [...conhecimentos?.aplica ?? [], ...conhecimentos?.retoma ?? []]) {
+    const nome = nomes.get(k);
+    if (!nome || ids2.includes(k) || conceitos.includes(nome)) continue;
+    ids2.push(k);
+    conceitos.push(nome);
+  }
+  if (!ids2.length) return { unidade, derivacao: null };
+  return { unidade: { ...unidade, conceitos }, derivacao: { campo: "conceitos", regra: "workshop-consolida-aplica-retoma", conhecimentos: ids2 } };
+}
+function incompatibilidadesComCurriculo(u, inventario, caminho) {
+  return problemasDeCamposDaUnidade(projetarUnidade(u, inventario).unidade, caminho);
+}
 const NOTA = "Cobertura curricular derivada dos vínculos das unidades: o que o currículo prevê ensinar, aplicar ou apresentar. Não é aprendizagem demonstrada.";
-function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
+function validarExpansao(s2, c, inventario, marcosDoMapa2 = [], ultimaFase = false) {
   const P = [];
   const add = (nivel, regra, onde, mensagem) => void P.push({ nivel, regra, onde, mensagem });
   const deps2 = [];
@@ -96135,6 +96176,7 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
   s2.unidades.forEach((u, i) => {
     const onde = `/unidades/${i}`;
     const v = u.conhecimentos;
+    for (const x of incompatibilidadesComCurriculo(u, inventario, ["unidades", i])) add(x.nivel, x.regra, x.caminho, `${x.mensagem} (contrato curricular)`);
     for (const r of u.preRequisitos) {
       if (!pos.has(r)) add("erro", "pre-requisito-inexistente", onde, `${u.id} depende de ${r}, inexistente nesta fase`);
       else if (pos.get(r) >= i) add("erro", "pre-requisito-posterior", onde, `${u.id} depende de ${r}, que não é anterior`);
@@ -96246,8 +96288,10 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
         }
       }
   }
-  for (const k of c.entrega)
-    if (k.tratamento !== "apresentar" && !vistos.has(k.id) && !naoCobertos.some((n) => n.conhecimento === k.id)) add(k.prioridade === "essencial" ? "erro" : "aviso", "entrega-ausente", "/entregas", `${k.id} coberto sem contrato de entrega para fases posteriores`);
+  if (!ultimaFase) {
+    for (const k of c.entrega)
+      if (k.tratamento !== "apresentar" && !vistos.has(k.id) && !naoCobertos.some((n) => n.conhecimento === k.id)) add(k.prioridade === "essencial" ? "erro" : "aviso", "entrega-ausente", "/entregas", `${k.id} coberto sem contrato de entrega para fases posteriores`);
+  }
   for (const m of c.marcosPraticos)
     if (!realizacao.has(m.id)) {
       const proposta = s2.propostasDeRevisaoDoMapa.some((x) => `${x.descricao} ${x.justificativa}`.includes(m.id));
@@ -96260,6 +96304,91 @@ function validarExpansao(s2, c, inventario, marcosDoMapa2 = []) {
     cobertura: { nota: NOTA, ensino: lista2(porK.ensino), aplicacao: lista2(porK.aplicacao), apresentacao: lista2(porK.apresentacao), retomada: lista2(porK.retomada), marcos: [...realizacao].map(([marco, unidades]) => ({ marco, unidades })), naoCobertos, dependenciasNaoSatisfeitas: deps2 }
   };
 }
+const listar = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`;
+const num = (g) => Number(g.slice(1));
+const contiguos = (gs) => gs.every((g, i) => i === 0 || num(g) === num(gs[i - 1]) + 1);
+const curto = (s2, max = 70) => {
+  const t = s2.trim();
+  if (t.length <= max) return t.replace(/[.;:]$/, "");
+  const corte = t.slice(0, max);
+  return `${corte.slice(0, corte.lastIndexOf(" ") > 20 ? corte.lastIndexOf(" ") : max).replace(/[,.;:]$/, "")}…`;
+};
+const TOKEN = /(?<![\w/\\.-])([UKM])(\d+)(?:\s*[–-]\s*U(\d+))?(?:\s+(?:de|da|do)\s+(F(?:\d{2}|[A-Z])))?(?![\w/\\]|[.-]\w)/g;
+const LITERAL = /(```[\s\S]*?```|`[^`\n]*`)/;
+function resolverToken(t, ctx2, campo) {
+  const { original, prefixo, d1, d2, qualificador } = t;
+  const ref = (tipo, resolvido, alvos = []) => ({ campo, original, resolvido, tipo, alvos });
+  const sufixo = qualificador ? original.slice(original.search(/\s+(?:de|da|do)\s+F/)) : "";
+  if (prefixo === "U") {
+    if (d1.length !== 2 || d2 !== void 0 && d2.length !== 2) return ref("ambigua", null);
+    const fase = qualificador ?? ctx2.fase;
+    const ids2 = qualificador ? qualificador === ctx2.fase ? ctx2.ids : ctx2.idsDe(qualificador) : ctx2.ids;
+    if (!ids2) return ref("ambigua", null);
+    const rotulo = qualificador ? original : `${original} da ${fase}`;
+    if (d2 === void 0) {
+      const g = ids2.get(`U${d1}`);
+      return g ? ref("unidade-local", `${g} (${rotulo})`, [g]) : ref("inexistente", null);
+    }
+    const a = Number(d1);
+    const b2 = Number(d2);
+    if (b2 <= a || b2 - a > 40) return ref("ambigua", null);
+    const gs = [];
+    for (let i = a; i <= b2; i++) {
+      const g = ids2.get(`U${String(i).padStart(2, "0")}`);
+      if (!g) return ref("inexistente", null);
+      gs.push(g);
+    }
+    const alvo = contiguos(gs) ? `${gs[0]}–${gs[gs.length - 1]}` : listar(gs);
+    return ref("intervalo-local", `${alvo} (${rotulo})`, gs);
+  }
+  if (d2 !== void 0) return ref("ambigua", null);
+  if (prefixo === "K") {
+    if (d1.length < 2) return ref("ambigua", null);
+    const k = ctx2.conhecimentos.get(`K${d1}`);
+    if (!k) return ref("inexistente", null);
+    return ref("conhecimento", `«${k.nome}» (K${d1}${k.ensino.length ? `, ensinado em ${listar(k.ensino)}` : ""})${sufixo}`, [`K${d1}`]);
+  }
+  if (d1.length < 2) return ref("ambigua", null);
+  const mk = ctx2.marcos.get(`M${d1}`);
+  return mk ? ref("marco", `M${d1} (marco prático da ${mk.fase}: «${curto(mk.descricao)}»)${sufixo}`, [`M${d1}`]) : ref("inexistente", null);
+}
+function resolverTexto(texto2, ctx2, campo) {
+  const referencias = [];
+  const partes = texto2.split(LITERAL);
+  const saida = partes.map((p, i) => {
+    if (i % 2 === 1) return p;
+    return p.replace(TOKEN, (original, prefixo, d1, d2, qualificador) => {
+      const r = resolverToken({ original, prefixo, d1, d2, qualificador }, ctx2, campo);
+      referencias.push(r);
+      return r.resolvido ?? r.original;
+    });
+  });
+  return { texto: saida.join(""), referencias };
+}
+const CAMPOS_TEXTO = ["titulo", "perguntaCentral", "relacoes", "limitesEscopo", "exemplo", "atividade", "perguntaDiagnostica"];
+const CAMPOS_LISTA = ["objetivos", "conceitos", "criteriosDominio", "preRequisitosExternos"];
+function resolverUnidade(origem2, projetada, ctx2, ignorar = []) {
+  const original = origem2;
+  const referencias = [];
+  const unidade = { ...projetada };
+  for (const c of CAMPOS_TEXTO) {
+    if (ignorar.includes(c) || typeof original[c] !== "string") continue;
+    const r = resolverTexto(original[c], ctx2, c);
+    unidade[c] = r.texto;
+    referencias.push(...r.referencias);
+  }
+  for (const c of CAMPOS_LISTA) {
+    if (ignorar.includes(c) || !Array.isArray(original[c])) continue;
+    unidade[c] = original[c].map((v, i) => {
+      if (typeof v !== "string") return v;
+      const r = resolverTexto(v, ctx2, `${c}/${i}`);
+      referencias.push(...r.referencias);
+      return r.texto;
+    });
+  }
+  return { unidade, referencias };
+}
+const VERSAO_COMPOSICAO = 3;
 const largura = (n) => Math.max(3, String(n).length);
 function comporCurriculo(m, expansoes) {
   const P = [];
@@ -96275,13 +96404,17 @@ function comporCurriculo(m, expansoes) {
     naoCobertos: [],
     propostasDeRevisaoDoMapa: [],
     pendencias: [],
+    derivacoes: {},
+    emendas: [],
+    lacunasConhecidas: [],
+    referencias: {},
     nota: 'Vínculos e cobertura são previsão curricular; dependência entre unidades é ordem de estudo, não evidência de domínio. Prioridade "recomendado" do inventário é projetada como "opcional" no currículo; a original fica em conhecimentos[].prioridade.'
   };
   for (const f of m.fases) if (!expansoes[f.id]) add("erro", "fase-sem-expansao", `/fases/${f.id}`, `fase ${f.id} ainda não expandida`);
   for (const id2 of Object.keys(expansoes)) if (!m.fases.some((f) => f.id === id2)) add("erro", "expansao-sem-fase", `/fases/${id2}`, `expansão de fase inexistente no mapa: ${id2}`);
   if (P.length) return { ok: false, curriculo: null, manifesto, problemas: P };
   for (const f of m.fases) {
-    const v = validarExpansao(expansoes[f.id], contratoDaFase(m, f.id), m.inventario, m.fases.flatMap((x) => x.marcosPraticos.map((mp) => ({ id: mp.id, fase: x.id }))));
+    const v = validarExpansao(expansoes[f.id], contratoDaFase(m, f.id), m.inventario, m.fases.flatMap((x) => x.marcosPraticos.map((mp) => ({ id: mp.id, fase: x.id }))), ehUltimaFase(m, f.id));
     for (const p of v.problemas) P.push({ ...p, onde: `/fases/${f.id}${p.onde}` });
   }
   if (P.some((p) => p.nivel === "erro")) return { ok: false, curriculo: null, manifesto, problemas: P };
@@ -96317,6 +96450,31 @@ function comporCurriculo(m, expansoes) {
     for (const u of expansoes[f.id].unidades)
       for (const [papel, campo] of [["aplica", "aplicacao"], ["apresenta", "apresentacao"], ["retoma", "retomada"]])
         for (const k of u.conhecimentos[papel]) manifesto.conhecimentos[k]?.[campo].push(g(f.id, u.id));
+  const marcosDoMapa2 = new Map(m.fases.flatMap((f) => f.marcosPraticos.map((mp) => [mp.id, { fase: f.id, descricao: mp.descricao }])));
+  const conhecimentosRef = new Map(m.inventario.map((k) => [k.id, { nome: k.nome, ensino: manifesto.conhecimentos[k.id]?.ensino ?? [] }]));
+  const ctxRef = (fase) => ({ fase, ids: global.get(fase), idsDe: (x) => global.get(x), conhecimentos: conhecimentosRef, marcos: marcosDoMapa2 });
+  const inseridaPor = /* @__PURE__ */ new Map();
+  const vinculosDe = /* @__PURE__ */ new Map();
+  for (const f of m.fases)
+    for (const em of expansoes[f.id].emendas ?? []) {
+      for (const ins of em.insercoes) inseridaPor.set(`${f.id}/${ins.unidade.id}`, em.id);
+      const reg = { id: em.id, fase: f.id, base: em.base, achados: em.achados, motivo: em.motivo, insercoes: em.insercoes.map((x) => ({ idLocal: x.unidade.id, unidade: global.get(f.id).get(x.unidade.id) ?? "", depoisDe: x.depoisDe, antesDe: x.antesDe })), vinculos: [], lacunas: em.lacunas };
+      for (const v of em.vinculos) {
+        const alvo = global.get(v.requer.fase)?.get(v.requer.unidade);
+        const origem2 = global.get(f.id).get(v.unidade);
+        const req = expansoes[v.requer.fase]?.unidades.find((x) => x.id === v.requer.unidade);
+        const dono = expansoes[f.id].unidades.find((x) => x.id === v.unidade);
+        if (!alvo || !origem2 || !req || !dono) add("erro", "vinculo-inexistente", `/fases/${f.id}/${v.unidade}`, `emenda ${em.id}: vínculo ${f.id}/${v.unidade} → ${v.requer.fase}/${v.requer.unidade} aponta para unidade inexistente`);
+        else if ((posFase.get(v.requer.fase) ?? Infinity) >= (posFase.get(f.id) ?? -1)) add("erro", "vinculo-nao-anterior", `/fases/${f.id}/${v.unidade}`, `emenda ${em.id}: ${v.requer.fase} não é anterior a ${f.id}`);
+        else if (dono.prioridade === "essencial" && req.prioridade === "opcional") add("erro", "vinculo-essencial-opcional", `/fases/${f.id}/${v.unidade}`, `emenda ${em.id}: unidade essencial ${origem2} não pode depender da opcional ${alvo}`);
+        else {
+          vinculosDe.set(`${f.id}/${v.unidade}`, [...vinculosDe.get(`${f.id}/${v.unidade}`) ?? [], alvo]);
+          reg.vinculos.push({ unidade: origem2, idLocal: v.unidade, requer: alvo, requerLocal: `${v.requer.fase}/${v.requer.unidade}`, motivo: v.motivo });
+        }
+      }
+      for (const t of em.lacunas) manifesto.lacunasConhecidas.push({ fase: f.id, emenda: em.id, texto: t });
+      manifesto.emendas.push(reg);
+    }
   const fases = m.fases.map((f) => {
     const e = expansoes[f.id];
     for (const x of e.naoCobertos) manifesto.naoCobertos.push({ fase: f.id, conhecimento: x.conhecimento, justificativa: x.justificativa });
@@ -96340,10 +96498,16 @@ function comporCurriculo(m, expansoes) {
             manifesto.requisitosResolvidos.push({ unidade: id2, conhecimento: k, unidades: entrega.unidades });
           }
         }
-        const { conhecimentos, requisitosDeOutrasFases, marcos, pratica, ...base2 } = u;
-        manifesto.unidades[id2] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, marcos: marcos ?? [], pratica };
+        const { conhecimentos, requisitosDeOutrasFases, marcos, pratica } = u;
+        const emenda = inseridaPor.get(`${f.id}/${u.id}`);
+        manifesto.unidades[id2] = { fase: f.id, idLocal: u.id, conhecimentos, requisitosDeOutrasFases, marcos: marcos ?? [], pratica, ...emenda ? { emenda } : {} };
+        const { unidade: projetada, derivacao } = projetarUnidade(u, m.inventario);
+        if (derivacao) manifesto.derivacoes[id2] = { ...derivacao, fase: f.id, idLocal: u.id };
+        const { unidade: base2, referencias } = resolverUnidade(u, projetada, ctxRef(f.id), derivacao ? [derivacao.campo] : []);
+        if (referencias.length) manifesto.referencias[id2] = referencias;
+        for (const r of referencias.filter((x) => x.tipo === "ambigua" || x.tipo === "inexistente")) add("aviso", `referencia-${r.tipo}`, `/fases/${f.id}/${u.id}/${r.campo}`, `${id2}: referência "${r.original}" ${r.tipo === "ambigua" ? "ambígua" : "inexistente"} mantida como está`);
         for (const mk of marcos ?? []) manifesto.marcos[mk] = { fase: f.id, unidades: [...manifesto.marcos[mk]?.unidades ?? [], id2] };
-        const pre = [...u.preRequisitos.map((r) => g(f.id, r)), ...externos];
+        const pre = [...u.preRequisitos.map((r) => g(f.id, r)), ...externos, ...vinculosDe.get(`${f.id}/${u.id}`) ?? []];
         return { ...base2, id: id2, preRequisitos: pre.filter((x, i) => pre.indexOf(x) === i) };
       })
     };
@@ -96366,6 +96530,48 @@ function comporCurriculo(m, expansoes) {
   if (manifesto.propostasDeRevisaoDoMapa.length) add("aviso", "propostas-de-revisao-pendentes", "/manifesto", `${manifesto.propostasDeRevisaoDoMapa.length} proposta(s) de revisão do mapa aguardando decisão humana`);
   const ok = !P.some((p) => p.nivel === "erro");
   return { ok, curriculo: ok ? curriculo : null, manifesto, problemas: P };
+}
+function aplicarEmenda(m, base2, e) {
+  const P = [];
+  const erro = (regra, onde, mensagem) => void P.push({ nivel: "erro", regra, onde, mensagem });
+  const posFase = new Map(m.fases.map((f, i) => [f.id, i]));
+  if (!posFase.has(e.faseId)) erro("fase-inexistente", "/faseId", `fase inexistente no mapa: ${e.faseId}`);
+  if (base2.faseId !== e.faseId) erro("fase-divergente", "/faseId", `a emenda é da ${e.faseId}, a expansão é da ${base2.faseId}`);
+  if (!e.id?.trim()) erro("id-vazio", "/id", "emenda sem ID");
+  if ((base2.emendas ?? []).some((x) => x.id === e.id)) erro("emenda-ja-aplicada", "/id", `a emenda ${e.id} já está nesta expansão`);
+  if (!e.achados?.length || !e.motivo?.trim()) erro("sem-motivo", "/", "a emenda precisa declarar os achados e o motivo");
+  if (!(e.insercoes?.length || e.vinculos?.length)) erro("emenda-vazia", "/", "a emenda não insere unidade nem declara vínculo");
+  if (P.length) return { expansao: null, problemas: P };
+  const unidades = [...base2.unidades];
+  const existentes = new Set(base2.unidades.map((u) => u.id));
+  e.insercoes.forEach((ins, i) => {
+    const onde = `/insercoes/${i}`;
+    const u = ins.unidade;
+    if (u.tipo !== "workshop") erro("insercao-nao-workshop", onde, `${u.id}: a emenda só insere workshops`);
+    if (u.conhecimentos.ensina.length || u.conhecimentos.apresenta.length) erro("insercao-ensina", onde, `${u.id}: workshop inserido não ensina nem apresenta conhecimento novo`);
+    if (unidades.some((x) => x.id === u.id)) erro("id-local-repetido", onde, `${u.id} já existe na fase`);
+    const pos = unidades.findIndex((x) => x.id === ins.depoisDe);
+    if (pos < 0) return erro("posicao-inexistente", onde, `depoisDe ${ins.depoisDe} não existe na fase`);
+    for (const a of ins.antesDe) {
+      if (!existentes.has(a)) erro("posicao-inexistente", onde, `antesDe ${a} não é unidade original da fase`);
+      else if (unidades.findIndex((x) => x.id === a) <= pos) erro("posicao-incoerente", onde, `${u.id} entraria depois de ${a}, que deveria vir depois dele`);
+    }
+    unidades.splice(pos + 1, 0, u);
+  });
+  e.vinculos.forEach((v, i) => {
+    const onde = `/vinculos/${i}`;
+    if (!unidades.some((x) => x.id === v.unidade)) erro("vinculo-unidade-inexistente", onde, `${v.unidade} não existe na ${e.faseId}`);
+    if ((posFase.get(v.requer.fase) ?? Infinity) >= (posFase.get(e.faseId) ?? -1)) erro("vinculo-nao-anterior", onde, `${v.requer.fase} não é anterior à ${e.faseId}`);
+    if (!v.motivo?.trim()) erro("sem-motivo", onde, "vínculo sem motivo");
+  });
+  if (P.length) return { expansao: null, problemas: P };
+  const expansao = { ...base2, unidades, emendas: [...base2.emendas ?? [], e] };
+  const validar = (x) => validarExpansao(x, contratoDaFase(m, e.faseId), m.inventario, marcosDoMapa(m), ehUltimaFase(m, e.faseId)).problemas;
+  const chave2 = (p) => `${p.nivel}|${p.regra}|${p.mensagem}`;
+  const antes = new Set(validar(base2).map(chave2));
+  const novos = validar(expansao).filter((p) => !antes.has(chave2(p)));
+  for (const p of novos) P.push({ ...p, onde: `/expansao${p.onde}` });
+  return { expansao: P.some((p) => p.nivel === "erro") ? null : expansao, problemas: P };
 }
 function analisarImpacto(m, vigentes, ultimaComposicao) {
   const posFase = new Map(m.fases.map((f, i) => [f.id, i]));
@@ -96611,7 +96817,7 @@ function propostasDaParte(db2, p, mapa, a) {
   const exp = JSON.parse(a.content);
   if (!exp.propostasDeRevisaoDoMapa?.length) return [];
   const contrato = contratoDaFase(mapa, a.phaseId);
-  const v = validarExpansao(exp, contrato, mapa.inventario, marcosDoMapa(mapa));
+  const v = validarExpansao(exp, contrato, mapa.inventario, marcosDoMapa(mapa), ehUltimaFase(mapa, a.phaseId));
   const decisoes = new Map(all(db2, "SELECT proposalKey, decision, note, createdAt FROM study_v2_plan_decisions WHERE planId = ? AND partId = ?", [p.id, a.id]).map((d) => [d.proposalKey, d]));
   return classificarPropostas(exp, v, contrato, mapa.inventario, { id: a.id, uid: a.uid, sha: a.contentSha256 }).map((x) => {
     const d = decisoes.get(x.chave);
@@ -96689,7 +96895,7 @@ async function proxima(planUid, fila, forcar) {
         return q2.status === "ativo" && !q2.canceledAt && q2.mapApprovedSha256 === m.parte.contentSha256;
       },
       materializar: (db2, parsed, _b, run2) => {
-        const ps = problemas(validarEstrutura(parsed, schema("phase-designer.v1")), () => validarExpansao(parsed, contrato, m.mapa.inventario, marcosDoMapa(m.mapa)).problemas);
+        const ps = problemas(validarEstrutura(parsed, schema("phase-designer.v1")), () => validarExpansao(parsed, contrato, m.mapa.inventario, marcosDoMapa(m.mapa), ehUltimaFase(m.mapa, faseId)).problemas);
         const conteudo = JSON.stringify(parsed, null, 2);
         const anterior = parteAtual(db2, p.id, "fase", faseId);
         const parte = gravarParte(db2, { planId: p.id, kind: "fase", phaseId: faseId, status: temErro(ps) ? "invalida" : "vigente", origin: "ia", promptId: PROMPT_DESIGNER, inputHash: run2.inputHash, contractSha256: contratoSha, content: conteudo, problemas: ps, runId: run2.id, reusesUid: null, basedOnUid: anterior?.uid ?? null });
@@ -96707,6 +96913,35 @@ async function proxima(planUid, fila, forcar) {
   await finalizarSeSaudavel(planUid);
   return null;
 }
+async function emendarFase(planUid, emenda) {
+  exigirHabilitado();
+  return tx((db2) => {
+    const p = plano(db2, planUid);
+    if (p.status !== "ativo") throw new StudyError(tt("estudos.plano.inexistente"));
+    const m = mapaAprovado(db2, p);
+    const faseId = emenda?.faseId;
+    if (!m.mapa.fases.some((f) => f.id === faseId)) throw new StudyError(tt("estudos.plano.faseInexistente", { fase: String(faseId) }));
+    const atual = parteAtual(db2, p.id, "fase", faseId);
+    if (!atual || atual.status !== "vigente" || atual.contractSha256 !== shaContrato(contratoDaFase(m.mapa, faseId))) throw new StudyError(tt("estudos.plano.faseSemExpansao", { fase: faseId }));
+    const exp = JSON.parse(atual.content);
+    const mesmaBase = (x) => x.id === emenda.id && x.base.parteUid === emenda.base.parteUid && x.base.conteudoSha === emenda.base.conteudoSha;
+    if ((exp.emendas ?? []).some(mesmaBase)) return { uid: atual.uid, aplicada: false, problemas: [] };
+    if (atual.uid !== emenda.base.parteUid || atual.contentSha256 !== emenda.base.conteudoSha) throw new StudyError(tt("estudos.plano.emendaBaseMudou", { fase: faseId, base: `${emenda.base.parteUid}@${emenda.base.conteudoSha.slice(0, 12)}`, atual: `${atual.uid}@${atual.contentSha256.slice(0, 12)}` }));
+    const vig = vigentesDoPlano(db2, p);
+    const faltam = (emenda.vinculos ?? []).filter((v) => !vig[v.requer.fase]?.expansao.unidades.some((u) => u.id === v.requer.unidade)).map((v) => `${v.requer.fase}/${v.requer.unidade} não existe`);
+    const r = aplicarEmenda(m.mapa, exp, emenda);
+    const erros = [...faltam, ...r.problemas.filter((x) => x.nivel === "erro").map((x) => `${x.onde}: ${x.mensagem}`)];
+    if (!r.expansao || erros.length) throw new StudyError(tt("estudos.plano.emendaInvalida", { erros: erros.join("; ") }));
+    const ps = validarExpansao(r.expansao, contratoDaFase(m.mapa, faseId), m.mapa.inventario, marcosDoMapa(m.mapa), ehUltimaFase(m.mapa, faseId)).problemas;
+    const parte = gravarParte(db2, { planId: p.id, kind: "fase", phaseId: faseId, status: "vigente", origin: "edicao", promptId: atual.promptId, inputHash: null, contractSha256: atual.contractSha256, content: JSON.stringify(r.expansao, null, 2), problemas: ps, runId: null, reusesUid: null, basedOnUid: atual.uid });
+    for (const d of all(db2, "SELECT proposalKey, decision, note, mapSha256 FROM study_v2_plan_decisions WHERE planId = ? AND partId = ?", [p.id, atual.id])) {
+      const indice = d.proposalKey.split(":")[1];
+      exec(db2, "INSERT OR REPLACE INTO study_v2_plan_decisions (planId, partId, proposalKey, decision, note, mapSha256, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)", [p.id, parte.id, `${parte.contentSha256.slice(0, 16)}:${indice}`, d.decision, d.note, d.mapSha256, nowIso()]);
+    }
+    invalidarComposicao(db2, p.id);
+    return { uid: parte.uid, aplicada: true, problemas: ps };
+  });
+}
 function motivoBloqueio(db2, planUid) {
   const p = plano(db2, planUid);
   if (p.status !== "ativo" || p.canceledAt) return "plano cancelado ou inativo";
@@ -96716,7 +96951,7 @@ function motivoBloqueio(db2, planUid) {
     const a = parteAtual(db2, p.id, "fase", f.id);
     const contrato = contratoDaFase(m.mapa, f.id);
     if (!a || a.status !== "vigente" || a.contractSha256 !== shaContrato(contrato)) return `fase ${f.id} sem expansão válida`;
-    const erros = validarExpansao(JSON.parse(a.content), contrato, m.mapa.inventario, marcosDoMapa(m.mapa)).problemas.filter((x) => x.nivel === "erro");
+    const erros = validarExpansao(JSON.parse(a.content), contrato, m.mapa.inventario, marcosDoMapa(m.mapa), ehUltimaFase(m.mapa, f.id)).problemas.filter((x) => x.nivel === "erro");
     if (erros.length) return `fase ${f.id} não passa na revalidação: ${erros.slice(0, 3).map((x) => x.mensagem).join("; ")}`;
     const b2 = propostasDaParte(db2, p, m.mapa, a).filter(bloqueiaComposicao);
     if (b2.length) return `fase ${f.id}: ${b2.length} proposta(s) de revisão do mapa bloqueante(s) aguardando decisão (${b2.map((x) => x.motivo).join("; ")})`;
@@ -96758,7 +96993,7 @@ async function compor(planUid) {
       if (!v || v.contratoSha !== shaContrato(contratoDaFase(m.mapa, f.id))) throw new StudyError(tt("estudos.plano.faseSemExpansao", { fase: f.id }));
       expansoes[f.id] = v.expansao;
     }
-    const entrada = shaCanonico({ mapa: m.parte.contentSha256, fases: Object.fromEntries(m.mapa.fases.map((f) => [f.id, vig[f.id].parte.contentSha256])) });
+    const entrada = shaCanonico({ versao: VERSAO_COMPOSICAO, mapa: m.parte.contentSha256, fases: Object.fromEntries(m.mapa.fases.map((f) => [f.id, vig[f.id].parte.contentSha256])) });
     const atual = parteAtual(db2, p.id, "composicao");
     if (atual && atual.inputHash === entrada) return { uid: atual.uid, status: atual.status, sha: atual.contentSha256, problemas: JSON.parse(atual.problems) };
     const c = comporCurriculo(m.mapa, expansoes);
@@ -96840,7 +97075,7 @@ async function estado(topicId) {
       const exp = a ? JSON.parse(a.content) : null;
       const cobertura = a && exp ? (() => {
         try {
-          return validarExpansao(exp, contratoDaFase(mapa, f.id), mapa.inventario, marcosDoMapa(mapa)).cobertura;
+          return validarExpansao(exp, contratoDaFase(mapa, f.id), mapa.inventario, marcosDoMapa(mapa), ehUltimaFase(mapa, f.id)).cobertura;
         } catch {
           return null;
         }
@@ -97039,14 +97274,31 @@ function registerEstudosV2Rpc(handle) {
       return decidirProposta(uidPlano(planUid), u, k, decisao ?? null, nota == null || nota === "" ? null : texto$1(nota, 2e3));
     })
   );
+  handle(
+    "estudos:v2PlanoEmendarFase",
+    (_e, topicId, planUid, conteudo) => comPlano(topicId, () => {
+      let e;
+      try {
+        e = JSON.parse(texto$1(conteudo, 5e5));
+      } catch {
+        throw new StudyError("Emenda inválida: JSON malformado.");
+      }
+      const x = e;
+      const b2 = x?.base;
+      const listas = ["achados", "insercoes", "vinculos", "lacunas"].every((k) => Array.isArray(x?.[k]));
+      if (!x || typeof x.id !== "string" || typeof x.faseId !== "string" || typeof x.motivo !== "string" || !listas || !b2 || typeof b2.parteUid !== "string" || typeof b2.conteudoSha !== "string" || !/^[a-f0-9]{64}$/.test(b2.conteudoSha)) throw new StudyError("Emenda inválida: formato inesperado.");
+      return emendarFase(uidPlano(planUid), e);
+    })
+  );
   handle("estudos:v2PlanoArquivar", (_e, topicId, planUid) => comPlano(topicId, () => arquivarPlano(uidPlano(planUid))));
   handle("estudos:v2Editar", async (_e, curriculumId, conteudo, motivo) => {
     const v = await editarCurriculo(id$1(curriculumId), conteudo, motivo == null ? null : texto$1(motivo, 500));
     changed$2(v.topicId);
     return v.id;
   });
-  handle("estudos:v2Aprovar", async (_e, topicId, curriculumId, ativoEsperado, semRevisao) => {
-    const v = await aprovar(id$1(topicId), id$1(curriculumId), ativoEsperado == null ? null : id$1(ativoEsperado), !!semRevisao);
+  handle("estudos:v2Aprovar", async (_e, topicId, curriculumId, ativoEsperado, semRevisao, confirmacao) => {
+    const conf = confirmacao ? { uid: texto$1(confirmacao.uid, 80), versao: Number(confirmacao.versao) } : void 0;
+    const v = await aprovar(id$1(topicId), id$1(curriculumId), ativoEsperado == null ? null : id$1(ativoEsperado), !!semRevisao, conf);
     broadcast("estudos:updated", { kind: "nodes", topicId: v.topicId });
     changed$2(v.topicId);
     return v.id;
