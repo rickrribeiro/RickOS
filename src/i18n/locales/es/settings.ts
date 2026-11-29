@@ -1,4 +1,10 @@
 export const settings = {
+  'settings.sessao.title': "Sesión",
+  'settings.sessao.descricao': "Cierra la sesión de rickOS en este navegador o dispositivo. Para entrar de nuevo, usa la clave de acceso. Las integraciones conectadas, como la cuenta de ChatGPT, siguen conectadas.",
+  'settings.sessao.desktop': "En la app de escritorio, la sesión se reabre automáticamente al reiniciar la app.",
+  'settings.sessao.sair': "Salir de rickOS",
+  'settings.sessao.saindo': "Saliendo…",
+  'settings.sessao.confirmar': "¿Cerrar la sesión de rickOS en este dispositivo? Las integraciones conectadas (como la cuenta de ChatGPT) no se desconectarán.",
   'settings.language.title': 'Idioma',
   'settings.language.label': 'Idioma de la interfaz (todos los dispositivos)',
   'settings.modules.title': 'Módulos',

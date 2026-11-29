@@ -35,8 +35,19 @@ export async function entrar(chave: string): Promise<'ok' | 'invalida' | 'bloque
   return r.ok ? 'ok' : r.status === 429 ? 'bloqueado' : 'invalida'
 }
 
+/**
+ * Encerra a sessão do rickOS neste navegador/dispositivo: o servidor invalida a sessão e apaga o cookie
+ * (HttpOnly). Não há token guardado no cliente. Não toca em integrações (a conta ChatGPT, por exemplo,
+ * continua conectada: desconectá-la é outra ação, em Integrações).
+ */
 export async function sair(): Promise<void> {
   await fetch('/api/session', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined)
+}
+
+/** Sair e voltar ao fluxo de autenticação: recarregar fecha o SSE e o AuthGate pede a chave de novo. */
+export async function sairDoRickos(recarregar: () => void = () => window.location.reload()): Promise<void> {
+  await sair()
+  recarregar()
 }
 
 export async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise<T> {

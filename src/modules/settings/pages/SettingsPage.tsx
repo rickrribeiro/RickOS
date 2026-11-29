@@ -12,6 +12,7 @@ import { SnapshotsSection } from '../components/SnapshotsSection'
 import { AppearanceSection } from '../components/AppearanceSection'
 import { LanguageSection } from '../components/LanguageSection'
 import { ModulesSection } from '../components/ModulesSection'
+import { SessionSection } from '../components/SessionSection'
 import {
   CONV_DEFAULT_EFFORT_KEY,
   CONV_DEFAULT_MODEL_KEY,
@@ -715,6 +716,7 @@ export function SettingsPage(): React.ReactElement {
                   <button className="btn btn-primary btn-sm" onClick={saveFx}>{fxSaved ? tr('settings.salvo') : tr('settings.salvarCambio')}</button>
                 </div>
               </div>
+              <SessionSection />
             </>
           )}
 
