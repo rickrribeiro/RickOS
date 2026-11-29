@@ -109,6 +109,8 @@ PERSONALMEMORY
 docs/studies/benchmark/
 docs/studies/evidencias/**/entrada-visivel-ao-modelo.json
 
+key.txt
+
 # -----------------------------
 # Saídas locais que nunca vão ao repositório (limpeza pré-merge)
 # -----------------------------
