@@ -93953,6 +93953,18 @@ async function runV2(id2) {
   if (!r) throw new StudyError("Execução não encontrada.");
   return r;
 }
+const executor = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+  __proto__: null,
+  CHAMADAS_V2,
+  VERSOES_PROMPT_V2,
+  cancelarV2,
+  hashDeEntrada,
+  iniciarV2,
+  montarSemExecutar,
+  recuperarRunsV2,
+  runV2,
+  versaoRevisorPara
+}, Symbol.toStringTag, { value: "Module" }));
 const LIMITES_AULA_RICA = {
   bytesStudyBlock: 8e3
 };
@@ -96929,7 +96941,6 @@ function perfilDe(input) {
   };
 }
 function registerEstudosV2Rpc(handle) {
-  void recuperarRunsV2();
   handle("estudos:v2Topicos", () => topicosV2());
   handle("estudos:v2CriarTopico", async (_e, input) => {
     const topicId = await criarTopico({ nome: texto$1(input?.nome, 200), perfil: perfilDe(input ?? {}), arquitetoPerfil: input?.arquitetoPerfil === "astra" ? "astra" : "sol" });
@@ -97280,7 +97291,6 @@ function registerEstudosRpc(handle) {
     changed$1("topics", r.topicId);
     return r;
   });
-  void recoverStaleRuns();
   handle("estudos:iaPerfis", async () => {
     const out = {};
     for (const [k, p] of Object.entries(PERFIS_ESTUDOS)) {
@@ -97388,6 +97398,11 @@ function registerEstudosRpc(handle) {
     changed$1("questions", id(topicId));
     return qid;
   });
+}
+async function recuperarEstudosNoBoot() {
+  await recoverStaleRuns().catch((e) => console.error("[estudos] recuperação do tutor", e));
+  const { recuperarRunsV2: recuperarRunsV22 } = await Promise.resolve().then(() => executor);
+  await recuperarRunsV22().catch((e) => console.error("[estudos] recuperação do Estudo guiado", e));
 }
 const runs = /* @__PURE__ */ new Map();
 const kills$1 = /* @__PURE__ */ new Map();
@@ -101153,6 +101168,7 @@ async function startServer(overrides = {}, opts = {}) {
   await getDb();
   await loadServerLocale();
   snapshotDailyIfNeeded();
+  await recuperarEstudosNoBoot();
   const app = Fastify({ bodyLimit: 200 * 1024 * 1024 });
   app.addHook("onRequest", guarda);
   app.get("/api/session", async (req) => ({ ok: true, autenticado: autenticado(req) }));
