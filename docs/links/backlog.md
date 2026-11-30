@@ -8,30 +8,31 @@ Critérios `CA-*` estão em [aceite-e-testes.md](aceite-e-testes.md).
 
 | Fase | Entrega | Status |
 |---|---|---|
-| L0 | Auditoria, arquitetura, backlog, PoC Safari | ✅ (aguardando aprovação) |
+| L0 | Auditoria, arquitetura, backlog, PoC Safari | ✅ aprovada com ajustes (2026-12-01) |
 | L1 | Fundação: modelo de dados, migração, categorias, tags, projetos, busca, filtros, lote, segurança de abertura | ⬜ |
-| L2 | Nova experiência visual | ⬜ |
-| L3 | Importação, Inbox e triagem (com IA manual) | ⬜ |
+| L2a | Navegação interna, lista compacta, captura rápida, edição completa (base para a L3) | ⬜ |
+| L3 | Importação, Inbox, triagem (com IA manual) e captura do Safari via JXA | ⬜ |
+| L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ⬜ |
 | L4 | Recorrência, consumo, fila, radar | ⬜ |
 | L5 | Coleções e sessões | ⬜ |
 | L6 | rickOS Capture (Safari) | ⬜ |
 | L7 | Enriquecimento manual | ⬜ |
 | L8 | Integrações, busca semântica sob demanda, revisão final | ⬜ |
 
-**Ajuste de ordem proposto (pede aprovação):** dividir a L2 em **L2a** (navegação interna, lista compacta, captura
+**Ordem aprovada: L1 → L2a → L3 → L2b → L4 → L5 → L6 → L7 → L8.** Divisão da L2: dividir a L2 em **L2a** (navegação interna, lista compacta, captura
 rápida, edição completa — o mínimo para substituir a página atual) e **L2b** (cards, agrupado, Visão geral completa,
 gerenciadores com mesclagem, filtros salvos), executando **L1 → L2a → L3 → L2b → L4…**. Motivo: a triagem das abas
 acumuladas (L3) só precisa da lista e do editor; o acabamento visual não deve atrasá-la. Sem mudança de produto.
 
-Antes de qualquer tarefa de L1 que mexa em `server/database/`: **nenhum servidor sobre o banco real**;
-trabalhar com `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399`.
+Desenvolvimento e testes: **nenhum servidor sobre o banco real**; sempre `RICKOS_DATA_DIR=<pasta descartável>`
+e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, autorizada explicitamente.
 
 ---
 
 ## L1 — Fundação e organização
 
 ### LK-101 — Utilitários puros de URL
-- Objetivo: `shared/links/url.ts` com `urlAbrir`, `urlKey`, `urlKeySolta`, `dominio`, `esquemaPermitido`,
+- Objetivo: `shared/links/url.ts` com `urlAbrir`, `urlKey` (exata conservadora), `chaveParecida` (+ diferenças), `dominio`, `esquemaPermitido`,
   `classificarRisco`, `redigir`, `textoDeBusca`.
 - Escopo: só funções puras + testes. Sem banco.
 - Dependências: —
@@ -113,7 +114,10 @@ trabalhar com `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399`.
 
 ---
 
-## L2 — Nova experiência visual (resumo; detalhar ao fim da L1)
+## L2a / L2b — Nova experiência visual (detalhar ao fim da L1)
+
+L2a = LK-201, LK-203 (só lista compacta), LK-207 (mínimo); L2b = LK-202, LK-203 (cards/agrupado), LK-204,
+LK-205, LK-206, LK-208.
 
 | Id | Tarefa |
 |---|---|

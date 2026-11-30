@@ -134,23 +134,43 @@ Ordenação manual usa `REAL` (inserir entre dois itens = média), evitando renu
 Sem tabela de eventos de abertura: `openCount` + `lastOpenedAt` + `consumedAt` + estado da recorrência cobrem os
 indicadores pedidos sem crescer o banco a cada clique (ADR-L08).
 
+### Migração e recuperação
+
+- A versão da migração é a **próxima livre** em `MIGRATIONS` no momento da implementação (era 50 na L0; conferir).
+- Sem `try/catch` genérico: cada `ALTER ADD COLUMN` só ignora o erro **específico** de coluna já existente
+  (`duplicate column name`), e cada passo verifica o resultado. Qualquer outro erro **propaga**. A migração roda
+  dentro de um `SAVEPOINT` (desfeito em caso de erro) e o runner (`runMigrations`, `db.ts`) só grava
+  `user_version` depois de todas passarem; um erro aborta a abertura (`openDb`) **antes de qualquer gravação**: o
+  arquivo em disco fica intacto e o banco nunca é dado como migrado.
+- Backfill idempotente: só preenche linhas com `urlKey IS NULL` / `searchText IS NULL`; tags usam
+  `INSERT OR IGNORE` por `nameKey` e por par `(linkId, tagId)`.
+- Integridade conferida no fim (contagem de links antes = depois; `PRAGMA foreign_key_check` vazio).
+- **Compatibilidade de tags:** a coluna legada `tags` (JSON) é mantida espelhada pelo repositório V2 a cada escrita
+  de tags, e os canais legados (`links:create/update`) passam pelo repositório V2, que sincroniza `link_tag_map` a
+  partir do JSON. Assim os dois caminhos nunca divergem em silêncio.
+- Recuperação: ver ADR-L01 (leitura compatível logo após migrar; sem garantia após escritas V2; recuperação integral
+  só por backup).
+
 ## 4. URL: normalização, deduplicação e risco (`shared/links/url.ts`)
 
 - `url` guarda **exatamente** o que o usuário deu (apenas `trim`). Nunca é reescrita.
 - `urlAbrir(url)`: se não houver esquema, prefixa `https://`. É o que vai para o navegador.
-- `urlKey` (duplicata **exata**, automática): `URL` parseado; esquema `http`/`https` tratados como iguais; host em
-  minúsculas e IDN em punycode; porta padrão removida; `/` final removida só quando o path é `/`; fragmento removido,
-  **exceto** rotas de SPA (`#/…`, `#!…`); query **mantida e na ordem original**, removendo apenas parâmetros de
-  rastreamento conhecidos (`utm_*`, `fbclid`, `gclid`, `dclid`, `msclkid`, `mc_cid`, `mc_eid`, `igshid`, `_hsenc`,
-  `_hsmi`). Lista fechada, testada.
-- `urlKeySolta` (**possível** duplicata, só sugerida): `urlKey` sem `www.`, sem `/` final e sem fragmento. Aparece na
-  prévia e no gerenciador como "parecidos", nunca é fundida sozinha.
+- `urlKey` — **duplicata exata, conservadora** (ADR-L05): a serialização WHATWG de `new URL(urlAbrir(url)).href`.
+  Iguala só o que é a mesma URL por definição (caixa do esquema e do host, IDN → punycode, porta padrão, path vazio
+  → `/`). **Mantém distintos**: `http` × `https`, fragmentos, query (inclusive parâmetros de rastreamento e ordem),
+  paths (inclusive `/` final), userinfo/credenciais. URL que não parseia: `urlKey` = texto aparado.
+- **Possíveis duplicatas** (`chaveParecida`, só sugestão): a partir da URL parseada, ignora esquema, `www.`,
+  userinfo, fragmento, `/` final, parâmetros de rastreamento (`utm_*`, `fbclid`, `gclid`, `dclid`, `msclkid`,
+  `mc_cid`, `mc_eid`, `igshid`, `_hsenc`, `_hsmi`) e ordena os demais parâmetros. A função devolve também **quais**
+  diferenças existem (protocolo, www, fragmento, rastreamento, ordem de parâmetros, barra final, credenciais) para
+  a UI explicar. Nunca pula, nunca funde: só sinaliza "revisar".
 - Esquemas aceitos para salvar: `http`, `https`, sem esquema (vira https). Outros (`mailto:`, apps como `obsidian://`)
   só se estiverem numa allowlist do usuário (L2). `javascript:`, `data:`, `vbscript:`, `file:`, `blob:`, `about:`
   são recusados ao salvar **e** ao abrir.
 - `classificarRisco(url)` → `{ interno, sensivel, motivos[] }`:
-  - **interno**: `localhost`, IP literal privado/loopback/link-local/CGNAT (100.64/10), IPv6 ULA/link-local,
-    nome sem ponto, sufixos `.local`, `.lan`, `.internal`, `.home.arpa`, `.ts.net`, `.corp`. Gravado em `isInternal`.
+  - **interno**: `localhost`, IP literal privado/loopback/link-local/CGNAT (100.64/10), IPv4 mapeado em IPv6, IPv6
+    ULA/link-local/loopback, nome sem ponto, sufixos `.local`, `.lan`, `.internal`, `.home.arpa`, `.ts.net`,
+    `.corp`. Gravado em `isInternal`.
   - **sensível**: userinfo (`user:pass@`) ou parâmetros com nome de credencial (`token`, `access_token`, `id_token`,
     `refresh_token`, `code`, `key`, `api_key`, `apikey`, `sig`, `signature`, `x-amz-*`, `password`, `pwd`, `secret`,
     `session`, `sessionid`, `auth`, `jwt`). Calculado na hora, não gravado.
@@ -161,15 +181,21 @@ indicadores pedidos sem crescer o banco a cada clique (ADR-L08).
 
 ## 5. Busca e filtros
 
-- `searchText` desnormalizado (minúsculo, sem acento via `normalize('NFD')`) atualizado em toda escrita do link.
+- `searchText` desnormalizado (minúsculo, sem acento via `normalize('NFD')`), recalculado em **toda** escrita do
+  link por uma única função (`textoDeBusca`), a partir de título, domínio, **URL redigida** (sem userinfo, valores
+  sensíveis mascarados: credenciais não são copiadas para o índice), descrição, nota e motivo.
 - Consulta `links:query({ filtros, ordem, limite, offset })` no servidor, montada em `server/links/busca.ts`:
-  termo → `searchText LIKE ?` **OU** nome de tag/categoria/coleção/projeto que case (subconsultas `IN`). Termos
-  separados por espaço = E. Retorna `{ itens, total }` com tags/categoria em lote (uma consulta por relação, nunca
-  por link: sem N+1).
+  sempre parametrizada; termo normalizado do mesmo jeito; `%`, `_` e `\` escapados com `ESCAPE '\'`. Termo →
+  `searchText LIKE ?` **OU** nome de tag/categoria/projeto que case (subconsultas `IN`, também escapadas).
+  Termos separados por espaço = E. Retorna `{ itens, total }` com tags/categoria/projetos em lote (uma consulta
+  por relação, nunca por link: sem N+1).
+- Ordem estável: toda ordenação termina em `id` como desempate (ex.: `ORDER BY updatedAt DESC, id DESC`).
 - Semântica de tags: `tagsModo: 'qualquer' | 'todas'` (padrão `qualquer`); `semTags: true` disponível.
 - Paginação: 100 por página com "carregar mais"; virtualização só se a medida em L2 mostrar necessidade.
 - Medido (auditoria §4): `LIKE` em 20 mil links = ~3 ms. FTS4 existe no sql.js se um dia precisar (ADR-L06).
 - `link_saved_filters.query` guarda o mesmo objeto de filtros, com `v: 1` para evoluir.
+- Nomes de tag/categoria/projeto **não** entram no `searchText` (entram por subconsulta): renomear ou mesclar não
+  exige reindexar links.
 
 ## 6. Recorrência (`shared/links/recorrencia.ts`, puro)
 
@@ -226,8 +252,10 @@ Formatos (a validar com arquivos reais do usuário em L3, ver LK-301):
   "Lista de Leitura" do Safari sai como pasta `com.apple.ReadingList` → sugerida como Ver depois.
 - **JSON próprio**: `{ formato: 'rickos-links', versao: 1, … }` (seção 11).
 
-Prévia por item: válido, inválido (motivo), duplicado no lote, já existe (`urlKey`), parecido (`urlKeySolta`), grupo.
-Reexecutar a mesma importação: itens com `urlKey` existente são "já existe" (pular por padrão): idempotente.
+Prévia por item: válido, inválido (motivo), duplicado exato no lote, já existe (`urlKey` exata), **possível
+duplicata** (`chaveParecida`, com as diferenças explicadas), grupo, erro de parsing. Só "já existe" exato vem
+marcado para pular por padrão (o usuário pode desmarcar); possíveis duplicatas vêm marcadas para **importar** e
+destacadas para revisão. Reexecutar a mesma importação: tudo cai em "já existe": idempotente.
 Importação nunca chama IA (testado, RQ-Z1).
 
 ## 9. IA (manual) e retenção
@@ -253,9 +281,17 @@ Execução (`server/links/ia.ts`):
   selecionado); rejeitar marca `rejected`. O link não muda antes disso (testado).
 - Sem fallback entre motores, sem nova tentativa automática, sem chamadas encadeadas além do lote autorizado.
 - Retenção L7: o conteúdo da página é obtido por `fetchSeguro`, truncado, passado em memória e descartado;
-  `link_enrichment` guarda só a saída compacta; erros são re-escritos antes do `broadcast` (sem eco do prompt);
-  teste com texto-sentinela verifica que ele não aparece no arquivo do banco, nos backups nem em
-  `prompt_executions`. Gemini (`gerarComBusca`) não é usado: fica fora de `criarMotor` e do mock de teste.
+  `link_enrichment` guarda só a saída compacta; erros são re-escritos antes do `broadcast` (sem eco do prompt).
+  Gemini (`gerarComBusca`) não é usado: fica fora de `criarMotor` e do mock de teste.
+- **Retenção não se presume, se verifica** (ADR-L09, condição da aprovação). `--no-session-persistence` sozinho
+  não prova nada. Para **cada motor** oferecido no módulo (Claude Code, Codex, ChatGPT), L3 e L7 verificam com
+  texto-sentinela, em instância isolada: transcripts e sessões do CLI (`~/.claude*/projects`, `~/.codex/sessions`),
+  arquivos temporários, logs, `prompt_executions`, `ai_usage`, mensagens de erro, eventos SSE, `link_ai_proposals`,
+  `link_enrichment`, backups/snapshots e o arquivo do banco. Motor que retiver localmente sem controle fica fora do
+  módulo até haver solução.
+- Dois níveis distintos, sempre comunicados separados: **retenção local controlada pelo rickOS** (verificada como
+  acima) e **retenção no provedor externo** (Anthropic, OpenAI), que o rickOS não controla e não pode comprovar; a
+  UI e a documentação nunca prometem ausência de retenção externa.
 - Memória Pessoal: nenhuma integração em nenhuma direção (RQ-G7).
 
 ## 10. Busca de metadados (`server/links/fetchSeguro.ts`, L3)
@@ -263,8 +299,10 @@ Execução (`server/links/ia.ts`):
 Só por ação (botão "Buscar título" ou opção "buscar título ao salvar", **desligada por padrão**), nunca para
 `isInternal`:
 
-- `http`/`https`, portas 80/443; resolve o DNS e recusa se **qualquer** endereço for privado/loopback/link-local/
-  CGNAT/metadados (169.254.169.254); conecta no IP já validado (`lookup` fixo, contra DNS rebinding);
+- `http`/`https`, portas 80/443; a validação de destino acontece **no momento da conexão**, não numa resolução
+  anterior: o `lookup` do socket resolve, recusa se **qualquer** endereço for privado/loopback/link-local/CGNAT/
+  metadados (169.254.169.254) ou IPv4 mapeado nesses intervalos, e conecta **nesse** endereço (sem segunda
+  resolução: contra DNS rebinding); o IP efetivo do socket é conferido de novo após conectar;
 - redirecionamentos manuais (máx. 3), cada um revalidado;
 - timeout total 8 s; lê no máximo 512 KB; só `text/html`; extrai `<title>`, `og:title`, `og:site_name`, `link
   rel=icon`; descarta o corpo; sem cookies, sem credenciais, `User-Agent` genérico;
@@ -287,14 +325,32 @@ usuário só com opção ligada (L2), nunca baixada e guardada pelo servidor.
 Referências por nome/`urlKey` (não por id) para restaurar em outro banco; projetos por id + nome (religados só se
 existirem). Restauração = mesma prévia da importação.
 
-## 12. Captura pelo Safari (L6, resumo)
+## 12. Captura pelo Safari (L3 via JXA, L6 extensão)
 
 Detalhes e evidências em [safari-capture.md](safari-capture.md).
 
-**L3, caminho B (recomendado primeiro):** `server/links/safari.ts` executa um JXA fixo (sem interpolar entrada do
-usuário) que devolve só URL/título/posição/janela; disponível quando `process.platform === 'darwin'` e o servidor
-roda localmente (capacidade informada à UI); prévia → `importApply` → fechamento opcional por outro JXA que recebe a
-lista `{janela, posição, urlEsperada}`, relê cada aba e fecha de trás para frente só se a URL bater.
+**L3, caminho B (aprovado, ADR-L10):** roda no **processo principal do Electron** (`electron/main`), exposto só via
+`window.desktop.safari.*` no preload. **Não há canal RPC nem rota HTTP**: a PWA, o celular ou um cliente remoto não
+têm como acionar o Safari do Mac. Os scripts JXA são **constantes** no código; o único dado que entra neles são
+números e strings validados (ids de janela, índices, URLs esperadas) passados como JSON por `argv`, nunca
+concatenados no texto do script. Nenhuma entrada aceita script, comando ou argumento executável.
+
+1. **Listar janelas (sem ler abas):** id da janela, índice e quantidade de abas. Não lê títulos (o título da janela
+   é o título da aba atual) nem URLs.
+2. **Escolha explícita:** o usuário escolhe as janelas uma a uma; "Mostrar esta janela" traz a janela para a
+   frente para identificá-la visualmente, e o usuário confirma que **não é privada**. O JXA não distingue janela
+   privada e nenhuma heurística é usada para isso. Captura de "todas as janelas" fica **desabilitada** e só pode
+   ser ligada por uma autorização explícita e consciente do escopo (texto que diz que janelas privadas abertas
+   serão lidas), por captura.
+3. **Ler** só URL, título e posição das janelas confirmadas (nunca `source`/`text`). Esquemas não http(s) e
+   páginas de extensão ficam fora.
+4. **Prévia → salvar** pelo fluxo normal de importação (servidor). Sucesso só depois do `COMMIT` **e** do
+   `saveDb()` gravar o arquivo; falha de persistência = nada é considerado salvo.
+5. **Fechar (opcional, autorizado na própria captura):** só abas com persistência confirmada. Para cada uma, relê a
+   janela pelo **id** e procura a aba pela posição capturada **e** URL **e** título. Fecha só se houver exatamente
+   uma correspondência inequívoca; se a aba mudou de URL, mudou de posição e há duplicatas da mesma URL na janela,
+   a janela sumiu ou qualquer ambiguidade → mantém aberta e informa. Fecha de trás para frente.
+6. Testes de fechamento só com janelas e abas descartáveis criadas pelo próprio teste.
 
 **L6, caminho A:**
 

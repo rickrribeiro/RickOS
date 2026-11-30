@@ -18,11 +18,18 @@ Nunca: `tsc` sem `--noEmit`; servidor de teste sobre o banco real; dados pessoai
 
 ## Matriz de critérios de aceite
 
+### Privacidade (todas as fases)
+| Id | Critério |
+|---|---|
+| CA-PRIV-1 | Nenhum dado pessoal real em commits (código, docs, fixtures, screenshots, logs); `npm run check:privacy` sem falhas no stage e no intervalo não publicado |
+| CA-PRIV-2 | Fixtures, benchmarks e screenshots 100% sintéticos (`example.com` e afins) |
+| CA-PRIV-3 | Validação com banco existente só em cópia isolada fora do repo, apagada ao fim; relatório só passou/falhou |
+
 ### URL e segurança (L1)
 | Id | Critério |
 |---|---|
 | CA-URL-1 | `url` salva é idêntica à fornecida (após `trim`) em 100% dos casos de teste |
-| CA-URL-2 | `urlKey` iguala http/https, caixa do host, porta padrão, `/` raiz e utm/fbclid/gclid; **não** iguala query diferente, path diferente nem `#/rota` diferente |
+| CA-URL-2 | `urlKey` (exata) iguala só caixa de esquema/host, IDN↔punycode, porta padrão e path vazio; **não** iguala http × https, fragmentos, query diferente (inclusive utm e ordem), path diferente (inclusive `/` final) nem userinfo diferente. `chaveParecida` detecta essas variações e lista as diferenças, sem nunca pular/fundir |
 | CA-URL-3 | `javascript:`, `data:`, `vbscript:`, `file:`, `blob:` recusados ao salvar e ao abrir |
 | CA-URL-4 | `isInternal` verdadeiro para localhost, 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, 100.64/10, ::1, fc00::/7, fe80::/10, nomes sem ponto, `.local/.lan/.internal/.home.arpa/.ts.net` |
 | CA-URL-5 | `classificarRisco` detecta userinfo e parâmetros de credencial; `redigir` mascara só os valores |
@@ -37,7 +44,9 @@ Nunca: `tsc` sem `--noEmit`; servidor de teste sobre o banco real; dados pessoai
 | CA-MIG-2 | Cada tag do JSON vira associação; variações de caixa/espaço viram **uma** tag; JSON inválido não perde o link |
 | CA-MIG-3 | Todos os legados em `purpose='inbox'`, `source='legado'` (ADR-L03, se aprovada) |
 | CA-MIG-4 | Migração idempotente (rodar o backfill duas vezes não duplica nada) |
-| CA-MIG-5 | `pre-migracao-*.db` criado; código antigo (checkout anterior) abre o banco migrado e lista os links |
+| CA-MIG-5 | Leitura compatível logo após migrar: as consultas legadas leem o banco migrado; `tags` JSON continua espelhada após escritas V2; documentado que recuperação integral é por backup (ADR-L01) |
+| CA-MIG-7 | Falha inesperada no meio da migração propaga, não marca `user_version` e não deixa schema parcial dado como concluído; só `duplicate column name` é tolerado |
+| CA-MIG-8 | Banco novo (sem links) e banco legado migram; `PRAGMA foreign_key_check` vazio depois |
 | CA-MIG-6 | Testado em cópia do banco real; resultado registrado |
 
 ### CRUD, organização, busca, lote (L1)
@@ -57,10 +66,15 @@ Nunca: `tsc` sem `--noEmit`; servidor de teste sobre o banco real; dados pessoai
 | CA-BUSCA-1 | Busca encontra por título, URL, domínio, descrição, nota, motivo, nome de tag, categoria, projeto; sem acento/caixa |
 | CA-BUSCA-2 | Tags "qualquer" × "todas" com semântica testada |
 | CA-BUSCA-3 | 5.000 links: consulta com termo + 2 filtros < 50 ms no servidor (medido e registrado) |
-| CA-BUSCA-4 | Paginação estável (mesma ordem entre páginas) |
+| CA-BUSCA-4 | Paginação estável (mesma ordem entre páginas; `id` como desempate) |
+| CA-BUSCA-5 | `%`, `_` e `\` no termo são literais; consultas sempre parametrizadas |
+| CA-BUSCA-6 | Resultados consistentes após criar, editar, renomear/mesclar tag ou categoria, excluir e mudar finalidade |
+| CA-BUSCA-7 | `searchText` não contém userinfo nem valores de parâmetros sensíveis |
 | CA-LOTE-1 | Lote é uma transação: falha no meio não deixa estado parcial |
 | CA-LOTE-2 | Prévia do lote mostra contagem e mudança antes de confirmar |
 | CA-LOTE-3 | Seleção temporária nunca altera `checked` |
+| CA-LOTE-4 | Prévia devolve um token do estado afetado; se os registros mudaram e o impacto mudou ao confirmar, o servidor recusa e pede nova prévia |
+| CA-LOTE-5 | Sucesso só é informado depois do `saveDb()`; falha de persistência é reportada como falha |
 | CA-UI-1 | "Abrir marcados" e "Abrir por tag" continuam funcionando |
 | CA-UI-2 | Desktop ≥ 900 px e celular 390 px utilizáveis; skins × temas sem cor fixa |
 | CA-UI-3 | Todo texto novo via `t('links.*')` em pt-BR/en/es |
@@ -75,7 +89,8 @@ Nunca: `tsc` sem `--noEmit`; servidor de teste sobre o banco real; dados pessoai
 | CA-IA-3 | Cancelar interrompe o lote atual e não inicia os seguintes; falha de um lote não derruba os já concluídos |
 | CA-IA-4 | Prompt nunca contém userinfo, valor de parâmetro sensível nem host interno |
 | CA-IA-5 | Chamadas no catálogo e no `MANIFESTO` (guardrail verde) |
-| CA-IA-6 | Claude Code chamado com `--no-session-persistence` e sem ferramentas; nada em `prompt_executions` |
+| CA-IA-6 | Claude Code chamado com `--no-session-persistence` e sem ferramentas; nada em `prompt_executions`; retenção verificada por motor (transcripts, logs, temporários, erros, SSE, backups) com sentinela, sem presumir pelo flag |
+| CA-IA-10 | L1 não contém nenhuma chamada de IA (guardrail + teste de zero chamadas em todas as operações L1) |
 | CA-IA-7 | (L7) texto-sentinela da página não aparece no banco, nos backups, em `prompt_executions` nem em mensagens de erro |
 | CA-IA-8 | Proposta informa a base (`url_titulo`, `metadados`, `conteudo_temporario`) |
 | CA-IA-9 | Com IA desabilitada/indisponível, todas as funções essenciais funcionam |
@@ -85,7 +100,8 @@ Detalhados ao iniciar cada fase; já fixados:
 
 | Id | Critério |
 |---|---|
-| CA-IMP-1 | Prévia classifica válido / inválido / duplicado no lote / já existe / parecido / grupo / erro de parsing |
+| CA-IMP-1 | Prévia classifica válido / inválido / duplicado exato no lote / já existe (exato) / possível duplicata (com diferenças) / grupo / erro de parsing |
+| CA-IMP-4 | Só "já existe" exato vem marcado para pular (editável); possíveis duplicatas nunca são puladas nem fundidas automaticamente |
 | CA-IMP-2 | Reimportar o mesmo arquivo não cria nada novo |
 | CA-IMP-3 | Importação é uma transação e um `saveDb()`; falha = nada gravado |
 | CA-REC-1 | Diário parado há 7 dias → exatamente 1 pendência |
@@ -94,7 +110,10 @@ Detalhados ao iniciar cada fase; já fixados:
 | CA-RAD-1 | Biblioteca e arquivados nunca aparecem no radar |
 | CA-RAD-2 | Adiar/dispensar não altera finalidade nem estado |
 | CA-SES-1 | Restaurar mostra contagem e permite subconjunto; nenhuma aba abre sem clique |
-| CA-SAF-1 | Nenhuma aba é fechada sem `ok` do servidor para ela |
-| CA-SAF-2 | Aba que mudou de URL depois da captura não é fechada |
-| CA-SAF-3 | Abas privadas não são capturadas sem escolha explícita |
-| CA-SAF-4 | Chave de captura só vale na rota de captura; revogar bloqueia na hora |
+| CA-SAF-1 | Nenhuma aba é fechada sem persistência efetiva (`saveDb()` concluído) daquele item e autorização de fechamento na própria captura |
+| CA-SAF-2 | Aba que mudou de URL, de posição com duplicata da mesma URL, de janela, ou qualquer ambiguidade → não é fechada |
+| CA-SAF-3 | Nenhuma aba é lida de janela não escolhida explicitamente antes da leitura; captura ampla desabilitada salvo autorização consciente por captura; **prévia posterior não conta** |
+| CA-SAF-4 | Chave de captura só vale na rota de captura; revogar bloqueia na hora (L6) |
+| CA-SAF-5 | JXA só via `window.desktop` no Electron; nenhum canal RPC/rota HTTP aciona o Safari; scripts constantes, entradas validadas como JSON |
+| CA-SAF-6 | JXA nunca lê `source`/`text` das abas |
+| CA-SAF-7 | Testes de fechamento só com janelas/abas descartáveis criadas pelo teste |

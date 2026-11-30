@@ -1,5 +1,14 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L0 aprovada com ajustes
+
+- Histórico local da L0 sanitizado (commits da L0 reescritos antes de qualquer push; nenhum dado pessoal).
+- Política permanente de privacidade do repositório (`CLAUDE.md`, `docs/seguranca.md`, `npm run check:privacy`).
+- ADRs atualizadas: L01 (compatibilidade × recuperação), L05 (duplicata exata conservadora), L06 (garantias da
+  busca), L08 (sem contagem retroativa), L09 (retenção verificada por motor), L10 (JXA no Electron, janelas
+  escolhidas antes da leitura, fechamento sem ambiguidade), L13 (validação na conexão).
+- Ordem aprovada: L1 → L2a → L3 → L2b → L4 → L5 → L6 → L7 → L8.
+
 ## 2026-12-01 — L0 concluída (aguardando aprovação)
 
 Feito:

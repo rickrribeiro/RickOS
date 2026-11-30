@@ -20,10 +20,11 @@ Há dois caminhos viáveis, e o PoC exercitou os dois:
 | Celular (iPhone) | possível no futuro (alvo iOS no mesmo projeto, assinatura obrigatória) | impossível |
 | Mudança de segurança no servidor | sim: liberar origem `safari-web-extension://` numa rota dedicada | não: chamada interna, sem rede |
 
-**Recomendação (pede aprovação, ADR-L10 revisada):** implementar **primeiro o caminho B** como "Capturar abas do
-Safari" no desktop (L3, junto da importação: é o que tira as abas acumuladas do Safari mais cedo) e manter **A** como L6,
-condicionada aos testes manuais abaixo e à decisão sobre assinatura. Na web/celular, a alternativa equivalente é
-colar URLs ou importar arquivo.
+**Decisão (ADR-L10, aceita com restrições):** caminho B na L3, no processo principal do Electron (só via
+`window.desktop`, sem RPC), com escolha explícita de janelas **antes** de ler abas (o JXA não identifica janelas
+privadas e nenhuma heurística é usada), captura ampla desabilitada salvo autorização consciente, e fechamento só de
+abas persistidas e identificadas sem ambiguidade (arquitetura §12). Caminho A reavaliado na L6; nenhuma conta ou
+assinatura paga sem aprovação. Na web/celular, a alternativa equivalente é colar URLs ou importar arquivo.
 
 ## O que foi comprovado
 
@@ -63,12 +64,12 @@ Checklist para executar com o usuário (LK-601). Cada item registra resultado em
 11. Assinar com a equipe pessoal (Xcode → Signing & Capabilities → Team = Apple ID pessoal) e repetir o item 10.
 
 ### Caminho B (automação)
-1. Rodar `osascript -l JavaScript experiments/safari-capture-poc/applescript/listar-abas.js` com uma janela privada
-   aberta: as abas privadas aparecem? (se sim, a prévia precisa deixá-las desmarcadas por heurística — ex.: janela
-   sem histórico — ou a captura exige escolher janelas)
+1. Com uma janela privada **descartável** aberta, listar janelas (só id/índice/quantidade): confirmar que a janela
+   privada aparece na lista e que, portanto, a escolha explícita de janelas antes da leitura é obrigatória.
 2. Com grupos de abas: confirmar que só o grupo visível é lido.
-3. Fechar uma aba de teste por script (`tab.close()`) depois de revalidar a URL: funciona sem afetar as outras
-   (índices mudam ao fechar; fechar do último para o primeiro)?
+3. Numa janela **descartável** criada pelo teste (abas de `example.com`), fechar por script depois de revalidar
+   janela (id), posição, URL e título: funciona sem afetar as outras? Mover/duplicar uma aba durante o teste deve
+   impedir o fechamento dela.
 4. Rodar a partir do processo do rickOS desktop (Electron) e do `dev:web`: a permissão de Automação é pedida a quem?
    (Electron/Node/Terminal)
 
