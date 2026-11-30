@@ -21,5 +21,14 @@ export const entretenimento = {
   'ent.erro.cicloNaoEncontrado': 'Cycle not found.',
   'ent.erro.dataInvalida': 'Invalid date.',
   'ent.erro.cicloAtivoSemFim': 'The current cycle has not ended yet: it has no end date.',
-  'ent.erro.datasForaDeOrdem': 'The end cannot be before the start.'
+  'ent.erro.datasForaDeOrdem': 'The end cannot be before the start.',
+  'ent.erro.radarRodando': 'A news check is already running.',
+  'ent.erro.radarSemChave': 'Set the Google Gemini key in Settings → News digest.',
+  'ent.erro.radarNada': 'No tracked titles in this scope (books, dropped and untracked titles are excluded).',
+  'ent.erro.radarChave': 'The Gemini key was rejected. Check it in Settings.',
+  'ent.erro.radarLimite': 'Gemini refused due to a usage limit or quota. Try again later.',
+  'ent.erro.radarTempo': 'Gemini took too long to answer. Nothing was changed.',
+  'ent.erro.radarProvedor': 'Gemini could not answer right now. Nothing was changed.',
+  'ent.erro.radarResposta': 'The answer was incomplete or invalid; nothing was confirmed.',
+  'ent.erro.radarSemPesquisa': 'Gemini did not search the web in this check; nothing was confirmed.'
 }

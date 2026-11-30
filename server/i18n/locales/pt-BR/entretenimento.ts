@@ -21,5 +21,14 @@ export const entretenimento = {
   'ent.erro.cicloNaoEncontrado': 'Ciclo não encontrado.',
   'ent.erro.dataInvalida': 'Data inválida.',
   'ent.erro.cicloAtivoSemFim': 'O ciclo atual ainda não terminou: não tem data de conclusão.',
-  'ent.erro.datasForaDeOrdem': 'A conclusão não pode ser antes do início.'
+  'ent.erro.datasForaDeOrdem': 'A conclusão não pode ser antes do início.',
+  'ent.erro.radarRodando': 'Já há uma verificação de novidades em andamento.',
+  'ent.erro.radarSemChave': 'Configure a chave do Google Gemini em Configurações → Resumo de Notícias.',
+  'ent.erro.radarNada': 'Nenhuma obra monitorada neste escopo (livros, abandonadas e sem monitoramento ficam fora).',
+  'ent.erro.radarChave': 'A chave do Gemini foi recusada. Confira em Configurações.',
+  'ent.erro.radarLimite': 'O Gemini recusou por limite de uso ou cota. Tente mais tarde.',
+  'ent.erro.radarTempo': 'O Gemini demorou demais para responder. Nada foi alterado.',
+  'ent.erro.radarProvedor': 'O Gemini não conseguiu responder agora. Nada foi alterado.',
+  'ent.erro.radarResposta': 'A resposta veio incompleta ou inválida; nada foi confirmado.',
+  'ent.erro.radarSemPesquisa': 'O Gemini não fez pesquisa na web nesta consulta; nada foi confirmado.'
 }

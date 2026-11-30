@@ -2,6 +2,7 @@ import { PASSOS, type Passo } from '../../shared/entretenimento'
 import { broadcast } from '../events'
 import { tt } from '../i18n'
 import { definirCapa, limparCapa, removerCapa, type AlvoCapa } from './capas'
+import * as radar from './radar'
 import * as repo from './repo'
 
 /**
@@ -39,6 +40,7 @@ export function umaVez<T>(reqId: unknown, fn: () => Promise<T>): Promise<T> {
 }
 
 export function registerEntretenimentoRpc(handle: Handle): void {
+  radar.definirAviso((ids) => mudou('radar', ids?.length === 1 ? ids[0] : null))
   // leituras
   handle('ent:listar', () => repo.listarObras())
   handle('ent:obter', (_e, id: number) => repo.obterObra(id))
@@ -127,6 +129,23 @@ export function registerEntretenimentoRpc(handle: Handle): void {
     await removerCapa(alvo, id)
     mudou(alvo === 'obra' ? 'obra' : 'franquia', alvo === 'obra' ? id : null)
   })
+
+  // Radar: IA SÓ por clique (ent:verificar). Abrir a aba, cadastrar ou mexer no progresso nunca consulta.
+  handle('ent:radarEstado', () => radar.estadoRadar())
+  handle('ent:radarPlano', (_e, escopo: Parameters<typeof radar.planoRadar>[0]) => radar.planoRadar(escopo ?? { tipo: 'todas' }))
+  handle('ent:verificar', (_e, escopo: Parameters<typeof radar.verificarNovidades>[0], reqId?: string) => umaVez(reqId, () => radar.verificarNovidades(escopo ?? { tipo: 'todas' })))
+  handle('ent:novidades', (_e, filtro?: { dispensadas?: boolean }) => radar.listarNovidades(filtro ?? {}))
+  handle('ent:marcarNovidade', async (_e, id: number, status: Parameters<typeof radar.marcarNovidade>[1]) => {
+    await radar.marcarNovidade(id, status)
+    mudou('radar')
+  })
+  handle('ent:adicionarRelacionada', (_e, id: number, input: repo.ObraInput, reqId?: string) =>
+    umaVez(reqId, async () => {
+      const o = await radar.adicionarRelacionada(id, input)
+      mudou('obra', o.id)
+      return o
+    })
+  )
 
   // lançamentos conhecidos (manuais)
   handle('ent:registrarLancamento', async (_e, obraId: number, input: repo.LancamentoInput) => {

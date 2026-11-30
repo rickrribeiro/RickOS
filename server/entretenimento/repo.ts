@@ -68,7 +68,7 @@ export type { DetalheObra, EventoHistorico, FiltroHistorico, FranquiaInput, Lanc
 type P = (string | number | null)[]
 type Row = Record<string, unknown>
 
-function all<T = Row>(db: Database, sql: string, params: P = []): T[] {
+export function all<T = Row>(db: Database, sql: string, params: P = []): T[] {
   const st = db.prepare(sql)
   try {
     st.bind(params as never)
@@ -79,8 +79,8 @@ function all<T = Row>(db: Database, sql: string, params: P = []): T[] {
     st.free()
   }
 }
-const one = <T = Row>(db: Database, sql: string, params: P = []): T | null => all<T>(db, sql, params)[0] ?? null
-function exec(db: Database, sql: string, params: P = []): void {
+export const one = <T = Row>(db: Database, sql: string, params: P = []): T | null => all<T>(db, sql, params)[0] ?? null
+export function exec(db: Database, sql: string, params: P = []): void {
   const st = db.prepare(sql)
   try {
     st.run(params as never)
@@ -88,9 +88,10 @@ function exec(db: Database, sql: string, params: P = []): void {
     st.free()
   }
 }
-const lastId = (db: Database): number => Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
+export const lastId = (db: Database): number => Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
 
-async function tx<T>(fn: (db: Database) => T): Promise<T> {
+/** Transação + save (exportada para o Radar, que grava consulta, fatos e novidades juntos). */
+export async function tx<T>(fn: (db: Database) => T): Promise<T> {
   const db = await getDb()
   db.run('BEGIN')
   try {
@@ -108,13 +109,15 @@ async function tx<T>(fn: (db: Database) => T): Promise<T> {
   }
 }
 const read = async <T>(fn: (db: Database) => T): Promise<T> => fn(await getDb())
+/** Leitura sem transação (exportada para o Radar). */
+export const ler = read
 
 /** Relógio substituível nos testes. */
 let relogio = (): Date => new Date()
 export function definirRelogio(fn: (() => Date) | null): void {
   relogio = fn ?? ((): Date => new Date())
 }
-const agora = (): string => relogio().toISOString()
+export const agora = (): string => relogio().toISOString()
 
 const jparse = <T>(s: unknown, fb: T): T => {
   if (typeof s !== 'string' || !s) return fb
