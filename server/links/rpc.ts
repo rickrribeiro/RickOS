@@ -1,10 +1,11 @@
 /**
- * Canais `links:*` (Links V2). NENHUM chama IA nem faz requisição de rede: L1 é 100% local
- * (testado em __tests__/semIa.test.ts). Os seis canais legados continuam, passando pelo repositório V2.
+ * Canais `links:*` (Links V2). NENHUM chama IA. Rede só em links:buscarTitulo(s), por botão (LK-306)
+ * (testado em __tests__/semIa.test.ts e fetchSeguro.test.ts). Os seis canais legados continuam, passando pelo repositório V2.
  */
 import type { DadosLink, FiltrosLinks, OperacaoLote, OrdemLinks, PatchLink } from '../../shared/links/tipos'
 import * as repo from './repo'
 import * as importacao from './importacao'
+import * as metadados from './metadados'
 import type { FormatoImportacao } from '../../shared/links/importacao'
 import type { DecisoesImportacao } from '../../shared/links/tipos'
 
@@ -59,4 +60,8 @@ export function registerLinksRpc(handle: Handle): void {
   handle('links:importCorrigir', (_, previaId: string, i: number, url: string) => importacao.corrigirItem(previaId, i, url))
   handle('links:importAplicar', (_, previaId: string, decisoes: DecisoesImportacao) => importacao.aplicar(previaId, decisoes))
   handle('links:importDescartar', (_, previaId: string) => importacao.descartarPrevia(previaId))
+
+  // "Buscar título" (LK-306): rede só aqui, só por botão, nunca para links internos; não grava nada
+  handle('links:buscarTitulo', (_, alvo: { id?: number; url?: string }) => metadados.buscarTitulo(alvo))
+  handle('links:buscarTitulos', (_, ids: number[]) => metadados.buscarTitulos(ids))
 }

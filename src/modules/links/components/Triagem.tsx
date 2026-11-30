@@ -4,6 +4,7 @@ import { t } from '../../../i18n'
 import { timeAgo } from '../../../utils/dates'
 import { useLinksStore } from '../store/linksStore'
 import type { AcoesLista } from './ListaLinks'
+import { BuscarTitulo } from './BuscarTitulo'
 import { TagPicker } from './TagPicker'
 import { Avatar, Confirmar, mensagemDe } from './ui'
 
@@ -297,6 +298,16 @@ export function Triagem({ acoes, onSair, sugerirIa }: { acoes: AcoesLista; onSai
               </select>
               <TagPicker value={atual.tags.map((x) => x.name)} onChange={(tags) => void complementar({ tags })} />
               <textarea value={nota} rows={2} onChange={(e) => setNota(e.target.value)} onBlur={() => nota !== (atual.note ?? '') && void complementar({ note: nota })} placeholder={t('links.campo.anotacaoPlaceholder')} aria-label={t('links.campo.anotacao')} />
+              <BuscarTitulo
+                key={atual.id}
+                alvo={{ id: atual.id }}
+                atual={atual.title}
+                interno={atual.interno}
+                onUsar={(x) => {
+                  setTitulo(x)
+                  void complementar({ title: x })
+                }}
+              />
               <div className="lk-linha-campo">
                 {sugerirIa && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => sugerirIa(atual)}>

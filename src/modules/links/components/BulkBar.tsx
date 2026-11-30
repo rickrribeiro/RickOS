@@ -3,6 +3,8 @@ import { FINALIDADES, type OperacaoLote, type PreviaLote } from '../../../../sha
 import { t } from '../../../i18n'
 import { useLinksStore } from '../store/linksStore'
 import { TagPicker } from './TagPicker'
+import { TitulosEmLote } from './BuscarTitulo'
+import type { LinkV2 } from '../../../../shared/links/tipos'
 import { Confirmar, Modal, mensagemDe } from './ui'
 
 /**
@@ -15,6 +17,7 @@ export function BulkBar({ onAbrir, onConcluido }: { onAbrir: (ids: number[]) => 
   const [pedindoTags, setPedindoTags] = useState(false)
   const [novasTags, setNovasTags] = useState<string[]>([])
   const [erro, setErro] = useState<string | null>(null)
+  const [titulos, setTitulos] = useState<LinkV2[] | null>(null)
 
   if (!selecao.length) return null
 
@@ -128,6 +131,14 @@ export function BulkBar({ onAbrir, onConcluido }: { onAbrir: (ids: number[]) => 
           {t('links.acao.arquivar')}
         </button>
       )}
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={() => void window.api.links.getMany(selecao.slice(0, 50)).then(setTitulos).catch((e) => setErro(mensagemDe(e)))}
+        title={t('links.titulo.loteDica')}
+      >
+        🔎 {t('links.titulo.buscarTitulos')}
+      </button>
       <button type="button" className="btn btn-danger btn-sm" onClick={() => void preparar({ tipo: 'excluir' })}>
         {t('links.acao.excluir')}
       </button>
@@ -140,6 +151,7 @@ export function BulkBar({ onAbrir, onConcluido }: { onAbrir: (ids: number[]) => 
         </span>
       )}
 
+      {titulos && <TitulosEmLote links={titulos} onClose={() => setTitulos(null)} onAviso={onConcluido} />}
       {pedindoTags && (
         <Modal titulo={t('links.lote.tagsAdicionar')} onClose={() => setPedindoTags(false)}>
           <TagPicker value={novasTags} onChange={setNovasTags} autoFocus />

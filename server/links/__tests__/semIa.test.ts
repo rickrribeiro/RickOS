@@ -108,6 +108,11 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     await c('links:importAplicar', pv.id, { reqId: 'req-semia-0001', destino: 'inbox' })
     const pv2 = await c<{ id: string }>('links:importPreviewItens', [{ url: 'https://example.com/aba', titulo: 'Aba', grupo: 'Janela 1' }])
     await c('links:importDescartar', pv2.id)
+    // buscar título (L3) com link interno: recusado antes de qualquer rede
+    const interno = await c<{ id: number }>('links:add', { url: 'http://10.0.0.1/painel' })
+    const rt = await c<{ ok: boolean; motivo?: string }>('links:buscarTitulo', { id: interno.id })
+    assert.deepEqual(rt, { ok: false, motivo: 'interno', id: interno.id, atualizadoEm: rt && (rt as { atualizadoEm?: string }).atualizadoEm })
+    await c('links:buscarTitulos', [interno.id])
     const outro = await c<{ id: number }>('links:add', { url: 'https://example.com/b' })
     await c('links:remove', outro.id)
     await c('links:delete', (await c<{ id: number }>('links:add', { url: 'https://example.com/c' })).id)

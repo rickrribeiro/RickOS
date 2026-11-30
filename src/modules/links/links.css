@@ -274,3 +274,5 @@
 .lk-tri-extra-campos { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .lk-tri-atalhos { font-size: 11px; color: var(--text-muted); }
 .lk-tri:focus { outline: none; }
+.lk-buscar-titulo { font-size: 12px; display: block; margin-top: 4px; }
+.lk-sugestao-titulo b { color: var(--text-primary); }

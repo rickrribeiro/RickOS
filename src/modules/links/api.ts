@@ -43,7 +43,14 @@ export interface LinksApi {
   importCorrigir: (previaId: string, i: number, url: string) => Promise<PreviaImportacao>
   importAplicar: (previaId: string, decisoes: DecisoesImportacao) => Promise<ResultadoImportacao | PreviaMudou>
   importDescartar: (previaId: string) => Promise<void>
+  /** "Buscar título" (só por botão; nunca grava; links internos são recusados). */
+  buscarTitulo: (alvo: { id?: number; url?: string }) => Promise<ResultadoTitulo>
+  buscarTitulos: (ids: number[]) => Promise<ResultadoTitulo[]>
 }
+
+export type ResultadoTitulo =
+  | { ok: true; id?: number; titulo: string | null; site: string | null; urlFinal: string; atualizadoEm?: string }
+  | { ok: false; id?: number; motivo: string }
 
 export type LinksWindowApi = LinksApi & {
   /** `links:changed`: algo mudou (nesta ou em outra janela/aparelho). */
@@ -55,5 +62,5 @@ export const LINKS_METHODS: (keyof LinksApi)[] = [
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
   'bulkPreview', 'bulkApply',
-  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar'
+  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar', 'buscarTitulo', 'buscarTitulos'
 ]

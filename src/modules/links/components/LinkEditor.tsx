@@ -3,6 +3,7 @@ import { FINALIDADES, type DadosLink, type Finalidade, type LinkV2 } from '../..
 import { classificarRisco, redigir, validarUrl } from '../../../../shared/links/url'
 import { t } from '../../../i18n'
 import { useLinksStore } from '../store/linksStore'
+import { BuscarTitulo } from './BuscarTitulo'
 import { TagPicker } from './TagPicker'
 import { Modal, mensagemDe } from './ui'
 
@@ -123,6 +124,7 @@ export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSal
         <label className="editor-field">
           <span>{t('links.campo.titulo')}</span>
           <input value={f.title} onChange={(e) => set('title', e.target.value)} placeholder={t('links.campo.tituloPlaceholder')} autoFocus={!!link} />
+          {validacao?.ok && <BuscarTitulo alvo={link && f.url === link.url ? { id: link.id } : { url: f.url }} atual={f.title} interno={risco?.interno} onUsar={(x) => set('title', x)} />}
         </label>
 
         <div className="editor-field">
