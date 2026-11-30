@@ -134,7 +134,7 @@ Molde simples para copiar: `todos` / `habits`.
 * `docs/ia.md`: catálogo detalhado de features para brainstorm. Pode estar desatualizado; o código manda.
 * `docs/estudos.md`: módulo Estudos (arquitetura, Codex, repositório/Sincronizar, cenários, revisão dos prompts).
 * `docs/studies/LEARNING-ENGINE.md`: Estudo guiado (arquitetura, contratos, prompts congelados em `shared/prompts/estudos/v2/fontes/`, planejamento por fases); `docs/studies/HISTORICO-BENCHMARKS.md`: síntese das avaliações e uso do laboratório.
-* `docs/banco-integridade-e-operacao.md`: integridade referencial, guarda de migração, reparo de órfãos, transferência de tópico, backup e recuperação.
+* `docs/banco-integridade-e-operacao.md`: integridade referencial, migrações (cópia automática), reparo de órfãos, transferência de tópico, backup e recuperação.
 * `docs/entretenimento.md`: módulo Entretenimento (modelo de dados, regras de progresso/ciclos, Radar, limitações do Gemini).
 * `docs/entretenimento.md`: módulo Entretenimento (modelo de dados, regras de progresso/ciclos, Radar, limitações do Gemini).
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.
