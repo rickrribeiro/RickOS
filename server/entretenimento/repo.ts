@@ -7,6 +7,7 @@ import {
   STATUS_EXTERNO,
   STATUS_PESSOAL,
   TIPOS_CONSUMO,
+  TIPOS_HISTORICO_CONSUMO,
   TIPOS_LANCAMENTO,
   TIPOS_OBRA,
   avancar,
@@ -38,6 +39,7 @@ import {
   type Lancamento,
   type Obra,
   type ObraResumo,
+  type PaginaHistorico,
   type Passo,
   type Progresso,
   type ResultadoCiclo,
@@ -52,7 +54,7 @@ import {
 import { getDb, saveDb } from '../database/db'
 import { tt } from '../i18n'
 
-export type { DetalheObra, EventoHistorico, FiltroHistorico, FranquiaInput, LancamentoInput, ObraInput }
+export type { DetalheObra, EventoHistorico, FiltroHistorico, FranquiaInput, LancamentoInput, ObraInput, PaginaHistorico }
 
 /**
  * Repositório do Entretenimento (tabelas `ent_*`). Toda escrita é uma transação síncrona + save.
@@ -853,26 +855,64 @@ export const obterObra = (id: number): Promise<DetalheObra> =>
 
 
 
-export const listarHistorico = (f: FiltroHistorico = {}): Promise<EventoHistorico[]> =>
+/**
+ * Evento do cadastro (não é consumo). Desde a E03 o cadastro grava a nota NOTA_CADASTRO; antes
+ * disso, o único rastro inequívoco é o progresso inicial: um evento 'progresso' sem "antes" só
+ * nasce no cadastro (toda mudança posterior grava o valor anterior).
+ */
+const SQL_DO_CADASTRO = `(COALESCE(e.note, '') = '${NOTA_CADASTRO}' OR (e.kind = 'progresso' AND e.before IS NULL))`
+
+/** Limite do período: instante ISO como veio; só a data = meia-noite UTC (compatível com a E01). */
+function limite(v: unknown, fimDoDia: boolean): string | null {
+  if (typeof v !== 'string') return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return fimDoDia ? new Date(Date.parse(v + 'T00:00:00Z') + 86_400_000).toISOString() : new Date(v + 'T00:00:00Z').toISOString()
+  const t = Date.parse(v)
+  return Number.isFinite(t) ? new Date(t).toISOString() : null
+}
+
+/** WHERE do histórico (sem cursor): período, tipo, obra, franquia e modo. Usado também pelas estatísticas. */
+export function filtroDoHistorico(f: FiltroHistorico): { where: string[]; ps: P } {
+  const where: string[] = []
+  const ps: P = []
+  const de = limite(f.de, false)
+  const ate = limite(f.ate, true)
+  if (de) where.push('e.at >= ?'), ps.push(de)
+  if (ate) where.push('e.at < ?'), ps.push(ate)
+  const tipo = oneOf(TIPOS_OBRA, f.tipoObra)
+  if (tipo) where.push('w.kind = ?'), ps.push(tipo)
+  if (f.obraId != null) where.push('e.workId = ?'), ps.push(idValido(f.obraId))
+  if (f.franquiaId != null) where.push('w.franchiseId = ?'), ps.push(idValido(f.franquiaId))
+  if (!f.incluirAjustes) where.push(`e.kind IN (${TIPOS_HISTORICO_CONSUMO.map((k) => `'${k}'`).join(', ')}) AND NOT ${SQL_DO_CADASTRO}`)
+  return { where, ps }
+}
+
+const aEventoHistorico = (r: Row): EventoHistorico => ({
+  ...aEvento(r),
+  obraTitulo: String(r.workTitle),
+  obraTipo: r.workKind as TipoObra,
+  franquiaId: r.workFranchise == null ? null : Number(r.workFranchise),
+  cicloNumero: r.cycleNumber == null ? null : Number(r.cycleNumber),
+  cadastro: !!r.fromSignup
+})
+
+/** Uma página do histórico (mais recentes primeiro), com cursor estável mesmo com eventos no mesmo instante. */
+export const paginaHistorico = (f: FiltroHistorico = {}): Promise<PaginaHistorico> =>
   read((db) => {
-    const where: string[] = []
-    const ps: P = []
-    const dia = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
-    const de = dia(f.de)
-    const ate = dia(f.ate)
-    if (de) where.push('e.at >= ?'), ps.push(de)
-    if (ate) where.push('e.at < ?'), ps.push(new Date(Date.parse(ate + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10))
-    const tipo = oneOf(TIPOS_OBRA, f.tipoObra)
-    if (tipo) where.push('w.kind = ?'), ps.push(tipo)
-    if (f.obraId != null) where.push('e.workId = ?'), ps.push(idValido(f.obraId))
-    if (!f.incluirAjustes) where.push("e.kind NOT IN ('correcao', 'status')")
-    const limite = Math.min(1000, Math.max(1, Math.round(Number(f.limite) || 300)))
+    const { where, ps } = filtroDoHistorico(f)
+    const c = f.cursor
+    if (c && typeof c.em === 'string' && Number.isInteger(Number(c.id))) where.push('(e.at < ? OR (e.at = ? AND e.id < ?))'), ps.push(c.em, c.em, Number(c.id))
+    const n = Math.min(500, Math.max(1, Math.round(Number(f.limite) || 100)))
     const rows = all(
       db,
-      `SELECT e.*, w.title AS workTitle, w.kind AS workKind, c.number AS cycleNumber FROM ent_events e
-       JOIN ent_works w ON w.id = e.workId LEFT JOIN ent_cycles c ON c.id = e.cycleId
-       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY e.at DESC, e.id DESC LIMIT ${limite}`,
+      `SELECT e.*, w.title AS workTitle, w.kind AS workKind, w.franchiseId AS workFranchise, c.number AS cycleNumber, ${SQL_DO_CADASTRO} AS fromSignup
+       FROM ent_events e JOIN ent_works w ON w.id = e.workId LEFT JOIN ent_cycles c ON c.id = e.cycleId
+       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY e.at DESC, e.id DESC LIMIT ${n + 1}`,
       ps
     )
-    return rows.map((r) => ({ ...aEvento(r), obraTitulo: String(r.workTitle), obraTipo: r.workKind as TipoObra, cicloNumero: r.cycleNumber == null ? null : Number(r.cycleNumber) }))
+    const eventos = rows.slice(0, n).map(aEventoHistorico)
+    const ultimo = eventos[eventos.length - 1]
+    return { eventos, proximo: rows.length > n && ultimo ? { em: ultimo.em, id: ultimo.id } : null }
   })
+
+/** Histórico como lista simples (primeira página). */
+export const listarHistorico = (f: FiltroHistorico = {}): Promise<EventoHistorico[]> => paginaHistorico({ ...f, limite: f.limite ?? 300 }).then((p) => p.eventos)

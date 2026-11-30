@@ -258,19 +258,33 @@ export interface DetalheObra {
 }
 
 export interface FiltroHistorico {
+  /** Início do período: instante ISO (o cliente manda a meia-noite LOCAL) ou só a data (UTC). */
   de?: string | null
+  /** Fim do período, exclusivo quando instante; data = o dia inteiro (UTC). */
   ate?: string | null
   tipoObra?: TipoObra | null
   obraId?: number | null
-  /** Correções e mudanças de status ficam fora por padrão (não são consumo). */
+  franquiaId?: number | null
+  /** Todas as atividades (correções, status, cadastro…). Padrão: só consumo (TIPOS_HISTORICO_CONSUMO). */
   incluirAjustes?: boolean
+  /** Página seguinte: eventos antes deste (ordem: mais recentes primeiro). */
+  cursor?: { em: string; id: number } | null
   limite?: number
 }
 
 export interface EventoHistorico extends Evento {
   obraTitulo: string
   obraTipo: TipoObra
+  franquiaId: number | null
   cicloNumero: number | null
+  /** Registrado pelo cadastro (progresso informado ao cadastrar): nunca conta como consumo. */
+  cadastro: boolean
+}
+
+export interface PaginaHistorico {
+  eventos: EventoHistorico[]
+  /** Cursor da próxima página (null = acabou). */
+  proximo: { em: string; id: number } | null
 }
 
 /** Resultado de uma mudança de progresso: a obra atualizada e o token para desfazer (curto prazo). */

@@ -44,6 +44,7 @@ export function registerEntretenimentoRpc(handle: Handle): void {
   handle('ent:obter', (_e, id: number) => repo.obterObra(id))
   handle('ent:franquias', () => repo.listarFranquias())
   handle('ent:historico', (_e, filtro?: repo.FiltroHistorico) => repo.listarHistorico(filtro ?? {}))
+  handle('ent:paginaHistorico', (_e, filtro?: repo.FiltroHistorico) => repo.paginaHistorico(filtro ?? {}))
 
   // obras
   handle('ent:criar', (_e, input: repo.ObraInput, reqId?: string) =>
