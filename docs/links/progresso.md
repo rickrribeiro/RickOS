@@ -1,9 +1,17 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — Revisão do isolamento dos testes (antes da L2a)
+
+- Removida a variável opcional `RICKOS_PROIBIR_DADOS_REAIS` (introduzida na L1): dependia de alguém lembrar de
+  configurá-la. No lugar, isolamento automático: `npm test` pré-carrega `server/__tests__/isolamento.ts` (pasta
+  temporária nova por processo) e `dataDir()` recusa, dentro do test runner do Node, pasta fora do temporário.
+  `npm run dev`/`dev:web` não mudam. Testes: `server/__tests__/isolamento.test.ts`.
+- Exemplos dos testes da L1 trocados por nomes inequivocamente sintéticos (commits locais reescritos).
+
 ## 2026-12-01 — L1 concluída (aguardando aprovação para a L2a)
 
-Tudo testado em pasta temporária / servidor isolado (`RICKOS_DATA_DIR` próprio, porta 4399, web 5399,
-`RICKOS_PROIBIR_DADOS_REAIS=1`) com dados **sintéticos** (`example.com`/`.org`/`.net`). O banco real não foi
+Tudo testado em pasta temporária / servidor isolado (`RICKOS_DATA_DIR` próprio, porta 4399, web 5399) com
+dados **sintéticos** (`example.com`/`.org`/`.net`). O banco real não foi
 aberto por nenhum servidor desta fase.
 
 | Tarefa | Resultado |
