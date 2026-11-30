@@ -675,5 +675,7 @@ export const links = {
   'links.vinc.titulo': 'Links',
   'links.vinc.vazio': 'Nenhum link vinculado. Vincule pelo módulo Links (editor ou seleção).',
   'links.captura.nomePlaceholder': 'Nome (opcional)',
-  'links.captura.nomeRotulo': 'Nome do link (opcional)'
+  'links.captura.nomeRotulo': 'Nome do link (opcional)',
+  'links.linha.renomear': 'Novo nome do link',
+  'links.linha.renomearDica': 'Duplo clique para renomear'
 }

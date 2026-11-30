@@ -232,6 +232,9 @@ export function Fila({ links, acoes, limite }: { links: LinkV2[]; acoes: AcoesLi
                   </button>
                 </>
               )}
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => acoes.editar(l)} aria-label={t('links.acao.editar')} title={t('links.acao.editar')}>
+                ✏️
+              </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => acoes.concluir(l)} title={t('links.consumo.concluir')}>
                 ✓
               </button>

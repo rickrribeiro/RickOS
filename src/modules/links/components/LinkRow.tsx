@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import type { LinkV2 } from '../../../../shared/links/tipos'
 import { t } from '../../../i18n'
 import { timeAgo } from '../../../utils/dates'
@@ -56,6 +56,16 @@ export function LinkRow({
   const { densidade, mostrar, visao } = useLinksStore()
   const visto = link.lastOpenedAt ? timeAgo(link.lastOpenedAt) : null
   const maxTags = card ? 3 : densidade === 'compacta' ? 2 : 6
+  // renomear no lugar: duplo clique no nome (Enter salva, Esc cancela)
+  const [renomeando, setRenomeando] = useState<string | null>(null)
+  function salvarNome(): void {
+    const novo = renomeando?.trim()
+    setRenomeando(null)
+    if (!novo || novo === link.title) return
+    const fn = (): Promise<unknown> => window.api.links.edit(link.id, { title: novo })
+    if (onAcao) onAcao(fn)
+    else void fn().catch((e) => onAviso(e instanceof Error ? e.message : String(e)))
+  }
 
   async function copiar(): Promise<void> {
     try {
@@ -82,9 +92,25 @@ export function LinkRow({
       <Avatar dominio={link.domain} titulo={link.title} />
       <div className="lk-linha-corpo">
         <div className="lk-linha-titulo">
-          <button type="button" className="lk-titulo" onClick={onAbrir} disabled={!link.abrir} title={link.urlExibicao}>
-            {link.title}
-          </button>
+          {renomeando !== null ? (
+            <input
+              className="lk-renomear"
+              value={renomeando}
+              autoFocus
+              maxLength={500}
+              onChange={(e) => setRenomeando(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') salvarNome()
+                if (e.key === 'Escape') setRenomeando(null)
+              }}
+              onBlur={salvarNome}
+              aria-label={t('links.linha.renomear')}
+            />
+          ) : (
+            <button type="button" className="lk-titulo" onClick={onAbrir} onDoubleClick={(e) => (e.preventDefault(), setRenomeando(link.title))} disabled={!link.abrir} title={`${link.urlExibicao}\n${t('links.linha.renomearDica')}`}>
+              {link.title}
+            </button>
+          )}
           <span className="lk-dominio" title={link.urlExibicao}>
             {link.sensivel && <span aria-label={t('links.aviso.sensivel')}>🔒 </span>}
             {link.interno && <span aria-label={t('links.aviso.interno')}>🏠 </span>}
@@ -144,6 +170,9 @@ export function LinkRow({
         </span>
       )}
       <div className="lk-acoes">
+        <button type="button" className="btn btn-secondary btn-sm lk-editar" onClick={onEditar} aria-label={t('links.acao.editar')} title={t('links.acao.editar')}>
+          ✏️
+        </button>
         <button type="button" className="btn btn-secondary btn-sm lk-abrir" onClick={onAbrir} disabled={!link.abrir} aria-label={t('links.acao.abrirTitulo', { titulo: link.title })} title={t('links.acao.abrir')}>
           ↗<span className="lk-abrir-txt"> {t('links.acao.abrir')}</span>
         </button>

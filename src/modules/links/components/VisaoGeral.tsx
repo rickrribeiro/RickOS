@@ -74,11 +74,16 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
             {geral && geral.primarios.length === 0 && <p className="lk-bloco-vazio">{t('links.geral.semPrimarios')}</p>}
             <div className="lk-tiles">
               {geral?.primarios.map((l) => (
-                <button key={l.id} type="button" className="lk-tile" onClick={() => acoes.abrir([l])} disabled={!l.abrir} title={l.urlExibicao}>
-                  <Avatar dominio={l.domain} titulo={l.title} />
-                  <span className="lk-tile-titulo">{l.title}</span>
-                  <span className="lk-tile-dominio">{l.domain}</span>
-                </button>
+                <span key={l.id} className="lk-tile-caixa">
+                  <button type="button" className="lk-tile" onClick={() => acoes.abrir([l])} disabled={!l.abrir} title={l.urlExibicao}>
+                    <Avatar dominio={l.domain} titulo={l.title} />
+                    <span className="lk-tile-titulo">{l.title}</span>
+                    <span className="lk-tile-dominio">{l.domain}</span>
+                  </button>
+                  <button type="button" className="lk-tile-editar" onClick={() => acoes.editar(l)} aria-label={t('links.acao.editar')} title={t('links.acao.editar')}>
+                    ✏️
+                  </button>
+                </span>
               ))}
             </div>
           </section>
@@ -113,6 +118,9 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
                     {l.title}
                   </button>
                   <span className="lk-inbox-acoes" role="group" aria-label={t('links.geral.classificar', { titulo: l.title })}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => acoes.editar(l)} aria-label={t('links.acao.editar')} title={t('links.acao.editar')}>
+                      ✏️
+                    </button>
                     {(['primary', 'later', 'library'] as const).map((f) => (
                       <button key={f} type="button" className="btn btn-secondary btn-sm" onClick={() => void classificar(l, f)}>
                         {t(`links.finalidade.${f}`)}
