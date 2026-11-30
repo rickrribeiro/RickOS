@@ -15,9 +15,9 @@ Critérios `CA-*` estão em [aceite-e-testes.md](aceite-e-testes.md).
 | L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ✅ |
 | L4 | Recorrência, consumo, fila, radar | ✅ |
 | L5 | Coleções e sessões | ✅ |
-| L6 | rickOS Capture (Safari) | ⬜ |
-| L7 | Enriquecimento manual | ⬜ |
-| L8 | Integrações, busca semântica sob demanda, revisão final | ⬜ |
+| L6 | rickOS Capture (Safari) | ⬜ (não planejada nesta rodada; captura via JXA da L3 cobre o uso) |
+| L7 | Enriquecimento manual | ✅ |
+| L8 | Integrações, busca semântica sob demanda, revisão final | ✅ |
 
 **Ordem aprovada: L1 → L2a → L3 → L2b → L4 → L5 → L6 → L7 → L8.** Divisão da L2: dividir a L2 em **L2a** (navegação interna, lista compacta, captura
 rápida, edição completa — o mínimo para substituir a página atual) e **L2b** (cards, agrupado, Visão geral completa,

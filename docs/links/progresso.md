@@ -1,5 +1,13 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L7 e L8 concluídas (fim do plano do Links V2; validação manual pendente)
+
+- **L7, enriquecimento (só por botão + confirmação):** `server/links/enriquecimento.ts` busca na hora o texto público (`buscarTextoPublico`, mesmas proteções do `fetchSeguro`, até 1 MB, sem cookies/credenciais) e chama `links.enriquecer`; grava só resumo, conceitos, palavras-chave, data e metadados (`link_enrichment`). Login/paywall/pouco texto/vídeo sem texto público → "sem conteúdo suficiente", nada inventado. Resumo entra na busca e no JSON. Mesmo job/cancelamento da L3 (`iniciarJobPorLink`).
+- **Relacionados:** regras (tags, categoria, domínio, palavras do título/resumo); "Analisar com IA" (`links.relacionar`) é outra ação explícita e não grava nada.
+- **Retenção local (pendência da L3, resolvida):** uma chamada sintética por motor com sentinela aleatória, mesmas opções do app. Claude Code (`--no-session-persistence`, sem ferramentas): nenhum transcript/sessão criado; sentinela ausente de `~/.claude*`, `$TMPDIR`, `/tmp` e do banco. Codex (`--ephemeral`): nenhuma sessão gravada; `logs_*.sqlite` mudou, mas sem a sentinela. Os dois ficam disponíveis; ChatGPT segue fora das chamadas de Links (não validado). Retenção no provedor externo não é garantida.
+- **L8:** Projetos (já havia seletor, filtro e lote) ganham a seção de links na página do projeto; Estudos via `link_study` (menu "Estudos…", lote, filtro, materiais no tópico livre e no guiado); "Criar tarefa no Inbox" com título/descrição revisados, URL na nota e `link_todos`; consultas determinísticas em `server/links/consultas.ts` (canal `links:consulta`). O Jarvis hoje só manda um pedido livre ao CLI, sem ferramentas: a integração conversacional fica para uma fase do próprio Jarvis.
+- **Melhorias futuras (não feitas):** embeddings/busca semântica, se a busca convencional não bastar; transcrição de vídeos; agrupamento além dos itens carregados; extensão do Safari (L6).
+
 ## 2026-12-01 — L5 concluída (aguardando validação manual; L6 não iniciada)
 
 - **Coleções** (`server/links/colecoes.ts`): grupos manuais ordenados, link em várias, favoritas na Visão geral, filtro `colecaoId`, conversão explícita dos marcados (não desmarca), excluir não apaga links.
