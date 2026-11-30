@@ -1,16 +1,102 @@
-import React from 'react'
-import { t } from '../../../i18n'
+import React, { useCallback, useEffect, useState } from 'react'
+import { t, type MessageKey } from '../../../i18n'
+import { Biblioteca } from '../components/Biblioteca'
+import { DetalheDaFranquia, DetalheDaObra } from '../components/Detalhes'
+import { FormObra } from '../components/FormObra'
+import { ToastDesfazer } from '../components/ui'
+import { useEntStore } from '../store/entStore'
+import '../entretenimento.css'
 
-/** Entretenimento (módulo Pessoal): séries, animes, filmes, mangás e livros. Ver docs/entretenimento.md. */
+/** Entretenimento (Pessoal): séries, animes, filmes, mangás e livros. Ver docs/entretenimento.md. Nada aqui chama IA. */
+const ABAS = ['visao', 'biblioteca', 'radar', 'livros', 'historico'] as const
+type Aba = (typeof ABAS)[number]
+/** Abas que ainda não têm conteúdo (próximas etapas): mostram só um aviso honesto, sem dado fictício. */
+const PRONTAS: Aba[] = ['biblioteca']
+
+type Aberto = { tipo: 'obra'; id: number } | { tipo: 'franquia'; id: number }
+
+function abaSalva(): Aba {
+  try {
+    const v = localStorage.getItem('rickos:ent:aba') as Aba | null
+    return v && ABAS.includes(v) ? v : 'biblioteca'
+  } catch {
+    return 'biblioteca'
+  }
+}
+
 export function EntretenimentoPage(): React.ReactElement {
+  const { carregar, carregado, carregando, erro } = useEntStore()
+  const [aba, setAba] = useState<Aba>(abaSalva)
+  const [nova, setNova] = useState(false)
+  const [pilha, setPilha] = useState<Aberto[]>([])
+
+  useEffect(() => {
+    void carregar()
+    // outro cliente (celular/desktop) mudou algo: recarrega, agrupando rajadas
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const off = window.api.ent.onUpdated(() => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void carregar(), 400)
+    })
+    return () => {
+      off()
+      if (timer) clearTimeout(timer)
+    }
+  }, [carregar])
+
+  const trocarAba = (a: Aba): void => {
+    setAba(a)
+    try {
+      localStorage.setItem('rickos:ent:aba', a)
+    } catch {
+      /* sem storage */
+    }
+  }
+  const abrir = useCallback((a: Aberto, empilhar: boolean) => setPilha((p) => (empilhar ? [...p, a] : [a])), [])
+  const topo = pilha[pilha.length - 1]
+  const nav = {
+    onClose: () => setPilha([]),
+    voltar: pilha.length > 1 ? () => setPilha((p) => p.slice(0, -1)) : undefined,
+    abrirObra: (id: number) => abrir({ tipo: 'obra', id }, true),
+    abrirFranquia: (id: number) => abrir({ tipo: 'franquia', id }, true)
+  }
+
   return (
-    <div className="module-page">
-      <div className="module-header">
+    <div className="module-page ent-pagina">
+      <div className="ent-cabecalho">
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700 }}>{t('nav.page.entretenimento')}</h2>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('ent.subtitulo')}</p>
+          <h2>{t('nav.page.entretenimento')}</h2>
+          <p>{t('ent.subtitulo')}</p>
         </div>
       </div>
+      <nav className="ent-abas" role="tablist">
+        {ABAS.map((a) => (
+          <button key={a} type="button" role="tab" aria-selected={aba === a} className={`${aba === a ? 'active' : ''} ${PRONTAS.includes(a) ? '' : 'futura'}`} onClick={() => trocarAba(a)}>
+            {t(`ent.aba.${a}` as MessageKey)}
+          </button>
+        ))}
+      </nav>
+
+      {!PRONTAS.includes(aba) ? (
+        <p className="ent-em-breve">{t('ent.aba.emBreve')}</p>
+      ) : erro && !carregado ? (
+        <div className="ent-estado">
+          <p>{t('ent.bib.erro')}</p>
+          <p className="muted">{erro}</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void carregar()}>
+            {t('ent.bib.tentar')}
+          </button>
+        </div>
+      ) : !carregado ? (
+        <div className="ent-estado">{carregando ? t('ent.bib.carregando') : null}</div>
+      ) : (
+        <Biblioteca onNova={() => setNova(true)} onAbrirObra={(o) => abrir({ tipo: 'obra', id: o.id }, false)} onAbrirFranquia={(id) => abrir({ tipo: 'franquia', id }, false)} />
+      )}
+
+      {topo?.tipo === 'obra' && <DetalheDaObra key={`o${topo.id}`} id={topo.id} {...nav} />}
+      {topo?.tipo === 'franquia' && <DetalheDaFranquia key={`f${topo.id}`} id={topo.id} {...nav} />}
+      {nova && <FormObra onClose={() => setNova(false)} />}
+      <ToastDesfazer />
     </div>
   )
 }
