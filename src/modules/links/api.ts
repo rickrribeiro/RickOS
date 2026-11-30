@@ -1,7 +1,9 @@
 import type {
   CategoriaLinks, ContagensLinks, DadosLink, FiltrosLinks, LinkV2, OperacaoLote, OrdemLinks, PaginaLinks, PatchLink,
-  PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks
+  PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks, PreviaImportacao, DecisoesImportacao,
+  ResultadoImportacao, PreviaMudou
 } from '../../../shared/links/tipos'
+import type { FormatoImportacao } from '../../../shared/links/importacao'
 
 type CategoriaInput = { name: string; color?: string; icon?: string | null }
 
@@ -35,6 +37,11 @@ export interface LinksApi {
   categoryDelete: (id: number, escolha?: { destinoId: number | null; token: string }) => Promise<{ links: number }>
   bulkPreview: (ids: number[], op: OperacaoLote) => Promise<PreviaLote>
   bulkApply: (ids: number[], op: OperacaoLote, token: string) => Promise<ResultadoLote>
+  importPreview: (texto: string, formato?: FormatoImportacao) => Promise<PreviaImportacao>
+  importPreviewItens: (itens: Array<{ url: string; titulo?: string | null; grupo?: string | null }>) => Promise<PreviaImportacao>
+  importCorrigir: (previaId: string, i: number, url: string) => Promise<PreviaImportacao>
+  importAplicar: (previaId: string, decisoes: DecisoesImportacao) => Promise<ResultadoImportacao | PreviaMudou>
+  importDescartar: (previaId: string) => Promise<void>
 }
 
 export type LinksWindowApi = LinksApi & {
@@ -46,5 +53,6 @@ export const LINKS_METHODS: (keyof LinksApi)[] = [
   'list', 'ids', 'get', 'getMany', 'counts', 'add', 'edit', 'remove', 'archive', 'mark', 'opened',
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
-  'bulkPreview', 'bulkApply'
+  'bulkPreview', 'bulkApply',
+  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar'
 ]

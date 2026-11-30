@@ -460,3 +460,9 @@
   .lk-modal { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .lk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 640px) {
+  .lk-imp-item { flex-wrap: wrap; }
+  .lk-imp-item select { max-width: none; width: 100%; min-height: 40px; }
+  .lk-imp-itens { max-height: none; }
+  .lk-imp-cont { min-height: 36px; }
+}

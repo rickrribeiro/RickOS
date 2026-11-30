@@ -6,6 +6,7 @@ import { GradeCategorias, ListaLinks, type AcoesLista } from '../components/List
 import { Navegacao } from '../components/Navegacao'
 import { Organizar } from '../components/Organizar'
 import { VisaoGeral } from '../components/VisaoGeral'
+import { Importar } from '../components/importacao/Importar'
 import { Confirmar, mensagemDe } from '../components/ui'
 import { abrirLinks, type ResultadoAbertura } from '../lib/abrir'
 import { useLinksStore } from '../store/linksStore'
@@ -22,6 +23,7 @@ export function LinksPage(): React.ReactElement {
   const [novoCom, setNovoCom] = useState<string | null>(null)
   const [excluindo, setExcluindo] = useState<LinkV2 | null>(null)
   const [organizando, setOrganizando] = useState(false)
+  const [importando, setImportando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [veioDaBusca, setVeioDaBusca] = useState(false)
 
@@ -87,7 +89,8 @@ export function LinksPage(): React.ReactElement {
         setAviso(mensagemDe(e))
       }),
     aviso: setAviso,
-    detalhes: (url) => setNovoCom(url)
+    detalhes: (url) => setNovoCom(url),
+    importar: () => setImportando(true)
   }
 
   return (
@@ -143,6 +146,20 @@ export function LinksPage(): React.ReactElement {
         />
       )}
       {organizando && <Organizar onClose={() => setOrganizando(false)} />}
+      {importando && (
+        <Importar
+          destinoInicial={(['inbox', 'primary', 'later', 'library'] as const).find((f) => f === s.visao)}
+          onClose={() => setImportando(false)}
+          acoes={{
+            irInbox: () => s.setVisao('inbox'),
+            triar: () => s.setVisao('inbox'),
+            verImportados: (importId) => {
+              s.setFiltros({ importId })
+              s.setVisao('ativos', { manterFiltros: true })
+            }
+          }}
+        />
+      )}
     </div>
   )
 }

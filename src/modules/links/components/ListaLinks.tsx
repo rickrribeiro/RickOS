@@ -15,6 +15,7 @@ export interface AcoesLista {
   acaoLinha: (fn: () => Promise<unknown>) => void
   aviso: (msg: string) => void
   detalhes: (url: string) => void
+  importar: () => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -70,6 +71,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
           categoriaInicial={typeof s.categoriaAberta === 'number' ? s.categoriaAberta : null}
           onSalvo={acoes.aviso}
           onDetalhes={acoes.detalhes}
+          onImportar={acoes.importar}
         />
       )}
 
@@ -116,6 +118,14 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
         </Popover>
       </div>
       {filtrosAbertos && <PainelFiltros />}
+      {typeof s.filtros.importId === 'number' && (
+        <div className="lk-tag-ativa">
+          <span>{t('links.imp.filtroAtivo')}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => s.setFiltros({ importId: undefined })}>
+            {t('links.filtros.limparTag')}
+          </button>
+        </div>
+      )}
       {tagFiltrada && (
         <div className="lk-tag-ativa">
           <span>{t('links.filtros.tagAtiva', { nome: tagFiltrada.name })}</span>

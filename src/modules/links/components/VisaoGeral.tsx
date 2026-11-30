@@ -45,7 +45,7 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
         placeholder={t('links.geral.buscar')}
         aria-label={t('links.busca.rotulo')}
       />
-      <CapturaRapida onSalvo={acoes.aviso} onDetalhes={acoes.detalhes} />
+      <CapturaRapida onSalvo={acoes.aviso} onDetalhes={acoes.detalhes} onImportar={acoes.importar} />
 
       {semLinks ? (
         <section className="lk-bloco lk-boas-vindas">

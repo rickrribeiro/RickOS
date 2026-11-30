@@ -9,13 +9,15 @@ import { mensagemDe } from './ui'
  * Captura rápida: colar a URL → Enter → continuar. Só a URL é obrigatória. O destino (finalidade) aparece
  * SEMPRE escrito ao lado do botão: na visão de uma finalidade ele começa nela, à vista e trocável; nunca há
  * classificação silenciosa. Categoria é opcional. Nada de IA nem busca de conteúdo.
- * (A importação de várias URLs da L3 entra ao lado deste componente.)
+ * Ao lado: "Importar…" (várias URLs, OneTab, favoritos, JSON — LK-304).
  */
-export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, onDetalhes, autoFocus }: {
+export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, onDetalhes, onImportar, autoFocus }: {
   finalidadeInicial?: Finalidade
   categoriaInicial?: number | null
   onSalvo: (mensagem: string) => void
   onDetalhes: (url: string) => void
+  /** Abre a importação de várias URLs / OneTab / favoritos / JSON (LK-304). */
+  onImportar?: () => void
   autoFocus?: boolean
 }): React.ReactElement {
   const categorias = useLinksStore((s) => s.categorias)
@@ -87,6 +89,11 @@ export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, on
         <button type="button" className="lk-link" onClick={() => onDetalhes(url)}>
           {t('links.captura.detalhes')}
         </button>
+        {onImportar && (
+          <button type="button" className="lk-link lk-importar" onClick={onImportar}>
+            ⇪ {t('links.imp.botao')}
+          </button>
+        )}
       </div>
       {opcoes && (
         <div className="lk-captura-opcoes">
