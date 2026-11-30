@@ -38,7 +38,8 @@ const CHAVE_GEMINI = 'gemini_api_key'
 const PRECOS: Record<string, { entrada: number; saida: number; pesquisa: 'consulta' | 'prompt' }> = {
   'gemini-3.1-flash-lite': { entrada: 0.25, saida: 1.5, pesquisa: 'consulta' },
   'gemini-3.5-flash-lite': { entrada: 0.3, saida: 2.5, pesquisa: 'consulta' },
-  'gemini-2.5-flash-lite': { entrada: 0.1, saida: 0.4, pesquisa: 'prompt' }
+  'gemini-2.5-flash-lite': { entrada: 0.1, saida: 0.4, pesquisa: 'prompt' },
+  'gemini-2.5-flash': { entrada: 0.3, saida: 2.5, pesquisa: 'prompt' }
 }
 /** Gemini 3+: por pesquisa (após 5.000/mês grátis); 2.5: por prompt (após a franquia diária). */
 const PRECO_PESQUISA = { consulta: 14 / 1000, prompt: 35 / 1000 }
@@ -123,7 +124,7 @@ let ultimoTrabalho: Promise<void> = Promise.resolve()
 export const aguardar = (): Promise<void> => ultimoTrabalho.catch(() => undefined)
 
 function custo(modelo: string, r: ResultadoGemini | null): { inferenciaUsd: number | null; pesquisaMaxUsd: number | null } {
-  const p = PRECOS[modelo] ?? PRECOS[Object.keys(PRECOS).find((k) => modelo.startsWith(k)) ?? '']
+  const p = PRECOS[modelo] ?? PRECOS[Object.keys(PRECOS).sort((a, b) => b.length - a.length).find((k) => modelo.startsWith(k)) ?? '']
   if (!p || !r?.uso) return { inferenciaUsd: null, pesquisaMaxUsd: null }
   const inferenciaUsd = ((r.uso.entrada + r.uso.ferramentas) * p.entrada + (r.uso.saida + r.uso.raciocinio) * p.saida) / 1_000_000
   const n = p.pesquisa === 'consulta' ? (r.busca?.consultas.length ?? 0) : r.busca?.consultas.length ? 1 : 0

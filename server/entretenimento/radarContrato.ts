@@ -124,7 +124,7 @@ export interface Relacionada {
 export interface Interpretacao {
   obras: ResultadoObra[]
   relacionadas: Relacionada[]
-  /** Houve pesquisa de verdade (o provedor devolveu consultas ou fontes)? Sem isso, nada é confirmado. */
+  /** Houve pesquisa COM evidência (o provedor devolveu fontes)? Consultas sem fonte não bastam: nada é confirmado. */
   comPesquisa: boolean
   /** A resposta não era JSON utilizável (truncada, inválida). */
   invalida: boolean
@@ -171,8 +171,8 @@ export function validarItem(tipoObra: TipoObra, raw: Record<string, unknown>, ho
   let episodio = int(raw.episodio, 5000)
   let episodioAbsoluto = int(raw.episodio_absoluto, 20000)
   // episódio sem temporada é numeração absoluta (animes longos): nunca vira "E1120 da temporada 1"
-  if (episodio != null && temporada == null && episodioAbsoluto == null) {
-    episodioAbsoluto = episodio
+  if (episodio != null && temporada == null) {
+    episodioAbsoluto = episodioAbsoluto ?? episodio
     episodio = null
   }
   const cap = raw.capitulo == null || raw.capitulo === '' ? null : Number(raw.capitulo)
@@ -182,8 +182,9 @@ export function validarItem(tipoObra: TipoObra, raw: Record<string, unknown>, ho
   if (tipo === 'episodio' && episodio == null && episodioAbsoluto == null) return null
   if (tipo === 'temporada' && temporada == null) return null
   if (tipo === 'capitulo' && capituloNum == null) return null
-  // "lançado" com data no futuro é anúncio
+  // "lançado" com data no futuro é anúncio; "anunciado" com dia exato já passado é contraditório (recusado)
   if (situacao === 'lancado' && data && data.slice(0, 10) > hoje && precisao === 'dia') situacao = 'anunciado'
+  else if (situacao === 'anunciado' && data && precisao === 'dia' && data.slice(0, 10) < hoje) return null
   const titulo = texto(raw.titulo, 120)
   if (!titulo && temporada == null && episodio == null && episodioAbsoluto == null && capituloNum == null) return null
   return {
@@ -210,16 +211,26 @@ function spans(t: string, ids: number[]): { id: number; ini: number; fim: number
   return pos.map((p, i) => ({ ...p, fim: pos[i + 1]?.ini ?? t.length }))
 }
 
-/** Fontes (índices) que o provedor ligou a trechos dentro da obra. Links escritos pelo modelo não contam. */
+/**
+ * Fontes (índices) que o provedor ligou a trechos de cada obra. O provedor liga blocos grandes do
+ * JSON (às vezes começando no fim da obra anterior): um trecho que contém `"id": N` é da obra N;
+ * sem id dentro dele, vale a obra onde o trecho começa. Links escritos pelo modelo não contam.
+ */
 export function fontesPorObra(t: string, ids: number[], apoios: ApoioGrounding[]): Map<number, number[]> {
   const out = new Map<number, number[]>()
   const sp = spans(t, ids)
+  const somar = (id: number, f: number[]): void => void out.set(id, [...new Set([...(out.get(id) ?? []), ...f])])
   for (const a of apoios) {
     const i = a.texto ? t.indexOf(a.texto) : -1
-    const p = i >= 0 ? i : a.inicio
-    const alvo = sp.find((s) => p >= s.ini && p < s.fim)
-    if (!alvo) continue
-    out.set(alvo.id, [...new Set([...(out.get(alvo.id) ?? []), ...a.fontes])])
+    const ini = i >= 0 ? i : a.inicio
+    const fim = i >= 0 ? i + a.texto.length : a.fim
+    const dentro = sp.filter((s) => s.ini >= ini && s.ini < fim)
+    if (dentro.length) {
+      for (const s of dentro) somar(s.id, a.fontes)
+      continue
+    }
+    const alvo = sp.find((s) => ini >= s.ini && ini < s.fim)
+    if (alvo) somar(alvo.id, a.fontes)
   }
   return out
 }
@@ -231,7 +242,8 @@ export function fontesPorObra(t: string, ids: number[], apoios: ApoioGrounding[]
 export function interpretar(r: Pick<ResultadoGemini, 'texto' | 'busca'>, pedidas: ObraResumo[], hoje: string): Interpretacao {
   const porId = new Map(pedidas.map((o) => [o.id, o]))
   const json = extrairJson(r.texto) as { obras?: unknown; relacionadas?: unknown } | null
-  const comPesquisa = !!r.busca && (r.busca.consultas.length > 0 || r.busca.fontes.length > 0)
+  // só fontes devolvidas pelo provedor contam como evidência (o teste real mostrou buscas sem nenhuma fonte)
+  const comPesquisa = !!r.busca && r.busca.fontes.length > 0
   const vistos = new Map<number, ResultadoObra>()
   const fontes = fontesPorObra(r.texto, pedidas.map((o) => o.id), r.busca?.apoios ?? [])
   const lista = json && Array.isArray(json.obras) ? (json.obras as Record<string, unknown>[]) : []

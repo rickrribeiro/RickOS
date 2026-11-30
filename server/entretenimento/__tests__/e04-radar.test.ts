@@ -43,11 +43,17 @@ describe('Radar: validação de cada item', () => {
   it('episódio sem temporada vira numeração absoluta (não mistura com a temporada)', () => {
     const l = validarItem('anime', { tipo: 'episodio', situacao: 'lancado', episodio: 1120, precisao: 'desconhecida' }, HOJE)!
     assert.deepEqual([l.temporada, l.episodio, l.episodioAbsoluto], [null, null, 1120])
+    const m = validarItem('anime', { tipo: 'episodio', situacao: 'lancado', episodio: 1180, episodio_absoluto: 1180, precisao: 'desconhecida' }, HOJE)!
+    assert.deepEqual([m.temporada, m.episodio, m.episodioAbsoluto], [null, null, 1180])
   })
   it('"lançado" com data futura é anúncio; janela vaga não vira data exata', () => {
     assert.equal(validarItem('serie', { tipo: 'temporada', situacao: 'lancado', temporada: 3, data: '2027-02-10', precisao: 'dia' }, HOJE)!.situacao, 'anunciado')
     const v = validarItem('serie', { tipo: 'temporada', situacao: 'anunciado', temporada: 3, data: '2027', precisao: 'dia' }, HOJE)!
     assert.deepEqual([v.data, v.precisao], ['2027', 'ano'])
+  })
+  it('"anunciado" com dia exato já passado é contraditório: recusado', () => {
+    assert.equal(validarItem('manga', { tipo: 'capitulo', situacao: 'anunciado', capitulo: 1199, data: '2026-11-22', precisao: 'dia' }, HOJE), null)
+    assert.ok(validarItem('manga', { tipo: 'capitulo', situacao: 'anunciado', capitulo: 1201, data: '2026-12-07', precisao: 'dia' }, HOJE))
   })
   it('capítulo decimal aceito; número absurdo, tipo inventado e item vazio recusados', () => {
     assert.equal(validarItem('manga', { tipo: 'capitulo', situacao: 'lancado', capitulo: 1044.5, precisao: 'desconhecida' }, HOJE)!.capituloNum, 1044.5)
@@ -81,6 +87,20 @@ describe('Radar: interpretação da resposta', () => {
     assert.equal(it2.obras[0].desfecho, 'inconclusivo')
     assert.deepEqual(it2.obras[0].lancamentos, [])
   })
+  it('pesquisou mas o provedor não devolveu nenhuma fonte: nada é confirmado (inclusive relacionadas)', () => {
+    const it2 = interpretar(
+      resposta({ obras: [{ id: 1, resultado: 'novidades', lancamentos: [{ tipo: 'temporada', situacao: 'anunciado', temporada: 3, data: '2027', precisao: 'ano' }] }], relacionadas: [{ id_referencia: 1, titulo: 'Frieren: o filme', tipo: 'filme', situacao: 'anunciado' }] }, busca(['frieren season 3'], [])),
+      [a],
+      HOJE
+    )
+    assert.equal(it2.comPesquisa, false)
+    assert.equal(it2.obras[0].desfecho, 'inconclusivo')
+    assert.deepEqual(it2.relacionadas, [])
+  })
+  it('resultado fora do contrato ("lancado" no lugar de "novidades") fica inconclusivo', () => {
+    const it2 = interpretar(resposta({ obras: [{ id: 1, resultado: 'lancado', lancamentos: [{ tipo: 'temporada', situacao: 'lancado', temporada: 2, data: '2026-01-16', precisao: 'dia' }] }] }), [a], HOJE)
+    assert.equal(it2.obras[0].desfecho, 'inconclusivo')
+  })
   it('ambígua e "novidades" sem item válido viram inconclusivas', () => {
     const it2 = interpretar(resposta({ obras: [{ id: 1, resultado: 'ambigua', lancamentos: [{ tipo: 'temporada', situacao: 'lancado', temporada: 2, precisao: 'ano', data: '2026' }] }, { id: 2, resultado: 'novidades', lancamentos: [{ tipo: 'capitulo', situacao: 'lancado', capitulo: 3 }] }] }), [a, b], HOJE)
     assert.deepEqual(it2.obras.map((x) => [x.desfecho, x.ambigua]), [['inconclusivo', true], ['inconclusivo', false]])
@@ -102,6 +122,15 @@ describe('Radar: interpretação da resposta', () => {
     const it2 = interpretar({ texto: t, busca: busca(['frieren season 3'], [{ uri: 'https://vertexaisearch.cloud.google.com/a', titulo: 'frieren-anime.jp' }, { uri: 'https://vertexaisearch.cloud.google.com/b', titulo: 'x' }], [{ texto: trecho, inicio: 0, fim: 0, fontes: [0] }]) }, [a, b], HOJE)
     assert.deepEqual(it2.obras.find((x) => x.obraId === 1)?.fontes, [0])
     assert.deepEqual(it2.obras.find((x) => x.obraId === 2)?.fontes, [])
+  })
+  it('trecho do provedor que começa no fim da obra anterior vai para a obra cujo id ele contém', () => {
+    const obj = { obras: [{ id: 1, resultado: 'sem_novidades', lancamentos: [] }, { id: 2, resultado: 'novidades', lancamentos: [{ tipo: 'temporada', situacao: 'lancado', temporada: 3, data: '2020-06-27', precisao: 'dia' }] }] }
+    const t = JSON.stringify(obj)
+    const ini = t.indexOf('"id":2') - 4 // começa ainda dentro da obra 1
+    const trecho = t.slice(ini, ini + 60)
+    const it2 = interpretar({ texto: t, busca: busca(['dark season 3'], [{ uri: 'https://vertexaisearch.cloud.google.com/d', titulo: 'netflix.com' }], [{ texto: trecho, inicio: 0, fim: 0, fontes: [0] }]) }, [a, b], HOJE)
+    assert.deepEqual(it2.obras.find((x) => x.obraId === 2)?.fontes, [0])
+    assert.deepEqual(it2.obras.find((x) => x.obraId === 1)?.fontes, [])
   })
   it('relacionadas: só com referência válida e que ainda não estão cadastradas', () => {
     const it2 = interpretar(
@@ -241,7 +270,7 @@ describe('Radar no banco (Gemini simulado)', () => {
     const q = await repo.criarObra({ titulo: 'Chainsaw Man', tipo: 'manga', status: 'quero' })
     const c = mock(() => ({ obras: [] }))
     radar.definirClienteGemini(c)
-    assert.deepEqual(await radar.planoRadar({ tipo: 'todas' }), { obras: 2, chamadas: 1, modelo: 'gemini-2.5-flash-lite' })
+    assert.deepEqual(await radar.planoRadar({ tipo: 'todas' }), { obras: 2, chamadas: 1, modelo: 'gemini-2.5-flash' })
     await verificar()
     assert.match(c.prompts[0], new RegExp(`\\[${a.id}\\] Frieren`))
     assert.match(c.prompts[0], new RegExp(`\\[${q.id}\\] Chainsaw Man`))
@@ -365,7 +394,7 @@ describe('Radar no banco (Gemini simulado)', () => {
     const o = await repo.criarObra({ titulo: 'Jujutsu Kaisen', tipo: 'anime', status: 'andamento', progresso: { temporada: 2, episodio: 10 } })
     const g = segurado(() => ({
       text: JSON.stringify({ obras: [{ id: o.id, resultado: 'novidades', lancamentos: [{ tipo: 'episodio', situacao: 'lancado', temporada: 2, episodio: 23, precisao: 'desconhecida' }] }] }),
-      candidates: [{ groundingMetadata: { webSearchQueries: ['q'], groundingChunks: [] } }]
+      candidates: [{ groundingMetadata: { webSearchQueries: ['q'], groundingChunks: [{ web: { uri: 'https://vertexaisearch.cloud.google.com/j', title: 'jujutsukaisen.jp' } }] } }]
     }))
     radar.definirClienteGemini(g)
     await radar.verificarNovidades({ tipo: 'obra', id: o.id })
