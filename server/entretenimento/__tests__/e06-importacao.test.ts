@@ -11,13 +11,13 @@ process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-ent-
 const CSV = [
   'linha,titulo,tipo,status,franquia,temporada,episodio,temporada_concluida,capitulo,link,titulos_alternativos,ano,interesse_continuacao,monitorar,notas,revisar,origem',
   '2,Vivy,anime,andamento,,1,2,,,,,,,,,,Vivy | ep 2',
-  '3,Mashle,anime,andamento,,2,,sim,,,mashle,,,,,,mashle | terminei temporada 2',
+  '3,Mashle,anime,andamento,,2,,sim,,,mashle,,,,,,mashle | temporada 2 concluída',
   '6,One Piece,anime,andamento,One Piece,,,,,,,,,,,"Anime ou mangá?",one piece',
   '9,Black Clover,manga,andamento,,,,,376,,,,,,,,black clover | ultimo 376',
   '16,One Punch Man,manga,andamento,,,,,83,https://exemplo.org/opm/cap-83,,,,,,,One Punch Man | link',
   '20,Berserk,manga,andamento,,,,,Extra 3,,,,,,,,berserk',
   '21,Kagurabachi,manga,andamento,,,,,12.5,,,,,,,,kagurabachi',
-  '22,Hunter x Hunter,anime,concluido,Hunter x Hunter,,,,,,,,,,"Planilha: acabei anime, vou p onde continua mangá",,hxh',
+  '22,Hunter x Hunter,anime,concluido,Hunter x Hunter,,,,,,,,,,"Anotação livre: seguir no mangá depois do anime",,hxh',
   '22,Hunter x Hunter,manga,quero,Hunter x Hunter,,,,,,,,,,,,hxh',
   '30,The Walking Dead,serie,concluido,,11,,sim,,,,,sim,,,,twd',
   '31,Sweet Home,serie,concluido,,3,,sim,,,,,nao,nao,,,sweet home',
@@ -52,7 +52,7 @@ describe('interpretação de cada linha', () => {
   })
   it('link, anotações, continuação e monitoramento preservados', () => {
     assert.equal(l(5).input?.linkContinuar, 'https://exemplo.org/opm/cap-83')
-    assert.match(l(8).input?.notas ?? '', /vou p onde continua mangá/)
+    assert.match(l(8).input?.notas ?? '', /seguir no mangá depois do anime/)
     assert.equal(l(10).input?.interesseContinuacao, true)
     assert.deepEqual([l(11).input?.interesseContinuacao, l(11).input?.monitorar], [false, false])
   })
