@@ -120,6 +120,16 @@ Molde simples para copiar: `todos` / `habits`.
 4. Se precisar mesmo de um padrão, rode antes `pgrep -lf '<padrão>'` sozinho e leia a lista. Mate somente se **todos** os itens forem seus. No BSD/macOS, opções vêm sempre **antes** do padrão (`pkill -U 501 -f x`, nunca `pkill -f x -U 501`).
 5. **Nunca** mate processos do VS Code, Code Helper, Electron, ptyHost, `claude` ou `codex`, nem pais/avós de processos (`kill $(ps -o ppid=…)`): há dezenas de sessões rodando em terminais do VS Code, e perdê-las custa caro.
 
+## 🚨 Privacidade: o repositório é PÚBLICO
+
+Nenhum dado pessoal real do usuário entra em commit, em **qualquer** módulo. Não é só segredo:
+
+* Proibido versionar: links/URLs, títulos de abas, favoritos, exportações (Safari, OneTab, bancos, planilhas), histórico de navegação, conteúdo ou **contagens/datas/estatísticas** derivadas do banco real, bancos e backups, anotações, finanças, projetos privados, conversas, memórias, screenshots com dados reais, transcripts e logs de ferramentas/agentes, caminhos absolutos com nome de usuário, configuração específica da máquina, tokens, credenciais, endereços privados.
+* Docs, fixtures, benchmarks, exemplos, screenshots e testes usam **só dados sintéticos** (domínios reservados: `example.com`, `.test`, `.invalid`). Nada de dado real "parcialmente anonimizado" quando sintético resolve.
+* Arquivo real para validar algo: cópia em pasta privada **fora do repo** (`$SCRATCHPAD`), nunca em fixture/snapshot, nunca impresso em log; apague a cópia ao terminar. Relatórios dizem só "passou/falhou", sem os registros. Nada vai para serviço externo sem autorização específica.
+* **Antes de cada commit:** leia `git diff --cached` e a lista de arquivos adicionados; confirme que exemplos/fixtures são sintéticos; procure segredos e dados pessoais; nada de bancos, exportações, screenshots pessoais, logs ou transcripts; nada alheio à tarefa (ex.: alterações pré-existentes do usuário). Rode `npm run check:privacy` (complementar, não substitui ler o diff).
+* Antes de qualquer push: `npm run check:privacy -- --range origin/main..HEAD` e revisão do intervalo inteiro. Achou dado pessoal em commit **local**: reescreva só esses commits (com autorização); em commit publicado, pare e avise o usuário.
+
 ## Git
 
 * Commits convencionais em pt-BR: `feat(projetos): …`, `fix(scripts): …`.
@@ -130,6 +140,7 @@ Molde simples para copiar: `todos` / `habits`.
 
 1. Os dois `tsc --noEmit` passam, e `npm test` também (inclui o guardrail do catálogo de IA).
 2. Testou no desktop e na web, inclusive em viewport de 390px.
+3. Diff revisado contra a política de privacidade acima e `npm run check:privacy` sem falhas.
 
 ## Outros docs
 

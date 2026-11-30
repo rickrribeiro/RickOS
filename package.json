@@ -20,6 +20,7 @@
     "stop": "bash bin/rickos-stop",
     "chat-agent": "node bin/rickos-chat-agent.mjs",
     "test": "tsx --test server/__tests__/*.test.ts server/flights/__tests__/*.test.ts server/chats/__tests__/*.test.ts server/aiconv/__tests__/*.test.ts server/memory/__tests__/*.test.ts server/ia/__tests__/*.test.ts server/estudos/__tests__/*.test.ts server/entretenimento/__tests__/*.test.ts",
+    "check:privacy": "node scripts/checar-privacidade.mjs",
     "memory:evals": "tsx server/memory/evals/run.ts",
     "estudos:evals": "tsx server/estudos/evals/run.ts",
     "estudos:lab": "tsx server/estudos/lab/cli.ts",
