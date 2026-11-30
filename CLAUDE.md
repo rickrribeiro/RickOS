@@ -18,6 +18,10 @@ npm run screenshots                      # prints desktop×celular×skins em doc
 * Testes automatizados no monitoramento de passagens, na Central de Mensagens, no parser de transcripts do Prompt Runner, na Memória Pessoal, em Estudos, no Entretenimento e o guardrail do catálogo de IA: `npm test` (`node:test` via tsx, em `server/flights/__tests__/`, `server/chats/__tests__/`, `server/aiconv/__tests__/`, `server/memory/__tests__/`, `server/estudos/__tests__/`, `server/entretenimento/__tests__/` e `server/ia/__tests__/`). Extração da memória com LLM real: `npm run memory:evals`; prompts pedagógicos de Estudos com o Codex real: `npm run estudos:evals` (sob demanda). No resto, a verificação é typecheck + uso real.
 * **Nunca** use `tsc -b` nem `tsc` sem `--noEmit`: ele gera `.js` ao lado dos fontes.
 * Mudou `server/` ou `electron/`? Reinicie o `npm run dev`. O `dev:web` recarrega o servidor sozinho.
+* 🚨 **Banco real × migrações.** Abrir um banco cujo schema mudou migra **na hora, sem pedir confirmação** (só grava antes `pre-migracao-*.db` ao lado). Um `dev:web` sem `RICKOS_DATA_DIR` usa o banco **real** (`~/Library/Application Support/time-tracker`) e o hot reload do `tsx watch` aplica nele qualquer migração ou tabela nova que você acabou de escrever (foi o incidente da migração 48, em 2026-11-28). Por isso:
+  * Desenvolvendo ou testando: **sempre** em pasta descartável e porta própria: `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399 npm run dev:web` (com `RICKOS_PORT`, o Vite também aponta para ela). Para ter dados reais, copie o `timetracker.db` para essa pasta antes.
+  * **Nunca** suba, reinicie nem deixe rodando um servidor sobre o banco real enquanto edita `server/database/` (`schema.ts`, `MIGRATIONS`, `schemaPlanejamento.ts`). Se encontrar um `dev:web` do usuário rodando sobre o banco real, avise antes de mexer no schema.
+  * Migração nova só chega ao banco real quando o usuário abrir o app/servidor dele. Se ela der errado: pare o servidor e restaure o `pre-migracao-*.db` como `timetracker.db`.
 
 ## Arquitetura
 
