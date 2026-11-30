@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { TIPOS_OBRA, type EventoHistorico, type FiltroHistorico, type TipoObra } from '../../../../shared/entretenimento'
-import { agruparHistorico, type ItemHistorico } from '../../../../shared/entretenimentoHistorico'
-import { fmtDate, fmtDateTime, t, type MessageKey } from '../../../i18n'
+import { agruparHistorico, type Estatisticas, type ItemHistorico } from '../../../../shared/entretenimentoHistorico'
+import { fmtDate, fmtDateTime, getLocale, t, type MessageKey } from '../../../i18n'
 import { rotuloTipo, rotuloTipos, textoEvento } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
 
@@ -233,13 +233,44 @@ export function LinhaDoTempo({ filtro, onAbrirObra }: { filtro: FiltroHistorico;
   )
 }
 
-/** Aba Histórico: filtros, (estatísticas) e linha do tempo. */
+const METRICAS: (keyof Estatisticas)[] = ['episodios', 'capitulos', 'filmes', 'paginas', 'temporadas', 'obrasConcluidas', 'livrosConcluidos']
+
+/** Números do período (só os que aconteceram), derivados dos eventos de consumo. */
+function Numeros({ filtro }: { filtro: FiltroHistorico }): React.ReactElement | null {
+  const obras = useEntStore((s) => s.obras)
+  const [e, setE] = useState<Estatisticas | null>(null)
+  const chave = JSON.stringify(filtro)
+  useEffect(() => {
+    let vivo = true
+    const id = setTimeout(() => void window.api.ent.estatisticas(filtro).then((x) => vivo && setE(x)).catch(() => undefined), 120)
+    return () => {
+      vivo = false
+      clearTimeout(id)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, obras])
+  const visiveis = e ? METRICAS.filter((k) => e[k] > 0) : []
+  if (!e || !visiveis.length) return null
+  return (
+    <div className="ent-numeros" title={t('ent.est.dica')}>
+      {visiveis.map((k) => (
+        <div key={k} className="ent-numero">
+          <b>{e[k].toLocaleString(getLocale())}</b>
+          <span>{t(`ent.est.${k}` as MessageKey, { count: e[k] })}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Aba Histórico: filtros, números do período e linha do tempo. */
 export function Historico({ onAbrirObra }: { onAbrirObra: (id: number) => void }): React.ReactElement {
   const [f, setF] = useState<FiltroTela>(FILTRO_TELA)
   const filtro = useMemo(() => filtroDaTela(f), [f])
   return (
     <div className="ent-bib">
       <FiltrosHistorico f={f} setF={setF} />
+      <Numeros filtro={filtro} />
       <LinhaDoTempo filtro={filtro} onAbrirObra={onAbrirObra} />
     </div>
   )

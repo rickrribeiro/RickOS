@@ -13,6 +13,7 @@ import type {
   Progresso,
   ResultadoProgresso
 } from '../../../shared/entretenimento'
+import type { Estatisticas } from '../../../shared/entretenimentoHistorico'
 
 /** `window.api.ent`: canais `ent:<método>` (server/entretenimento/rpc.ts). Nenhum chama IA. */
 export interface EntApi {
@@ -22,6 +23,8 @@ export interface EntApi {
   historico(filtro?: FiltroHistorico): Promise<EventoHistorico[]>
   /** Página do histórico (cursor) com os mesmos filtros. */
   paginaHistorico(filtro?: FiltroHistorico): Promise<PaginaHistorico>
+  /** Estatísticas do mesmo filtro, só de consumo registrado. */
+  estatisticas(filtro?: FiltroHistorico): Promise<Estatisticas>
   criar(input: ObraInput, reqId?: string): Promise<ObraResumo>
   atualizar(id: number, patch: Partial<Omit<ObraInput, 'tipo' | 'progresso'>>): Promise<ObraResumo>
   excluir(id: number): Promise<void>
@@ -52,6 +55,7 @@ export const ENT_METHODS: (keyof EntApi)[] = [
   'franquias',
   'historico',
   'paginaHistorico',
+  'estatisticas',
   'criar',
   'atualizar',
   'excluir',

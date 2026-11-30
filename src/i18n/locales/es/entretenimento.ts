@@ -268,5 +268,13 @@ export const entretenimento = {
   'ent.hist.atualizacoes': '{count} actualización|{count} actualizaciones',
   'ent.hist.vazio': 'Nada visto o leído en este período.',
   'ent.hist.vazioTodas': 'Ninguna actividad en este período.',
-  'ent.hist.mais': 'Cargar más'
+  'ent.hist.mais': 'Cargar más',
+  'ent.est.dica': 'Contado solo de lo registrado como consumo en el período (correcciones y registros no cuentan).',
+  'ent.est.episodios': 'episodio visto|episodios vistos',
+  'ent.est.capitulos': 'capítulo de manga leído|capítulos de manga leídos',
+  'ent.est.filmes': 'película vista|películas vistas',
+  'ent.est.paginas': 'página leída|páginas leídas',
+  'ent.est.temporadas': 'temporada terminada|temporadas terminadas',
+  'ent.est.obrasConcluidas': 'obra terminada|obras terminadas',
+  'ent.est.livrosConcluidos': 'libro terminado|libros terminados'
 }

@@ -268,5 +268,13 @@ export const entretenimento = {
   'ent.hist.atualizacoes': '{count} update|{count} updates',
   'ent.hist.vazio': 'Nothing watched or read in this period.',
   'ent.hist.vazioTodas': 'No activity in this period.',
-  'ent.hist.mais': 'Load more'
+  'ent.hist.mais': 'Load more',
+  'ent.est.dica': 'Counted only from what was recorded as watched/read in the period (corrections and additions do not count).',
+  'ent.est.episodios': 'episode watched|episodes watched',
+  'ent.est.capitulos': 'manga chapter read|manga chapters read',
+  'ent.est.filmes': 'movie watched|movies watched',
+  'ent.est.paginas': 'page read|pages read',
+  'ent.est.temporadas': 'season finished|seasons finished',
+  'ent.est.obrasConcluidas': 'title completed|titles completed',
+  'ent.est.livrosConcluidos': 'book finished|books finished'
 }
