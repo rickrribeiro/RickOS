@@ -35,3 +35,23 @@ export async function abrirLinks(links: LinkV2[], confirmar: (quantidade: number
   if (r.abertos.length) await window.api.links.opened(r.abertos, hojeLocal())
   return r
 }
+
+/**
+ * Restaurar itens de sessão (URLs guardadas, não necessariamente links permanentes). Mesmas regras: confirmação
+ * acima do limite e só URLs abríveis. Registra abertura só dos que têm link permanente.
+ */
+export async function abrirEnderecos(itens: Array<{ abrir: string | null; linkId: number | null }>, confirmar: (quantidade: number) => boolean): Promise<{ abertos: number; bloqueados: number; recusados: number; cancelado: boolean }> {
+  const alvo = itens.filter((i) => !!i.abrir)
+  const r = { abertos: 0, bloqueados: 0, recusados: itens.length - alvo.length, cancelado: false }
+  if (alvo.length > LIMITE_SEM_CONFIRMAR && !confirmar(alvo.length)) return { ...r, cancelado: true }
+  const comLink: number[] = []
+  for (const i of alvo) {
+    const ok = await window.api.app.openExternal(i.abrir!)
+    if (ok) {
+      r.abertos++
+      if (i.linkId) comLink.push(i.linkId)
+    } else r.bloqueados++
+  }
+  if (comLink.length) await window.api.links.opened([...new Set(comLink)], hojeLocal())
+  return r
+}

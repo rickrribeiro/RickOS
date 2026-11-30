@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { CategoriaLinks, ContagensLinks, FiltroSalvo, FiltrosLinks, GrupoRadar, ItemParaHoje, LimiaresRadar, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
+import type { CategoriaLinks, Colecao, ContagensLinks, FiltroSalvo, FiltrosLinks, GrupoRadar, ItemParaHoje, LimiaresRadar, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
 import { hojeLocal } from '../../../../shared/links/recorrencia'
 import { gravarPrefs, lerPrefs, VISOES_LISTA, type Agrupamento, type Densidade, type Modo, type Mostrar, type PrefsLinks, type Visao } from '../lib/prefs'
 
@@ -43,6 +43,8 @@ export function filtrosEfetivos(visao: Visao, f: FiltrosLinks, categoria: Catego
     case 'triagem':
     case 'fila':
     case 'radar':
+    case 'colecoes':
+    case 'sessoes':
       return base
     default:
       return { ...base, finalidades: [visao] }
@@ -65,6 +67,10 @@ interface Estado extends PrefsLinks {
   categorias: CategoriaLinks[]
   projetos: ProjetoOpcao[]
   filtrosSalvos: FiltroSalvo[]
+  colecoes: Colecao[]
+  /** Coleção aberta na visão Coleções (null = lista de coleções). */
+  colecaoAberta: number | null
+  abrirColecao: (id: number | null) => void
   geral: DadosGeral | null
   carregar: () => Promise<void>
   carregarMais: () => Promise<void>
@@ -110,6 +116,8 @@ export const useLinksStore = create<Estado>((set, get) => ({
   categorias: [],
   projetos: [],
   filtrosSalvos: [],
+  colecoes: [],
+  colecaoAberta: null,
   geral: null,
 
   carregar: async () => {
@@ -143,15 +151,17 @@ export const useLinksStore = create<Estado>((set, get) => ({
   },
 
   carregarApoio: async () => {
-    const [contagens, tags, categorias, projetos, filtrosSalvos] = await Promise.all([
+    const [contagens, tags, categorias, projetos, filtrosSalvos, colecoes] = await Promise.all([
       window.api.links.counts(),
       window.api.links.tags(),
       window.api.links.categories(),
       window.api.projects.getAll().catch(() => []),
-      window.api.links.filtrosSalvos().catch(() => [])
+      window.api.links.filtrosSalvos().catch(() => []),
+      window.api.links.colecoes().catch(() => [])
     ])
     set({
       filtrosSalvos,
+      colecoes,
       contagens,
       tags,
       categorias,
@@ -192,7 +202,7 @@ export const useLinksStore = create<Estado>((set, get) => ({
   },
 
   setVisao: (visao, opts) => {
-    set({ visao, selecao: [], categoriaAberta: null, itens: [], total: 0, erro: null, ...(opts?.manterFiltros ? {} : { filtros: {} }) })
+    set({ visao, selecao: [], categoriaAberta: null, colecaoAberta: null, itens: [], total: 0, erro: null, ...(opts?.manterFiltros ? {} : { filtros: {} }) })
     gravarPrefs(prefsDe(get()))
     void (visao === 'geral' || visao === 'fila' || visao === 'radar' ? get().carregarGeral() : get().carregar())
   },
@@ -212,6 +222,10 @@ export const useLinksStore = create<Estado>((set, get) => ({
   setMostrar: (patch) => {
     set({ mostrar: { ...get().mostrar, ...patch } })
     gravarPrefs(prefsDe(get()))
+  },
+  abrirColecao: (id) => {
+    if (get().visao !== 'colecoes') get().setVisao('colecoes')
+    set({ colecaoAberta: id })
   },
   setModo: (modo) => {
     set({ modo })

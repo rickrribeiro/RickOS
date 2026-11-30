@@ -25,6 +25,9 @@ export interface AcoesLista {
   sugerirIa: (ids: number[]) => void
   /** L4: concluir um conteúdo (escolher destino). */
   concluir: (l: LinkV2) => void
+  /** L5: coleções de um ou vários links; nova sessão a partir de links. */
+  colecoes: (ids: number[]) => void
+  novaSessao: (ids: number[]) => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -83,6 +86,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
       onSugerirIa={() => acoes.sugerirIa([l.id])}
       onAcao={acoes.acaoLinha}
       onConcluir={() => acoes.concluir(l)}
+      onColecoes={() => acoes.colecoes([l.id])}
     />
   )
   const grupos = useMemo(() => (s.modo === 'agrupada' ? agrupar(s.itens, s.agrupar, s.categorias) : []), [s.itens, s.modo, s.agrupar, s.categorias])
@@ -208,7 +212,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
         </div>
       )}
 
-      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} onSugerirIa={acoes.sugerirIa} />
+      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} onSugerirIa={acoes.sugerirIa} onColecao={acoes.colecoes} onSessao={acoes.novaSessao} />
 
       {s.erro && (
         <p className="lk-erro" role="alert">
@@ -303,7 +307,7 @@ export function GradeCategorias({ onOrganizar }: { onOrganizar: () => void }): R
 }
 
 function PainelFiltros(): React.ReactElement {
-  const { filtros, setFiltros, limparFiltros, categorias, tags, projetos, visao } = useLinksStore()
+  const { filtros, setFiltros, limparFiltros, categorias, tags, projetos, visao, colecoes } = useLinksStore()
   const tagIds = filtros.tagIds ?? []
   return (
     <div className="lk-filtros">
@@ -364,6 +368,19 @@ function PainelFiltros(): React.ReactElement {
           </label>
         </div>
       </div>
+      {colecoes.length > 0 && (
+        <label>
+          <span>{t('links.col.colecao')}</span>
+          <select value={filtros.colecaoId ?? ''} onChange={(e) => setFiltros({ colecaoId: e.target.value ? Number(e.target.value) : undefined })}>
+            <option value="">{t('links.filtros.todas')}</option>
+            {colecoes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {projetos.length > 0 && (
         <label>
           <span>{t('links.campo.projetos')}</span>

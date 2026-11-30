@@ -7,12 +7,13 @@ import type { AcoesLista } from './ListaLinks'
 import { CapturaRapida } from './CapturaRapida'
 import { Avatar, mensagemDe } from './ui'
 import { Fila, ParaHoje, Radar } from './Rotina'
+import { ColecoesFavoritas } from './Colecoes'
 
 /**
  * Visão geral: superfície de AÇÃO, não relatório. Só dados reais (nada é inventado para preencher blocos);
  * bloco sem dados some ou vira um estado vazio que diz o que fazer.
  * Ordem pelo uso diário: Primários (acesso rápido) → Para abrir hoje → Fila → Inbox → Radar → Categorias → Recentes.
- * Coleções favoritas (L5) entram como uma seção a mais entre Fila e Inbox quando existirem.
+ * Coleções favoritas (L5) ficam entre Fila e Inbox, só quando houver favoritas.
  */
 export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrganizar: () => void }): React.ReactElement {
   const { geral, contagens, categorias, setVisao, setFiltros, abrirCategoria } = useLinksStore()
@@ -84,7 +85,7 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
 
           {geral && <ParaHoje itens={geral.hoje} acoes={acoes} />}
           {geral && geral.fila.length > 0 && <Fila links={geral.fila} acoes={acoes} limite={5} />}
-          {/* L5: coleções favoritas entram aqui */}
+          <ColecoesFavoritas acoes={acoes} />
 
           {/* Aguardando organização: classificar à mão, um clique, sem IA */}
           <section className="lk-bloco">

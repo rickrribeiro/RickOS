@@ -8,7 +8,7 @@ import { ItemMenu, Popover } from './Popover'
  * as visões principais + "Mais". Só lista o que existe hoje (coleções, sessões, radar entram nas fases deles).
  */
 const PRINCIPAIS: Visao[] = ['geral', 'inbox', 'primary', 'later', 'library']
-const SECUNDARIAS: Visao[] = ['fila', 'radar', 'ativos', 'marcados', 'categorias', 'arquivados']
+const SECUNDARIAS: Visao[] = ['fila', 'radar', 'colecoes', 'sessoes', 'ativos', 'marcados', 'categorias', 'arquivados']
 
 const ICONE: Record<Visao, string> = {
   triagem: '⚡',
@@ -19,6 +19,8 @@ const ICONE: Record<Visao, string> = {
   library: '📚',
   fila: '⏫',
   radar: '📡',
+  colecoes: '🧺',
+  sessoes: '🪟',
   ativos: '🔗',
   marcados: '★',
   categorias: '🗂',
@@ -26,7 +28,7 @@ const ICONE: Record<Visao, string> = {
 }
 
 export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.ReactElement {
-  const { visao, setVisao, contagens, categorias, geral, filtrosSalvos, aplicarFiltro } = useLinksStore()
+  const { visao, setVisao, contagens, categorias, geral, filtrosSalvos, aplicarFiltro, colecoes } = useLinksStore()
   const fixados = filtrosSalvos.filter((f) => f.pinned)
 
   const n = (v: Visao): number | null => {
@@ -45,6 +47,10 @@ export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.R
         return categorias.length
       case 'fila':
         return geral ? geral.fila.length : null
+      case 'colecoes':
+        return colecoes.length
+      case 'sessoes':
+        return null
       case 'radar':
         return geral ? geral.radar.reduce((n, g) => n + g.total, 0) || null : null
       default:

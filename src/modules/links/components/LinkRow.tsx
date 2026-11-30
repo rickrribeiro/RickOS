@@ -28,6 +28,7 @@ export function LinkRow({
   onSugerirIa,
   onAcao,
   onConcluir,
+  onColecoes,
   card = false
 }: {
   link: LinkV2
@@ -44,6 +45,7 @@ export function LinkRow({
   /** Ação no servidor com erro tratado pela página (fila, consumo). */
   onAcao?: (fn: () => Promise<unknown>) => void
   onConcluir?: () => void
+  onColecoes?: () => void
   /** Apresentação em card (L2b). */
   card?: boolean
 }): React.ReactElement {
@@ -156,6 +158,16 @@ export function LinkRow({
               >
                 📋 {t('links.linha.copiarUrl')}
               </ItemMenu>
+              {onColecoes && (
+                <ItemMenu
+                  onClick={() => {
+                    fechar()
+                    onColecoes()
+                  }}
+                >
+                  🧺 {t('links.col.menu')}
+                </ItemMenu>
+              )}
               {onAcao && (
                 <ItemMenu
                   onClick={() => {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import type { AbaSafari, ErroSafari, JanelaSafari, MotivoMantida, PedidoFechar } from '../../../../../shared/links/safari'
 import type { PreviaImportacao, ResultadoImportacao } from '../../../../../shared/links/tipos'
-import { t } from '../../../../i18n'
+import { fmtDateTime, t } from '../../../../i18n'
 import { Modal, mensagemDe } from '../ui'
 import { acaoDe, decisoesDe, novoReqId, opcoesPadrao, PreviaImportacaoView, type Escolhas, type OpcoesLote } from './PreviaImportacao'
 import type { AcoesPosImportacao } from './Importar'
@@ -33,6 +33,7 @@ export function CapturarSafari({ onClose, acoes }: { onClose: () => void; acoes:
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [reqId, setReqId] = useState<string | null>(null)
+  const [sessaoSalva, setSessaoSalva] = useState<string | null>(null)
 
   const textoErro = (e: ErroSafari): string => t(`links.saf.erro.${e}`)
 
@@ -69,6 +70,22 @@ export function CapturarSafari({ onClose, acoes }: { onClose: () => void; acoes:
       setErro(mensagemDe(e))
     } finally {
       setOcupado(false)
+    }
+  }
+
+  /** L5: guarda as abas lidas como sessão (snapshot). Não cria links e não fecha nada. */
+  async function salvarSessao(): Promise<void> {
+    const nome = window.prompt(t('links.ses.nome'), t('links.saf.sessaoPadrao', { data: fmtDateTime(new Date(), { dateStyle: 'short', timeStyle: 'short' }) }))?.trim()
+    if (!nome) return
+    const ordem = new Map(janelas.map((j) => [j.id, j.ordem]))
+    const itens = [...abas]
+      .sort((a, b) => (ordem.get(a.janelaId) ?? 0) - (ordem.get(b.janelaId) ?? 0) || a.posicao - b.posicao)
+      .map((a) => ({ url: a.url, title: a.titulo || null, windowIndex: ordem.get(a.janelaId) ?? 0 }))
+    try {
+      const s = await window.api.links.sessaoCriar({ name: nome, source: 'safari', itens })
+      setSessaoSalva(t('links.ses.salva', { nome: s.name, count: s.itens }))
+    } catch (e) {
+      setErro(mensagemDe(e))
     }
   }
 
@@ -197,9 +214,13 @@ export function CapturarSafari({ onClose, acoes }: { onClose: () => void; acoes:
           </label>
           {fechar && <p className="lk-aviso">{t('links.saf.regrasFechar')}</p>}
           {erro && <p className="lk-erro" role="alert">{erro}</p>}
+          {sessaoSalva && <p className="lk-aviso" role="status">✓ {sessaoSalva} {t('links.saf.sessaoNaoFecha')}</p>}
           <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setPasso('janelas')}>
               {t('links.imp.voltar')}
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={ocupado || !!sessaoSalva} onClick={() => void salvarSessao()} title={t('links.saf.sessaoDica')}>
+              🪟 {t('links.saf.salvarSessao')}
             </button>
             <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => void confirmar()}>
               {ocupado ? t('links.acao.salvando') : fechar ? t('links.saf.salvarEFechar') : t('links.saf.salvar')}

@@ -4,7 +4,7 @@ import { LIMIARES_PADRAO, LIMIARES_RADAR, ORDENS, type LimiaresRadar, type Ordem
  * Preferências do MÓDULO (por aparelho, em localStorage, como as abas do Entretenimento e da Memória).
  * Filtros e busca são estado TEMPORÁRIO da sessão e nunca entram aqui.
  */
-export const VISOES = ['geral', 'inbox', 'primary', 'later', 'library', 'fila', 'radar', 'ativos', 'marcados', 'categorias', 'arquivados', 'triagem'] as const
+export const VISOES = ['geral', 'inbox', 'primary', 'later', 'library', 'fila', 'radar', 'colecoes', 'sessoes', 'ativos', 'marcados', 'categorias', 'arquivados', 'triagem'] as const
 export type Visao = (typeof VISOES)[number]
 /** Visões que mostram a lista de links. */
 export const VISOES_LISTA: readonly Visao[] = ['inbox', 'primary', 'later', 'library', 'ativos', 'marcados', 'categorias', 'arquivados']

@@ -2,7 +2,7 @@ import type {
   CategoriaLinks, ContagensLinks, DadosLink, FiltrosLinks, LinkV2, OperacaoLote, OrdemLinks, PaginaLinks, PatchLink,
   PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks, PreviaImportacao, DecisoesImportacao,
   ResultadoImportacao, PreviaMudou, EstimativaIa, JobIa, PropostaIa, AprovacaoProposta, ItemParaHoje, DestinoConsumo,
-  GrupoRadar, LimiaresRadar, RegraRadar, FiltroSalvo
+  GrupoRadar, LimiaresRadar, RegraRadar, FiltroSalvo, Colecao, DadosColecao, SessaoResumo, ItemSessao, DadosSessao, Finalidade
 } from '../../../shared/links/tipos'
 import type { ArquivoJson, FormatoImportacao } from '../../../shared/links/importacao'
 
@@ -37,6 +37,25 @@ export interface LinksApi {
   filtroSalvoAtualizar: (id: number, patch: { name?: string; pinned?: boolean; query?: FiltrosLinks }) => Promise<FiltroSalvo>
   filtroSalvoExcluir: (id: number) => Promise<void>
   filtrosSalvosReordenar: (ids: number[]) => Promise<FiltroSalvo[]>
+  colecoes: () => Promise<Colecao[]>
+  colecaoCriar: (d: DadosColecao, linkIds?: number[]) => Promise<Colecao>
+  colecaoAtualizar: (id: number, patch: Partial<DadosColecao>) => Promise<Colecao>
+  colecaoExcluir: (id: number) => Promise<void>
+  colecoesReordenar: (ids: number[]) => Promise<Colecao[]>
+  colecaoMembros: (id: number) => Promise<LinkV2[]>
+  colecaoAdicionar: (id: number, linkIds: number[]) => Promise<number>
+  colecaoRemover: (id: number, linkIds: number[]) => Promise<void>
+  colecaoReordenarMembros: (id: number, linkIds: number[]) => Promise<void>
+  colecoesDoLink: (linkId: number) => Promise<number[]>
+  colecaoDosMarcados: (d: DadosColecao) => Promise<Colecao>
+  sessoes: (arquivadas?: boolean) => Promise<SessaoResumo[]>
+  sessaoCriar: (d: DadosSessao) => Promise<SessaoResumo>
+  sessaoDeLinks: (nome: string, nota: string | null, linkIds: number[]) => Promise<SessaoResumo>
+  sessaoItens: (id: number) => Promise<ItemSessao[]>
+  sessaoAtualizar: (id: number, patch: { name?: string; note?: string | null; arquivada?: boolean }) => Promise<SessaoResumo>
+  sessaoExcluir: (id: number) => Promise<void>
+  sessaoParaLinks: (id: number, itemIds: number[], finalidade?: Finalidade) => Promise<{ criados: number; existentes: number; linkIds: number[] }>
+  sessaoParaColecao: (id: number, itemIds: number[], colecaoId: number) => Promise<{ criados: number; adicionados: number }>
   tags: () => Promise<TagLinks[]>
   tagCreate: (nome: string) => Promise<TagLinks>
   tagUpdate: (id: number, patch: { name?: string; color?: string | null }) => Promise<TagLinks>
@@ -88,6 +107,9 @@ export const LINKS_METHODS: (keyof LinksApi)[] = [
   'list', 'ids', 'get', 'getMany', 'counts', 'add', 'edit', 'remove', 'archive', 'mark', 'opened',
   'paraHoje', 'recorrenciaResolver', 'recorrenciaAdiar', 'consumoConcluir', 'fila', 'filaAdicionar', 'filaRemover', 'filaReordenar',
   'radar', 'radarAdiar', 'filtrosSalvos', 'filtroSalvoCriar', 'filtroSalvoAtualizar', 'filtroSalvoExcluir', 'filtrosSalvosReordenar',
+  'colecoes', 'colecaoCriar', 'colecaoAtualizar', 'colecaoExcluir', 'colecoesReordenar', 'colecaoMembros', 'colecaoAdicionar', 'colecaoRemover',
+  'colecaoReordenarMembros', 'colecoesDoLink', 'colecaoDosMarcados', 'sessoes', 'sessaoCriar', 'sessaoDeLinks', 'sessaoItens', 'sessaoAtualizar',
+  'sessaoExcluir', 'sessaoParaLinks', 'sessaoParaColecao',
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
   'bulkPreview', 'bulkApply',

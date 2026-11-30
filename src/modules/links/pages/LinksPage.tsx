@@ -7,6 +7,8 @@ import { Navegacao } from '../components/Navegacao'
 import { Organizar } from '../components/Organizar'
 import { VisaoGeral } from '../components/VisaoGeral'
 import { ConcluirConsumo, Fila, ParaHoje, Radar } from '../components/Rotina'
+import { AdicionarAColecao, ColecoesView } from '../components/Colecoes'
+import { NovaSessao, SessoesView } from '../components/Sessoes'
 import { Importar } from '../components/importacao/Importar'
 import { CapturarSafari } from '../components/importacao/CapturarSafari'
 import { Exportar } from '../components/importacao/Exportar'
@@ -30,6 +32,8 @@ export function LinksPage(): React.ReactElement {
   const [excluindo, setExcluindo] = useState<LinkV2 | null>(null)
   const [organizando, setOrganizando] = useState(false)
   const [concluindo, setConcluindo] = useState<LinkV2 | null>(null)
+  const [colecaoPara, setColecaoPara] = useState<number[] | null>(null)
+  const [sessaoDe, setSessaoDe] = useState<number[] | null>(null)
   const [importando, setImportando] = useState(false)
   const [exportando, setExportando] = useState(false)
   const [capturando, setCapturando] = useState(false)
@@ -110,7 +114,9 @@ export function LinksPage(): React.ReactElement {
     triar: () => s.setVisao('triagem'),
     capturarSafari: () => setCapturando(true),
     sugerirIa: (ids) => ids.length && setIaIds(ids),
-    concluir: setConcluindo
+    concluir: setConcluindo,
+    colecoes: (ids) => ids.length && setColecaoPara(ids),
+    novaSessao: (ids) => ids.length && setSessaoDe(ids)
   }
 
   return (
@@ -151,6 +157,10 @@ export function LinksPage(): React.ReactElement {
               <ParaHoje itens={s.geral?.hoje ?? []} acoes={acoes} />
               <Radar grupos={(s.geral?.radar ?? []).filter((g) => g.regra !== 'recorrencia')} acoes={acoes} completo />
             </div>
+          ) : s.visao === 'colecoes' ? (
+            <ColecoesView acoes={acoes} />
+          ) : s.visao === 'sessoes' ? (
+            <SessoesView acoes={acoes} />
           ) : s.visao === 'categorias' && s.categoriaAberta === null ? (
             <GradeCategorias onOrganizar={() => setOrganizando(true)} />
           ) : (
@@ -185,6 +195,8 @@ export function LinksPage(): React.ReactElement {
         />
       )}
       {organizando && <Organizar onClose={() => setOrganizando(false)} />}
+      {colecaoPara && <AdicionarAColecao linkIds={colecaoPara} onClose={() => setColecaoPara(null)} onAviso={setAviso} />}
+      {sessaoDe && <NovaSessao linkIds={sessaoDe} onClose={() => setSessaoDe(null)} onAviso={setAviso} />}
       {concluindo && <ConcluirConsumo link={concluindo} onClose={() => setConcluindo(null)} onAviso={setAviso} />}
       {iaIds && <ConfirmarIa ids={iaIds} onClose={() => setIaIds(null)} onIniciado={setJob} />}
       {job && <PainelIa job={job} setJob={setJob} onRevisar={() => setRevisando(true)} onRepetir={(ids) => setIaIds(ids)} />}
