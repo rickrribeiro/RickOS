@@ -319,6 +319,7 @@ export function lerHtmlFavoritos(texto: string): ResultadoLeitura {
   let ultimo: ItemBruto | null = null
   // remove blocos que nunca têm favoritos (script/style/comentários) sem interpretá-los
   const fonte = texto.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+  const baixo = fonte.toLowerCase() // uma vez só: buscar fechamentos sem custo quadrático
   const re = /<(\/?)(dl|h3|a|dd)\b([^>]*)>/gi
   let m: RegExpExecArray | null
   while ((m = re.exec(fonte))) {
@@ -334,7 +335,7 @@ export function lerHtmlFavoritos(texto: string): ResultadoLeitura {
       continue
     }
     if (tag === 'h3' && !fecha) {
-      const fim = fonte.toLowerCase().indexOf('</h3>', re.lastIndex)
+      const fim = baixo.indexOf('</h3>', re.lastIndex)
       const nome = fim >= 0 ? fonte.slice(re.lastIndex, fim) : ''
       pastaPendente = limparTexto(decodificarEntidades(nome.replace(/<[^>]*>/g, '')), 200) ?? ''
       re.lastIndex = fim >= 0 ? fim + 5 : re.lastIndex
@@ -348,7 +349,7 @@ export function lerHtmlFavoritos(texto: string): ResultadoLeitura {
         break
       }
       const attrs = atributos(m[3])
-      const fim = fonte.toLowerCase().indexOf('</a>', re.lastIndex)
+      const fim = baixo.indexOf('</a>', re.lastIndex)
       const corpo = fim >= 0 ? fonte.slice(re.lastIndex, Math.min(fim, re.lastIndex + 4000)) : ''
       re.lastIndex = fim >= 0 ? fim + 4 : re.lastIndex
       const href = (attrs.href ?? '').trim()
@@ -368,7 +369,7 @@ export function lerHtmlFavoritos(texto: string): ResultadoLeitura {
       continue
     }
     if (tag === 'dd' && !fecha && ultimo) {
-      const prox = fonte.slice(re.lastIndex).search(/<(dt|dl|\/dl|dd)\b/i)
+      const prox = fonte.slice(re.lastIndex, re.lastIndex + 4000).search(/<(dt|dl|\/dl|dd)\b/i)
       const desc = fonte.slice(re.lastIndex, prox >= 0 ? re.lastIndex + prox : re.lastIndex + 2000)
       ultimo.descricao = limparTexto(decodificarEntidades(desc.replace(/<[^>]*>/g, '')), 1000)
       ultimo = null
