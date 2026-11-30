@@ -553,6 +553,21 @@ export const SCHEMA = `
     PRIMARY KEY (linkId, projectId)
   );
   CREATE INDEX IF NOT EXISTS idx_link_projects_project ON link_projects(projectId);
+  -- Histórico operacional das importações (LK-303): só metadados e contagens, NUNCA o conteúdo importado.
+  -- reqId = id do clique de confirmação (reenvio técnico devolve o mesmo resultado sem criar nada).
+  CREATE TABLE IF NOT EXISTS link_imports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reqId TEXT NOT NULL UNIQUE,
+    formato TEXT NOT NULL,
+    contentHash TEXT NOT NULL,
+    createdAt TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    criados INTEGER NOT NULL,
+    reutilizados INTEGER NOT NULL,
+    ignorados INTEGER NOT NULL,
+    invalidos INTEGER NOT NULL,
+    resultado TEXT NOT NULL                 -- JSON: [[índice, resultado, linkId|null], …] (sem URLs nem títulos)
+  );
 
   -- ── Estudos (Learning OS) ──
   CREATE TABLE IF NOT EXISTS study_topics (

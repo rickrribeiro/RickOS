@@ -101,6 +101,13 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
       const p = await c<{ token: string }>('links:bulkPreview', [l.id, leg.id], op)
       await c('links:bulkApply', [l.id, leg.id], op, p.token)
     }
+    // importação (L3): prévia, correção, confirmação, reenvio, descarte
+    const pv = await c<{ id: string }>('links:importPreview', 'https://example.com/imp-1\nhttps://example.com/imp-2 | Dois\nnão é url')
+    await c('links:importCorrigir', pv.id, 0, 'https://example.com/imp-3')
+    await c('links:importAplicar', pv.id, { reqId: 'req-semia-0001', destino: 'inbox' })
+    await c('links:importAplicar', pv.id, { reqId: 'req-semia-0001', destino: 'inbox' })
+    const pv2 = await c<{ id: string }>('links:importPreviewItens', [{ url: 'https://example.com/aba', titulo: 'Aba', grupo: 'Janela 1' }])
+    await c('links:importDescartar', pv2.id)
     const outro = await c<{ id: number }>('links:add', { url: 'https://example.com/b' })
     await c('links:remove', outro.id)
     await c('links:delete', (await c<{ id: number }>('links:add', { url: 'https://example.com/c' })).id)

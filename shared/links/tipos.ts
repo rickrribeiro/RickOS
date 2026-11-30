@@ -44,6 +44,9 @@ export interface LinkV2 {
   createdAt: string
   updatedAt: string
   source: string
+  /** Importação que criou o link (LK-303) e grupo/pasta de origem, quando houver. */
+  importId: number | null
+  originGroup: string | null
   /** "Abrir marcados" (legado, preservado). */
   checked: boolean
   tags: TagResumo[]
@@ -119,6 +122,8 @@ export interface FiltrosLinks {
   nuncaAberto?: boolean
   origem?: string
   marcados?: boolean
+  /** Links criados por uma importação ("Ver links importados"). */
+  importId?: number
 }
 
 export const ORDENS = ['recentes', 'atualizados', 'titulo', 'ultimo_acesso', 'mais_abertos', 'manual'] as const
@@ -178,3 +183,85 @@ export const LIMITES = {
   lote: 5_000,
   pagina: 200
 } as const
+
+// ── Importação (LK-303) ──────────────────────────────────────────────────────
+
+export const STATUS_PREVIA = ['novo', 'parecido', 'existente', 'duplicado_lote', 'invalido'] as const
+export type StatusPrevia = (typeof STATUS_PREVIA)[number]
+
+/** O que fazer com cada item na confirmação. Padrões: novo/parecido → importar; existente → usar_existente; duplicado_lote/invalido → ignorar. */
+export type AcaoImportacao = 'importar' | 'ignorar' | 'usar_existente' | 'manter_ambos' | 'completar_existente'
+
+export interface ItemPrevia {
+  i: number
+  url: string
+  urlExibicao: string
+  titulo: string | null
+  grupo: string | null
+  status: StatusPrevia
+  /** invalido: motivo da validação. */
+  motivo?: string
+  /** duplicado_lote: índice do primeiro item igual. */
+  duplicadoDe?: number
+  /** existente: o link que já está no rickOS (nunca é alterado sem escolha explícita). */
+  existente?: { id: number; title: string; purpose: Finalidade; arquivado: boolean; tituloProvisorio: boolean }
+  /** parecido: com quem e por quê (só sugestão de revisão). */
+  parecido?: { linkId?: number; i?: number; titulo: string; diferencas: string[] }
+  tags: string[]
+  adicionadoEm: string | null
+  /** JSON próprio: há classificações a restaurar. */
+  temClassificacao?: boolean
+  /** Ação padrão sugerida para o status. */
+  acaoPadrao: AcaoImportacao
+}
+
+export interface PreviaImportacao {
+  id: string
+  formato: string
+  criadaEm: string
+  itens: ItemPrevia[]
+  erros: Array<{ linha?: number; motivo: string }>
+  grupos: Array<{ nome: string; quantidade: number }>
+  truncado: boolean
+  contagens: Record<StatusPrevia, number>
+  /** JSON próprio: categorias/tags que a restauração criaria (só se escolhida). */
+  restauracao?: { categoriasNovas: string[]; tagsNovas: string[] }
+}
+
+export interface DecisoesImportacao {
+  /** Id único do clique de confirmação: reenvio técnico com o mesmo reqId não cria nada de novo. */
+  reqId: string
+  destino: Finalidade
+  categoriaId?: number | null
+  /** Tags aplicadas a todos os links criados. */
+  tags?: string[]
+  /** Grupos/pastas escolhidos para virar tag (nunca automático). */
+  gruposComoTag?: string[]
+  /** Usar as tags que vieram da fonte (Firefox `TAGS`, JSON). */
+  tagsDaFonte?: boolean
+  /** JSON próprio: restaurar finalidade, categoria, tags, notas, marcado, arquivamento e datas. */
+  restaurarJson?: boolean
+  /** Só os itens cuja ação difere do padrão; `url`/`titulo` corrigidos pelo usuário. */
+  itens?: Array<{ i: number; acao?: AcaoImportacao; titulo?: string | null }>
+}
+
+export type ResultadoItemImportacao = 'criado' | 'reutilizado' | 'completado' | 'ignorado' | 'invalido'
+
+export interface ResultadoImportacao {
+  importId: number
+  /** true quando este reqId já tinha sido aplicado (reenvio técnico). */
+  repetida: boolean
+  criados: number
+  reutilizados: number
+  completados: number
+  ignorados: number
+  invalidos: number
+  /** Por item (índice da prévia): resultado e link. Só confirmado depois de gravado no arquivo. */
+  porItem: Array<{ i: number; resultado: ResultadoItemImportacao; linkId: number | null }>
+}
+
+/** A confirmação encontrou o banco diferente da prévia (outra aba/aparelho mudou links): revise de novo. */
+export interface PreviaMudou {
+  previaMudou: true
+  previa: PreviaImportacao
+}

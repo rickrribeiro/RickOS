@@ -87,6 +87,10 @@ export function montarWhere(f: FiltrosLinks, projetosPorTermo: (termo: string) =
     p.push(f.origem)
   }
   if (f.marcados) w.push('l.checked = 1')
+  if (typeof f.importId === 'number') {
+    w.push('l.importId = ?')
+    p.push(f.importId)
+  }
 
   for (const termo of termosDaBusca(f.termo)) {
     const like = `%${escaparLike(termo)}%`

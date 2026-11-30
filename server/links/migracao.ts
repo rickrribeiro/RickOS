@@ -119,3 +119,21 @@ export function migrarLinksV2(db: Database, opts: OpcoesMigracao = {}): void {
     throw e
   }
 }
+
+/**
+ * Migração 51 (LK-303): de onde veio cada link importado (importação e grupo/pasta de origem). Aditiva, num
+ * SAVEPOINT; só "duplicate column name" é tolerado. A tabela `link_imports` nasce no SCHEMA (tabela nova).
+ */
+export function migrarLinksV2Importacao(db: Database): void {
+  db.run('SAVEPOINT links_v2_51')
+  try {
+    adicionarColuna(db, 'links', 'importId', 'INTEGER REFERENCES link_imports(id) ON DELETE SET NULL')
+    adicionarColuna(db, 'links', 'originGroup', 'TEXT')
+    db.run('CREATE INDEX IF NOT EXISTS idx_links_importId ON links(importId)')
+    db.run('RELEASE links_v2_51')
+  } catch (e) {
+    db.run('ROLLBACK TO links_v2_51')
+    db.run('RELEASE links_v2_51')
+    throw e
+  }
+}

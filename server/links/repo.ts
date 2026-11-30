@@ -28,7 +28,7 @@ import { montarWhere, ORDEM_SQL, type Param } from './busca'
 
 type Row = Record<string, unknown>
 
-function all<T = Row>(db: Database, sql: string, params: Param[] = []): T[] {
+export function all<T = Row>(db: Database, sql: string, params: Param[] = []): T[] {
   const st = db.prepare(sql)
   try {
     st.bind(params as never)
@@ -39,8 +39,8 @@ function all<T = Row>(db: Database, sql: string, params: Param[] = []): T[] {
     st.free()
   }
 }
-const one = <T = Row>(db: Database, sql: string, params: Param[] = []): T | null => all<T>(db, sql, params)[0] ?? null
-function exec(db: Database, sql: string, params: Param[] = []): void {
+export const one = <T = Row>(db: Database, sql: string, params: Param[] = []): T | null => all<T>(db, sql, params)[0] ?? null
+export function exec(db: Database, sql: string, params: Param[] = []): void {
   const st = db.prepare(sql)
   try {
     st.run(params as never)
@@ -48,11 +48,11 @@ function exec(db: Database, sql: string, params: Param[] = []): void {
     st.free()
   }
 }
-const lastId = (db: Database): number => Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
-const ph = (n: number): string => Array(n).fill('?').join(', ')
+export const lastId = (db: Database): number => Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
+export const ph = (n: number): string => Array(n).fill('?').join(', ')
 
 /** Divide listas grandes para não estourar o limite de parâmetros do SQLite. */
-function emBlocos<T>(xs: T[], n = 500): T[][] {
+export function emBlocos<T>(xs: T[], n = 500): T[][] {
   const out: T[][] = []
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n))
   return out
@@ -63,9 +63,9 @@ let relogio = (): Date => new Date()
 export function definirRelogio(fn: (() => Date) | null): void {
   relogio = fn ?? ((): Date => new Date())
 }
-const agora = (): string => relogio().toISOString()
+export const agora = (): string => relogio().toISOString()
 
-async function tx<T>(fn: (db: Database) => T, evento = true): Promise<T> {
+export async function tx<T>(fn: (db: Database) => T, evento = true): Promise<T> {
   const db = await getDb()
   db.run('BEGIN')
   let r: T
@@ -146,9 +146,11 @@ interface LinhaLink {
   updatedAt: string | null
   source: string
   isInternal: number
+  importId: number | null
+  originGroup: string | null
 }
 
-const COLS = 'l.id, l.title, l.url, l.checked, l.lastOpenedAt, l.createdAt, l.purpose, l.archivedAt, l.domain, l.description, l.note, l.reason, l.categoryId, l.pinned, l.sortOrder, l.openCount, l.updatedAt, l.source, l.isInternal'
+const COLS = 'l.id, l.title, l.url, l.checked, l.lastOpenedAt, l.createdAt, l.purpose, l.archivedAt, l.domain, l.description, l.note, l.reason, l.categoryId, l.pinned, l.sortOrder, l.openCount, l.updatedAt, l.source, l.isInternal, l.importId, l.originGroup'
 
 /** Carrega tags e projetos de uma página inteira com uma consulta por relação (sem N+1). */
 function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
@@ -199,6 +201,8 @@ function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
       createdAt: l.createdAt,
       updatedAt: l.updatedAt ?? l.createdAt,
       source: l.source,
+      importId: l.importId ?? null,
+      originGroup: l.originGroup ?? null,
       checked: l.checked === 1,
       tags: tags.get(l.id) ?? [],
       projects: projs.get(l.id) ?? []
@@ -206,7 +210,7 @@ function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
   })
 }
 
-function linhaOuFalhar(db: Database, id: number): LinhaLink {
+export function linhaOuFalhar(db: Database, id: number): LinhaLink {
   const l = one<LinhaLink>(db, `SELECT ${COLS} FROM links l WHERE l.id = ?`, [id])
   if (!l) throw new Error(tt('links.erro.naoEncontrado'))
   return l
@@ -273,7 +277,7 @@ export async function contagens(): Promise<ContagensLinks> {
 // ── Tags (internas) ──────────────────────────────────────────────────────────
 
 /** Devolve o id da tag pelo nameKey, criando com a grafia dada se não existir. */
-function garantirTag(db: Database, nomeBruto: string): number {
+export function garantirTag(db: Database, nomeBruto: string): number {
   const nome = nomeExibido(nomeBruto)
   const key = nomeKey(nome)
   if (!key) throw new Error(tt('links.erro.nomeObrigatorio'))
@@ -285,7 +289,7 @@ function garantirTag(db: Database, nomeBruto: string): number {
 }
 
 /** Reescreve o JSON legado `links.tags` a partir de `link_tag_map`. */
-function espelharTags(db: Database, linkIds: number[]): void {
+export function espelharTags(db: Database, linkIds: number[]): void {
   for (const b of emBlocos([...new Set(linkIds)])) {
     const nomes = new Map<number, string[]>(b.map((id) => [id, []]))
     for (const r of all<{ linkId: number; name: string }>(
@@ -314,7 +318,7 @@ function definirProjetosDoLink(db: Database, linkId: number, projectIds: number[
   for (const p of ids) exec(db, 'INSERT OR IGNORE INTO link_projects (linkId, projectId, createdAt) VALUES (?, ?, ?)', [linkId, p, agora()])
 }
 
-function validarCategoria(db: Database, v: unknown): number | null {
+export function validarCategoria(db: Database, v: unknown): number | null {
   if (v === null || v === undefined) return null
   const id = idValido(v)
   if (!one(db, 'SELECT 1 AS x FROM link_categories WHERE id = ?', [id])) throw new Error(tt('links.erro.categoriaInexistente'))
@@ -324,7 +328,7 @@ function validarCategoria(db: Database, v: unknown): number | null {
 // ── CRUD ─────────────────────────────────────────────────────────────────────
 
 /** Recalcula os campos derivados (urlKey, domínio, busca, interno) a partir do estado atual da linha. */
-function recalcularDerivados(db: Database, id: number): void {
+export function recalcularDerivados(db: Database, id: number): void {
   const l = linhaOuFalhar(db, id)
   exec(db, 'UPDATE links SET urlKey = ?, domain = ?, isInternal = ?, searchText = ? WHERE id = ?', [
     urlKey(l.url),

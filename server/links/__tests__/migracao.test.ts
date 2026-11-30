@@ -70,15 +70,15 @@ after(async () => {
   closeDb()
 })
 
-describe('migração v50 — banco legado (2.000 links sintéticos)', () => {
+describe('migrações 50 e 51 — banco legado (2.000 links sintéticos)', () => {
   const origem = sinteticos(2000)
   let db: Database
   let dir: string
 
   it('abre, migra e grava cópia pré-migração', async () => {
     ;({ db, dir } = await abrirEm(await bancoLegado(origem)))
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 50)
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('pre-migracao-v49-v50')), 'cópia pré-migração')
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 51)
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('pre-migracao-v49-v51')), 'cópia pré-migração')
   })
 
   it('preserva url, título, checked, tags JSON, datas e ids', () => {
@@ -133,11 +133,11 @@ describe('migração v50 — banco legado (2.000 links sintéticos)', () => {
 })
 
 describe('migração v50 — outros cenários', () => {
-  it('banco novo nasce na v50 com as colunas', async () => {
+  it('banco novo nasce na versão atual com as colunas', async () => {
     const { db } = await abrirEm(null)
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 50)
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 51)
     const cols = todas<{ name: string }>(db, 'PRAGMA table_info(links)').map((c) => c.name)
-    for (const c of ['purpose', 'archivedAt', 'urlKey', 'searchText', 'openCount', 'categoryId']) assert.ok(cols.includes(c), c)
+    for (const c of ['purpose', 'archivedAt', 'urlKey', 'searchText', 'openCount', 'categoryId', 'importId', 'originGroup']) assert.ok(cols.includes(c), c)
   })
 
   it('falha injetada em cada etapa: desfaz tudo e propaga', async () => {

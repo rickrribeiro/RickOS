@@ -4,6 +4,9 @@
  */
 import type { DadosLink, FiltrosLinks, OperacaoLote, OrdemLinks, PatchLink } from '../../shared/links/tipos'
 import * as repo from './repo'
+import * as importacao from './importacao'
+import type { FormatoImportacao } from '../../shared/links/importacao'
+import type { DecisoesImportacao } from '../../shared/links/tipos'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Handle = (channel: string, fn: (event: unknown, ...args: any[]) => unknown) => void
@@ -49,4 +52,11 @@ export function registerLinksRpc(handle: Handle): void {
 
   handle('links:bulkPreview', (_, ids: number[], op: OperacaoLote) => repo.previaLote(ids, op))
   handle('links:bulkApply', (_, ids: number[], op: OperacaoLote, token: string) => repo.aplicarLote(ids, op, token))
+
+  // importação (LK-303): prévia só em memória; confirmação transacional e idempotente por reqId
+  handle('links:importPreview', (_, texto: string, formato?: FormatoImportacao) => importacao.previaDeTexto(texto, formato))
+  handle('links:importPreviewItens', (_, itens: Array<{ url: string; titulo?: string | null; grupo?: string | null }>) => importacao.previaDeItens(itens, 'safari'))
+  handle('links:importCorrigir', (_, previaId: string, i: number, url: string) => importacao.corrigirItem(previaId, i, url))
+  handle('links:importAplicar', (_, previaId: string, decisoes: DecisoesImportacao) => importacao.aplicar(previaId, decisoes))
+  handle('links:importDescartar', (_, previaId: string) => importacao.descartarPrevia(previaId))
 }

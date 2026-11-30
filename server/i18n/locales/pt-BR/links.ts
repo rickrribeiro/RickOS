@@ -1,5 +1,6 @@
 /** Links V2: mensagens do servidor. */
 export const links = {
+  'links.erro.previaExpirou': 'A prévia expirou ou não existe mais. Gere a prévia de novo.',
   'links.erro.urlVazia': 'Informe a URL.',
   'links.erro.urlInvalida': 'URL inválida.',
   'links.erro.esquemaPerigoso': 'Esse tipo de endereço não é permitido por segurança.',
