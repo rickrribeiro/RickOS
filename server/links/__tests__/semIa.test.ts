@@ -1,0 +1,122 @@
+// CA-IA-0 / CA-IA-10 — nenhuma operação da L1 chama IA nem faz requisição de rede.
+// Exercita TODOS os canais `links:*` registrados, com o gateway de IA e o fetch global espionados.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, describe, it } from 'node:test'
+
+process.env.RICKOS_PROIBIR_DADOS_REAIS = '1'
+process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-semia-'))
+
+let chamadasIa = 0
+let chamadasRede = 0
+const fetchOriginal = globalThis.fetch
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const canais = new Map<string, (event: unknown, ...args: any[]) => unknown>()
+const chamar = (canal: string, ...args: unknown[]): Promise<unknown> => {
+  const fn = canais.get(canal)
+  if (!fn) throw new Error(`canal não registrado: ${canal}`)
+  return Promise.resolve(fn({}, ...args))
+}
+
+before(async () => {
+  const motores = await import('../../ia/motores')
+  motores.definirMotorDeTeste(() => ({
+    id: 'codex',
+    async executar() {
+      chamadasIa++
+      return '{}'
+    }
+  }))
+  globalThis.fetch = (async () => {
+    chamadasRede++
+    throw new Error('rede proibida neste teste')
+  }) as typeof fetch
+  const { registerLinksRpc } = await import('../rpc')
+  registerLinksRpc((canal, fn) => canais.set(canal, fn))
+})
+
+after(() => {
+  globalThis.fetch = fetchOriginal
+})
+
+describe('zero IA e zero rede em todas as operações da L1', () => {
+  it('todos os canais registrados', async () => {
+    const db = (await import('../../database/db'))
+    ;(await db.getDb()).run("INSERT INTO projects (name) VALUES ('Projeto sintético')")
+    const projeto = Number((await db.getDb()).exec('SELECT max(id) FROM projects')[0].values[0][0])
+    const usados = new Set<string>()
+    const c = async <T>(canal: string, ...args: unknown[]): Promise<T> => {
+      usados.add(canal)
+      return (await chamar(canal, ...args)) as T
+    }
+
+    // cadastro, edição, abertura, marcação, arquivamento
+    const l = await c<{ id: number }>('links:add', { url: 'example.com/a', tags: ['IA', 'Vídeo'], note: 'n', projectIds: [projeto] })
+    await c('links:edit', l.id, { title: 'T', purpose: 'later', tags: ['Curso'] })
+    await c('links:opened', [l.id])
+    await c('links:mark', l.id, true)
+    await c('links:archive', l.id, true)
+    await c('links:archive', l.id, false)
+    await c('links:get', l.id)
+    await c('links:getMany', [l.id])
+    // legados
+    const leg = await c<{ id: number }>('links:create', 'Legado', 'https://example.com/legado', '["x"]')
+    await c('links:update', leg.id, 'Legado 2', 'https://example.com/legado2', '["y"]')
+    await c('links:setChecked', leg.id, 1)
+    await c('links:markOpened', leg.id)
+    await c('links:getAll')
+    // busca, filtros, contagens (carregar a tela)
+    await c('links:list', { termo: 'legado', tagsModo: 'todas' }, 'recentes', 50, 0)
+    await c('links:ids', { marcados: true }, 'titulo')
+    await c('links:counts')
+    // tags
+    const t1 = await c<{ id: number }>('links:tagCreate', 'Ferramenta')
+    const t2 = await c<{ id: number }>('links:tagCreate', 'Ferramentas')
+    await c('links:tagUpdate', t1.id, { color: '#ff0000' })
+    await c('links:tags')
+    await c('links:tagSuggest', { prefixo: 'fe' })
+    await c('links:tagRedundancies')
+    const pm = await c<{ token: string }>('links:tagMergePreview', [t2.id], t1.id)
+    await c('links:tagMerge', [t2.id], t1.id, pm.token)
+    await c('links:tagDelete', t1.id)
+    // categorias
+    const cat = await c<{ id: number }>('links:categoryCreate', { name: 'Trabalho' })
+    await c('links:categoryCreateMany', [{ name: 'Estudos' }])
+    await c('links:categoryUpdate', cat.id, { color: '#00ff00' })
+    await c('links:categories')
+    await c('links:categoryReorder', [cat.id])
+    await c('links:edit', l.id, { categoryId: cat.id })
+    const pc = await c<{ token: string }>('links:categoryPreview', cat.id, null)
+    await c('links:categoryDelete', cat.id, { destinoId: null, token: pc.token })
+    // lote
+    for (const op of [
+      { tipo: 'finalidade', valor: 'library' },
+      { tipo: 'tags_adicionar', nomes: ['Lote'] },
+      { tipo: 'projetos_adicionar', projectIds: [projeto] },
+      { tipo: 'arquivar' },
+      { tipo: 'restaurar' },
+      { tipo: 'excluir' }
+    ]) {
+      const p = await c<{ token: string }>('links:bulkPreview', [l.id, leg.id], op)
+      await c('links:bulkApply', [l.id, leg.id], op, p.token)
+    }
+    const outro = await c<{ id: number }>('links:add', { url: 'https://example.com/b' })
+    await c('links:remove', outro.id)
+    await c('links:delete', (await c<{ id: number }>('links:add', { url: 'https://example.com/c' })).id)
+
+    const naoExercitados = [...canais.keys()].filter((k) => !usados.has(k))
+    assert.deepEqual(naoExercitados, [], 'todo canal registrado deve estar neste teste')
+    assert.equal(chamadasIa, 0, 'nenhuma chamada ao gateway de IA')
+    assert.equal(chamadasRede, 0, 'nenhuma requisição de rede')
+  })
+
+  it('o código da L1 não referencia o gateway de IA', () => {
+    const dir = path.join(__dirname, '..')
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts'))) {
+      const src = fs.readFileSync(path.join(dir, f), 'utf8')
+      assert.ok(!/executarChamada|montarChamada|criarMotor|runClaude|gerarComBusca|\bfetch\(/.test(src), f)
+    }
+  })
+})

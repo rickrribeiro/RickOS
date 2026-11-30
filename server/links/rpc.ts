@@ -1,0 +1,52 @@
+/**
+ * Canais `links:*` (Links V2). NENHUM chama IA nem faz requisição de rede: L1 é 100% local
+ * (testado em __tests__/semIa.test.ts). Os seis canais legados continuam, passando pelo repositório V2.
+ */
+import type { DadosLink, FiltrosLinks, OperacaoLote, OrdemLinks, PatchLink } from '../../shared/links/tipos'
+import * as repo from './repo'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handle = (channel: string, fn: (event: unknown, ...args: any[]) => unknown) => void
+
+export function registerLinksRpc(handle: Handle): void {
+  // ── legados (contrato antigo; a página nova usa os de baixo) ──
+  handle('links:getAll', () => repo.legadoListar())
+  handle('links:create', (_, title: string, url: string, tags?: string) => repo.legadoCriar(title, url, tags))
+  handle('links:update', (_, id: number, title: string, url: string, tags?: string) => repo.legadoAtualizar(id, title, url, tags))
+  handle('links:setChecked', (_, id: number, checked: number) => repo.definirMarcado(id, checked === 1))
+  handle('links:markOpened', (_, id: number) => repo.registrarAberturas([id]))
+  handle('links:delete', (_, id: number) => repo.excluir(id))
+
+  // ── V2 ──
+  handle('links:list', (_, filtros: FiltrosLinks, ordem: OrdemLinks, limite: number, offset: number) => repo.listar(filtros, ordem, limite, offset))
+  handle('links:ids', (_, filtros: FiltrosLinks, ordem: OrdemLinks) => repo.idsQueCasam(filtros, ordem))
+  handle('links:get', (_, id: number) => repo.obter(id))
+  handle('links:getMany', (_, ids: number[]) => repo.obterVarios(ids))
+  handle('links:counts', () => repo.contagens())
+  handle('links:add', (_, dados: DadosLink) => repo.criar(dados))
+  handle('links:edit', (_, id: number, patch: PatchLink) => repo.atualizar(id, patch))
+  handle('links:remove', (_, id: number) => repo.excluir(id))
+  handle('links:archive', (_, id: number, arquivado: boolean) => repo.arquivar(id, arquivado === true))
+  handle('links:mark', (_, id: number, marcado: boolean) => repo.definirMarcado(id, marcado === true))
+  handle('links:opened', (_, ids: number[]) => repo.registrarAberturas(ids))
+
+  handle('links:tags', () => repo.listarTags())
+  handle('links:tagCreate', (_, nome: string) => repo.criarTag(nome))
+  handle('links:tagUpdate', (_, id: number, patch: { name?: string; color?: string | null }) => repo.atualizarTag(id, patch ?? {}))
+  handle('links:tagDelete', (_, id: number) => repo.excluirTag(id))
+  handle('links:tagMergePreview', (_, origens: number[], destino: number) => repo.previaMesclarTags(origens, destino))
+  handle('links:tagMerge', (_, origens: number[], destino: number, token: string) => repo.mesclarTags(origens, destino, token))
+  handle('links:tagSuggest', (_, opts: { prefixo?: string; selecionadas?: number[]; limite?: number }) => repo.sugerirTags(opts ?? {}))
+  handle('links:tagRedundancies', () => repo.redundanciasTags())
+
+  handle('links:categories', () => repo.listarCategorias())
+  handle('links:categoryCreate', (_, d: { name: string; color?: string; icon?: string | null }) => repo.criarCategoria(d))
+  handle('links:categoryCreateMany', (_, lista: Array<{ name: string; color?: string; icon?: string | null }>) => repo.criarCategorias(lista))
+  handle('links:categoryUpdate', (_, id: number, patch: { name?: string; color?: string; icon?: string | null }) => repo.atualizarCategoria(id, patch ?? {}))
+  handle('links:categoryReorder', (_, ids: number[]) => repo.reordenarCategorias(ids))
+  handle('links:categoryPreview', (_, origem: number, destino: number | null) => repo.previaCategoria(origem, destino))
+  handle('links:categoryDelete', (_, id: number, escolha?: { destinoId: number | null; token: string }) => repo.excluirCategoria(id, escolha))
+
+  handle('links:bulkPreview', (_, ids: number[], op: OperacaoLote) => repo.previaLote(ids, op))
+  handle('links:bulkApply', (_, ids: number[], op: OperacaoLote, token: string) => repo.aplicarLote(ids, op, token))
+}

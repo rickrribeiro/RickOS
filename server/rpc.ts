@@ -145,12 +145,6 @@ import {
   getExecutions,
   createExecution,
   deleteExecution,
-  getLinks,
-  createLink,
-  updateLink,
-  setLinkChecked,
-  setLinkOpened,
-  deleteLink,
   getStudyTopics,
   createStudyTopic,
   updateStudyTopic,
@@ -234,6 +228,7 @@ import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
 import { registerEntretenimentoRpc } from './entretenimento/rpc'
+import { registerLinksRpc } from './links/rpc'
 import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
 import { memoryTick } from './memory/jobs'
@@ -1193,13 +1188,8 @@ ipcMain.handle('executions:create', (_, agentId: string | null, skillIds: string
 ipcMain.handle('executions:delete', (_, id: string) => deleteExecution(id))
 
 // ── IPC: Links ────────────────────────────────────────────────────────────────
-
-ipcMain.handle('links:getAll', () => getLinks())
-ipcMain.handle('links:create', (_, title: string, url: string, tags?: string) => createLink(title, url, tags))
-ipcMain.handle('links:update', (_, id: number, title: string, url: string, tags?: string) => updateLink(id, title, url, tags))
-ipcMain.handle('links:setChecked', (_, id: number, checked: number) => setLinkChecked(id, checked))
-ipcMain.handle('links:markOpened', (_, id: number) => setLinkOpened(id))
-ipcMain.handle('links:delete', (_, id: number) => deleteLink(id))
+// Links V2: canais `links:*` (server/links/rpc.ts), inclusive os seis legados, que passam pelo repositório V2.
+registerLinksRpc((channel, fn) => ipcMain.handle(channel, fn))
 
 // ── IPC: Estudos (Learning OS) ────────────────────────────────────────────────
 ipcMain.handle('study:topics', () => getStudyTopics())
