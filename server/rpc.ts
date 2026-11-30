@@ -233,6 +233,7 @@ import { countsInTotals, firstBusinessDay, type TransactionKind } from '../share
 import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
+import { registerEntretenimentoRpc } from './entretenimento/rpc'
 import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
 import { memoryTick } from './memory/jobs'
@@ -1153,6 +1154,8 @@ registerChatRpc((channel, fn) => ipcMain.handle(channel, fn))
 
 // Memória Pessoal: canais `memory:*` (server/memory/rpc.ts).
 registerMemoryRpc((channel, fn) => ipcMain.handle(channel, fn))
+// Entretenimento: canais `ent:*` (server/entretenimento/rpc.ts).
+registerEntretenimentoRpc((channel, fn) => ipcMain.handle(channel, fn))
 registerEstudosRpc((channel, fn) => ipcMain.handle(channel, fn))
 registerChatgptRpc((channel, fn) => ipcMain.handle(channel, fn))
 

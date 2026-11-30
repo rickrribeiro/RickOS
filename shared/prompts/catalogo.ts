@@ -49,6 +49,7 @@ import { memoriaBriefingEstudo } from './memoria/briefingEstudo'
 import { mensagensResumo } from './mensagens/resumo'
 import { mensagensSugerir } from './mensagens/sugerirRespostas'
 import { noticiasResumo } from './noticias/resumoCategoria'
+import { entretenimentoRadar } from './entretenimento/radar'
 import { passagensAnaliseOfertas } from './passagens/analiseOfertas'
 import { passagensSkyscanner } from './passagens/consultaSkyscanner'
 import { passagensCriarMonitor } from './passagens/criarMonitor'
@@ -140,7 +141,8 @@ export const DEFINICOES = {
   'viagens.hospedagem': viagensHospedagem,
   'crm.retomarContato': crmRetomarContato,
   'financas.sugerirRegras': financasSugerirRegras,
-  'noticias.resumo': noticiasResumo
+  'noticias.resumo': noticiasResumo,
+  'entretenimento.radar': entretenimentoRadar
 } as const
 
 export type IdChamadaIa = keyof typeof DEFINICOES

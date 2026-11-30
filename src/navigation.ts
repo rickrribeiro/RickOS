@@ -42,8 +42,16 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'braindump', labelKey: 'nav.page.braindump', icon: 'braindump' },
       { id: 'goals', labelKey: 'nav.page.goals', icon: 'goals' },
       { id: 'habits', labelKey: 'nav.page.habits', icon: 'habits' },
-      { id: 'automations', labelKey: 'nav.page.automations', icon: 'automations' },
-      { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' }
+      { id: 'automations', labelKey: 'nav.page.automations', icon: 'automations' }
+    ]
+  },
+  {
+    key: 'Pessoal',
+    labelKey: 'nav.group.personal',
+    groupIcon: 'personal',
+    items: [
+      { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' },
+      { id: 'entretenimento', labelKey: 'nav.page.entretenimento', icon: 'entertainment' }
     ]
   },
   {

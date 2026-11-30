@@ -15,9 +15,13 @@ npm run build:web && npm start           # produção web (dist/ + dist-server/)
 npm run screenshots                      # prints desktop×celular×skins em docs/screenshots/ (exige dev:web rodando)
 ```
 
-* Testes automatizados no monitoramento de passagens, na Central de Mensagens, no parser de transcripts do Prompt Runner, na Memória Pessoal, em Estudos e o guardrail do catálogo de IA: `npm test` (`node:test` via tsx, em `server/flights/__tests__/`, `server/chats/__tests__/`, `server/aiconv/__tests__/`, `server/memory/__tests__/`, `server/estudos/__tests__/` e `server/ia/__tests__/`). Extração da memória com LLM real: `npm run memory:evals`; prompts pedagógicos de Estudos com o Codex real: `npm run estudos:evals` (sob demanda). No resto, a verificação é typecheck + uso real.
+* Testes automatizados no monitoramento de passagens, na Central de Mensagens, no parser de transcripts do Prompt Runner, na Memória Pessoal, em Estudos, no Entretenimento e o guardrail do catálogo de IA: `npm test` (`node:test` via tsx, em `server/flights/__tests__/`, `server/chats/__tests__/`, `server/aiconv/__tests__/`, `server/memory/__tests__/`, `server/estudos/__tests__/`, `server/entretenimento/__tests__/` e `server/ia/__tests__/`). Extração da memória com LLM real: `npm run memory:evals`; prompts pedagógicos de Estudos com o Codex real: `npm run estudos:evals` (sob demanda). No resto, a verificação é typecheck + uso real.
 * **Nunca** use `tsc -b` nem `tsc` sem `--noEmit`: ele gera `.js` ao lado dos fontes.
 * Mudou `server/` ou `electron/`? Reinicie o `npm run dev`. O `dev:web` recarrega o servidor sozinho.
+* 🚨 **Banco real × migrações.** Abrir um banco cujo schema mudou migra **na hora, sem pedir confirmação** (só grava antes `pre-migracao-*.db` ao lado). Um `dev:web` sem `RICKOS_DATA_DIR` usa o banco **real** (`~/Library/Application Support/time-tracker`) e o hot reload do `tsx watch` aplica nele qualquer migração ou tabela nova que você acabou de escrever (foi o incidente da migração 48, em 2026-11-28). Por isso:
+  * Desenvolvendo ou testando: **sempre** em pasta descartável e porta própria: `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399 npm run dev:web` (com `RICKOS_PORT`, o Vite também aponta para ela). Para ter dados reais, copie o `timetracker.db` para essa pasta antes.
+  * **Nunca** suba, reinicie nem deixe rodando um servidor sobre o banco real enquanto edita `server/database/` (`schema.ts`, `MIGRATIONS`, `schemaPlanejamento.ts`). Se encontrar um `dev:web` do usuário rodando sobre o banco real, avise antes de mexer no schema.
+  * Migração nova só chega ao banco real quando o usuário abrir o app/servidor dele. Se ela der errado: pare o servidor e restaure o `pre-migracao-*.db` como `timetracker.db`.
 
 ## Arquitetura
 
@@ -44,6 +48,7 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 | `server/aiconv/` | Prompt Runner: conversas com o Claude CLI (`--resume`, ramificação com `--fork-session`), permissões/perguntas via `--permission-prompt-tool stdio`, fila, imagens, worktree por conversa e mudanças/commit/PR (`git.ts`), importação de sessões do terminal (`~/.claude*/projects`), skills/comandos do Claude Code do usuário e dos projetos (`claudeSkills.ts`) |
 | `server/estudos/` | **Estudos**, em dois modos escolhidos em "＋ Novo estudo": **Estudo livre** (caderno: o que segue nesta linha) e **Estudo guiado** (`v2/`, Learning Engine; `study_topics.engine = 'v2'`; a IA do caderno recusa esses tópicos). Nunca chamar de v1/v2 na UI. Caderno: biblioteca/Continuar/SRS por direção sem IA (`repo.ts`), anexos, exportação/restauração e Sincronizar com Git (`bundle.ts`, `git.ts`, `adopt.ts`), tutor no Codex (`tutor.ts`, `material.ts`; prompts A–E em `shared/prompts/estudos/pedagogia/`) (ver `docs/estudos.md`) |
 | `server/memory/` | **Memória Pessoal**: memórias atômicas, Inbox de sugestões, Memory Agent, `getMemoryContext` (única saída de memória para IA) e política deny-by-default em `policy.ts` (ver `docs/memoria/README.md`) |
+| `server/entretenimento/` | **Entretenimento** (Pessoal): obras, franquias, ciclos de consumo, eventos de progresso, lançamentos conhecidos; Visão geral, Biblioteca, Livros e Histórico; regras puras em `shared/entretenimento*.ts` (consumo × cadastro, "ficaram para trás", estatísticas); IA só por botão, nunca automática (ver `docs/entretenimento.md`) |
 | `shared/` | tipos/helpers puros compartilhados entre servidor e front (incluído nos dois tsconfigs) |
 | `server/ia/` | **gateway de IA**: `executarChamada(id, dados)` lê a config da chamada no banco (`ai_chamadas`: prompt sobrescrito), monta o prompt e executa pelo motor certo (`motores/`: factory `criarMotor` com Claude Code, Codex e ChatGPT; este último é a Responses API com o plano do usuário via Sign in with ChatGPT, em `chatgpt/`, nunca padrão, ver `docs/ia-sign-in-with-chatgpt.md`) |
 | `shared/prompts/` | **todos os prompts de IA**, um arquivo por prompt, agrupados por módulo; índice em `shared/prompts/README.md` |
@@ -105,6 +110,16 @@ Molde simples para copiar: `todos` / `habits`.
 * Tem que funcionar em desktop (≥ 900px) e celular (390px). Ajustes mobile vão em `src/styles/responsive.css`.
 * Duas skins (`classic`, `devlytics`) × temas escuro/claro. Use as variáveis CSS (`--bg-*`, `--text-*`, `--accent`, `--border`), nunca cores fixas.
 
+## Matar processos
+
+🚨 Um `pkill -f "tsx server/main.ts" -U $(id -u)` já derrubou o VS Code, o Chrome, o Docker, o Beeper e o Gather (3 vezes). No BSD/macOS o `pkill` só lê opções até o primeiro argumento que não é opção: o `-U 501` depois do padrão virou padrão de busca e casou com dezenas de processos.
+
+1. **Nunca** use `pkill -f` nem `killall` com padrão de texto. Mate só pelo PID exato do processo que **você** subiu nesta sessão.
+2. Ao subir um servidor ou processo em segundo plano, salve o PID na hora (`cmd & echo $! > $SCRATCHPAD/server.pid`) e depois mate com `kill $(cat $SCRATCHPAD/server.pid)`.
+3. Para liberar uma porta: `lsof -tiTCP:<porta> -sTCP:LISTEN`, confira com `ps -o pid,command -p <pid>` e só então `kill <pid>`. Nunca mate algo que não seja o seu node/tsx/vite.
+4. Se precisar mesmo de um padrão, rode antes `pgrep -lf '<padrão>'` sozinho e leia a lista. Mate somente se **todos** os itens forem seus. No BSD/macOS, opções vêm sempre **antes** do padrão (`pkill -U 501 -f x`, nunca `pkill -f x -U 501`).
+5. **Nunca** mate processos do VS Code, Code Helper, Electron, ptyHost, `claude` ou `codex`, nem pais/avós de processos (`kill $(ps -o ppid=…)`): há dezenas de sessões rodando em terminais do VS Code, e perdê-las custa caro.
+
 ## Git
 
 * Commits convencionais em pt-BR: `feat(projetos): …`, `fix(scripts): …`.
@@ -122,7 +137,8 @@ Molde simples para copiar: `todos` / `habits`.
 * `docs/ia.md`: catálogo detalhado de features para brainstorm. Pode estar desatualizado; o código manda.
 * `docs/estudos.md`: módulo Estudos (arquitetura, Codex, repositório/Sincronizar, cenários, revisão dos prompts).
 * `docs/studies/LEARNING-ENGINE.md`: Estudo guiado (arquitetura, contratos, prompts congelados em `shared/prompts/estudos/v2/fontes/`, planejamento por fases); `docs/studies/HISTORICO-BENCHMARKS.md`: síntese das avaliações e uso do laboratório.
-* `docs/banco-integridade-e-operacao.md`: integridade referencial, guarda de migração, reparo de órfãos, transferência de tópico, backup e recuperação.
+* `docs/banco-integridade-e-operacao.md`: integridade referencial, migrações (cópia automática), reparo de órfãos, transferência de tópico, backup e recuperação.
+* `docs/entretenimento.md`: módulo Entretenimento (modelo de dados, regras de progresso/ciclos/consumo, Visão geral, Livros, Histórico e estatísticas, Radar, limitações do Gemini).
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.
 * `docs/mensagens.md`: Central de Mensagens (Beeper, agente local, dados, classificação, IA, novo provedor).
 * `docs/memoria/`: Memória Pessoal (guia, arquitetura, inventário de IA, matriz de integração, tracker).

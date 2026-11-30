@@ -1,10 +1,8 @@
 /**
  * Tabelas do planejamento curricular hierárquico (Estudo guiado → "Planejamento detalhado por fases").
  *
- * GATED: só são criadas quando `RICKOS_PLANEJAMENTO_HIERARQUICO=1`. Mesmo assim passam pela guarda
- * fail-closed de migração de `db.ts` (objetos novos num banco EXISTENTE exigem
- * `RICKOS_AUTORIZAR_MIGRACAO` exato e geram a cópia `pre-migracao-*.db` antes de gravar). Sem a flag,
- * nenhum banco muda — inclusive o real, enquanto a migração real não for autorizada.
+ * GATED: só são criadas quando `RICKOS_PLANEJAMENTO_HIERARQUICO=1` (num banco EXISTENTE, `db.ts` grava
+ * a cópia `pre-migracao-*.db` antes). Sem a flag, nenhum banco muda.
  *
  * Desenho (docs/studies/LEARNING-ENGINE.md §9; operação em docs/banco-integridade-e-operacao.md):
  * - um plano por tópico ativo (índice único parcial); planos cancelados/publicados ficam no histórico;

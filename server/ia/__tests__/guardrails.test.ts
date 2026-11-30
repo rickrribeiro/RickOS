@@ -41,6 +41,7 @@ const TRANSPORTE = new Set([
   'server/aiconv/runner.ts', // CLI das conversas do Prompt Runner (system prompt vem do gateway: promptRunner.conversa)
   'server/aiconv/usageLimits.ts', // abre o Codex/Claude só para LER limites de uso; não envia prompt
   'server/services/news.ts', // SDK do Gemini (schema de resposta); prompt e modelo vêm do gateway
+  'server/ia/motores/gemini.ts', // motor Gemini com Google Search (Radar do Entretenimento); prompt e modelo vêm do gateway. Incluído com autorização do usuário em 2026-11-30
   'src/modules/projects/lib/ai.ts' // runJson / runText → ai:executar
 ])
 
@@ -84,7 +85,8 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'src/modules/travel-stays/pages/StayFinderPage.tsx': ['viagens.hospedagem'],
   'src/modules/crm/pages/CrmPage.tsx': ['crm.retomarContato'],
   'server/services/financeRuleSuggestions.ts': ['financas.sugerirRegras'],
-  'server/services/news.ts': ['noticias.resumo']
+  'server/services/news.ts': ['noticias.resumo'],
+  'server/entretenimento/radar.ts': ['entretenimento.radar']
 }
 
 function walk(dir: string, out: string[] = []): string[] {

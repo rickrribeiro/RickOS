@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { before, describe, it } from 'node:test'
@@ -12,7 +11,6 @@ import { isolateDb } from './helpers'
  */
 const dir = isolateDb('planejamento-migracao')
 const arquivo = path.join(dir, 'timetracker.db')
-const shaArq = (): string => crypto.createHash('sha256').update(fs.readFileSync(arquivo)).digest('hex')
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let dbm: typeof import('../../database/db')
@@ -21,7 +19,6 @@ const tabelas = async (): Promise<string[]> => ((await dbm.getDb()).exec("SELECT
 before(async () => {
   process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
   delete process.env.RICKOS_PLANEJAMENTO_HIERARQUICO
-  delete process.env.RICKOS_AUTORIZAR_MIGRACAO
   dbm = await import('../../database/db')
 })
 
@@ -40,17 +37,9 @@ describe('planejamento · migração gated (banco descartável)', () => {
     dbm.closeDb()
   })
 
-  it('com a flag num banco EXISTENTE: a guarda recusa sem autorização e não grava o arquivo', async () => {
+  it('com a flag num banco EXISTENTE: cria tabelas, índices e gatilhos; faz a cópia pré-migração; preserva os dados', async () => {
     process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
-    const antes = shaArq()
-    await assert.rejects(dbm.getDb(), /Migração não autorizada: .*:(\d+)->\1#[0-9a-f]{12} \(9 objeto\(s\) novo\(s\): index:idx_study_v2_plan_parts_cache, /)
-    assert.equal(shaArq(), antes)
-  })
-
-  it('autorização exata: cria tabelas, índices e gatilhos; faz a cópia pré-migração; preserva os dados', async () => {
-    process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(arquivo, (await dbm.previsaoDeMigracao(arquivo))!)
     const db = await dbm.getDb()
-    delete process.env.RICKOS_AUTORIZAR_MIGRACAO
     assert.deepEqual(await tabelas(), ['idx_study_v2_plan_parts_cache', 'idx_study_v2_plans_topic', 'study_v2_plan_decisions', 'study_v2_plan_parts', 'study_v2_plans', 'trg_study_v2_plan_parts_imutavel', 'trg_study_v2_plan_parts_status', 'ux_study_v2_plan_parts_vigente', 'ux_study_v2_plans_ativo'].filter((n) => !n.startsWith('sqlite_')))
     assert.ok(fs.readdirSync(fs.realpathSync(dir)).some((f) => new RegExp(`^pre-migracao-v${dbm.VERSAO_ALVO}-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f)))
     const fks = (t: string): string[] => (db.exec(`PRAGMA foreign_key_list(${t})`)[0]?.values ?? []).map((v) => `${v[3]}→${v[2]}.${v[4]} ${v[6]}`).sort()

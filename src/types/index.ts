@@ -794,9 +794,11 @@ export type Page =
   | 'todo'
   | 'braindump'
   | 'habits'
-  | 'memory'
   | 'goals'
   | 'automations'
+  // Pessoal
+  | 'memory'
+  | 'entretenimento'
   // Social
   | 'crm'
   | 'chats'
@@ -1204,6 +1206,7 @@ declare global {
         onAi: (cb: (r: AiSuggestResult) => void) => () => void
       }
       memory: import('../modules/memory/api').MemoryWindowApi
+      ent: import('../modules/entretenimento/api').EntWindowApi
       estudos: import('../modules/estudos/api').EstudosWindowApi
       news: {
         state: () => Promise<import('../../shared/news').NewsState>

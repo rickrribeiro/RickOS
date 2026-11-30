@@ -24,6 +24,7 @@ export type ModuloIa =
   | 'crm'
   | 'financas'
   | 'noticias'
+  | 'entretenimento'
   | 'ia'
 
 /** Valor configurável: lido de `setting` (Configurações) e, se vazio, `padrao`. `padrao: ''` = padrão do CLI/conta. */
