@@ -1,5 +1,19 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L3 concluída (aguardando aprovação para a L2b)
+
+| Tarefa | Entrega |
+|---|---|
+| LK-301/302 | Leitura de colar/OneTab, favoritos HTML (Safari/Chrome/Firefox) e JSON próprio, com limites e tempo linear |
+| LK-303/304 | Prévia com duplicatas (exata/parecida/no lote), correção, decisões por item e em lote, idempotência (`reqId`), revalidação contra mudanças concorrentes, backup acima de 200 itens |
+| LK-305 | Modo triagem do Inbox (atalhos 1–4, desfazer) |
+| LK-306 | "Buscar título" só por clique, com proteção SSRF (`fetchSeguro.ts`); só o `<title>` é guardado |
+| LK-308 | Captura de abas do Safari via JXA, só no Electron/macOS; fechamento só após salvar, com revalidação de identidade |
+| LK-307 | IA só por botão (link, selecionados, Inbox até 500): confirmação com escopo/motor/amostra, propostas por campo, aprovação/correção/rejeição, sem retry automático; Claude Code (`--no-session-persistence`) e Codex (`--ephemeral`); ChatGPT fora |
+| LK-309 | Exportação JSON `rickos-links` v1: tudo, resultado atual ou selecionados; integral (restaurável) ou para compartilhar (sem dados privados, omite links sensíveis/internos) |
+
+Testes: unitários com dados sintéticos em `server/links/__tests__/` (Safari só com executor falso). Validação de interface: manual, pelo usuário.
+
 ## 2026-12-01 — L2a concluída (aguardando aprovação para a L3)
 
 Antes de começar: o `dev:web` sobre o banco real estava rodando; o usuário o encerrou. Desenvolvimento e

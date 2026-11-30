@@ -25,3 +25,12 @@ até 500 caracteres, até 500 erros listados.
   perigosos e fora da allowlist.
 - Nenhuma URL importada é buscada (nem título, nem favicon). "Buscar título" é sempre manual.
 - Erros mostram linha e motivo, nunca o conteúdo da linha.
+
+## Exportação (LK-309)
+
+"Exportar…" (ao lado de "Importar…") baixa um JSON `rickos-links` v1 (`server/links/exportacao.ts`):
+
+* Escopo: todos os links (inclusive arquivados), o resultado da visão/filtros atuais ou os selecionados.
+* **Completo**: notas, motivo, datas, aberturas, grupo de origem e projetos. Volta inteiro por Importar com "restaurar dados do JSON" (teste de ida e volta em `exportacao.test.ts`). Contém dados privados.
+* **Para compartilhar**: só endereço, título, finalidade, categoria, tags e descrição; links com credenciais/tokens na URL ou internos são omitidos (e contados).
+
