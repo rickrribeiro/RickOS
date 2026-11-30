@@ -153,3 +153,31 @@ export function porTipo(obras: ObraResumo[]): { tipo: TipoObra; obras: ObraResum
 
 /** Filme conta como assistido se concluído ou com o "assistido" no último ciclo. */
 export const filmeAssistido = (o: ObraResumo): boolean => o.status === 'concluido' || !!o.ciclo?.progresso.assistido
+
+// ── Livros (aba própria, lista simples) ──────────────────────────────────────
+
+export interface FiltroLivros {
+  busca: string
+  status: StatusPessoal | ''
+  favoritos: boolean
+}
+export const FILTRO_LIVROS_VAZIO: FiltroLivros = { busca: '', status: '', favoritos: false }
+export const ORDENS_LIVROS = ['atualizado', 'titulo', 'autor', 'cadastro', 'avaliacao', 'prioridade'] as const
+export type OrdemLivros = (typeof ORDENS_LIVROS)[number]
+
+/** Busca por título, títulos alternativos e autor (sem acento nem caixa; todas as palavras). */
+export function casaBuscaLivro(o: ObraResumo, busca: string): boolean {
+  const termos = normalizarTitulo(busca).split(' ').filter(Boolean)
+  if (!termos.length) return true
+  const alvo = normalizarTitulo([o.titulo, ...o.titulosAlternativos, o.autor ?? ''].join(' '))
+  return termos.every((t) => alvo.includes(t))
+}
+
+export function listaDeLivros(obras: ObraResumo[], f: FiltroLivros, ordem: OrdemLivros): ObraResumo[] {
+  const porAutor = (a: ObraResumo, b: ObraResumo): number =>
+    // sem autor vai para o fim
+    (a.autor ? 0 : 1) - (b.autor ? 0 : 1) || (a.autor ?? '').localeCompare(b.autor ?? '', undefined, { sensitivity: 'base' }) || compararObras('titulo', a, b)
+  return obras
+    .filter((o) => o.tipo === 'livro' && (!f.status || o.status === f.status) && (!f.favoritos || o.favorito) && casaBuscaLivro(o, f.busca))
+    .sort((a, b) => (ordem === 'autor' ? porAutor(a, b) : compararObras(ordem, a, b)))
+}

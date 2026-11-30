@@ -16,5 +16,6 @@ export const entretenimento = {
   'ent.erro.capaFormato': 'Unsupported format: use JPG, PNG, WebP or GIF.',
   'ent.erro.capaIlegivel': 'Could not read the image.',
   'ent.erro.capaResolucao': 'Resolution out of range (64 to 6000 px per side).',
-  'ent.erro.capaProporcao': 'Invalid aspect ratio for a cover.'
+  'ent.erro.capaProporcao': 'Invalid aspect ratio for a cover.',
+  'ent.erro.livroSemCapa': 'Books have no cover in this version.'
 }

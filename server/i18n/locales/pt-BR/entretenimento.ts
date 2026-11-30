@@ -16,5 +16,6 @@ export const entretenimento = {
   'ent.erro.capaFormato': 'Formato não suportado: use JPG, PNG, WebP ou GIF.',
   'ent.erro.capaIlegivel': 'Não foi possível ler a imagem.',
   'ent.erro.capaResolucao': 'Resolução fora do limite (entre 64 e 6000 px por lado).',
-  'ent.erro.capaProporcao': 'Proporção de imagem inválida para uma capa.'
+  'ent.erro.capaProporcao': 'Proporção de imagem inválida para uma capa.',
+  'ent.erro.livroSemCapa': 'Livros não têm capa nesta versão.'
 }

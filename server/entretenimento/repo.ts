@@ -19,6 +19,9 @@ import {
   numeroDoCapitulo,
   normalizarProgresso,
   passosDoTipo,
+  progressoAoConcluir,
+  progressoDoNovoCiclo,
+  soAjuste,
   statusAoProgredir,
   transicaoDeStatus,
   type Ciclo,
@@ -342,12 +345,14 @@ function aplicarStatus(db: Database, o: Obra, novo: StatusPessoal): void {
   const ativo = cicloAtivo(db, o)
   const tr = transicaoDeStatus(novo, !!ativo)
   let c = ativo
-  if (tr.abrir) c = abrirCiclo(db, o)
+  if (tr.abrir) c = abrirCiclo(db, o, progressoDoNovoCiclo(o.tipo, ultimoCiclo(db, o)?.progresso))
   if (tr.fechar && c) {
-    if (novo === 'concluido' && o.tipo === 'filme' && !c.progresso.assistido) {
-      const p = { ...c.progresso, assistido: true, desconhecido: false }
-      gravarProgresso(db, c, p)
-      evento(db, o.id, c.id, 'filme_assistido', { assistido: false }, { assistido: true })
+    // concluir completa o que dá para saber (filme assistido; livro na última página / 100%)
+    const fim = novo === 'concluido' ? progressoAoConcluir(o.tipo, c.progresso) : null
+    const d = fim && diffProgresso(c.progresso, fim)
+    if (fim && d) {
+      gravarProgresso(db, c, fim)
+      evento(db, o.id, c.id, o.tipo === 'filme' ? 'filme_assistido' : 'progresso', d.antes, d.depois)
     }
     fecharCiclo(db, o, c, tr.fechar)
   }
@@ -422,7 +427,8 @@ export function criarObra(input: ObraInput): Promise<ObraResumo> {
       `INSERT INTO ent_works (franchiseId, kind, title, altTitles, year, genres, author, status, externalStatus, rating, favorite, priority, monitor,
         wantsSequels, continueUrl, notes, externalIds, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 'quero', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        franquiaExistente(db, input.franquiaId),
+        // livros não têm franquia nesta versão
+        tipo === 'livro' ? null : franquiaExistente(db, input.franquiaId),
         tipo,
         titulo(input.titulo),
         JSON.stringify(lista(input.titulosAlternativos)),
@@ -464,7 +470,7 @@ export function criarObra(input: ObraInput): Promise<ObraResumo> {
 
 const CAMPOS_OBRA: Record<string, (db: Database, v: unknown, o: Obra) => [string, string | number | null]> = {
   titulo: (_db, v) => ['title', titulo(v)],
-  franquiaId: (db, v) => ['franchiseId', franquiaExistente(db, v)],
+  franquiaId: (db, v, o) => ['franchiseId', o.tipo === 'livro' ? null : franquiaExistente(db, v)],
   titulosAlternativos: (_db, v) => ['altTitles', JSON.stringify(lista(v))],
   ano: (_db, v) => ['year', ano(v)],
   generos: (_db, v) => ['genres', JSON.stringify(lista(v, 12, 40))],
@@ -540,12 +546,14 @@ export function definirProgresso(id: number, entrada: Partial<Progresso>, opts: 
     const c = cicloParaProgresso(db, o, correcao)
     const novo = normalizarProgresso(o.tipo, entrada)
     const d = diffProgresso(c.progresso, novo)
+    // mudar só a unidade ou o total de páginas é ajuste, não leitura
+    const ajuste = correcao || (!!d && soAjuste(d.depois))
     if (d) {
       gravarProgresso(db, c, novo)
-      evento(db, o.id, c.id, correcao ? 'correcao' : 'progresso', d.antes, d.depois)
+      evento(db, o.id, c.id, ajuste ? 'correcao' : 'progresso', d.antes, d.depois)
       tocar(db, o.id)
     }
-    if (!correcao) statusPorProgresso(db, obraRow(db, o.id))
+    if (!ajuste) statusPorProgresso(db, obraRow(db, o.id))
   })
 }
 
@@ -631,7 +639,7 @@ export function novoCiclo(id: number): Promise<ObraResumo> {
     const o = obraRow(db, idValido(id))
     const ativo = cicloAtivo(db, o)
     if (ativo) fecharCiclo(db, o, ativo, 'interrompido')
-    abrirCiclo(db, o)
+    abrirCiclo(db, o, progressoDoNovoCiclo(o.tipo, ultimoCiclo(db, o)?.progresso))
     if (o.status !== 'andamento') {
       exec(db, 'UPDATE ent_works SET status = ?, updatedAt = ? WHERE id = ?', ['andamento', agora(), o.id])
       evento(db, o.id, cicloAtivo(db, o)?.id ?? null, 'status', { status: o.status }, { status: 'andamento' })

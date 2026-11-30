@@ -417,6 +417,47 @@ export function avancar(tipo: TipoObra, atual: Progresso, passo: Passo): Progres
   return normalizarProgresso(tipo, p)
 }
 
+// ── Livros ───────────────────────────────────────────────────────────────────
+
+/** Unidade em uso: a escolhida; senão a que estiver preenchida (capítulo, página, %). */
+export function unidadeDoLivro(p: Progresso): UnidadeLivro {
+  if (p.unidade) return p.unidade
+  if (p.capitulo != null) return 'capitulo'
+  if (p.percentual != null && p.pagina == null) return 'percentual'
+  return 'pagina'
+}
+
+/** % lido: o informado (unidade %), ou página/total quando o total é conhecido. Nunca inventa. */
+export function percentualLido(p: Progresso): number | null {
+  const u = unidadeDoLivro(p)
+  if (u === 'percentual') return p.percentual
+  if (u === 'pagina' && p.pagina != null && p.totalPaginas) return Math.min(100, Math.round((p.pagina / p.totalPaginas) * 100))
+  return null
+}
+
+/** Campos que configuram o progresso, sem ser consumo (mudar só eles = ajuste). */
+const CAMPOS_DE_AJUSTE: (keyof Progresso)[] = ['unidade', 'totalPaginas']
+export const soAjuste = (depois: Partial<Progresso>): boolean => Object.keys(depois).every((k) => CAMPOS_DE_AJUSTE.includes(k as keyof Progresso))
+
+/**
+ * Progresso ao concluir a obra, quando dá para saber: filme → assistido; livro por página com
+ * total conhecido → última página; livro por % → 100. Senão null (fica como está).
+ */
+export function progressoAoConcluir(tipo: TipoObra, p: Progresso): Progresso | null {
+  if (tipo === 'filme') return p.assistido ? null : { ...p, assistido: true, desconhecido: false }
+  if (tipo !== 'livro') return null
+  const u = unidadeDoLivro(p)
+  if (u === 'pagina' && p.totalPaginas && (p.pagina ?? 0) < p.totalPaginas) return normalizarProgresso(tipo, { ...p, pagina: p.totalPaginas })
+  if (u === 'percentual' && (p.percentual ?? 0) < 100) return normalizarProgresso(tipo, { ...p, percentual: 100 })
+  return null
+}
+
+/** Progresso inicial de um ciclo novo (reler): livro mantém unidade e total de páginas; o resto zera. */
+export function progressoDoNovoCiclo(tipo: TipoObra, anterior: Progresso | null | undefined): Progresso {
+  if (tipo !== 'livro' || !anterior) return PROGRESSO_VAZIO
+  return normalizarProgresso(tipo, { unidade: anterior.unidade, totalPaginas: anterior.totalPaginas })
+}
+
 /** Tipo do evento de um passo rápido. */
 export function eventoDoPasso(passo: Passo): TipoEvento {
   return passo === 'concluirTemporada' ? 'temporada_concluida' : passo === 'assistido' ? 'filme_assistido' : 'progresso'

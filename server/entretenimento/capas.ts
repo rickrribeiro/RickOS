@@ -131,9 +131,21 @@ function capaAtual(db: Awaited<ReturnType<typeof getDb>>, tabela: string, id: nu
   }
 }
 
+/** Livros não têm capa nesta versão. */
+function semCapa(db: Awaited<ReturnType<typeof getDb>>, id: number): boolean {
+  const st = db.prepare('SELECT kind FROM ent_works WHERE id = ?')
+  try {
+    st.bind([id])
+    return st.step() && st.getAsObject().kind === 'livro'
+  } finally {
+    st.free()
+  }
+}
+
 /** Define (ou substitui) a capa de uma obra/franquia com os bytes enviados pelo usuário. */
 export async function definirCapa(alvo: AlvoCapa, id: number, base64: string): Promise<string> {
   const a = alvoValido(alvo, id)
+  if (alvo === 'obra' && semCapa(await getDb(), a.id)) throw new EntError(tt('ent.erro.livroSemCapa'))
   if (typeof base64 !== 'string' || !base64) throw new EntError(tt('ent.erro.capaVazia'))
   const bytes = Buffer.from(base64.replace(/^data:[^,]*,/, ''), 'base64')
   const f = validarCapa(bytes)
