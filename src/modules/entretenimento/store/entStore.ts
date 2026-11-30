@@ -36,6 +36,7 @@ interface EntState {
   desfazerUltimo(): Promise<void>
   limparDesfazer(): void
   novoCiclo(id: number): Promise<void>
+  editarCiclo(obraId: number, cicloId: number, datas: { iniciadoEm?: string; terminadoEm?: string }): Promise<void>
   criarFranquia(input: FranquiaInput): Promise<Franquia>
   atualizarFranquia(id: number, patch: Partial<FranquiaInput>): Promise<Franquia>
   excluirFranquia(id: number): Promise<void>
@@ -140,6 +141,10 @@ export const useEntStore = create<EntState>((set, get) => {
     async novoCiclo(id) {
       const reqId = novoReqId()
       await exclusivo(id, async () => get().aplicar(await api().novoCiclo(id, reqId)))
+    },
+
+    async editarCiclo(obraId, cicloId, datas) {
+      await exclusivo(obraId, async () => get().aplicar(await api().editarCiclo(cicloId, datas)))
     },
 
     async criarFranquia(input) {

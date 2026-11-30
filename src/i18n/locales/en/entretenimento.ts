@@ -236,5 +236,16 @@ export const entretenimento = {
   'ent.livro.numeroInvalido': 'Invalid number.',
   'ent.livro.concluir': 'Finish',
   'ent.livro.desde': 'since {data}',
-  'ent.livro.lidoEm': 'read on {data}'
+  'ent.livro.lidoEm': 'read on {data}',
+  'ent.ciclo.assistirDeNovo': 'Watch again',
+  'ent.ciclo.nenhum': 'Not started yet. The first cycle opens when you start.',
+  'ent.ciclo.novoConfirma': 'Start cycle {n} from scratch? Previous cycles, with dates, progress and history, are kept.',
+  'ent.ciclo.atual': 'Current',
+  'ent.ciclo.resultado.concluido': 'Completed',
+  'ent.ciclo.resultado.abandonado': 'Dropped',
+  'ent.ciclo.resultado.interrompido': 'Interrupted',
+  'ent.ciclo.desde': 'since {data}',
+  'ent.ciclo.inicio': 'Start',
+  'ent.ciclo.fim': 'End',
+  'ent.ciclo.semEventos': 'No events recorded in this cycle.'
 }

@@ -27,6 +27,8 @@ export interface EntApi {
   avancar(id: number, passo: Passo, reqId?: string): Promise<ResultadoProgresso>
   desfazer(token: string): Promise<ObraResumo>
   novoCiclo(id: number, reqId?: string): Promise<ObraResumo>
+  /** Corrige as datas conhecidas de um ciclo (ISO); não é consumo. */
+  editarCiclo(cicloId: number, datas: { iniciadoEm?: string; terminadoEm?: string }): Promise<ObraResumo>
   criarFranquia(input: FranquiaInput, reqId?: string): Promise<Franquia>
   atualizarFranquia(id: number, patch: Partial<FranquiaInput>): Promise<Franquia>
   excluirFranquia(id: number): Promise<void>
@@ -53,6 +55,7 @@ export const ENT_METHODS: (keyof EntApi)[] = [
   'avancar',
   'desfazer',
   'novoCiclo',
+  'editarCiclo',
   'criarFranquia',
   'atualizarFranquia',
   'excluirFranquia',

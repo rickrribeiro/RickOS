@@ -17,5 +17,9 @@ export const entretenimento = {
   'ent.erro.capaIlegivel': 'Could not read the image.',
   'ent.erro.capaResolucao': 'Resolution out of range (64 to 6000 px per side).',
   'ent.erro.capaProporcao': 'Invalid aspect ratio for a cover.',
-  'ent.erro.livroSemCapa': 'Books have no cover in this version.'
+  'ent.erro.livroSemCapa': 'Books have no cover in this version.',
+  'ent.erro.cicloNaoEncontrado': 'Cycle not found.',
+  'ent.erro.dataInvalida': 'Invalid date.',
+  'ent.erro.cicloAtivoSemFim': 'The current cycle has not ended yet: it has no end date.',
+  'ent.erro.datasForaDeOrdem': 'The end cannot be before the start.'
 }

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { STATUS_EXTERNO, STATUS_PESSOAL, ehLeitura, passosDoTipo, type DetalheObra, type Progresso, type StatusExterno, type StatusPessoal } from '../../../../shared/entretenimento'
+import { STATUS_EXTERNO, STATUS_PESSOAL, passosDoTipo, type DetalheObra, type Progresso, type StatusExterno, type StatusPessoal } from '../../../../shared/entretenimento'
 import { capaDaFranquia, porTipo } from '../../../../shared/entretenimentoBiblioteca'
 import { openExternal } from '../../../api/createApi'
-import { fmtDate, fmtDateTime, t, type MessageKey } from '../../../i18n'
+import { fmtDateTime, t, type MessageKey } from '../../../i18n'
 import { resumoDaObra, rotuloExterno, rotuloStatus, rotuloTipo, rotuloTipos, textoEvento } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
+import { Ciclos } from './Ciclos'
 import { CamposProgresso, FormObra } from './FormObra'
 import { BotaoPasso, textoDoToast } from './Itens'
 import { AtualizarLivro } from './Livros'
@@ -49,14 +50,13 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
   const franquias = useEntStore((s) => s.franquias)
   const atualizar = useEntStore((s) => s.atualizar)
   const definirProgresso = useEntStore((s) => s.definirProgresso)
-  const novoCiclo = useEntStore((s) => s.novoCiclo)
   const excluir = useEntStore((s) => s.excluir)
   const [det, setDet] = useState<DetalheObra | null>(null)
   const [editarProg, setEditarProg] = useState(!!editarProgresso)
   const [prog, setProg] = useState<Partial<Progresso>>(() => obra?.ciclo?.progresso ?? {})
   const [correcao, setCorrecao] = useState(false)
   const [editar, setEditar] = useState(false)
-  const [confirma, setConfirma] = useState<'excluir' | 'ciclo' | null>(null)
+  const [confirma, setConfirma] = useState<'excluir' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
   // detalhes (ciclos/histórico) acompanham cada mudança da obra na store
@@ -74,7 +74,6 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
   if (!obra) return <Gaveta onClose={nav.onClose} voltar={nav.voltar}>{null}</Gaveta>
   const tenta = (p: Promise<unknown>): void => void p.then(() => setErro(null)).catch((e) => setErro(e instanceof Error ? e.message : t('ent.erro.generico')))
   const passos = passosDoTipo(obra.tipo)
-  const leitura = ehLeitura(obra.tipo)
   const livro = obra.tipo === 'livro'
 
   return (
@@ -224,30 +223,7 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
         <CampoAoSair multilinha valor={obra.notas ?? ''} placeholder={t('ent.det.notasVazio')} onSalvar={(v) => atualizar(obra.id, { notas: v.trim() || null })} />
       </section>
 
-      <section className="ent-sec">
-        <h4>
-          {t('ent.det.ciclos')}
-          <button type="button" className="btn btn-sm btn-secondary" onClick={() => setConfirma('ciclo')}>
-            {leitura ? t('ent.det.reler') : t('ent.det.reassistir')}
-          </button>
-        </h4>
-        {det?.ciclos.length ? (
-          <ul className="ent-ciclos">
-            {det.ciclos.map((c) => (
-              <li key={c.id}>
-                <b>{t('ent.det.ciclo', { n: c.numero })}</b>
-                <span>
-                  {fmtDate(c.iniciadoEm, { day: 'numeric', month: 'short', year: 'numeric' })}
-                  {c.terminadoEm ? ` – ${fmtDate(c.terminadoEm, { day: 'numeric', month: 'short', year: 'numeric' })}` : ` · ${t('ent.det.cicloAtivo')}`}
-                </span>
-                <span className="muted">{resumoDaObra(obra.tipo, obra.status, c)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ent-vazio-p">{t('ent.det.semHistorico')}</p>
-        )}
-      </section>
+      <Ciclos obra={obra} det={det} />
 
       <section className="ent-sec">
         <h4>{t('ent.det.historico')}</h4>
@@ -255,8 +231,11 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
           <ul className="ent-eventos">
             {det.eventos.slice(0, 40).map((e) => (
               <li key={e.id} className={`k-${e.tipo}`}>
-                <span>{textoEvento(obra.tipo, e)}</span>
-                <time>{fmtDateTime(e.em, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                <span>
+                  {textoEvento(obra.tipo, e)}
+                  {obra.ciclos > 1 && e.cicloId != null && <small className="ent-tag-ciclo">{t('ent.det.ciclo', { n: det.ciclos.find((c) => c.id === e.cicloId)?.numero ?? '?' })}</small>}
+                </span>
+                <time>{fmtDateTime(e.em, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
               </li>
             ))}
           </ul>
@@ -285,9 +264,6 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
             nav.voltar ? nav.voltar() : nav.onClose()
           }}
         />
-      )}
-      {confirma === 'ciclo' && (
-        <Confirmar acao={leitura ? t('ent.det.reler') : t('ent.det.reassistir')} texto={t('ent.det.novoCicloConfirma')} onClose={() => setConfirma(null)} onConfirm={() => novoCiclo(obra.id)} />
       )}
     </Gaveta>
   )

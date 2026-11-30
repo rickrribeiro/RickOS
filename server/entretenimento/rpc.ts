@@ -91,6 +91,12 @@ export function registerEntretenimentoRpc(handle: Handle): void {
     })
   )
 
+  handle('ent:editarCiclo', async (_e, cicloId: number, datas: { iniciadoEm?: string; terminadoEm?: string }) => {
+    const o = await repo.editarCiclo(cicloId, datas ?? {})
+    mudou('progresso', o.id)
+    return o
+  })
+
   // franquias
   handle('ent:criarFranquia', (_e, input: repo.FranquiaInput, reqId?: string) =>
     umaVez(reqId, async () => {

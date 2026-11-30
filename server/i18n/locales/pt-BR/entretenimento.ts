@@ -17,5 +17,9 @@ export const entretenimento = {
   'ent.erro.capaIlegivel': 'Não foi possível ler a imagem.',
   'ent.erro.capaResolucao': 'Resolução fora do limite (entre 64 e 6000 px por lado).',
   'ent.erro.capaProporcao': 'Proporção de imagem inválida para uma capa.',
-  'ent.erro.livroSemCapa': 'Livros não têm capa nesta versão.'
+  'ent.erro.livroSemCapa': 'Livros não têm capa nesta versão.',
+  'ent.erro.cicloNaoEncontrado': 'Ciclo não encontrado.',
+  'ent.erro.dataInvalida': 'Data inválida.',
+  'ent.erro.cicloAtivoSemFim': 'O ciclo atual ainda não terminou: não tem data de conclusão.',
+  'ent.erro.datasForaDeOrdem': 'A conclusão não pode ser antes do início.'
 }

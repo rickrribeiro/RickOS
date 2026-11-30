@@ -596,6 +596,10 @@ interface Foto {
 }
 const DESFAZER_MS = 10 * 60_000
 const desfazeres = new Map<string, Foto>()
+/** Esquece os "desfazer" pendentes de uma obra (alguém mudou algo que o snapshot restauraria). */
+function invalidarDesfazer(obraId: number): void {
+  for (const [k, f] of desfazeres) if (f.obraId === obraId) desfazeres.delete(k)
+}
 const ultimoEvento = (db: Database, obraId: number): number => Number(one<{ n: number }>(db, 'SELECT COALESCE(MAX(id), 0) AS n FROM ent_events WHERE workId = ?', [obraId])?.n ?? 0)
 
 async function comDesfazer(id: number, fn: (db: Database, o: Obra) => void): Promise<ResultadoProgresso> {
@@ -646,6 +650,34 @@ export function novoCiclo(id: number): Promise<ObraResumo> {
     }
     tocar(db, o.id)
     return o.id
+  }).then(obterResumo)
+}
+
+/** Data/hora ISO válida e não no futuro (1 dia de folga para fusos). */
+function dataDoCiclo(v: unknown): string {
+  const t = typeof v === 'string' ? Date.parse(v) : NaN
+  if (!Number.isFinite(t) || t < Date.parse('1900-01-01') || t > relogio().getTime() + 86_400_000) throw new EntError(tt('ent.erro.dataInvalida'))
+  return new Date(t).toISOString()
+}
+
+/**
+ * Corrige as datas conhecidas de um ciclo (início; fim, só de ciclo já encerrado). Não é consumo:
+ * não gera evento. Invalida o "desfazer" pendente da obra (ele restauraria as datas antigas).
+ */
+export function editarCiclo(cicloId: number, datas: { iniciadoEm?: string; terminadoEm?: string }): Promise<ObraResumo> {
+  return tx((db) => {
+    const r = one(db, 'SELECT * FROM ent_cycles WHERE id = ?', [idValido(cicloId)])
+    if (!r) throw new EntError(tt('ent.erro.cicloNaoEncontrado'), 'not_found')
+    const inicio = datas.iniciadoEm !== undefined ? dataDoCiclo(datas.iniciadoEm) : String(r.startedAt)
+    let fim = (r.endedAt as string) ?? null
+    if (datas.terminadoEm !== undefined) {
+      if (!fim) throw new EntError(tt('ent.erro.cicloAtivoSemFim'))
+      fim = dataDoCiclo(datas.terminadoEm)
+    }
+    if (fim && fim < inicio) throw new EntError(tt('ent.erro.datasForaDeOrdem'))
+    exec(db, 'UPDATE ent_cycles SET startedAt = ?, endedAt = ? WHERE id = ?', [inicio, fim, Number(r.id)])
+    invalidarDesfazer(Number(r.workId))
+    return Number(r.workId)
   }).then(obterResumo)
 }
 
