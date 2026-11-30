@@ -142,4 +142,5 @@ Molde simples para copiar: `todos` / `habits`.
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.
 * `docs/mensagens.md`: Central de Mensagens (Beeper, agente local, dados, classificação, IA, novo provedor).
 * `docs/memoria/`: Memória Pessoal (guia, arquitetura, inventário de IA, matriz de integração, tracker).
+* `docs/links/`: Links V2 (central de navegação): auditoria, arquitetura, decisões ADR-L*, backlog L0–L8, critérios de aceite, integração com Safari e progresso. PoC isolado em `experiments/safari-capture-poc/` (fora de produção).
 * `docs/ROADMAP_RICKOS.md`: formato do arquivo de roadmap que a Central de Projetos lê de cada repositório.
