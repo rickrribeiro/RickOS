@@ -1,0 +1,8 @@
+https://example.com/pesquisa/a | Pesquisa A — introdução
+https://example.org/pesquisa/b | Título com | barra vertical
+https://example.net/pesquisa/c?utm_source=onetab | C
+
+https://www.example.com/leitura/1 | Leitura 1
+https://example.com/leitura/2
+linha quebrada sem url | x
+https://example.com/pesquisa/a | Pesquisa A — repetida
