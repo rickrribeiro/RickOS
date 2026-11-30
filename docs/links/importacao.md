@@ -33,4 +33,4 @@ até 500 caracteres, até 500 erros listados.
 * Escopo: todos os links (inclusive arquivados), o resultado da visão/filtros atuais ou os selecionados.
 * **Completo**: notas, motivo, datas, aberturas, grupo de origem e projetos. Volta inteiro por Importar com "restaurar dados do JSON" (teste de ida e volta em `exportacao.test.ts`). Contém dados privados.
 * **Para compartilhar**: só endereço, título, finalidade, categoria, tags e descrição; links com credenciais/tokens na URL ou internos são omitidos (e contados).
-
+* Desde a L5 (campos opcionais, mesma versão 1): no modo completo, cada link leva recorrência, consumo e fila; o arquivo leva as coleções (membros por URL, na ordem) e, exportando tudo, as sessões e os filtros salvos (categoria/tags/coleção também por nome, remapeados na restauração). Restaurar reaproveita coleção ou filtro com o mesmo nome e não duplica sessão (nome + data de captura); itens de sessão não viram links.

@@ -1,5 +1,13 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L5 concluída (aguardando validação manual; L6 não iniciada)
+
+- **Coleções** (`server/links/colecoes.ts`): grupos manuais ordenados, link em várias, favoritas na Visão geral, filtro `colecaoId`, conversão explícita dos marcados (não desmarca), excluir não apaga links.
+- **Sessões** (`server/links/sessoes.ts`): snapshot com URL/título/ordem/janela preservados mesmo se o link mudar ou sumir; da seleção ou de uma captura do Safari (mesma leitura JXA, nada é fechado); restaurar tudo ou parte; itens → links ou → coleção só por ação explícita; renomear, anotar, arquivar, excluir.
+- **JSON** `rickos-links` v1 com campos opcionais (arquivos antigos continuam válidos): recorrência, consumo e fila por link; coleções; e, exportando tudo, sessões e filtros salvos (ids remapeados por nome).
+- Tabelas novas só no schema (sem migração). Exclusões limpam coleções/vínculos de sessão explicitamente (não dependem de `PRAGMA foreign_keys`).
+- Backlog mantido: agrupamento só sobre os itens carregados; validação manual do Safari; retenção em disco dos motores de IA.
+
 ## 2026-12-01 — L2b e L4 concluídas (aguardando validação manual; L5 não iniciada)
 
 - **L2b:** apresentação em lista, cards ou agrupada (categoria, domínio, finalidade, tag, grupo de origem), por aparelho; tags extras num popover "+N"; filtros salvos (`link_saved_filters`) criados na lista, fixáveis na navegação e geridos em Organizar; categorias com mesclagem e arrastar; tags com cor e busca.

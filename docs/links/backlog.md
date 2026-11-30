@@ -14,7 +14,7 @@ Critérios `CA-*` estão em [aceite-e-testes.md](aceite-e-testes.md).
 | L3 | Importação, Inbox, triagem (com IA manual) e captura do Safari via JXA | ✅ |
 | L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ✅ |
 | L4 | Recorrência, consumo, fila, radar | ✅ |
-| L5 | Coleções e sessões | ⬜ |
+| L5 | Coleções e sessões | ✅ |
 | L6 | rickOS Capture (Safari) | ⬜ |
 | L7 | Enriquecimento manual | ⬜ |
 | L8 | Integrações, busca semântica sob demanda, revisão final | ⬜ |
@@ -167,6 +167,8 @@ Safari, e a IA por último (é a parte mais sensível). Nenhuma etapa chama IA, 
 | LK-405 | Radar determinístico com limiares configuráveis, adiar/dispensar |
 
 ## L5 — Coleções e sessões
+
+Pendências mantidas (sem investigar): agrupamento limitado aos registros carregados; validação manual da captura do Safari no app desktop; validação de retenção em disco dos motores de IA (LK-307).
 
 | Id | Tarefa |
 |---|---|
