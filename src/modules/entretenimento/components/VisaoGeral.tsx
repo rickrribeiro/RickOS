@@ -6,6 +6,7 @@ import { t } from '../../../i18n'
 import { resumoDaObra, rotuloTipo, textoProxima } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
 import { BotaoPasso, passoPrincipal } from './Itens'
+import { AtualizarLivro } from './Livros'
 import { Capa, Confirmar } from './ui'
 
 /** Para onde os números do resumo levam: a aba e o filtro já aplicado. */
@@ -137,6 +138,9 @@ export function VisaoGeral({ onNova, onAbrirObra, onAbrirFranquia, onIr }: Props
                     <span className="ent-leitura-p">
                       {resumoDaObra(o.tipo, o.status, o.ciclo)}
                       {d > 0 && <small> · {t('ent.visao.parado', { count: d })}</small>}
+                    </span>
+                    <span className="ent-leitura-a">
+                      <AtualizarLivro obra={o} />
                     </span>
                   </li>
                 ))}

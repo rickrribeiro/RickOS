@@ -7,6 +7,7 @@ import { resumoDaObra, rotuloExterno, rotuloStatus, rotuloTipo, rotuloTipos, tex
 import { useEntStore } from '../store/entStore'
 import { CamposProgresso, FormObra } from './FormObra'
 import { BotaoPasso, textoDoToast } from './Itens'
+import { AtualizarLivro } from './Livros'
 import { BotaoFavorito, CapaEditavel, Confirmar, Estrelas, Gaveta, Modal } from './ui'
 
 interface Nav {
@@ -74,11 +75,13 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
   const tenta = (p: Promise<unknown>): void => void p.then(() => setErro(null)).catch((e) => setErro(e instanceof Error ? e.message : t('ent.erro.generico')))
   const passos = passosDoTipo(obra.tipo)
   const leitura = ehLeitura(obra.tipo)
+  const livro = obra.tipo === 'livro'
 
   return (
     <Gaveta onClose={nav.onClose} voltar={nav.voltar}>
       <header className="ent-det-cab">
-        <CapaEditavel alvo="obra" id={obra.id} nome={obra.capa} titulo={obra.titulo} tipo={obra.tipo} />
+        {/* livros não têm capa nesta versão */}
+        {!livro && <CapaEditavel alvo="obra" id={obra.id} nome={obra.capa} titulo={obra.titulo} tipo={obra.tipo} />}
         <div className="ent-det-titulo">
           <div className="ent-card-topo">
             <h2>{obra.titulo}</h2>
@@ -86,6 +89,7 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
           </div>
           <div className="ent-card-meta">
             {rotuloTipo(obra.tipo)}
+            {livro && obra.autor && <> · {obra.autor}</>}
             {obra.ano && <> · {obra.ano}</>}
             {obra.franquiaId != null && (
               <>
@@ -107,7 +111,7 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
           {obra.emDia === 'em_dia' && obra.tipo !== 'filme' && <small className="ok">{t('ent.prog.emDia')}</small>}
         </div>
         <div className="ent-passos">
-          {obra.status !== 'abandonado' && obra.status !== 'concluido' && passos.map((p) => <BotaoPasso key={p} obra={obra} passo={p} />)}
+          {livro ? <AtualizarLivro obra={obra} /> : obra.status !== 'abandonado' && obra.status !== 'concluido' && passos.map((p) => <BotaoPasso key={p} obra={obra} passo={p} />)}
           <button
             type="button"
             className="ent-passo secundario"
@@ -158,6 +162,7 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
             ))}
           </select>
         </label>
+        {!livro && (
         <label>
           {t('ent.det.statusExterno')}
           <select value={obra.statusExterno} onChange={(e) => tenta(atualizar(obra.id, { statusExterno: e.target.value as StatusExterno }))}>
@@ -168,6 +173,8 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
             ))}
           </select>
         </label>
+        )}
+        {!livro && (
         <label>
           {t('ent.det.franquia')}
           <select value={obra.franquiaId ?? ''} onChange={(e) => tenta(atualizar(obra.id, { franquiaId: e.target.value === '' ? null : Number(e.target.value) }))}>
@@ -181,6 +188,7 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
               ))}
           </select>
         </label>
+        )}
         <label>
           {t('ent.form.prioridade')}
           <select value={obra.prioridade} onChange={(e) => tenta(atualizar(obra.id, { prioridade: Number(e.target.value) }))}>

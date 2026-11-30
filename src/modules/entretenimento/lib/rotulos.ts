@@ -1,4 +1,4 @@
-import { ehLeitura, proximaUnidade, type Ciclo, type Evento, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
+import { ehLeitura, percentualLido, proximaUnidade, unidadeDoLivro, type Ciclo, type Evento, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
 import { t, type MessageKey } from '../../../i18n'
 
 /** Rótulos do Entretenimento no idioma atual. */
@@ -24,6 +24,15 @@ export function textoProgresso(tipo: TipoObra, p: Progresso | null | undefined):
     return s
   }
   if (tipo === 'filme') return p.assistido ? t('ent.prog.assistido') : null
+  if (tipo === 'livro') {
+    // pela unidade escolhida; % só quando é a unidade ou o total de páginas é conhecido
+    const u = unidadeDoLivro(p)
+    if (u === 'capitulo') return p.capitulo ? t('ent.prog.capitulo', { c: p.capitulo }) : null
+    if (u === 'percentual') return p.percentual != null ? t('ent.prog.percentual', { p: p.percentual }) : null
+    if (p.pagina == null) return null
+    const pct = percentualLido(p)
+    return p.totalPaginas ? `${t('ent.prog.paginaDe', { p: p.pagina, total: p.totalPaginas })}${pct != null ? ` · ${pct}%` : ''}` : t('ent.prog.pagina', { p: p.pagina })
+  }
   if (p.capitulo) return t('ent.prog.capitulo', { c: p.capitulo })
   if (p.pagina != null) return p.totalPaginas ? t('ent.prog.paginaDe', { p: p.pagina, total: p.totalPaginas }) : t('ent.prog.pagina', { p: p.pagina })
   if (p.percentual != null) return t('ent.prog.percentual', { p: p.percentual })
@@ -53,6 +62,8 @@ function parcial(tipo: TipoObra, p: Partial<Progresso> | null): string {
   if (p.capitulo != null) partes.push(t('ent.prog.capitulo', { c: p.capitulo }))
   if (p.pagina != null) partes.push(t('ent.prog.pagina', { p: p.pagina }))
   if (p.percentual != null) partes.push(t('ent.prog.percentual', { p: p.percentual }))
+  if (p.totalPaginas != null) partes.push(t('ent.prog.totalPaginas', { n: p.totalPaginas }))
+  if (p.unidade) partes.push(t(`ent.unidade.${p.unidade}` as MessageKey))
   if (p.assistido) partes.push(t('ent.prog.assistido'))
   if (p.desconhecido) partes.push(t('ent.prog.desconhecido'))
   if (!partes.length && tipo) return t('ent.ev.vazio')

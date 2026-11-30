@@ -1,5 +1,5 @@
 import React from 'react'
-import { numeroDoCapitulo, passosDoTipo, type ObraResumo, type Passo } from '../../../../shared/entretenimento'
+import { numeroDoCapitulo, passosDoTipo, unidadeDoLivro, type ObraResumo, type Passo } from '../../../../shared/entretenimento'
 import { capaDaFranquia, filmeAssistido, porTipo, type ItemBiblioteca } from '../../../../shared/entretenimentoBiblioteca'
 import { t, type MessageKey } from '../../../i18n'
 import { resumoDaObra, rotuloStatus, rotuloTipo, rotuloTipos, textoProgresso } from '../lib/rotulos'
@@ -14,6 +14,8 @@ export function passoPrincipal(o: ObraResumo): Passo | null {
   if (o.status === 'concluido' || o.status === 'abandonado') return null
   // nos cards, o "+1" fica para o que está em andamento/pausado; filme não visto ganha o "Assisti"
   if (o.status === 'quero' && o.tipo !== 'filme') return null
+  // livro: "+1" só quando lê por capítulo (página e % se digitam: AtualizarLivro)
+  if (o.tipo === 'livro') return o.ciclo && unidadeDoLivro(o.ciclo.progresso) === 'capitulo' ? 'capitulo' : null
   return passosDoTipo(o.tipo)[0] ?? null
 }
 

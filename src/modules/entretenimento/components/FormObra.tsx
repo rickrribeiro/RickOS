@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react'
-import { STATUS_EXTERNO, STATUS_PESSOAL, ehSeriado, type ObraInput, type ObraResumo, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
-import { TIPOS_BIBLIOTECA } from '../../../../shared/entretenimentoBiblioteca'
+import { PROGRESSO_VAZIO, STATUS_EXTERNO, STATUS_PESSOAL, TIPOS_OBRA, UNIDADES_LIVRO, ehSeriado, unidadeDoLivro, type ObraInput, type ObraResumo, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
 import { t, type MessageKey } from '../../../i18n'
 import { rotuloExterno, rotuloStatus, rotuloTipo } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
@@ -41,6 +40,7 @@ export function CamposProgresso({ tipo, valor, onChange }: { tipo: TipoObra; val
           <input value={valor.capitulo ?? ''} onChange={(e) => set('capitulo', e.target.value)} placeholder={t('ent.form.capituloDica')} disabled={desconhecido} />
         </label>
       )}
+      {tipo === 'livro' && <CamposLivro valor={valor} set={set} desconhecido={desconhecido} />}
       {tipo === 'filme' && (
         <label className="ent-check">
           <input type="checkbox" checked={!!valor.assistido} onChange={(e) => set('assistido', e.target.checked)} />
@@ -57,25 +57,70 @@ export function CamposProgresso({ tipo, valor, onChange }: { tipo: TipoObra; val
   )
 }
 
+/** Livro: escolhe a unidade (páginas, capítulos ou %) e pede só os campos dela. Total de páginas é opcional. */
+function CamposLivro({ valor, set, desconhecido }: { valor: Partial<Progresso>; set: (k: keyof Progresso, v: unknown) => void; desconhecido: boolean }): React.ReactElement {
+  const u = valor.unidade ?? unidadeDoLivro({ ...PROGRESSO_VAZIO, ...valor })
+  return (
+    <>
+      <div className="largo">
+        <div className="ent-seg ent-seg-unidade" role="radiogroup" aria-label={t('ent.livro.unidade')}>
+          {UNIDADES_LIVRO.map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={u === x} className={u === x ? 'on' : ''} onClick={() => set('unidade', x)}>
+              {t(`ent.unidade.${x}` as MessageKey)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {u === 'pagina' && (
+        <>
+          <label>
+            {t('ent.livro.pagina')}
+            <input type="number" min={0} inputMode="numeric" value={txt(valor.pagina)} onChange={(e) => set('pagina', num(e.target.value))} disabled={desconhecido} />
+          </label>
+          <label>
+            {t('ent.livro.total')}
+            <input type="number" min={1} inputMode="numeric" value={txt(valor.totalPaginas)} onChange={(e) => set('totalPaginas', num(e.target.value))} placeholder={t('ent.livro.totalDica')} />
+          </label>
+        </>
+      )}
+      {u === 'capitulo' && (
+        <label>
+          {t('ent.form.capitulo')}
+          <input value={valor.capitulo ?? ''} onChange={(e) => set('capitulo', e.target.value)} disabled={desconhecido} />
+        </label>
+      )}
+      {u === 'percentual' && (
+        <label>
+          {t('ent.livro.percentual')}
+          <input type="number" min={0} max={100} step="0.1" inputMode="decimal" value={txt(valor.percentual)} onChange={(e) => set('percentual', num(e.target.value))} disabled={desconhecido} />
+        </label>
+      )}
+    </>
+  )
+}
+
 interface Props {
   /** Obra existente (edição) ou nada (cadastro). */
   obra?: ObraResumo
   /** Cadastro já dentro de uma franquia. */
   franquiaId?: number | null
+  /** Tipo já escolhido ao abrir (ex.: Livro, dentro da aba Livros). */
+  tipoInicial?: TipoObra
   onClose: () => void
   onSalvo?: (o: ObraResumo) => void
 }
 
 const NOVA = -1
 
-export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.ReactElement {
+export function FormObra({ obra, franquiaId, tipoInicial, onClose, onSalvo }: Props): React.ReactElement {
   const franquias = useEntStore((s) => s.franquias)
   const criar = useEntStore((s) => s.criar)
   const atualizar = useEntStore((s) => s.atualizar)
   const criarFranquia = useEntStore((s) => s.criarFranquia)
   const editando = !!obra
   const [titulo, setTitulo] = useState(obra?.titulo ?? '')
-  const [tipo, setTipo] = useState<TipoObra>(obra?.tipo ?? 'anime')
+  const [tipo, setTipo] = useState<TipoObra>(obra?.tipo ?? tipoInicial ?? 'anime')
+  const [autor, setAutor] = useState(obra?.autor ?? '')
   const [status, setStatus] = useState<StatusPessoal>(obra?.status ?? 'quero')
   const [franquia, setFranquia] = useState<number | null>(obra ? obra.franquiaId : (franquiaId ?? null))
   const [nomeFranquia, setNomeFranquia] = useState('')
@@ -94,6 +139,7 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
   const [salvando, setSalvando] = useState(false)
   const enviando = useRef(false)
   const ordenadas = useMemo(() => [...franquias].sort((a, b) => a.titulo.localeCompare(b.titulo)), [franquias])
+  const livro = tipo === 'livro'
   const pedeProgresso = !editando && (status === 'andamento' || status === 'pausado' || status === 'abandonado' || (status === 'concluido' && tipo !== 'filme'))
 
   async function salvar(e?: React.FormEvent): Promise<void> {
@@ -104,7 +150,7 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
     setSalvando(true)
     setErro(null)
     try {
-      let fid = franquia
+      let fid = livro ? null : franquia
       if (fid === NOVA) {
         if (!nomeFranquia.trim()) throw new Error(t('ent.form.nomeFranquia'))
         fid = (await criarFranquia({ titulo: nomeFranquia.trim() })).id
@@ -115,11 +161,12 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
         titulosAlternativos: alternativos.split('\n').map((s) => s.trim()).filter(Boolean),
         ano: num(ano),
         generos: generos.split(',').map((s) => s.trim()).filter(Boolean),
-        statusExterno: externo,
+        autor: livro ? autor.trim() || null : undefined,
+        statusExterno: livro ? undefined : externo,
         linkContinuar: link.trim() || null,
         prioridade,
-        monitorar,
-        interesseContinuacao: continuacao,
+        monitorar: livro ? false : monitorar,
+        interesseContinuacao: livro ? false : continuacao,
         notas: notas.trim() || null
       }
       const o = editando ? await atualizar(obra.id, { titulo, ...detalhes }) : await criar({ titulo, tipo, status, ...detalhes, progresso: pedeProgresso ? progresso : undefined })
@@ -144,7 +191,7 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
           <div className="largo">
             <div className="ent-rotulo">{t('ent.form.tipo')}</div>
             <div className="ent-seg" role="radiogroup">
-              {TIPOS_BIBLIOTECA.map((x) => (
+              {TIPOS_OBRA.map((x) => (
                 <button key={x} type="button" role="radio" aria-checked={tipo === x} className={tipo === x ? 'on' : ''} onClick={() => setTipo(x)}>
                   {rotuloTipo(x)}
                 </button>
@@ -164,6 +211,13 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
             </select>
           </label>
         )}
+        {livro && (
+          <label className={editando ? 'largo' : ''}>
+            {t('ent.livro.autor')}
+            <input value={autor} onChange={(e) => setAutor(e.target.value)} maxLength={200} placeholder={t('ent.livro.autorDica')} />
+          </label>
+        )}
+        {!livro && (
         <label className={editando ? 'largo' : ''}>
           {t('ent.form.franquia')}
           <select value={franquia ?? ''} onChange={(e) => setFranquia(e.target.value === '' ? null : Number(e.target.value))}>
@@ -176,7 +230,8 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
             <option value={NOVA}>{t('ent.form.novaFranquia')}</option>
           </select>
         </label>
-        {franquia === NOVA && (
+        )}
+        {!livro && franquia === NOVA && (
           <label className="largo">
             {t('ent.form.nomeFranquia')}
             <input value={nomeFranquia} onChange={(e) => setNomeFranquia(e.target.value)} maxLength={200} autoFocus />
@@ -192,7 +247,29 @@ export function FormObra({ obra, franquiaId, onClose, onSalvo }: Props): React.R
         <button type="button" className="ent-mais largo" onClick={() => setMais((m) => !m)} aria-expanded={mais}>
           {mais ? t('ent.form.menos') : t('ent.form.mais')}
         </button>
-        {mais && (
+        {mais && livro && (
+          <>
+            <label className="largo">
+              {t('ent.form.link')}
+              <input type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
+            </label>
+            <label>
+              {t('ent.form.prioridade')}
+              <select value={prioridade} onChange={(e) => setPrioridade(Number(e.target.value))}>
+                {[0, 1, 2].map((p) => (
+                  <option key={p} value={p}>
+                    {t(`ent.form.prioridade.${p}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="largo">
+              {t('ent.form.notas')}
+              <textarea rows={3} value={notas} onChange={(e) => setNotas(e.target.value)} />
+            </label>
+          </>
+        )}
+        {mais && !livro && (
           <>
             <label className="largo">
               {t('ent.form.alternativos')}
