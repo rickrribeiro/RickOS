@@ -5,6 +5,8 @@ import { DetalheDaFranquia, DetalheDaObra } from '../components/Detalhes'
 import { FormObra } from '../components/FormObra'
 import { Historico } from '../components/Historico'
 import { Livros } from '../components/Livros'
+import { Radar } from '../components/Radar'
+import { useRadarStore } from '../store/radarStore'
 import { VisaoGeral, type Destino } from '../components/VisaoGeral'
 import { ToastDesfazer } from '../components/ui'
 import { useEntStore } from '../store/entStore'
@@ -14,7 +16,7 @@ import '../entretenimento.css'
 const ABAS = ['visao', 'biblioteca', 'radar', 'livros', 'historico'] as const
 type Aba = (typeof ABAS)[number]
 /** Abas que ainda não têm conteúdo (próximas etapas): mostram só um aviso honesto, sem dado fictício. */
-const PRONTAS: Aba[] = ['visao', 'biblioteca', 'livros', 'historico']
+const PRONTAS: Aba[] = ['visao', 'biblioteca', 'radar', 'livros', 'historico']
 
 type Aberto = { tipo: 'obra'; id: number; progresso?: boolean } | { tipo: 'franquia'; id: number }
 
@@ -38,11 +40,17 @@ export function EntretenimentoPage(): React.ReactElement {
 
   useEffect(() => {
     void carregar()
+    // só lê o que está salvo; nunca consulta o Gemini
+    const radar = (): void => void useRadarStore.getState().carregar().catch(() => undefined)
+    radar()
     // outro cliente (celular/desktop) mudou algo: recarrega, agrupando rajadas
     let timer: ReturnType<typeof setTimeout> | null = null
     const off = window.api.ent.onUpdated(() => {
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void carregar(), 400)
+      timer = setTimeout(() => {
+        void carregar()
+        radar()
+      }, 400)
     })
     return () => {
       off()
@@ -106,7 +114,9 @@ export function EntretenimentoPage(): React.ReactElement {
       ) : !carregado ? (
         <div className="ent-estado">{carregando ? t('ent.bib.carregando') : null}</div>
       ) : aba === 'visao' ? (
-        <VisaoGeral onNova={() => setNova(true)} onAbrirObra={(id, o) => abrir({ tipo: 'obra', id, progresso: o?.progresso }, false)} onAbrirFranquia={(id) => abrir({ tipo: 'franquia', id }, false)} onIr={ir} />
+        <VisaoGeral onNova={() => setNova(true)} onAbrirObra={(id, o) => abrir({ tipo: 'obra', id, progresso: o?.progresso }, false)} onAbrirFranquia={(id) => abrir({ tipo: 'franquia', id }, false)} onIr={ir} onRadar={() => trocarAba('radar')} />
+      ) : aba === 'radar' ? (
+        <Radar onAbrirObra={(id) => abrir({ tipo: 'obra', id }, false)} />
       ) : aba === 'historico' ? (
         <Historico onAbrirObra={(id) => abrir({ tipo: 'obra', id }, false)} />
       ) : aba === 'livros' ? (

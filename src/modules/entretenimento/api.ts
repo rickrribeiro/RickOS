@@ -14,6 +14,7 @@ import type {
   ResultadoProgresso
 } from '../../../shared/entretenimento'
 import type { Estatisticas } from '../../../shared/entretenimentoHistorico'
+import type { EscopoRadar, EstadoRadar, NovidadeRadar, PlanoRadar } from '../../../shared/entretenimentoRadar'
 
 /** `window.api.ent`: canais `ent:<método>` (server/entretenimento/rpc.ts). Nenhum chama IA. */
 export interface EntApi {
@@ -41,6 +42,13 @@ export interface EntApi {
   /** Bytes da imagem em base64 (já reduzida no cliente); devolve o nome do arquivo. */
   definirCapa(alvo: 'obra' | 'franquia', id: number, base64: string): Promise<string>
   removerCapa(alvo: 'obra' | 'franquia', id: number): Promise<void>
+  /** Radar: só `verificar` chama o Gemini (sempre por clique). O resto lê dados locais. */
+  radarEstado(): Promise<EstadoRadar>
+  radarPlano(escopo: EscopoRadar): Promise<PlanoRadar>
+  verificar(escopo: EscopoRadar, reqId?: string): Promise<PlanoRadar & { execucao: string }>
+  novidades(filtro?: { dispensadas?: boolean }): Promise<NovidadeRadar[]>
+  marcarNovidade(id: number, status: 'nova' | 'vista' | 'dispensada'): Promise<void>
+  adicionarRelacionada(id: number, input: ObraInput, reqId?: string): Promise<ObraResumo>
   registrarLancamento(obraId: number, input: LancamentoInput): Promise<Lancamento>
   excluirLancamento(id: number): Promise<void>
 }
@@ -69,6 +77,12 @@ export const ENT_METHODS: (keyof EntApi)[] = [
   'excluirFranquia',
   'definirCapa',
   'removerCapa',
+  'radarEstado',
+  'radarPlano',
+  'verificar',
+  'novidades',
+  'marcarNovidade',
+  'adicionarRelacionada',
   'registrarLancamento',
   'excluirLancamento'
 ]

@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { STATUS_EXTERNO, STATUS_PESSOAL, passosDoTipo, type DetalheObra, type Progresso, type StatusExterno, type StatusPessoal } from '../../../../shared/entretenimento'
+import { STATUS_EXTERNO, STATUS_PESSOAL, elegivelAoRadar, passosDoTipo, type ObraResumo, type DetalheObra, type Progresso, type StatusExterno, type StatusPessoal } from '../../../../shared/entretenimento'
 import { capaDaFranquia, porTipo } from '../../../../shared/entretenimentoBiblioteca'
 import { openExternal } from '../../../api/createApi'
 import { fmtDateTime, t, type MessageKey } from '../../../i18n'
-import { resumoDaObra, rotuloExterno, rotuloStatus, rotuloTipo, rotuloTipos, textoEvento } from '../lib/rotulos'
+import { resumoDaObra, rotuloExterno, rotuloStatus, rotuloTipo, rotuloTipos, textoData, textoEvento, textoLancamento } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
 import { Ciclos } from './Ciclos'
+import { BotaoVerificar } from './Radar'
 import { CamposProgresso, FormObra } from './FormObra'
 import { BotaoPasso, textoDoToast } from './Itens'
 import { AtualizarLivro } from './Livros'
@@ -16,6 +17,21 @@ interface Nav {
   voltar?: () => void
   abrirObra: (id: number) => void
   abrirFranquia: (id: number) => void
+}
+
+/** Último fato externo confirmado (lançado/anunciado) e quando foi verificado; antigo = aviso, nunca consulta sozinho. */
+function InfoExterna({ obra: o }: { obra: ObraResumo }): React.ReactElement {
+  const velho = !o.radarVerificadoEm || Date.now() - Date.parse(o.radarVerificadoEm) > 30 * 86_400_000
+  return (
+    <div className="ent-externo">
+      <span>{o.ultimoLancado ? t('ent.radar.ultimoLancado', { lancamento: textoLancamento(o.ultimoLancado) }) : t('ent.radar.semInfo')}</span>
+      {o.proximoAnunciado && <span>{t('ent.radar.proximo', { lancamento: textoLancamento(o.proximoAnunciado), data: textoData(o.proximoAnunciado.data, o.proximoAnunciado.precisao) })}</span>}
+      <small className={velho ? 'velho' : ''}>
+        {o.radarVerificadoEm ? t('ent.radar.verificadoEm', { data: fmtDateTime(o.radarVerificadoEm, { day: 'numeric', month: 'short', year: 'numeric' }) }) : t('ent.radar.nuncaVerificada')}
+        {o.radarVerificadoEm && velho && ` · ${t('ent.radar.desatualizada')}`}
+      </small>
+    </div>
+  )
 }
 
 /** Texto salvo ao sair do campo (sem botão "salvar" para coisas frequentes). */
@@ -149,6 +165,16 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
         )}
         {erro && <p className="ent-erro">{erro}</p>}
       </section>
+
+      {elegivelAoRadar(obra) && (
+        <section className="ent-sec">
+          <h4>
+            {t('ent.radar.externo')}
+            <BotaoVerificar compacto escopo={{ tipo: 'obra', id: obra.id }} rotulo={t('ent.radar.verificarObra')} />
+          </h4>
+          <InfoExterna obra={obra} />
+        </section>
+      )}
 
       <section className="ent-sec ent-grade">
         <label>
@@ -391,6 +417,7 @@ export function DetalheDaFranquia({ id, ...nav }: Nav & { id: number }): React.R
       </section>
 
       <footer className="ent-det-rodape">
+        <BotaoVerificar compacto escopo={{ tipo: 'franquia', id: f.id }} rotulo={t('ent.radar.verificarFranquia')} />
         <button type="button" className="btn btn-sm btn-secondary" onClick={() => setEditar(true)}>
           {t('ent.det.editarFranquia')}
         </button>

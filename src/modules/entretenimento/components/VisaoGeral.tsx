@@ -7,6 +7,9 @@ import { resumoDaObra, rotuloTipo, textoProxima } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
 import { BotaoPasso, passoPrincipal } from './Itens'
 import { AtualizarLivro } from './Livros'
+import { pendentes } from './Radar'
+import { useRadarStore } from '../store/radarStore'
+import { textoData, textoLancamento } from '../lib/rotulos'
 import { Capa, Confirmar } from './ui'
 
 /** Para onde os números do resumo levam: a aba e o filtro já aplicado. */
@@ -17,10 +20,11 @@ interface Props {
   onAbrirObra: (id: number, opts?: { progresso?: boolean }) => void
   onAbrirFranquia: (id: number) => void
   onIr: (d: Destino) => void
+  onRadar: () => void
 }
 
 /** Página inicial do módulo: próximas ações, não painel de números. Só dados reais; nada de IA. */
-export function VisaoGeral({ onNova, onAbrirObra, onAbrirFranquia, onIr }: Props): React.ReactElement {
+export function VisaoGeral({ onNova, onAbrirObra, onAbrirFranquia, onIr, onRadar }: Props): React.ReactElement {
   const obras = useEntStore((s) => s.obras)
   const franquias = useEntStore((s) => s.franquias)
   const dias = useEntStore((s) => s.diasEsquecida)
@@ -29,6 +33,14 @@ export function VisaoGeral({ onNova, onAbrirObra, onAbrirFranquia, onIr }: Props
   const [hoje] = useState(() => new Date())
   const v = useMemo(() => montarVisao(obras, franquias, hoje, dias), [obras, franquias, hoje, dias])
   const c = useMemo(() => contagens(obras, franquias), [obras, franquias])
+  const novidades = useRadarStore((s) => s.novidades)
+  // novidades: o que já saiu e ainda não vi primeiro (favoritos e em andamento), depois anúncios novos
+  const favF = useMemo(() => new Set(franquias.filter((f) => f.favorito).map((f) => f.id)), [franquias])
+  const radar = useMemo(() => {
+    const pend = pendentes(obras, favF).slice(0, 4)
+    const anuncios = novidades.filter((n) => n.status === 'nova' && (n.situacao === 'anunciado' || n.relacionada || !['episodio', 'capitulo', 'temporada'].includes(n.tipo))).slice(0, Math.max(0, 5 - pend.length))
+    return { pend, anuncios }
+  }, [obras, favF, novidades])
 
   if (!obras.length)
     return (
@@ -116,6 +128,34 @@ export function VisaoGeral({ onNova, onAbrirObra, onAbrirFranquia, onIr }: Props
         </div>
 
         <div className="ent-visao-col">
+          {(radar.pend.length > 0 || radar.anuncios.length > 0) && (
+            <Secao titulo={t('ent.visao.novidades')} mais={onRadar}>
+              <ul className="ent-quero">
+                {radar.pend.map((o) => (
+                  <li key={`p${o.id}`} className="ent-quero-item" onClick={() => onAbrirObra(o.id)}>
+                    <Capa nome={o.capa} titulo={o.titulo} tamanho="p" />
+                    <div className="ent-continuar-t">
+                      <span className="t">{o.titulo}</span>
+                      <span className="s">{t('ent.radar.saiu', { lancamento: textoLancamento(o.ultimoLancado!) })}</span>
+                    </div>
+                    <div className="ent-continuar-a">
+                      <BotaoPasso obra={o} compacto />
+                    </div>
+                  </li>
+                ))}
+                {radar.anuncios.map((n) => (
+                  <li key={n.id} className="ent-quero-item" onClick={onRadar}>
+                    <Capa nome={n.relacionada ? null : n.capa} titulo={n.relacionada?.titulo ?? n.obraTitulo} tamanho="p" />
+                    <div className="ent-continuar-t">
+                      <span className="t">{n.relacionada ? n.relacionada.titulo : `${n.obraTitulo}: ${textoLancamento(n)}`}</span>
+                      <span className="s">{n.situacao === 'anunciado' ? t('ent.radar.previsto', { data: textoData(n.data, n.precisao) }) : t('ent.radar.lancado')}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Secao>
+          )}
+
           {v.quero.length > 0 && (
             <Secao titulo={t('ent.visao.quero')} mais={v.totais.quero > v.quero.length ? () => onIr({ aba: 'biblioteca', status: 'quero' }) : undefined}>
               <ul className="ent-quero">

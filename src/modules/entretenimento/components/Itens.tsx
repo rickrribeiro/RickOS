@@ -2,9 +2,21 @@ import React from 'react'
 import { numeroDoCapitulo, passosDoTipo, unidadeDoLivro, type ObraResumo, type Passo } from '../../../../shared/entretenimento'
 import { capaDaFranquia, filmeAssistido, porTipo, type ItemBiblioteca } from '../../../../shared/entretenimentoBiblioteca'
 import { t, type MessageKey } from '../../../i18n'
-import { resumoDaObra, rotuloStatus, rotuloTipo, rotuloTipos, textoProgresso } from '../lib/rotulos'
+import { resumoDaObra, rotuloStatus, rotuloTipo, rotuloTipos, textoLancamento, textoProgresso } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
 import { BotaoFavorito, Capa, Estrelas } from './ui'
+
+/** Indicador discreto: saiu algo que ainda não vi (calculado com o último fato confirmado) ou há novidade do Radar. */
+export function SeloNovidade({ o, inline }: { o: ObraResumo; inline?: boolean }): React.ReactElement | null {
+  const pendente = o.emDia === 'atrasado' && o.ultimoLancado
+  if (!pendente && o.novidades <= 0) return null
+  const texto = pendente ? t('ent.radar.saiu', { lancamento: textoLancamento(o.ultimoLancado!) }) : t('ent.radar.temNovidade')
+  return (
+    <span className={`ent-selo ${inline ? 'inline' : ''}`} title={texto}>
+      {inline ? ' · ' : ''}● {texto}
+    </span>
+  )
+}
 
 /** Texto do toast depois de um passo: "Frieren: T1 · E5". */
 export const textoDoToast = (o: ObraResumo): string => t('ent.acao.registrado', { titulo: o.titulo, progresso: resumoDaObra(o.tipo, o.status, o.ciclo) })
@@ -87,6 +99,7 @@ export function CardItem({ item, onAbrirObra, onAbrirFranquia }: { item: ItemBib
             {rotuloTipo(o.tipo)}
             {o.franquiaTitulo && <> · {o.franquiaTitulo}</>}
           </div>
+          <SeloNovidade o={o} />
           <div className="ent-card-prog">
             {prog ? <strong>{prog}</strong> : null}
             <span className={`ent-status s-${o.status}`}>{rotuloStatus(o.tipo, o.status)}</span>
@@ -152,6 +165,7 @@ export function LinhaObra({ obra: o, onAbrir }: { obra: ObraResumo; onAbrir: (o:
         <span className="s">
           {rotuloTipo(o.tipo)}
           {o.franquiaTitulo && <> · {o.franquiaTitulo}</>}
+          <SeloNovidade o={o} inline />
         </span>
         <span className="s ent-so-celular">
           {resumoDaObra(o.tipo, o.status, o.ciclo)}

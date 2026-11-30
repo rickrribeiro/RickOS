@@ -1,5 +1,5 @@
-import { ehLeitura, percentualLido, proximaUnidade, unidadeDoLivro, type Ciclo, type Evento, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
-import { t, type MessageKey } from '../../../i18n'
+import { ehLeitura, percentualLido, proximaUnidade, unidadeDoLivro, type Ciclo, type Evento, type PrecisaoData, type Progresso, type StatusExterno, type TipoLancamento, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
+import { fmtDate, t, type MessageKey } from '../../../i18n'
 
 /** Rótulos do Entretenimento no idioma atual. */
 export const rotuloTipo = (tipo: TipoObra): string => t(`ent.tipo.${tipo}` as MessageKey)
@@ -98,4 +98,21 @@ export function novoReqId(): string {
     /* contexto inseguro (http na rede local) */
   }
   return `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`
+}
+
+/** Data com a precisão que a fonte deu (nunca vira um dia exato inventado). */
+export function textoData(data: string | null, precisao: PrecisaoData): string {
+  if (!data || precisao === 'desconhecida') return t('ent.radar.semData')
+  const [y, m, d] = data.split('-').map(Number)
+  if (precisao === 'dia' && d) return fmtDate(new Date(y, m - 1, d), { day: 'numeric', month: 'short', year: 'numeric' })
+  if ((precisao === 'mes' || precisao === 'trimestre') && m) return fmtDate(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' })
+  return String(y)
+}
+
+/** "T3", "T2 · E10", "ep. 1120", "Cap. 1131" ou o título (filme/especial). */
+export function textoLancamento(l: { tipo: TipoLancamento; titulo: string | null; temporada: number | null; episodio: number | null; episodioAbsoluto: number | null; capituloNum: number | null }): string {
+  if (l.tipo === 'episodio') return l.temporada != null && l.episodio != null ? t('ent.prog.temporadaEp', { t: l.temporada, e: l.episodio }) : t('ent.prog.absoluto', { n: l.episodioAbsoluto ?? l.episodio ?? '?' })
+  if (l.tipo === 'temporada' && l.temporada != null) return t('ent.prog.temporada', { t: l.temporada })
+  if (l.tipo === 'capitulo' && l.capituloNum != null) return t('ent.prog.capitulo', { c: l.capituloNum })
+  return l.titulo ?? t(`ent.lanc.${l.tipo}` as MessageKey)
 }

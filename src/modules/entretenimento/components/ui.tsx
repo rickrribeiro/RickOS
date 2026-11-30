@@ -118,7 +118,8 @@ export function Modal({ titulo, onClose, children, largo }: { titulo: string; on
 }
 
 /** Confirmação de ação destrutiva: diz exatamente o que acontece. */
-export function Confirmar({ texto, acao, onConfirm, onClose }: { texto: string; acao: string; onConfirm: () => Promise<void> | void; onClose: () => void }): React.ReactElement {
+/** `perigo=false`: ação comum (botão principal em vez de vermelho). */
+export function Confirmar({ texto, acao, onConfirm, onClose, perigo = true }: { texto: string; acao: string; onConfirm: () => Promise<void> | void; onClose: () => void; perigo?: boolean }): React.ReactElement {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   return (
@@ -131,7 +132,7 @@ export function Confirmar({ texto, acao, onConfirm, onClose }: { texto: string; 
         </button>
         <button
           type="button"
-          className="btn btn-danger"
+          className={`btn ${perigo ? 'btn-danger' : 'btn-primary'}`}
           disabled={ocupado}
           onClick={async () => {
             setOcupado(true)
