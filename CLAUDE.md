@@ -107,6 +107,16 @@ Molde simples para copiar: `todos` / `habits`.
 * Tem que funcionar em desktop (≥ 900px) e celular (390px). Ajustes mobile vão em `src/styles/responsive.css`.
 * Duas skins (`classic`, `devlytics`) × temas escuro/claro. Use as variáveis CSS (`--bg-*`, `--text-*`, `--accent`, `--border`), nunca cores fixas.
 
+## Matar processos
+
+🚨 Um `pkill -f "tsx server/main.ts" -U $(id -u)` já derrubou o VS Code, o Chrome, o Docker, o Beeper e o Gather (3 vezes). No BSD/macOS o `pkill` só lê opções até o primeiro argumento que não é opção: o `-U 501` depois do padrão virou padrão de busca e casou com dezenas de processos.
+
+1. **Nunca** use `pkill -f` nem `killall` com padrão de texto. Mate só pelo PID exato do processo que **você** subiu nesta sessão.
+2. Ao subir um servidor ou processo em segundo plano, salve o PID na hora (`cmd & echo $! > $SCRATCHPAD/server.pid`) e depois mate com `kill $(cat $SCRATCHPAD/server.pid)`.
+3. Para liberar uma porta: `lsof -tiTCP:<porta> -sTCP:LISTEN`, confira com `ps -o pid,command -p <pid>` e só então `kill <pid>`. Nunca mate algo que não seja o seu node/tsx/vite.
+4. Se precisar mesmo de um padrão, rode antes `pgrep -lf '<padrão>'` sozinho e leia a lista. Mate somente se **todos** os itens forem seus. No BSD/macOS, opções vêm sempre **antes** do padrão (`pkill -U 501 -f x`, nunca `pkill -f x -U 501`).
+5. **Nunca** mate processos do VS Code, Code Helper, Electron, ptyHost, `claude` ou `codex`, nem pais/avós de processos (`kill $(ps -o ppid=…)`): há dezenas de sessões rodando em terminais do VS Code, e perdê-las custa caro.
+
 ## Git
 
 * Commits convencionais em pt-BR: `feat(projetos): …`, `fix(scripts): …`.
