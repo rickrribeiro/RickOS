@@ -367,17 +367,19 @@ concatenados no texto do script. Nenhuma entrada aceita script, comando ou argum
 - A extensão fecha apenas abas confirmadas cuja URL atual é igual à salva; ignora abas privadas e esquemas não
   http(s); nada de conteúdo, cookies ou formulários.
 
-## 13. UI
+## 13. UI (implementada na L2a)
 
-- Uma página `links` com navegação interna própria (padrão do Entretenimento/Memória: estado no store + última visão
-  em `localStorage` `rickos:links:visao`). Desktop: trilho lateral dentro da página (Visão geral, Inbox, Primários,
-  Ver depois, Biblioteca, Coleções, Sessões, Radar · filtros salvos fixados · Arquivados, Organizar (categorias e
-  tags)). Celular: barra superior com busca + chips roláveis das visões principais e "Mais".
-- Preferências de visualização (cards/lista/agrupado, agrupar por) por visão em `localStorage`; nada no servidor.
-- Componentes novos em `src/modules/links/components/ui/` (seletor de tags com autocomplete, chips, barra de seleção,
-  confirmação, toast de desfazer, seletor de cor/ícone), copiando os padrões de `entretenimento/components/ui.tsx`.
-  Sem refatorar outros módulos (ADR-L11).
-- i18n em `src/i18n/locales/<idioma>/links.ts` (`t('links.…')`); as chaves `misc.*` antigas saem quando a página
-  antiga sair.
-- Atalhos da triagem (desktop): `1–4` finalidade, `c` categoria, `t` tags, `n` anotação, `a` arquivar, `s`/`→`
-  pular, `o` abrir, `z` desfazer, `Esc` sair.
+- `src/modules/links/pages/LinksPage.tsx`: casca (navegação + conteúdo da visão; editor, exclusão, organizar,
+  abertura e avisos comuns). Visões: `geral`, `inbox`, `primary`, `later`, `library`, `ativos`, `marcados`,
+  `categorias` (grade → categoria aberta), `arquivados`.
+- Componentes (ADR-L11, dentro do módulo): `Navegacao` (trilho no desktop, chips + "Mais" no celular),
+  `VisaoGeral`, `ListaLinks` (+ `GradeCategorias`, painel de filtros), `LinkRow`, `CapturaRapida`, `LinkEditor`,
+  `TagPicker`, `BulkBar`, `Organizar`, `Popover`/`ItemMenu`, `ui.tsx` (modal, confirmação, avatar).
+- Estado: `store/linksStore.ts` (Zustand). Preferências do módulo em `lib/prefs.ts` (`localStorage`
+  `rickos:links:prefs`: visão, ordem, densidade, colunas). Filtros e busca são temporários e limpam ao trocar de
+  visão (salvo a busca iniciada na Visão geral).
+- Reuso previsto na L3: `CapturaRapida` (o botão "Importar" fica ao lado), `ListaLinks`/`LinkRow` (prévia e
+  triagem em lista), controle segmentado de finalidade, `TagPicker`, `Popover`, `Confirmar`, `BulkBar`.
+- i18n em `src/i18n/locales/<idioma>/links.ts`; CSS em `links.css` e celular em `src/styles/responsive.css`.
+- Atalhos da triagem (desktop, L3): `1–4` finalidade, `c` categoria, `t` tags, `n` anotação, `a` arquivar,
+  `s`/`→` pular, `o` abrir, `z` desfazer, `Esc` sair.

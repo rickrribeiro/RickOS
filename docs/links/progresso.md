@@ -1,5 +1,37 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L2a concluída (aguardando aprovação para a L3)
+
+Antes de começar: o `dev:web` sobre o banco real estava rodando; o usuário o encerrou. Desenvolvimento e
+validações só em ambiente isolado (pasta temporária, porta 4399, web 5399) com dados sintéticos.
+
+| Tarefa | Resultado |
+|---|---|
+| LK-201 | Trilho interno compacto (188 px) no desktop; chips que quebram linha + "Mais" (folha) no celular |
+| LK-202a | Visão geral v1 (busca, captura, primários, aguardando organização com classificação manual, categorias, aberturas recentes reais, boas-vindas quando não há links) |
+| LK-203a / LK-213 | Lista compacta (38 px por linha) ou confortável; colunas configuráveis; preferências persistem; filtros limpam ao trocar de visão |
+| LK-207a | 390 px e 768 px sem rolagem horizontal; menus como folha; alvos de 40 px |
+| LK-211 | Captura em todas as visões, destino sempre escrito ao lado ("Vai para: …") |
+| LK-212 | Editor reorganizado; confirmação ao descartar; erro não perde dados |
+| LK-214 | Electron: CA-SEC-1 e CA-UI-2 validados (ver abaixo) |
+
+Testes:
+- `npm test`: 859/859 (inclui o novo teste de zero IA na interface do módulo); typecheck limpo.
+- Roteiro Playwright sobre servidor isolado, cenários sintéticos **vazio**, **pequeno** (6 links) e **grande**
+  (300 links): 61/61 verificações (fluxos de captura, visão geral, busca, troca de visão, paginação,
+  preferências após recarregar, captura contextual, categorias, menu ⋯, lote com prévia, Abrir marcados,
+  Abrir por tag, editor; 390/768/1280 px; skins classic/devlytics × escuro/claro; sem erros de console).
+- Electron (build versionado, copiado para pasta temporária com outro nome de app, `--user-data-dir` temporário,
+  `--use-mock-keychain`, servidor e renderer isolados; `shell.openExternal` substituído no processo principal
+  para nada abrir no navegador do usuário): 12/12 — http(s) chega ao sistema; `javascript:`/`data:` recusados
+  no renderer; `javascript:`/`file:` recusados pelo processo principal mesmo por IPC direto; `window.open` só
+  repassa http(s); abrir pela interface registra a abertura; 1280 e 1000 px sem rolagem horizontal.
+- Pasta de dados real: listagem (nomes, datas, tamanhos) e hash do banco idênticos antes e depois.
+
+Limitações: chips da linha compacta podem ser cortados quando há muitas tags (o restante aparece em
+"Confortável"); a cópia de URL depende da API de área de transferência (em HTTP na rede local pode falhar e o
+app avisa); recarregar a página volta à visão salva, não à categoria aberta.
+
 ## 2026-12-01 — Revisão do isolamento dos testes (antes da L2a)
 
 - Removida a variável opcional `RICKOS_PROIBIR_DADOS_REAIS` (introduzida na L1): dependia de alguém lembrar de

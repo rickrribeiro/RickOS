@@ -124,13 +124,26 @@ Detalhados ao iniciar cada fase; já fixados:
 |---|---|---|
 | CA-PRIV-1, 2, 3 | atendidos | `npm run check:privacy` sem falhas no intervalo não publicado; fixtures e screenshots sintéticos (screenshots ficaram fora do repo); cópia do banco só em pasta privada, apagada |
 | CA-URL-1…6 | atendidos | `server/links/__tests__/url.test.ts` |
-| CA-SEC-1 | atendido (web) / **pendente manual (Electron)** | `podeAbrir` + `openExternal`; Playwright: recusa de `javascript:` e nova aba sem `opener`. O processo principal do Electron já filtrava http(s)/mailto e não mudou |
+| CA-SEC-1 | atendido (web e Electron) | web: `podeAbrir` + `openExternal`, nova aba sem `opener`; Electron (validado na L2a, instância isolada): processo principal recusa `javascript:`/`file:` mesmo por IPC direto |
 | CA-SEC-2 | atendido | `src/modules/links/lib/abrir.ts` (confirmação acima de 10) |
 | CA-MIG-1…8 | atendidos | `migracao.test.ts` + cópia isolada do banco existente (passou) |
 | CA-CRUD-1…5, CA-ORG-1…6 | atendidos | `repo.test.ts` |
 | CA-BUSCA-1…7 | atendidos | `repo.test.ts`, `escala.test.ts` (9,4 ms com 5.000) |
 | CA-LOTE-1…5 | atendidos | `repo.test.ts` (token, atomicidade, `checked` intocado, falha de gravação propaga) |
 | CA-UI-1, 3, 4 | atendidos | roteiro Playwright (35 verificações) e i18n nos 3 idiomas (o `tsc` exige as chaves) |
-| CA-UI-2 | atendido na web (1280 e 390 px, 2 skins × 2 temas) / **pendente manual no Electron** | screenshots em pasta privada, não versionados |
+| CA-UI-2 | atendido (web 390/768/1280 px, 2 skins × 2 temas; Electron 1000 e 1280 px) | screenshots em pasta privada, não versionados |
 | CA-IA-0, CA-IA-10 | atendidos para a L1 | `semIa.test.ts`: todos os canais `links:*` com o gateway e o `fetch` espionados (0 chamadas); guardrail do catálogo verde |
 | CA-IA-1…9, CA-IMP-*, CA-REC-*, CA-RAD-*, CA-SES-*, CA-SAF-* | fases seguintes | — |
+
+## Critérios da L2a (2026-12-01)
+
+| Id | Critério | Situação |
+|---|---|---|
+| CA-L2A-1 | Navegação interna em desktop (trilho) e celular (chips + Mais), contador do Inbox em destaque, nada de função futura à mostra | atendido |
+| CA-L2A-2 | Visão geral só com dados reais; blocos sem dados somem ou viram estado vazio útil | atendido |
+| CA-L2A-3 | Lista compacta ≤ 44 px por linha no desktop; URL completa acessível (menu, redigida); seleção ≠ marcado | atendido (38 px) |
+| CA-L2A-4 | Captura só com URL em todas as visões (menos Arquivados), destino sempre à vista, sem classificação silenciosa | atendido |
+| CA-L2A-5 | Editor: erro não perde dados; fechar com alterações pede confirmação; categoria nova sem sair | atendido |
+| CA-L2A-6 | Preferências persistem por aparelho; filtros temporários limpam ao trocar de visão | atendido |
+| CA-L2A-7 | Sem rolagem horizontal em 390, 768, 1000 (Electron) e 1280 px; alvos de toque ≥ 40 px abaixo de 900 px | atendido |
+| CA-L2A-8 | Zero IA na interface do módulo (teste estático) e em todos os canais (teste dinâmico) | atendido |

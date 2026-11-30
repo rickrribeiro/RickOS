@@ -9,8 +9,8 @@ Critérios `CA-*` estão em [aceite-e-testes.md](aceite-e-testes.md).
 | Fase | Entrega | Status |
 |---|---|---|
 | L0 | Auditoria, arquitetura, backlog, PoC Safari | ✅ aprovada com ajustes (2026-12-01) |
-| L1 | Fundação: modelo de dados, migração, categorias, tags, projetos, busca, filtros, lote, segurança de abertura | ✅ (aguardando aprovação) |
-| L2a | Navegação interna, lista compacta, captura rápida, edição completa (base para a L3) | ⬜ |
+| L1 | Fundação: modelo de dados, migração, categorias, tags, projetos, busca, filtros, lote, segurança de abertura | ✅ aprovada |
+| L2a | Navegação interna, visão geral v1, lista compacta, captura contextual, editor, preferências (base para a L3) | ✅ (aguardando aprovação) |
 | L3 | Importação, Inbox, triagem (com IA manual) e captura do Safari via JXA | ⬜ |
 | L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ⬜ |
 | L4 | Recorrência, consumo, fila, radar | ⬜ |
@@ -114,34 +114,47 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 
 ---
 
-## L2a / L2b — Nova experiência visual (detalhar ao fim da L1)
+## L2a — Nova experiência visual, parte 1 ✅
 
-L2a = LK-201, LK-203 (só lista compacta), LK-207 (mínimo); L2b = LK-202, LK-203 (cards/agrupado), LK-204,
-LK-205, LK-206, LK-208.
+| Id | Tarefa | Status |
+|---|---|---|
+| LK-201 | Navegação interna: trilho compacto no desktop, chips + "Mais" no celular, contadores (Inbox em destaque), visão persistida | ✅ |
+| LK-202a | Visão geral v1: busca → lista, captura, primários a um toque, aguardando organização com classificação manual, categorias, aberturas recentes reais; estados vazios. Seções futuras (recorrências, coleções favoritas, fila, radar) entram nas fases delas | ✅ |
+| LK-203a | Lista compacta/confortável, colunas configuráveis, menu ⋯ (editar, URL completa redigida, copiar, arquivar/restaurar, excluir), paginação | ✅ |
+| LK-207a | Celular: grade da linha sem rolagem horizontal, menus como folha, alvos de 40 px (também em tablets), editor em tela cheia | ✅ |
+| LK-211 | Captura rápida em todas as visões, destino sempre à vista, finalidade/categoria opcionais | ✅ |
+| LK-212 | Editor reorganizado (segmentado, categoria nova sem sair, anotação à vista, confirmação ao descartar, erro não perde dados) | ✅ |
+| LK-213 | Preferências do módulo (visão, ordem, densidade, colunas) em `localStorage`; filtros são temporários e limpam ao trocar de visão | ✅ |
+| LK-214 | Validação no Electron (CA-SEC-1, CA-UI-2) em instância isolada | ✅ |
+
+## L2b — Nova experiência visual, parte 2 (depois da L3)
 
 | Id | Tarefa |
 |---|---|
-| LK-201 | Navegação interna (trilho desktop, chips + "Mais" no celular), visão persistida |
-| LK-202 | Visão geral: captura rápida, primários, (para abrir hoje — placeholder até L4), coleções favoritas, fila, resumos de Inbox/radar |
-| LK-203 | Modos cards / lista compacta / agrupado (categoria, finalidade, tag, projeto); preferências em `localStorage` |
-| LK-204 | Primários: fixar, destacar, ordenar por arrastar (HTML5) e por teclado |
-| LK-205 | Gerenciadores de categorias e tags (mesclar com prévia, redundâncias, cores, ícones) |
+| LK-202b | Visão geral completa: seções de recorrências, coleções favoritas, fila e radar conforme as fases chegarem |
+| LK-203b | Cards e visão agrupada (categoria, finalidade, tag, projeto) |
+| LK-204 | Primários: fixar, destacar, ordenar por arrastar (HTML5) e por teclado (ordem `manual`) |
+| LK-205 | Gerenciador completo de categorias e tags (cores, ícones, arrastar, mesclagem múltipla) |
 | LK-206 | Filtros salvos (`link_saved_filters`), fixáveis no trilho |
-| LK-207 | Mobile dedicado (busca no topo, alvos 40 px, gaveta tela cheia) + screenshots |
 | LK-208 | Allowlist de esquemas extras (`obsidian://` etc.) e opção de favicon |
 
-## L3 — Captura e triagem
+## L3 — Captura em massa e triagem (plano detalhado, a aprovar)
 
-| Id | Tarefa |
-|---|---|
-| LK-301 | Coletar exemplos reais (OneTab exportado, favoritos HTML do Safari) — **fornecidos pelo usuário**, analisados sem commitar dados pessoais; fixtures sintéticas no mesmo formato |
-| LK-302 | Parsers puros (colar, OneTab, HTML Netscape, JSON próprio) + testes |
-| LK-303 | Prévia e aplicação transacional, idempotente, `link_imports`, backup acima de 200 itens |
-| LK-304 | Modo triagem (individual, lote, atalhos, progresso, desfazer a última, retomável) |
-| LK-305 | `fetchSeguro` + "Buscar título" (manual) |
-| LK-306 | Chamada `links.classificar` no catálogo + `MANIFESTO`, job manual com escopo/cancelamento, `link_ai_proposals`, UI de aprovação por item/campo/lote |
-| LK-307 | Testes RQ-Z1 da fase (zero IA em import/triagem; escopo; proposta não altera antes de aprovar; cancelamento) |
-| LK-308 | "Capturar abas do Safari" (caminho B, JXA) com prévia e fechamento opcional confirmado — **se ADR-L10 for aprovada**; antes, testes manuais B1–B4 de `safari-capture.md` |
+Ordem pensada para tirar as abas acumuladas o quanto antes: primeiro importar e triar, depois capturar do
+Safari, e a IA por último (é a parte mais sensível). Nenhuma etapa chama IA, exceto LK-307, e só por botão.
+
+| Id | Tarefa | Entregas e critérios |
+|---|---|---|
+| LK-301 | Formatos | OneTab ("URL \| título", linha em branco separa grupos) e favoritos HTML Netscape (`<H3>` pasta, `<A HREF ADD_DATE>`), a partir das especificações públicas. Fixtures **100% sintéticas**. Se o usuário quiser, um arquivo real dele é testado só localmente (cópia em pasta privada, resultado passou/falhou, nada derivado dele no repo) |
+| LK-302 | Parsers puros (`shared/links/importacao/`) | colar (uma por linha, separadas por espaço, `[t](u)`), OneTab, HTML Netscape (tokenizador tolerante, sem DOM), JSON próprio v1. Limites (2 MB, 10 mil itens), linhas inválidas viram erro de linha, nunca exceção. Testes com casos malformados |
+| LK-303 | Prévia e aplicação no servidor | `links:importPreview` (sem gravar; classifica válido / inválido / duplicado exato no lote / já existe / possível duplicata com diferenças / grupo) e `links:importApply(previa, decisões)` transacional, com `saveDb()` antes de dizer "salvo", backup acima de 200 itens, `link_imports` (hash e contagens, nunca o conteúdo; migração 51), idempotente. CA-IMP-1…4, CA-IA-0 |
+| LK-304 | Tela de importação | botão "Importar" ao lado da captura (colar texto ou arquivo via `src/api/files.ts`), prévia paginada com correção/ignorar por item, padrões por grupo (finalidade, categoria, tag opcional com o nome do grupo — nunca aplicados sem escolha), resumo final |
+| LK-305 | Modo triagem | Inbox um a um (cartão com título, domínio, URL redigida, abrir), atalhos `1–4` finalidade, `c` categoria, `t` tags, `n` anotação, `a` arquivar, `s`/`→` pular, `o` abrir, `z` desfazer a última, `Esc` sair; progresso da sessão; retomar de onde parou; triagem em lote reaproveita a barra de lote. Reaproveita controle segmentado, TagPicker, Popover, Confirmar |
+| LK-306 | `fetchSeguro` + "Buscar título" | só por botão (item ou lote, com contagem antes); proteção SSRF validada na conexão, redirecionamentos revalidados, limites de tempo/tamanho, nunca para links internos; testes com DNS e redirecionamentos simulados |
+| LK-308 | Captura de abas do Safari (JXA) | no processo principal do Electron (`window.desktop.safari.*`, sem RPC): listar janelas sem ler abas → escolha explícita e confirmação de que não é privada → ler URL/título/posição → mesma prévia da importação (origem `safari`) → fechar opcional só de abas persistidas e identificadas sem ambiguidade. Na web/celular o botão não aparece (alternativa: colar/importar). Testes de fechamento só com janelas descartáveis (checklist B1–B4). Exige `build: atualiza dist-electron` para chegar ao app instalado; a permissão de Automação do macOS é concedida pelo usuário |
+| LK-307 | Classificação por IA (manual) | chamada `links.classificar` no catálogo + `MANIFESTO`; job com escopo fixo, progresso e cancelamento; `link_ai_proposals` (migração); aprovação por campo/item/lote; nada muda antes de aprovar; retenção verificada por motor com sentinela (CA-IA-1…9). Integração com a Memória Pessoal: nenhuma (RQ-G7), reconfirmada com o usuário antes de implementar |
+| LK-309 | Exportação JSON própria v1 | restaura pela mesma prévia (ida e volta testada) |
+| LK-310 | Documentação e encerramento | |
 
 ## L4 — Recorrência e consumo
 
