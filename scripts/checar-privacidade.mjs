@@ -53,8 +53,9 @@ const HOME = /(?:\/Users|\/home)\/(?!(?:<[^>]+>|\$\{?USER\}?|\$HOME|usuario|seu-
 const EMAIL = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b/g
 const EMAIL_OK = /@(?:([a-z0-9-]+\.)*example\.(com|org|net)|([a-z0-9-]+\.)*(test|invalid|localhost|example)|users\.noreply\.github\.com|anthropic\.com)$/i
 const IP_PRIVADO = /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})\b/
-const URL_RE = /\bhttps?:\/\/([A-Za-z0-9.-]+)/g
-const HOST_SINTETICO = /(^|\.)(example\.(com|org|net)|test|invalid|localhost|example)$|^(127\.|0\.0\.0\.0|\[?::1)/i
+const URL_RE = /\bhttps?:\/\/(?:[^\s/@"'`]*@)?([A-Za-z0-9.-]+)/g
+// Reservados (RFC 2606/6761), sufixos internos e nomes de um rótulo só (exemplos de rede local) contam como sintéticos.
+const HOST_SINTETICO = /(^|\.)(example\.(com|org|net)|test|invalid|localhost|example|local|internal|lan|home\.arpa|ts\.net)\.?$|^[a-z0-9-]+$|^(127\.|0\.0\.0\.0|\[?::1)/i
 
 let arquivo = ''
 let linha = 0

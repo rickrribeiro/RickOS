@@ -59,7 +59,7 @@ describe('validarUrl / urlAbrir', () => {
     assert.equal(podeAbrir('mailto:a@example.com', ['mailto']), true)
   })
   it('IDN vira punycode no href', () => {
-    assert.equal(urlAbrir('https://exämple.com/ç'), 'https://xn--exmple-cua.com/%C3%A7')
+    assert.equal(urlAbrir('https://exämple.test/ç'), 'https://xn--exmple-cua.test/%C3%A7')
   })
 })
 
@@ -68,7 +68,7 @@ describe('urlKey (duplicata exata, conservadora)', () => {
     assert.equal(urlKey('HTTPS://EXAMPLE.COM'), urlKey('https://example.com/'))
     assert.equal(urlKey('https://example.com:443/a'), urlKey('https://example.com/a'))
     assert.equal(urlKey('example.com/a'), urlKey('https://example.com/a'))
-    assert.equal(urlKey('https://exämple.com/'), urlKey('https://xn--exmple-cua.com/'))
+    assert.equal(urlKey('https://exämple.test/'), urlKey('https://xn--exmple-cua.test/'))
   })
   it('mantém distintos protocolo, fragmento, query, ordem, path, barra final e credenciais', () => {
     const base = 'https://example.com/a?x=1&y=2'
