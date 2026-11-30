@@ -13,6 +13,7 @@ import fs from 'fs'
  *  RICKOS_TOKEN       Bearer token; mandatory when RICKOS_HOST is not local
  *  RICKOS_PUBLIC_URL  public base URL (e.g. https://rickos.example.com) — used for OAuth callbacks
  *  RICKOS_STATIC_DIR  folder with the built web front (default ./dist), served at /
+ *  RICKOS_PROIBIR_DADOS_REAIS=1  trava de desenvolvimento/teste: recusa usar a pasta de dados padrão (a real)
  */
 function defaultDataDir(): string {
   const home = os.homedir()
@@ -48,6 +49,11 @@ export function setConfig(patch: Partial<ServerConfig>): void {
 }
 
 export function dataDir(): string {
+  // Trava opcional para dev/testes: com a variável, cair na pasta real (esqueceu RICKOS_DATA_DIR, setConfig
+  // errado) é erro, nunca silêncio.
+  if (process.env.RICKOS_PROIBIR_DADOS_REAIS === '1' && path.resolve(config.dataDir) === path.resolve(defaultDataDir())) {
+    throw new Error('[rickOS] RICKOS_PROIBIR_DADOS_REAIS=1: a pasta de dados padrão (real) não pode ser usada aqui.')
+  }
   fs.mkdirSync(config.dataDir, { recursive: true })
   return config.dataDir
 }
