@@ -1376,7 +1376,8 @@ declare global {
         importDb: () => Promise<boolean>
         snapshots: () => Promise<{ name: string; path: string; date: string; size: number }[]>
         restoreSnapshot: (snapPath: string) => Promise<boolean>
-        openExternal: (url: string) => Promise<void>
+        /** false = recusada ou bloqueada (pedido ao navegador não feito). */
+        openExternal: (url: string) => Promise<boolean>
       }
     }
   }
