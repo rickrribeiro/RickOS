@@ -15,6 +15,7 @@ import type {
 } from '../../../shared/entretenimento'
 import type { Estatisticas } from '../../../shared/entretenimentoHistorico'
 import type { EscopoRadar, EstadoRadar, NovidadeRadar, PlanoRadar } from '../../../shared/entretenimentoRadar'
+import type { AcaoLinha, EdicaoLinha, PreviaImportacao } from '../../../shared/entretenimentoImportacao'
 
 /** `window.api.ent`: canais `ent:<método>` (server/entretenimento/rpc.ts). Nenhum chama IA. */
 export interface EntApi {
@@ -49,6 +50,9 @@ export interface EntApi {
   novidades(filtro?: { dispensadas?: boolean }): Promise<NovidadeRadar[]>
   marcarNovidade(id: number, status: 'nova' | 'vista' | 'dispensada'): Promise<void>
   adicionarRelacionada(id: number, input: ObraInput, reqId?: string): Promise<ObraResumo>
+  /** Importação CSV: prévia só lê; importar grava (transação + backup) após confirmação. */
+  importarPrevia(texto: string, edicoes?: Record<number, EdicaoLinha>, acoes?: Record<number, AcaoLinha>): Promise<PreviaImportacao>
+  importar(texto: string, edicoes: Record<number, EdicaoLinha>, acoes: Record<number, AcaoLinha>, reqId?: string): Promise<{ criadas: number; atualizadas: number; ignoradas: number; franquiasCriadas: number; backup: string | null }>
   registrarLancamento(obraId: number, input: LancamentoInput): Promise<Lancamento>
   excluirLancamento(id: number): Promise<void>
 }
@@ -83,6 +87,8 @@ export const ENT_METHODS: (keyof EntApi)[] = [
   'novidades',
   'marcarNovidade',
   'adicionarRelacionada',
+  'importarPrevia',
+  'importar',
   'registrarLancamento',
   'excluirLancamento'
 ]

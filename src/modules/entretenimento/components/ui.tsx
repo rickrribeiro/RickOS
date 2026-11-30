@@ -105,11 +105,11 @@ export function Gaveta({ onClose, voltar, children }: { onClose: () => void; vol
   )
 }
 
-export function Modal({ titulo, onClose, children, largo }: { titulo: string; onClose: () => void; children: React.ReactNode; largo?: boolean }): React.ReactElement {
+export function Modal({ titulo, onClose, children, largo, extra }: { titulo: string; onClose: () => void; children: React.ReactNode; largo?: boolean; extra?: string }): React.ReactElement {
   useEsc(onClose)
   return (
     <div className="modal-overlay ent-modal-fundo" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ent-modal ${largo ? 'largo' : ''}`} role="dialog" aria-modal="true">
+      <div className={`modal ent-modal ${largo ? 'largo' : ''} ${extra ?? ''}`} role="dialog" aria-modal="true">
         <h2>{titulo}</h2>
         {children}
       </div>

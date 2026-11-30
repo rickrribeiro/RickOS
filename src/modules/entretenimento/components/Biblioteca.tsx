@@ -4,6 +4,7 @@ import { FILTRO_VAZIO, ORDENS, TIPOS_BIBLIOTECA, agrupar, filtroAtivo, generosDa
 import { t, type MessageKey } from '../../../i18n'
 import { rotuloStatus, rotuloTipos } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
+import { ImportarColecao } from './Importacao'
 import { CardItem, LinhaObra } from './Itens'
 
 type Vista = 'cards' | 'lista'
@@ -41,6 +42,7 @@ export function Biblioteca({
   const [ordem, setOrdem] = useState<Ordem>(() => ler('rickos:ent:ordem', ORDENS, 'atualizado'))
   const [f, setF] = useState<FiltroBiblioteca>(() => ({ ...FILTRO_VAZIO, ...filtroInicial }))
   const mudar = (p: Partial<FiltroBiblioteca>): void => setF((x) => ({ ...x, ...p }))
+  const [importar, setImportar] = useState(false)
 
   const daBiblioteca = useMemo(() => obras.filter((o) => TIPOS_BIBLIOTECA.includes(o.tipo)), [obras])
   const generos = useMemo(() => generosDaColecao(daBiblioteca), [daBiblioteca])
@@ -63,6 +65,10 @@ export function Biblioteca({
         <button type="button" className="btn btn-primary" onClick={onNova}>
           ＋ {t('ent.acao.adicionar')}
         </button>
+        <button type="button" className="ent-limpar" onClick={() => setImportar(true)}>
+          {t('ent.imp.ouImportar')}
+        </button>
+        {importar && <ImportarColecao onClose={() => setImportar(false)} />}
       </div>
     )
 
@@ -87,6 +93,9 @@ export function Biblioteca({
             </button>
           ))}
         </div>
+        <button type="button" className="btn btn-secondary ent-so-desktop" onClick={() => setImportar(true)} title={t('ent.imp.titulo')}>
+          {t('ent.imp.botao')}
+        </button>
         <button type="button" className="btn btn-primary" onClick={onNova}>
           ＋ <span className="ent-so-desktop">{t('ent.acao.adicionar')}</span>
         </button>
@@ -150,6 +159,7 @@ export function Biblioteca({
         )}
         <span className="ent-contagem">{t('ent.bib.contagem', { count: total })}</span>
       </div>
+      {importar && <ImportarColecao onClose={() => setImportar(false)} />}
 
       {vista === 'cards' ? (
         itens.length ? (
