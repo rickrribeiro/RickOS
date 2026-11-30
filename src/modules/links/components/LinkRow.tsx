@@ -23,7 +23,8 @@ export function LinkRow({
   onExcluir,
   onMarcar,
   onFiltrarTag,
-  onAviso
+  onAviso,
+  onSugerirIa
 }: {
   link: LinkV2
   selecionado: boolean
@@ -35,6 +36,7 @@ export function LinkRow({
   onMarcar: () => void
   onFiltrarTag: (tagId: number) => void
   onAviso: (msg: string) => void
+  onSugerirIa?: () => void
 }): React.ReactElement {
   const categoria = useLinksStore((s) => s.categorias.find((c) => c.id === link.categoryId))
   const { densidade, mostrar, visao } = useLinksStore()
@@ -120,6 +122,16 @@ export function LinkRow({
               >
                 📋 {t('links.linha.copiarUrl')}
               </ItemMenu>
+              {onSugerirIa && (
+                <ItemMenu
+                  onClick={() => {
+                    fechar()
+                    onSugerirIa()
+                  }}
+                >
+                  ✨ {t('links.ia.sugerirEste')}
+                </ItemMenu>
+              )}
               <div className="lk-pop-url" role="note" aria-label={t('links.linha.urlCompleta')}>
                 {link.urlExibicao}
               </div>

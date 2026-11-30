@@ -1,11 +1,14 @@
 /**
- * Canais `links:*` (Links V2). NENHUM chama IA. Rede só em links:buscarTitulo(s), por botão (LK-306)
+ * Canais `links:*` (Links V2). IA SÓ nos canais links:ia* (pedido explícito, LK-307). Rede só em
+ * links:buscarTitulo(s), por botão (LK-306)
  * (testado em __tests__/semIa.test.ts e fetchSeguro.test.ts). Os seis canais legados continuam, passando pelo repositório V2.
  */
 import type { DadosLink, FiltrosLinks, OperacaoLote, OrdemLinks, PatchLink } from '../../shared/links/tipos'
 import * as repo from './repo'
 import * as importacao from './importacao'
 import * as metadados from './metadados'
+import * as ia from './ia'
+import type { AprovacaoProposta } from '../../shared/links/tipos'
 import type { FormatoImportacao } from '../../shared/links/importacao'
 import type { DecisoesImportacao } from '../../shared/links/tipos'
 
@@ -64,4 +67,13 @@ export function registerLinksRpc(handle: Handle): void {
   // "Buscar título" (LK-306): rede só aqui, só por botão, nunca para links internos; não grava nada
   handle('links:buscarTitulo', (_, alvo: { id?: number; url?: string }) => metadados.buscarTitulo(alvo))
   handle('links:buscarTitulos', (_, ids: number[]) => metadados.buscarTitulos(ids))
+
+  // IA (LK-307): EXCLUSIVAMENTE por pedido explícito, escopo fixado no clique; resultado vira proposta
+  handle('links:iaEstimar', (_, ids: number[]) => ia.estimar(ids))
+  handle('links:iaIniciar', (_, ids: number[]) => ia.iniciar(ids))
+  handle('links:iaCancelar', (_, jobId: string) => ia.cancelar(jobId))
+  handle('links:iaJob', (_, jobId: string) => ia.estadoJob(jobId))
+  handle('links:iaPropostas', () => ia.listarPropostas())
+  handle('links:iaAprovar', (_, id: number, valores: AprovacaoProposta, opcoes?: { forcar?: boolean }) => ia.aprovar(id, valores ?? {}, opcoes ?? {}))
+  handle('links:iaRejeitar', (_, ids: number[]) => ia.rejeitar(ids))
 }

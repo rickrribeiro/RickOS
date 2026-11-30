@@ -61,6 +61,7 @@ function linksApi(): LinksWindowApi {
   const out: Record<string, unknown> = {}
   for (const m of LINKS_METHODS) out[m] = (...args: unknown[]) => invoke(`links:${m}`, ...args)
   out.onChanged = (cb: () => void) => subscribe('links:changed', () => cb())
+  out.onIa = (cb: (j: unknown) => void) => subscribe('links:ia', (p) => cb(p))
   return out as unknown as LinksWindowApi
 }
 

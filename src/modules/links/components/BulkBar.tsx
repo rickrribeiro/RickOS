@@ -11,7 +11,7 @@ import { Confirmar, Modal, mensagemDe } from './ui'
  * Barra de operações em massa sobre a SELEÇÃO TEMPORÁRIA. Toda operação: prévia no servidor → confirmação com
  * o impacto real → aplicação com o token da prévia (se os links mudaram no meio, nova prévia é exigida).
  */
-export function BulkBar({ onAbrir, onConcluido }: { onAbrir: (ids: number[]) => void; onConcluido: (msg: string) => void }): React.ReactElement | null {
+export function BulkBar({ onAbrir, onConcluido, onSugerirIa }: { onAbrir: (ids: number[]) => void; onConcluido: (msg: string) => void; onSugerirIa?: (ids: number[]) => void }): React.ReactElement | null {
   const { selecao, limparSelecao, categorias, tags, projetos, visao } = useLinksStore()
   const [pendente, setPendente] = useState<{ op: OperacaoLote; previa: PreviaLote } | null>(null)
   const [pedindoTags, setPedindoTags] = useState(false)
@@ -139,6 +139,11 @@ export function BulkBar({ onAbrir, onConcluido }: { onAbrir: (ids: number[]) => 
       >
         🔎 {t('links.titulo.buscarTitulos')}
       </button>
+      {onSugerirIa && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSugerirIa(selecao.slice(0, 500))} title={t('links.ia.dicaBotao')}>
+          ✨ {t('links.ia.sugerir')}
+        </button>
+      )}
       <button type="button" className="btn btn-danger btn-sm" onClick={() => void preparar({ tipo: 'excluir' })}>
         {t('links.acao.excluir')}
       </button>

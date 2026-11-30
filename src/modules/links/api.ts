@@ -1,7 +1,7 @@
 import type {
   CategoriaLinks, ContagensLinks, DadosLink, FiltrosLinks, LinkV2, OperacaoLote, OrdemLinks, PaginaLinks, PatchLink,
   PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks, PreviaImportacao, DecisoesImportacao,
-  ResultadoImportacao, PreviaMudou
+  ResultadoImportacao, PreviaMudou, EstimativaIa, JobIa, PropostaIa, AprovacaoProposta
 } from '../../../shared/links/tipos'
 import type { FormatoImportacao } from '../../../shared/links/importacao'
 
@@ -46,6 +46,14 @@ export interface LinksApi {
   /** "Buscar título" (só por botão; nunca grava; links internos são recusados). */
   buscarTitulo: (alvo: { id?: number; url?: string }) => Promise<ResultadoTitulo>
   buscarTitulos: (ids: number[]) => Promise<ResultadoTitulo[]>
+  /** IA (LK-307): só por pedido explícito. */
+  iaEstimar: (ids: number[]) => Promise<EstimativaIa>
+  iaIniciar: (ids: number[]) => Promise<JobIa>
+  iaCancelar: (jobId: string) => Promise<JobIa | null>
+  iaJob: (jobId: string) => Promise<JobIa | null>
+  iaPropostas: () => Promise<PropostaIa[]>
+  iaAprovar: (id: number, valores: AprovacaoProposta, opcoes?: { forcar?: boolean }) => Promise<LinkV2>
+  iaRejeitar: (ids: number[]) => Promise<void>
 }
 
 export type ResultadoTitulo =
@@ -55,6 +63,8 @@ export type ResultadoTitulo =
 export type LinksWindowApi = LinksApi & {
   /** `links:changed`: algo mudou (nesta ou em outra janela/aparelho). */
   onChanged: (cb: () => void) => () => void
+  /** `links:ia`: progresso de uma classificação pedida (só contagens). */
+  onIa: (cb: (j: JobIa) => void) => () => void
 }
 
 export const LINKS_METHODS: (keyof LinksApi)[] = [
@@ -62,5 +72,6 @@ export const LINKS_METHODS: (keyof LinksApi)[] = [
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
   'bulkPreview', 'bulkApply',
-  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar', 'buscarTitulo', 'buscarTitulos'
+  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar', 'buscarTitulo', 'buscarTitulos',
+  'iaEstimar', 'iaIniciar', 'iaCancelar', 'iaJob', 'iaPropostas', 'iaAprovar', 'iaRejeitar'
 ]

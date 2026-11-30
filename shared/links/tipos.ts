@@ -265,3 +265,60 @@ export interface PreviaMudou {
   previaMudou: true
   previa: PreviaImportacao
 }
+
+// ── IA manual (LK-307) ───────────────────────────────────────────────────────
+
+export interface CamposProposta {
+  finalidade?: Finalidade
+  categoria?: string | null
+  categoriaNova?: string | null
+  tags?: string[]
+  tagsNovas?: Array<{ nome: string; motivo: string }>
+  titulo?: string | null
+  descricao?: string | null
+  confianca: 'alta' | 'media' | 'baixa'
+  /** Em que a sugestão se baseou (aqui: só título, domínio e URL; nunca o conteúdo da página). */
+  base: 'url_titulo'
+}
+
+export interface PropostaIa {
+  id: number
+  linkId: number
+  campos: CamposProposta
+  criadaEm: string
+  /** O link mudou depois da sugestão: aprovar exige confirmação explícita. */
+  desatualizada: boolean
+  link: LinkV2
+}
+
+export interface EstimativaIa {
+  quantidade: number
+  internos: number
+  motor: string
+  modelo: string
+  effort: string
+  lotes: number
+  /** Caracteres de dados de links enviados (medida real; tokens dependem do modelo). */
+  caracteres: number
+  /** Os 3 primeiros itens EXATAMENTE como serão enviados. */
+  exemplo: Array<{ id: number; titulo: string; dominio: string | null; url: string | null }>
+}
+
+export interface JobIa {
+  id: string
+  total: number
+  feitos: number
+  propostas: number
+  falhas: number[]
+  estado: 'rodando' | 'concluido' | 'cancelado'
+}
+
+/** Valores escolhidos/corrigidos pelo usuário ao aprovar (só os campos aprovados). */
+export interface AprovacaoProposta {
+  purpose?: Finalidade
+  categoryId?: number | null
+  categoriaNova?: string
+  tagsAdicionar?: string[]
+  title?: string
+  description?: string
+}

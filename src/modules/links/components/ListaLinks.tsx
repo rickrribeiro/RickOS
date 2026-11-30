@@ -18,6 +18,8 @@ export interface AcoesLista {
   importar: () => void
   triar: () => void
   capturarSafari: () => void
+  /** IA manual (LK-307): abre a confirmação com o escopo dado. */
+  sugerirIa: (ids: number[]) => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -66,9 +68,14 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
         )}
         <p className="lk-visao-desc">{t(`links.visaoDesc.${s.visao}`)}</p>
         {s.visao === 'inbox' && s.total > 0 && (
-          <button type="button" className="btn btn-primary btn-sm lk-triar" onClick={acoes.triar}>
-            ⚡ {t('links.tri.comecar', { count: s.total })}
-          </button>
+          <span className="lk-triar">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void window.api.links.ids({ finalidades: ['inbox'] }, 'recentes').then((ids) => acoes.sugerirIa(ids.slice(0, 500)))}>
+              ✨ {t('links.ia.sugerirInbox')}
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={acoes.triar}>
+              ⚡ {t('links.tri.comecar', { count: s.total })}
+            </button>
+          </span>
         )}
       </header>
 
@@ -146,7 +153,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
         </div>
       )}
 
-      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} />
+      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} onSugerirIa={acoes.sugerirIa} />
 
       {s.erro && (
         <p className="lk-erro" role="alert">
@@ -183,6 +190,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
             onMarcar={() => acoes.acaoLinha(() => window.api.links.mark(l.id, !l.checked))}
             onFiltrarTag={(id) => s.setFiltros({ tagIds: [id] })}
             onAviso={acoes.aviso}
+            onSugerirIa={() => acoes.sugerirIa([l.id])}
           />
         ))}
         {s.itens.length < s.total && (

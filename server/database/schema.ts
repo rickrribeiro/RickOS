@@ -553,6 +553,19 @@ export const SCHEMA = `
     PRIMARY KEY (linkId, projectId)
   );
   CREATE INDEX IF NOT EXISTS idx_link_projects_project ON link_projects(projectId);
+  -- Propostas da IA (LK-307): SÓ os valores sugeridos (compactos), nunca o prompt nem a resposta bruta. Nada muda
+  -- no link antes de o usuário aprovar; baseUpdatedAt detecta mudança no link entre a sugestão e a aprovação.
+  CREATE TABLE IF NOT EXISTS link_ai_proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    jobId TEXT NOT NULL,
+    fields TEXT NOT NULL,
+    baseUpdatedAt TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',   -- pending | applied | partial | rejected | replaced
+    createdAt TEXT NOT NULL,
+    decidedAt TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_ai_proposals_link ON link_ai_proposals(linkId, status);
   -- Histórico operacional das importações (LK-303): só metadados e contagens, NUNCA o conteúdo importado.
   -- reqId = id do clique de confirmação (reenvio técnico devolve o mesmo resultado sem criar nada).
   CREATE TABLE IF NOT EXISTS link_imports (

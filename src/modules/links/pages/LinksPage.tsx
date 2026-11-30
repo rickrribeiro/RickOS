@@ -8,6 +8,8 @@ import { Organizar } from '../components/Organizar'
 import { VisaoGeral } from '../components/VisaoGeral'
 import { Importar } from '../components/importacao/Importar'
 import { CapturarSafari } from '../components/importacao/CapturarSafari'
+import { ConfirmarIa, PainelIa, PropostasIa } from '../components/ia/SugestoesIa'
+import type { JobIa } from '../../../../shared/links/tipos'
 import { reiniciarTriagem, Triagem } from '../components/Triagem'
 import { Confirmar, mensagemDe } from '../components/ui'
 import { abrirLinks, type ResultadoAbertura } from '../lib/abrir'
@@ -27,6 +29,12 @@ export function LinksPage(): React.ReactElement {
   const [organizando, setOrganizando] = useState(false)
   const [importando, setImportando] = useState(false)
   const [capturando, setCapturando] = useState(false)
+  const [iaIds, setIaIds] = useState<number[] | null>(null)
+  const [job, setJob] = useState<JobIa | null>(null)
+  const [revisando, setRevisando] = useState(false)
+  const [pendentesIa, setPendentesIa] = useState(0)
+  const contarPendentes = (): void => void window.api.links.iaPropostas().then((p) => setPendentesIa(p.length)).catch(() => undefined)
+  useEffect(contarPendentes, [job?.estado, revisando])
   const [aviso, setAviso] = useState<string | null>(null)
   const [veioDaBusca, setVeioDaBusca] = useState(false)
 
@@ -95,7 +103,8 @@ export function LinksPage(): React.ReactElement {
     detalhes: (url) => setNovoCom(url),
     importar: () => setImportando(true),
     triar: () => s.setVisao('triagem'),
-    capturarSafari: () => setCapturando(true)
+    capturarSafari: () => setCapturando(true),
+    sugerirIa: (ids) => ids.length && setIaIds(ids)
   }
 
   return (
@@ -112,11 +121,19 @@ export function LinksPage(): React.ReactElement {
         </div>
       </div>
 
+      {pendentesIa > 0 && !revisando && (
+        <div className="lk-ia-banner" role="status">
+          <span>✨ {t('links.ia.pendentes', { count: pendentesIa })}</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setRevisando(true)}>
+            {t('links.ia.revisar')}
+          </button>
+        </div>
+      )}
       <div className="lk-corpo">
         <Navegacao onOrganizar={() => setOrganizando(true)} />
         <main className="lk-conteudo">
           {s.visao === 'triagem' ? (
-            <Triagem acoes={acoes} onSair={() => s.setVisao('inbox')} />
+            <Triagem acoes={acoes} onSair={() => s.setVisao('inbox')} sugerirIa={(l) => setIaIds([l.id])} />
           ) : s.visao === 'geral' ? (
             <VisaoGeral acoes={acoes} onOrganizar={() => setOrganizando(true)} />
           ) : s.visao === 'categorias' && s.categoriaAberta === null ? (
@@ -153,6 +170,9 @@ export function LinksPage(): React.ReactElement {
         />
       )}
       {organizando && <Organizar onClose={() => setOrganizando(false)} />}
+      {iaIds && <ConfirmarIa ids={iaIds} onClose={() => setIaIds(null)} onIniciado={setJob} />}
+      {job && <PainelIa job={job} setJob={setJob} onRevisar={() => setRevisando(true)} onRepetir={(ids) => setIaIds(ids)} />}
+      {revisando && <PropostasIa onClose={() => setRevisando(false)} onAviso={setAviso} />}
       {capturando && (
         <CapturarSafari
           onClose={() => setCapturando(false)}

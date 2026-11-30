@@ -117,7 +117,8 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     await c('links:remove', outro.id)
     await c('links:delete', (await c<{ id: number }>('links:add', { url: 'https://example.com/c' })).id)
 
-    const naoExercitados = [...canais.keys()].filter((k) => !usados.has(k))
+    // os canais de IA explícita (LK-307) são testados à parte (ia.test.ts): só rodam por pedido do usuário
+    const naoExercitados = [...canais.keys()].filter((k) => !usados.has(k) && !k.startsWith('links:ia'))
     assert.deepEqual(naoExercitados, [], 'todo canal registrado deve estar neste teste')
     assert.equal(chamadasIa, 0, 'nenhuma chamada ao gateway de IA')
     assert.equal(chamadasRede, 0, 'nenhuma requisição de rede')
@@ -141,9 +142,10 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     }
   })
 
-  it('o código da L1 não referencia o gateway de IA', () => {
+  it('fora de ia.ts, o código do módulo não referencia o gateway de IA', () => {
     const dir = path.join(__dirname, '..')
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts'))) {
+    // só server/links/ia.ts fala com a IA (pedido explícito, LK-307)
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts') && x !== 'ia.ts')) {
       const src = fs.readFileSync(path.join(dir, f), 'utf8')
       assert.ok(!/executarChamada|montarChamada|criarMotor|runClaude|gerarComBusca|\bfetch\(/.test(src), f)
     }
