@@ -2,7 +2,7 @@ import type {
   CategoriaLinks, ContagensLinks, DadosLink, FiltrosLinks, LinkV2, OperacaoLote, OrdemLinks, PaginaLinks, PatchLink,
   PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks, PreviaImportacao, DecisoesImportacao,
   ResultadoImportacao, PreviaMudou, EstimativaIa, JobIa, PropostaIa, AprovacaoProposta, ItemParaHoje, DestinoConsumo,
-  GrupoRadar, LimiaresRadar, RegraRadar, FiltroSalvo, Colecao, DadosColecao, SessaoResumo, ItemSessao, DadosSessao, Finalidade
+  GrupoRadar, LimiaresRadar, RegraRadar, FiltroSalvo, Colecao, DadosColecao, SessaoResumo, ItemSessao, DadosSessao, Finalidade, Relacionado, EstudoResumo
 } from '../../../shared/links/tipos'
 import type { ArquivoJson, FormatoImportacao } from '../../../shared/links/importacao'
 
@@ -56,6 +56,19 @@ export interface LinksApi {
   sessaoExcluir: (id: number) => Promise<void>
   sessaoParaLinks: (id: number, itemIds: number[], finalidade?: Finalidade) => Promise<{ criados: number; existentes: number; linkIds: number[] }>
   sessaoParaColecao: (id: number, itemIds: number[], colecaoId: number) => Promise<{ criados: number; adicionados: number }>
+  enriquecerEstimar: (ids: number[]) => Promise<{ quantidade: number; internos: number; motor: string; modelo: string | null; effort: string | null }>
+  enriquecer: (ids: number[]) => Promise<JobIa>
+  resumoRemover: (id: number) => Promise<void>
+  relacionados: (id: number) => Promise<Relacionado[]>
+  relacionarIa: (id: number) => Promise<Relacionado[]>
+  estudos: () => Promise<EstudoResumo[]>
+  estudosDoLink: (id: number) => Promise<number[]>
+  estudosDefinir: (id: number, topicIds: number[]) => Promise<number[]>
+  estudoVincular: (ids: number[], topicId: number) => Promise<number>
+  estudoDesvincular: (id: number, topicId: number) => Promise<void>
+  tarefaCriar: (id: number, titulo: string, descricao: string | null) => Promise<{ todoId: number }>
+  tarefasDoLink: (id: number) => Promise<Array<{ id: number; title: string; status: string }>>
+  consulta: (c: unknown) => Promise<unknown>
   tags: () => Promise<TagLinks[]>
   tagCreate: (nome: string) => Promise<TagLinks>
   tagUpdate: (id: number, patch: { name?: string; color?: string | null }) => Promise<TagLinks>
@@ -110,6 +123,8 @@ export const LINKS_METHODS: (keyof LinksApi)[] = [
   'colecoes', 'colecaoCriar', 'colecaoAtualizar', 'colecaoExcluir', 'colecoesReordenar', 'colecaoMembros', 'colecaoAdicionar', 'colecaoRemover',
   'colecaoReordenarMembros', 'colecoesDoLink', 'colecaoDosMarcados', 'sessoes', 'sessaoCriar', 'sessaoDeLinks', 'sessaoItens', 'sessaoAtualizar',
   'sessaoExcluir', 'sessaoParaLinks', 'sessaoParaColecao',
+  'enriquecerEstimar', 'enriquecer', 'resumoRemover', 'relacionados', 'relacionarIa', 'estudos', 'estudosDoLink', 'estudosDefinir',
+  'estudoVincular', 'estudoDesvincular', 'tarefaCriar', 'tarefasDoLink', 'consulta',
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
   'bulkPreview', 'bulkApply',

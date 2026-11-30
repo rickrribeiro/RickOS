@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { CategoriaLinks, Colecao, ContagensLinks, FiltroSalvo, FiltrosLinks, GrupoRadar, ItemParaHoje, LimiaresRadar, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
+import type { CategoriaLinks, Colecao, ContagensLinks, EstudoResumo, FiltroSalvo, FiltrosLinks, GrupoRadar, ItemParaHoje, LimiaresRadar, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
 import { hojeLocal } from '../../../../shared/links/recorrencia'
 import { gravarPrefs, lerPrefs, VISOES_LISTA, type Agrupamento, type Densidade, type Modo, type Mostrar, type PrefsLinks, type Visao } from '../lib/prefs'
 
@@ -68,6 +68,7 @@ interface Estado extends PrefsLinks {
   projetos: ProjetoOpcao[]
   filtrosSalvos: FiltroSalvo[]
   colecoes: Colecao[]
+  estudos: EstudoResumo[]
   /** Coleção aberta na visão Coleções (null = lista de coleções). */
   colecaoAberta: number | null
   abrirColecao: (id: number | null) => void
@@ -117,6 +118,7 @@ export const useLinksStore = create<Estado>((set, get) => ({
   projetos: [],
   filtrosSalvos: [],
   colecoes: [],
+  estudos: [],
   colecaoAberta: null,
   geral: null,
 
@@ -151,15 +153,17 @@ export const useLinksStore = create<Estado>((set, get) => ({
   },
 
   carregarApoio: async () => {
-    const [contagens, tags, categorias, projetos, filtrosSalvos, colecoes] = await Promise.all([
+    const [contagens, tags, categorias, projetos, filtrosSalvos, colecoes, estudos] = await Promise.all([
       window.api.links.counts(),
       window.api.links.tags(),
       window.api.links.categories(),
       window.api.projects.getAll().catch(() => []),
       window.api.links.filtrosSalvos().catch(() => []),
-      window.api.links.colecoes().catch(() => [])
+      window.api.links.colecoes().catch(() => []),
+      window.api.links.estudos().catch(() => [])
     ])
     set({
+      estudos,
       filtrosSalvos,
       colecoes,
       contagens,

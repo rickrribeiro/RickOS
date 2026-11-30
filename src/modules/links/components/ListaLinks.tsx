@@ -28,6 +28,11 @@ export interface AcoesLista {
   /** L5: coleções de um ou vários links; nova sessão a partir de links. */
   colecoes: (ids: number[]) => void
   novaSessao: (ids: number[]) => void
+  /** L7/L8 */
+  enriquecer: (ids: number[]) => void
+  relacionados: (l: LinkV2) => void
+  estudos: (ids: number[]) => void
+  tarefa: (l: LinkV2) => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -87,6 +92,12 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
       onAcao={acoes.acaoLinha}
       onConcluir={() => acoes.concluir(l)}
       onColecoes={() => acoes.colecoes([l.id])}
+      extras={[
+        ['✨', l.resumo ? t('links.enr.atualizar') : t('links.enr.gerar'), () => acoes.enriquecer([l.id])],
+        ['🧭', t('links.rel.menu'), () => acoes.relacionados(l)],
+        ['🎓', t('links.est.menu'), () => acoes.estudos([l.id])],
+        ['✅', t('links.tar.menu'), () => acoes.tarefa(l)]
+      ]}
     />
   )
   const grupos = useMemo(() => (s.modo === 'agrupada' ? agrupar(s.itens, s.agrupar, s.categorias) : []), [s.itens, s.modo, s.agrupar, s.categorias])
@@ -212,7 +223,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
         </div>
       )}
 
-      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} onSugerirIa={acoes.sugerirIa} onColecao={acoes.colecoes} onSessao={acoes.novaSessao} />
+      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} onSugerirIa={acoes.sugerirIa} onColecao={acoes.colecoes} onSessao={acoes.novaSessao} onResumir={acoes.enriquecer} onEstudo={acoes.estudos} />
 
       {s.erro && (
         <p className="lk-erro" role="alert">
@@ -307,7 +318,7 @@ export function GradeCategorias({ onOrganizar }: { onOrganizar: () => void }): R
 }
 
 function PainelFiltros(): React.ReactElement {
-  const { filtros, setFiltros, limparFiltros, categorias, tags, projetos, visao, colecoes } = useLinksStore()
+  const { filtros, setFiltros, limparFiltros, categorias, tags, projetos, visao, colecoes, estudos } = useLinksStore()
   const tagIds = filtros.tagIds ?? []
   return (
     <div className="lk-filtros">
@@ -376,6 +387,19 @@ function PainelFiltros(): React.ReactElement {
             {colecoes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {estudos.length > 0 && (
+        <label>
+          <span>{t('links.est.filtro')}</span>
+          <select value={filtros.estudoId ?? ''} onChange={(e) => setFiltros({ estudoId: e.target.value ? Number(e.target.value) : undefined })}>
+            <option value="">{t('links.filtros.todos')}</option>
+            {estudos.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
               </option>
             ))}
           </select>

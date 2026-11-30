@@ -9,6 +9,7 @@ import { VisaoGeral } from '../components/VisaoGeral'
 import { ConcluirConsumo, Fila, ParaHoje, Radar } from '../components/Rotina'
 import { AdicionarAColecao, ColecoesView } from '../components/Colecoes'
 import { NovaSessao, SessoesView } from '../components/Sessoes'
+import { ConfirmarEnriquecimento, CriarTarefa, EstudosDoLink, Relacionados } from '../components/Enriquecimento'
 import { Importar } from '../components/importacao/Importar'
 import { CapturarSafari } from '../components/importacao/CapturarSafari'
 import { Exportar } from '../components/importacao/Exportar'
@@ -34,6 +35,10 @@ export function LinksPage(): React.ReactElement {
   const [concluindo, setConcluindo] = useState<LinkV2 | null>(null)
   const [colecaoPara, setColecaoPara] = useState<number[] | null>(null)
   const [sessaoDe, setSessaoDe] = useState<number[] | null>(null)
+  const [enriquecerIds, setEnriquecerIds] = useState<number[] | null>(null)
+  const [relacionadosDe, setRelacionadosDe] = useState<LinkV2 | null>(null)
+  const [estudosDe, setEstudosDe] = useState<number[] | null>(null)
+  const [tarefaDe, setTarefaDe] = useState<LinkV2 | null>(null)
   const [importando, setImportando] = useState(false)
   const [exportando, setExportando] = useState(false)
   const [capturando, setCapturando] = useState(false)
@@ -116,7 +121,11 @@ export function LinksPage(): React.ReactElement {
     sugerirIa: (ids) => ids.length && setIaIds(ids),
     concluir: setConcluindo,
     colecoes: (ids) => ids.length && setColecaoPara(ids),
-    novaSessao: (ids) => ids.length && setSessaoDe(ids)
+    novaSessao: (ids) => ids.length && setSessaoDe(ids),
+    enriquecer: (ids) => ids.length && setEnriquecerIds(ids),
+    relacionados: setRelacionadosDe,
+    estudos: (ids) => ids.length && setEstudosDe(ids),
+    tarefa: setTarefaDe
   }
 
   return (
@@ -174,7 +183,7 @@ export function LinksPage(): React.ReactElement {
           {aviso}
         </div>
       )}
-      {editando && <LinkEditor link={editando} onClose={() => setEditando(null)} onSalvo={(l) => s.substituir(l)} />}
+      {editando && <LinkEditor link={editando} onClose={() => setEditando(null)} onSalvo={(l) => s.substituir(l)} onResumir={() => setEnriquecerIds([editando.id])} />}
       {novoCom !== null && (
         <LinkEditor
           urlInicial={novoCom}
@@ -195,6 +204,10 @@ export function LinksPage(): React.ReactElement {
         />
       )}
       {organizando && <Organizar onClose={() => setOrganizando(false)} />}
+      {enriquecerIds && <ConfirmarEnriquecimento ids={enriquecerIds} onClose={() => setEnriquecerIds(null)} onIniciado={setJob} />}
+      {relacionadosDe && <Relacionados link={relacionadosDe} acoes={acoes} onClose={() => setRelacionadosDe(null)} />}
+      {estudosDe && <EstudosDoLink linkIds={estudosDe} onClose={() => setEstudosDe(null)} onAviso={setAviso} />}
+      {tarefaDe && <CriarTarefa link={tarefaDe} onClose={() => setTarefaDe(null)} onAviso={setAviso} />}
       {colecaoPara && <AdicionarAColecao linkIds={colecaoPara} onClose={() => setColecaoPara(null)} onAviso={setAviso} />}
       {sessaoDe && <NovaSessao linkIds={sessaoDe} onClose={() => setSessaoDe(null)} onAviso={setAviso} />}
       {concluindo && <ConcluirConsumo link={concluindo} onClose={() => setConcluindo(null)} onAviso={setAviso} />}

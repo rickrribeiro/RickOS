@@ -11,7 +11,7 @@ import { Confirmar, Modal, mensagemDe } from './ui'
  * Barra de operações em massa sobre a SELEÇÃO TEMPORÁRIA. Toda operação: prévia no servidor → confirmação com
  * o impacto real → aplicação com o token da prévia (se os links mudaram no meio, nova prévia é exigida).
  */
-export function BulkBar({ onAbrir, onConcluido, onSugerirIa, onColecao, onSessao }: { onAbrir: (ids: number[]) => void; onConcluido: (msg: string) => void; onSugerirIa?: (ids: number[]) => void; onColecao?: (ids: number[]) => void; onSessao?: (ids: number[]) => void }): React.ReactElement | null {
+export function BulkBar({ onAbrir, onConcluido, onSugerirIa, onColecao, onSessao, onResumir, onEstudo }: { onAbrir: (ids: number[]) => void; onConcluido: (msg: string) => void; onSugerirIa?: (ids: number[]) => void; onColecao?: (ids: number[]) => void; onSessao?: (ids: number[]) => void; onResumir?: (ids: number[]) => void; onEstudo?: (ids: number[]) => void }): React.ReactElement | null {
   const { selecao, limparSelecao, categorias, tags, projetos, visao } = useLinksStore()
   const [pendente, setPendente] = useState<{ op: OperacaoLote; previa: PreviaLote } | null>(null)
   const [pedindoTags, setPedindoTags] = useState(false)
@@ -142,6 +142,16 @@ export function BulkBar({ onAbrir, onConcluido, onSugerirIa, onColecao, onSessao
       {onColecao && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onColecao(selecao)}>
           🧺 {t('links.col.botaoLote')}
+        </button>
+      )}
+      {onEstudo && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEstudo(selecao)}>
+          🎓 {t('links.est.botaoLote')}
+        </button>
+      )}
+      {onResumir && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => onResumir(selecao.slice(0, 500))} title={t('links.enr.dicaLote')}>
+          📝 {t('links.enr.botaoLote')}
         </button>
       )}
       {onSessao && (

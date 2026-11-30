@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { FINALIDADES, INTENCOES, type DadosLink, type Finalidade, type IntencaoConsumo, type LinkV2 } from '../../../../shared/links/tipos'
 import type { RegraRecorrencia } from '../../../../shared/links/recorrencia'
 import { CamposRecorrencia } from './Rotina'
+import { ResumoBloco } from './Enriquecimento'
 import { classificarRisco, redigir, validarUrl } from '../../../../shared/links/url'
 import { t } from '../../../i18n'
 import { useLinksStore } from '../store/linksStore'
@@ -15,12 +16,14 @@ import { Modal, mensagemDe } from './ui'
  * Erros (validação ou servidor) nunca descartam o que foi digitado; fechar com alterações pede confirmação.
  * Nada aqui chama IA.
  */
-export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSalvo }: {
+export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSalvo, onResumir }: {
   link?: LinkV2
   urlInicial?: string
   finalidadeInicial?: Finalidade
   onClose: () => void
   onSalvo?: (l: LinkV2) => void
+  /** L7: pedir (com confirmação) para gerar/atualizar o resumo. */
+  onResumir?: () => void
 }): React.ReactElement {
   const { categorias, projetos, carregarApoio } = useLinksStore()
   const inicial = useMemo(
@@ -145,6 +148,7 @@ export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSal
           </div>
         </div>
 
+        {link && onResumir && <ResumoBloco link={link} onAtualizar={onResumir} onAviso={(m) => setErro(m)} />}
         {f.purpose === 'primary' && <CamposRecorrencia valor={f.recurrence} onChange={(r) => set('recurrence', r)} />}
         {f.purpose !== 'library' && (
           <label className="editor-field">

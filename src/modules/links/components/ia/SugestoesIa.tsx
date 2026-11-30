@@ -78,8 +78,14 @@ export function PainelIa({ job, setJob, onRevisar, onRepetir }: { job: JobIa; se
         </>
       ) : (
         <>
-          <span>{job.estado === 'cancelado' ? t('links.ia.cancelado', { count: job.propostas }) : t('links.ia.pronto', { count: job.propostas })}</span>
-          {job.propostas > 0 && (
+          <span>
+            {job.tipo === 'enriquecer'
+              ? `${t('links.enr.prontos', { count: job.propostas })}${job.inacessiveis?.length ? ` · ${t('links.enr.inacessiveis', { count: job.inacessiveis.length })}` : ''}${job.falhas.length ? ` · ${t('links.enr.falhas', { count: job.falhas.length })}` : ''}`
+              : job.estado === 'cancelado'
+                ? t('links.ia.cancelado', { count: job.propostas })
+                : t('links.ia.pronto', { count: job.propostas })}
+          </span>
+          {job.propostas > 0 && job.tipo !== 'enriquecer' && (
             <button type="button" className="btn btn-primary btn-sm" onClick={onRevisar}>
               {t('links.ia.revisar')}
             </button>

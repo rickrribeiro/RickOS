@@ -29,6 +29,7 @@ export function LinkRow({
   onAcao,
   onConcluir,
   onColecoes,
+  extras,
   card = false
 }: {
   link: LinkV2
@@ -46,6 +47,8 @@ export function LinkRow({
   onAcao?: (fn: () => Promise<unknown>) => void
   onConcluir?: () => void
   onColecoes?: () => void
+  /** Ações extras do menu ⋯ (ícone, rótulo, ação). */
+  extras?: Array<[string, string, () => void]>
   /** Apresentação em card (L2b). */
   card?: boolean
 }): React.ReactElement {
@@ -128,6 +131,11 @@ export function LinkRow({
           {link.consumeState === 'in_progress' && <span className="lk-estado-consumo">▶ {t('links.consumo.estado.in_progress')}</span>}
           {link.consumeState === 'done' && <span className="lk-estado-consumo feito">✓ {t('links.consumo.estado.done')}</span>}
           {link.queuePosition !== null && <span className="lk-rotina" title={t('links.fila.titulo')}>⏫ {t('links.fila.naFila')}</span>}
+          {link.resumo && (
+            <span className="lk-rotina" title={link.resumo.summary}>
+              📝
+            </span>
+          )}
         </div>
       </div>
       {mostrar.acesso && (
@@ -158,6 +166,17 @@ export function LinkRow({
               >
                 📋 {t('links.linha.copiarUrl')}
               </ItemMenu>
+              {extras?.map(([ico, rot, fn]) => (
+                <ItemMenu
+                  key={rot}
+                  onClick={() => {
+                    fechar()
+                    fn()
+                  }}
+                >
+                  {ico} {rot}
+                </ItemMenu>
+              ))}
               {onColecoes && (
                 <ItemMenu
                   onClick={() => {
