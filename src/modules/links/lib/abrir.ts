@@ -1,4 +1,5 @@
 import type { LinkV2 } from '../../../../shared/links/tipos'
+import { hojeLocal } from '../../../../shared/links/recorrencia'
 
 /** Acima disto, abrir em lote pede confirmação com a contagem (CA-SEC-2). */
 export const LIMITE_SEM_CONFIRMAR = 10
@@ -30,6 +31,7 @@ export async function abrirLinks(links: LinkV2[], confirmar: (quantidade: number
     const ok = await window.api.app.openExternal(l.abrir!)
     ;(ok ? r.abertos : r.bloqueados).push(l.id)
   }
-  if (r.abertos.length) await window.api.links.opened(r.abertos)
+  // com o dia do aparelho: abrir resolve a ocorrência de hoje de um Primário recorrente
+  if (r.abertos.length) await window.api.links.opened(r.abertos, hojeLocal())
   return r
 }

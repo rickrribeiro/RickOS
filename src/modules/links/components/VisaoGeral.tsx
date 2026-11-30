@@ -6,12 +6,13 @@ import { useLinksStore } from '../store/linksStore'
 import type { AcoesLista } from './ListaLinks'
 import { CapturaRapida } from './CapturaRapida'
 import { Avatar, mensagemDe } from './ui'
+import { Fila, ParaHoje, Radar } from './Rotina'
 
 /**
  * Visão geral: superfície de AÇÃO, não relatório. Só dados reais (nada é inventado para preencher blocos);
  * bloco sem dados some ou vira um estado vazio que diz o que fazer.
- * Composição em seções independentes: recorrências (L4), coleções favoritas (L5), fila de consumo (L4) e
- * radar (L4) entram aqui como novas seções nas fases delas — nada disso aparece antes de existir.
+ * Ordem pelo uso diário: Primários (acesso rápido) → Para abrir hoje → Fila → Inbox → Radar → Categorias → Recentes.
+ * Coleções favoritas (L5) entram como uma seção a mais entre Fila e Inbox quando existirem.
  */
 export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrganizar: () => void }): React.ReactElement {
   const { geral, contagens, categorias, setVisao, setFiltros, abrirCategoria } = useLinksStore()
@@ -81,6 +82,10 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
             </div>
           </section>
 
+          {geral && <ParaHoje itens={geral.hoje} acoes={acoes} />}
+          {geral && geral.fila.length > 0 && <Fila links={geral.fila} acoes={acoes} limite={5} />}
+          {/* L5: coleções favoritas entram aqui */}
+
           {/* Aguardando organização: classificar à mão, um clique, sem IA */}
           <section className="lk-bloco">
             <div className="lk-bloco-topo">
@@ -120,6 +125,8 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
               ))}
             </ul>
           </section>
+
+          {geral && <Radar grupos={geral.radar.filter((g) => g.regra !== 'recorrencia')} acoes={acoes} porRegra={3} />}
 
           {/* Categorias */}
           <section className="lk-bloco">

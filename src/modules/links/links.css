@@ -302,3 +302,62 @@
 .lk-ia-nova { border-style: dashed; }
 .lk-ia-texto input[type='text'], .lk-ia-texto input:not([type]) { flex: 1; min-width: 0; font-size: 12.5px; }
 .lk-triar { display: inline-flex; gap: 6px; }
+
+/* ── L2b: modos de apresentação, agrupamento, tags extras ───────────────────── */
+.lk-modos button { padding: 2px 8px; font-size: 13px; min-width: 30px; }
+.lk-lista.lk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; border: none; background: none; overflow: visible; }
+.lk-card { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'sel est avatar acoes' 'corpo corpo corpo corpo' 'visto visto visto visto'; align-items: center; gap: 6px 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg, 10px); background: var(--bg-secondary); min-height: 96px; }
+.lk-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.lk-card.selecionada { border-color: var(--accent); }
+.lk-card .lk-sel { grid-area: sel; }
+.lk-card .lk-estrela { grid-area: est; }
+.lk-card .lk-avatar { grid-area: avatar; width: 28px; height: 28px; font-size: 14px; }
+.lk-card .lk-acoes { grid-area: acoes; opacity: 1; }
+.lk-card .lk-abrir-txt { display: none; }
+.lk-card .lk-linha-corpo { grid-area: corpo; flex-direction: column; gap: 4px; }
+.lk-card .lk-linha-titulo { flex-direction: column; align-items: flex-start; gap: 0; }
+.lk-card .lk-titulo { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; }
+.lk-card .lk-dominio { max-width: 100%; }
+.lk-card .lk-linha-meta { flex-wrap: wrap; max-width: 100%; }
+.lk-card .lk-visto { grid-area: visto; justify-self: end; font-size: 11px; }
+.lk-grupo { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); margin-bottom: 6px; overflow: hidden; }
+.lk-grupo > summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); background: var(--bg-tertiary); list-style: none; }
+.lk-grupo > summary::-webkit-details-marker { display: none; }
+.lk-grupo > summary::before { content: '▸'; font-size: 10px; transition: transform 0.15s; }
+.lk-grupo[open] > summary::before { transform: rotate(90deg); }
+.lk-grupo-nome { border-left: 3px solid transparent; padding-left: 6px; }
+.lk-grupo .lk-linha:not(.lk-card) { padding: 3px 8px; min-height: 36px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.lk-mais-tags .lk-pop-botao { height: 20px; padding: 0 6px; font-size: 11px; border-radius: 999px; }
+.lk-tags-todas { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; max-width: 260px; }
+.lk-org-lista li.arrastando, .lk-fila li.arrastando { opacity: 0.5; }
+.lk-arrastar { cursor: grab; color: var(--text-muted); font-size: 12px; user-select: none; }
+
+/* ── L4: rotina, fila, radar, consumo ───────────────────────────────────────── */
+.lk-rotina { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.lk-intencao { height: 18px; font-size: 10.5px; color: var(--accent); }
+.lk-estado-consumo { font-size: 11px; color: #d97706; white-space: nowrap; }
+.lk-estado-consumo.feito { color: #16a34a; }
+.lk-hoje, .lk-fila { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lk-hoje li, .lk-fila li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; }
+.lk-hoje .lk-titulo, .lk-fila .lk-titulo { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+.lk-hoje-meta { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.lk-hoje-acoes { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.lk-hoje-feito .lk-titulo { color: var(--text-secondary); font-weight: 400; }
+.lk-fila li[draggable='true'] { cursor: grab; }
+.lk-fila-n { width: 18px; text-align: right; font-size: 11px; color: var(--text-muted); flex-shrink: 0; }
+.lk-radar-config { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 10px; font-size: 12px; color: var(--text-secondary); }
+.lk-radar-config label { display: flex; align-items: center; gap: 6px; }
+.lk-radar-grupo + .lk-radar-grupo { margin-top: 8px; }
+.lk-radar-grupo h4 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; }
+.lk-destinos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.lk-rec .lk-linha-campo { flex-wrap: wrap; gap: 6px; }
+.lk-dias { margin-top: 6px; }
+.lk-dias button { min-width: 38px; }
+.lk-num { width: 64px; }
+@media (max-width: 640px) {
+  .lk-lista.lk-cards { grid-template-columns: minmax(0, 1fr); }
+  .lk-card { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'sel est avatar acoes' 'corpo corpo corpo corpo' 'visto visto visto visto'; }
+  .lk-hoje li, .lk-fila li { flex-wrap: wrap; }
+  .lk-hoje-meta { max-width: 100%; order: 3; flex-basis: 100%; padding-left: 30px; }
+  .lk-hoje-acoes .btn { min-height: 36px; min-width: 36px; }
+}

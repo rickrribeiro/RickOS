@@ -6,6 +6,8 @@ import { BulkBar } from './BulkBar'
 import { CapturaRapida } from './CapturaRapida'
 import { LinkRow } from './LinkRow'
 import { Popover } from './Popover'
+import { AGRUPAMENTOS, MODOS, type Agrupamento } from '../lib/prefs'
+import type { CategoriaLinks } from '../../../../shared/links/tipos'
 
 export interface AcoesLista {
   abrir: (links: LinkV2[]) => void
@@ -21,6 +23,8 @@ export interface AcoesLista {
   exportar: () => void
   /** IA manual (LK-307): abre a confirmação com o escopo dado. */
   sugerirIa: (ids: number[]) => void
+  /** L4: concluir um conteúdo (escolher destino). */
+  concluir: (l: LinkV2) => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -50,6 +54,39 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
     if (!tagFiltrada) return
     acoes.abrirIds(await window.api.links.ids({ tagIds: [tagFiltrada.id], arquivados: 'nao' }, 'titulo'))
   }
+  async function salvarFiltro(): Promise<void> {
+    const nome = window.prompt(t('links.filtroSalvo.nome'))?.trim()
+    if (!nome) return
+    try {
+      const { arquivados, ...query } = filtrosEfetivos(s.visao, s.filtros, s.categoriaAberta)
+      await window.api.links.filtroSalvoCriar(nome, arquivados === 'nao' ? query : { ...query, arquivados }, true)
+      await s.carregarApoio()
+      acoes.aviso(t('links.filtroSalvo.salvo', { nome }))
+    } catch (e) {
+      acoes.aviso(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const linha = (l: LinkV2): React.ReactElement => (
+    <LinkRow
+      key={l.id}
+      link={l}
+      card={s.modo === 'cards'}
+      selecionado={s.selecao.includes(l.id)}
+      onSelecionar={() => s.alternarSelecao(l.id)}
+      onAbrir={() => acoes.abrir([l])}
+      onEditar={() => acoes.editar(l)}
+      onArquivar={() => acoes.acaoLinha(() => window.api.links.archive(l.id, !l.archivedAt))}
+      onExcluir={() => acoes.excluir(l)}
+      onMarcar={() => acoes.acaoLinha(() => window.api.links.mark(l.id, !l.checked))}
+      onFiltrarTag={(id) => s.setFiltros({ tagIds: [id] })}
+      onAviso={acoes.aviso}
+      onSugerirIa={() => acoes.sugerirIa([l.id])}
+      onAcao={acoes.acaoLinha}
+      onConcluir={() => acoes.concluir(l)}
+    />
+  )
+  const grupos = useMemo(() => (s.modo === 'agrupada' ? agrupar(s.itens, s.agrupar, s.categorias) : []), [s.itens, s.modo, s.agrupar, s.categorias])
+
   async function selecionarTodos(): Promise<void> {
     s.selecionar(await window.api.links.ids(filtrosEfetivos(s.visao, s.filtros, s.categoriaAberta), s.ordem))
   }
@@ -112,6 +149,22 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
             </option>
           ))}
         </select>
+        <div className="lk-seg lk-modos" role="radiogroup" aria-label={t('links.modo.rotulo')}>
+          {MODOS.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={s.modo === m} className={s.modo === m ? 'on' : ''} onClick={() => s.setModo(m)} title={t(`links.modo.${m}`)} aria-label={t(`links.modo.${m}`)}>
+              {{ lista: '☰', cards: '▦', agrupada: '▤' }[m]}
+            </button>
+          ))}
+        </div>
+        {s.modo === 'agrupada' && (
+          <select value={s.agrupar} onChange={(e) => s.setAgrupar(e.target.value as Agrupamento)} aria-label={t('links.modo.agruparPor')}>
+            {AGRUPAMENTOS.map((a) => (
+              <option key={a} value={a}>
+                {t('links.modo.por', { campo: t(`links.modo.campo.${a}`) })}
+              </option>
+            ))}
+          </select>
+        )}
         <Popover rotulo={t('links.exibicao.titulo')} conteudo="⚙" className="lk-exibicao">
           {() => (
             <div className="lk-exibicao-painel">
@@ -168,6 +221,11 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
 
       <div className="lk-lista-topo">
         <span>{t('links.lista.total', { count: s.total })}</span>
+        {(filtrosAtivos > 0 || !!s.filtros.termo) && (
+          <button type="button" className="lk-link" onClick={() => void salvarFiltro()}>
+            ☆ {t('links.filtroSalvo.salvar')}
+          </button>
+        )}
         {s.total > 0 && s.selecao.length < s.total && (
           <button type="button" className="lk-link" onClick={() => void selecionarTodos()}>
             {t('links.lista.selecionarTodos', { count: s.total })}
@@ -175,26 +233,23 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
         )}
       </div>
 
-      <div className={`lk-lista lk-lista-${s.densidade}`} aria-busy={s.carregando}>
+      <div className={`lk-lista lk-lista-${s.densidade} ${s.modo === 'cards' ? 'lk-cards' : ''}`} aria-busy={s.carregando}>
         {!s.carregando && s.itens.length === 0 && !s.erro && (
           <div className="empty-hint">{s.filtros.termo || filtrosAtivos ? t('links.vazio.filtro') : t(`links.vazio.${s.visao}`)}</div>
         )}
-        {s.itens.map((l) => (
-          <LinkRow
-            key={l.id}
-            link={l}
-            selecionado={s.selecao.includes(l.id)}
-            onSelecionar={() => s.alternarSelecao(l.id)}
-            onAbrir={() => acoes.abrir([l])}
-            onEditar={() => acoes.editar(l)}
-            onArquivar={() => acoes.acaoLinha(() => window.api.links.archive(l.id, !l.archivedAt))}
-            onExcluir={() => acoes.excluir(l)}
-            onMarcar={() => acoes.acaoLinha(() => window.api.links.mark(l.id, !l.checked))}
-            onFiltrarTag={(id) => s.setFiltros({ tagIds: [id] })}
-            onAviso={acoes.aviso}
-            onSugerirIa={() => acoes.sugerirIa([l.id])}
-          />
-        ))}
+        {s.modo === 'agrupada'
+          ? grupos.map((g) => (
+              <details key={g.chave} className="lk-grupo" open>
+                <summary>
+                  <span className="lk-grupo-nome" style={g.cor ? { borderColor: g.cor } : undefined}>
+                    {g.rotulo}
+                  </span>
+                  <span className="lk-n">{g.links.length}</span>
+                </summary>
+                {g.links.map(linha)}
+              </details>
+            ))
+          : s.itens.map(linha)}
         {s.itens.length < s.total && (
           <button type="button" className="btn btn-secondary lk-mais-itens" onClick={() => void s.carregarMais()} disabled={s.carregando}>
             {s.carregando ? t('links.lista.carregando') : t('links.lista.carregarMais', { count: s.total - s.itens.length })}
@@ -339,4 +394,40 @@ function PainelFiltros(): React.ReactElement {
       </button>
     </div>
   )
+}
+
+interface Grupo {
+  chave: string
+  rotulo: string
+  cor?: string
+  links: LinkV2[]
+}
+
+/** Agrupa os itens JÁ CARREGADOS (a paginação continua valendo: "carregar mais" completa os grupos). */
+function agrupar(itens: LinkV2[], por: Agrupamento, categorias: CategoriaLinks[]): Grupo[] {
+  const mapa = new Map<string, Grupo>()
+  const sem = t('links.modo.semValor')
+  const pôr = (chave: string, rotulo: string, l: LinkV2, cor?: string): void => {
+    const g = mapa.get(chave) ?? { chave, rotulo, cor, links: [] }
+    g.links.push(l)
+    mapa.set(chave, g)
+  }
+  for (const l of itens) {
+    if (por === 'categoria') {
+      const c = categorias.find((x) => x.id === l.categoryId)
+      pôr(c ? `c${c.id}` : '~', c ? `${c.icon ? `${c.icon} ` : ''}${c.name}` : t('links.categoria.nenhuma'), l, c?.color)
+    } else if (por === 'dominio') pôr(l.domain ?? '~', l.domain ?? sem, l)
+    else if (por === 'finalidade') pôr(l.purpose, t(`links.finalidade.${l.purpose}`), l)
+    else if (por === 'origem') pôr(l.originGroup ?? '~', l.originGroup ?? sem, l)
+    else if (!l.tags.length) pôr('~', t('links.filtros.semTags'), l)
+    else for (const tg of l.tags) pôr(`t${tg.id}`, tg.name, l, tg.color ?? undefined)
+  }
+  const ordemCat = new Map(categorias.map((c, i) => [`c${c.id}`, i]))
+  return [...mapa.values()].sort((a, b) => {
+    if (a.chave === '~') return 1
+    if (b.chave === '~') return -1
+    if (por === 'categoria') return (ordemCat.get(a.chave) ?? 0) - (ordemCat.get(b.chave) ?? 0)
+    if (por === 'finalidade') return 0
+    return b.links.length - a.links.length || a.rotulo.localeCompare(b.rotulo)
+  })
 }

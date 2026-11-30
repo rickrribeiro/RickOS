@@ -8,7 +8,7 @@ import { ItemMenu, Popover } from './Popover'
  * as visões principais + "Mais". Só lista o que existe hoje (coleções, sessões, radar entram nas fases deles).
  */
 const PRINCIPAIS: Visao[] = ['geral', 'inbox', 'primary', 'later', 'library']
-const SECUNDARIAS: Visao[] = ['ativos', 'marcados', 'categorias', 'arquivados']
+const SECUNDARIAS: Visao[] = ['fila', 'radar', 'ativos', 'marcados', 'categorias', 'arquivados']
 
 const ICONE: Record<Visao, string> = {
   triagem: '⚡',
@@ -17,6 +17,8 @@ const ICONE: Record<Visao, string> = {
   primary: '⭐',
   later: '🕒',
   library: '📚',
+  fila: '⏫',
+  radar: '📡',
   ativos: '🔗',
   marcados: '★',
   categorias: '🗂',
@@ -24,7 +26,8 @@ const ICONE: Record<Visao, string> = {
 }
 
 export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.ReactElement {
-  const { visao, setVisao, contagens, categorias } = useLinksStore()
+  const { visao, setVisao, contagens, categorias, geral, filtrosSalvos, aplicarFiltro } = useLinksStore()
+  const fixados = filtrosSalvos.filter((f) => f.pinned)
 
   const n = (v: Visao): number | null => {
     if (!contagens) return null
@@ -40,6 +43,10 @@ export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.R
         return contagens.arquivados
       case 'categorias':
         return categorias.length
+      case 'fila':
+        return geral ? geral.fila.length : null
+      case 'radar':
+        return geral ? geral.radar.reduce((n, g) => n + g.total, 0) || null : null
       default:
         return contagens.porFinalidade[v]
     }
@@ -71,6 +78,19 @@ export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.R
         {PRINCIPAIS.map(item)}
         <hr />
         {SECUNDARIAS.map(item)}
+        {fixados.length > 0 && (
+          <>
+            <hr />
+            {fixados.map((f) => (
+              <button key={`f${f.id}`} type="button" className="lk-nav-item" onClick={() => aplicarFiltro(f)} title={t('links.filtroSalvo.aplicar')}>
+                <span className="lk-nav-ico" aria-hidden="true">
+                  ☆
+                </span>
+                <span className="lk-nav-rotulo">{f.name}</span>
+              </button>
+            ))}
+          </>
+        )}
         <hr />
         <button type="button" className="lk-nav-item" onClick={onOrganizar}>
           <span className="lk-nav-ico" aria-hidden="true">
@@ -98,6 +118,17 @@ export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.R
                 >
                   {ICONE[v]} {t(`links.visao.${v}`)}
                   {n(v) !== null && <span className="lk-nav-n">{n(v)}</span>}
+                </ItemMenu>
+              ))}
+              {fixados.map((f) => (
+                <ItemMenu
+                  key={`f${f.id}`}
+                  onClick={() => {
+                    fechar()
+                    aplicarFiltro(f)
+                  }}
+                >
+                  ☆ {f.name}
                 </ItemMenu>
               ))}
               <ItemMenu

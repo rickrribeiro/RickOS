@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import type { CategoriaLinks, ContagensLinks, FiltrosLinks, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
-import { gravarPrefs, lerPrefs, VISOES_LISTA, type Densidade, type Mostrar, type PrefsLinks, type Visao } from '../lib/prefs'
+import type { CategoriaLinks, ContagensLinks, FiltroSalvo, FiltrosLinks, GrupoRadar, ItemParaHoje, LimiaresRadar, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
+import { hojeLocal } from '../../../../shared/links/recorrencia'
+import { gravarPrefs, lerPrefs, VISOES_LISTA, type Agrupamento, type Densidade, type Modo, type Mostrar, type PrefsLinks, type Visao } from '../lib/prefs'
 
 export { VISOES, type Visao } from '../lib/prefs'
 
@@ -16,6 +17,10 @@ export interface DadosGeral {
   totalPrimarios: number
   inbox: LinkV2[]
   recentes: LinkV2[]
+  /** L4 */
+  hoje: ItemParaHoje[]
+  fila: LinkV2[]
+  radar: GrupoRadar[]
 }
 
 const PAGINA = 100
@@ -36,6 +41,8 @@ export function filtrosEfetivos(visao: Visao, f: FiltrosLinks, categoria: Catego
     case 'ativos':
     case 'geral':
     case 'triagem':
+    case 'fila':
+    case 'radar':
       return base
     default:
       return { ...base, finalidades: [visao] }
@@ -57,6 +64,7 @@ interface Estado extends PrefsLinks {
   tags: TagLinks[]
   categorias: CategoriaLinks[]
   projetos: ProjetoOpcao[]
+  filtrosSalvos: FiltroSalvo[]
   geral: DadosGeral | null
   carregar: () => Promise<void>
   carregarMais: () => Promise<void>
@@ -70,6 +78,11 @@ interface Estado extends PrefsLinks {
   setOrdem: (o: OrdemLinks) => void
   setDensidade: (d: Densidade) => void
   setMostrar: (patch: Partial<Mostrar>) => void
+  setModo: (m: Modo) => void
+  setAgrupar: (a: Agrupamento) => void
+  setLimiares: (patch: Partial<LimiaresRadar>) => void
+  /** Aplica um filtro salvo na visão "Todos os links". */
+  aplicarFiltro: (f: FiltroSalvo) => void
   setFiltros: (patch: Partial<FiltrosLinks>) => void
   limparFiltros: () => void
   alternarSelecao: (id: number) => void
@@ -81,7 +94,7 @@ interface Estado extends PrefsLinks {
 let seq = 0 // descarta respostas antigas (digitação rápida, troca de visão)
 let seqGeral = 0
 
-const prefsDe = (s: Estado): PrefsLinks => ({ visao: s.visao, ordem: s.ordem, densidade: s.densidade, mostrar: s.mostrar })
+const prefsDe = (s: Estado): PrefsLinks => ({ visao: s.visao, ordem: s.ordem, densidade: s.densidade, mostrar: s.mostrar, modo: s.modo, agrupar: s.agrupar, limiares: s.limiares })
 
 export const useLinksStore = create<Estado>((set, get) => ({
   ...lerPrefs(),
@@ -96,6 +109,7 @@ export const useLinksStore = create<Estado>((set, get) => ({
   tags: [],
   categorias: [],
   projetos: [],
+  filtrosSalvos: [],
   geral: null,
 
   carregar: async () => {
@@ -129,13 +143,15 @@ export const useLinksStore = create<Estado>((set, get) => ({
   },
 
   carregarApoio: async () => {
-    const [contagens, tags, categorias, projetos] = await Promise.all([
+    const [contagens, tags, categorias, projetos, filtrosSalvos] = await Promise.all([
       window.api.links.counts(),
       window.api.links.tags(),
       window.api.links.categories(),
-      window.api.projects.getAll().catch(() => [])
+      window.api.projects.getAll().catch(() => []),
+      window.api.links.filtrosSalvos().catch(() => [])
     ])
     set({
+      filtrosSalvos,
       contagens,
       tags,
       categorias,
@@ -145,10 +161,14 @@ export const useLinksStore = create<Estado>((set, get) => ({
 
   carregarGeral: async () => {
     const meu = ++seqGeral
-    const [primarios, inbox, recentes] = await Promise.all([
+    const hoje = hojeLocal()
+    const [primarios, inbox, recentes, paraHoje, fila, radar] = await Promise.all([
       window.api.links.list({ finalidades: ['primary'] }, 'mais_abertos', 12, 0),
       window.api.links.list({ finalidades: ['inbox'] }, 'recentes', 5, 0),
-      window.api.links.list({}, 'ultimo_acesso', 8, 0)
+      window.api.links.list({}, 'ultimo_acesso', 8, 0),
+      window.api.links.paraHoje(hoje),
+      window.api.links.fila(),
+      window.api.links.radar(hoje, get().limiares)
     ])
     if (meu !== seqGeral) return
     set({
@@ -157,20 +177,24 @@ export const useLinksStore = create<Estado>((set, get) => ({
         totalPrimarios: primarios.total,
         inbox: inbox.itens,
         // só o que o rickOS realmente registrou como aberto
-        recentes: recentes.itens.filter((l) => !!l.lastOpenedAt).slice(0, 6)
+        recentes: recentes.itens.filter((l) => !!l.lastOpenedAt).slice(0, 6),
+        hoje: paraHoje,
+        fila,
+        radar
       }
     })
   },
 
   recarregarTudo: async () => {
     const { visao } = get()
-    await Promise.all([get().carregarApoio(), visao === 'geral' ? get().carregarGeral() : get().carregar()])
+    // fila e radar usam os dados da Visão geral (mesma leitura)
+    await Promise.all([get().carregarApoio(), visao === 'geral' || visao === 'fila' || visao === 'radar' ? get().carregarGeral() : get().carregar()])
   },
 
   setVisao: (visao, opts) => {
     set({ visao, selecao: [], categoriaAberta: null, itens: [], total: 0, erro: null, ...(opts?.manterFiltros ? {} : { filtros: {} }) })
     gravarPrefs(prefsDe(get()))
-    void (visao === 'geral' ? get().carregarGeral() : get().carregar())
+    void (visao === 'geral' || visao === 'fila' || visao === 'radar' ? get().carregarGeral() : get().carregar())
   },
   abrirCategoria: (categoriaAberta) => {
     set({ categoriaAberta, selecao: [], itens: [], total: 0 })
@@ -188,6 +212,23 @@ export const useLinksStore = create<Estado>((set, get) => ({
   setMostrar: (patch) => {
     set({ mostrar: { ...get().mostrar, ...patch } })
     gravarPrefs(prefsDe(get()))
+  },
+  setModo: (modo) => {
+    set({ modo })
+    gravarPrefs(prefsDe(get()))
+  },
+  setAgrupar: (agrupar) => {
+    set({ agrupar })
+    gravarPrefs(prefsDe(get()))
+  },
+  setLimiares: (patch) => {
+    set({ limiares: { ...get().limiares, ...patch } })
+    gravarPrefs(prefsDe(get()))
+    void get().carregarGeral()
+  },
+  aplicarFiltro: (f) => {
+    set({ filtros: { ...f.query } })
+    get().setVisao('ativos', { manterFiltros: true })
   },
   setFiltros: (patch) => {
     set({ filtros: { ...get().filtros, ...patch } })

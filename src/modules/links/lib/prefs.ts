@@ -1,15 +1,20 @@
-import { ORDENS, type OrdemLinks } from '../../../../shared/links/tipos'
+import { LIMIARES_PADRAO, LIMIARES_RADAR, ORDENS, type LimiaresRadar, type OrdemLinks } from '../../../../shared/links/tipos'
 
 /**
  * Preferências do MÓDULO (por aparelho, em localStorage, como as abas do Entretenimento e da Memória).
  * Filtros e busca são estado TEMPORÁRIO da sessão e nunca entram aqui.
  */
-export const VISOES = ['geral', 'inbox', 'primary', 'later', 'library', 'ativos', 'marcados', 'categorias', 'arquivados', 'triagem'] as const
+export const VISOES = ['geral', 'inbox', 'primary', 'later', 'library', 'fila', 'radar', 'ativos', 'marcados', 'categorias', 'arquivados', 'triagem'] as const
 export type Visao = (typeof VISOES)[number]
 /** Visões que mostram a lista de links. */
 export const VISOES_LISTA: readonly Visao[] = ['inbox', 'primary', 'later', 'library', 'ativos', 'marcados', 'categorias', 'arquivados']
 
 export type Densidade = 'compacta' | 'confortavel'
+/** Apresentação da lista (L2b). */
+export const MODOS = ['lista', 'cards', 'agrupada'] as const
+export type Modo = (typeof MODOS)[number]
+export const AGRUPAMENTOS = ['categoria', 'dominio', 'finalidade', 'tag', 'origem'] as const
+export type Agrupamento = (typeof AGRUPAMENTOS)[number]
 
 export interface Mostrar {
   finalidade: boolean
@@ -23,13 +28,19 @@ export interface PrefsLinks {
   ordem: OrdemLinks
   densidade: Densidade
   mostrar: Mostrar
+  modo: Modo
+  agrupar: Agrupamento
+  limiares: LimiaresRadar
 }
 
 export const PREFS_PADRAO: PrefsLinks = {
   visao: 'geral',
   ordem: 'recentes',
   densidade: 'compacta',
-  mostrar: { finalidade: true, categoria: true, tags: true, acesso: true }
+  mostrar: { finalidade: true, categoria: true, tags: true, acesso: true },
+  modo: 'lista',
+  agrupar: 'categoria',
+  limiares: LIMIARES_PADRAO
 }
 
 const CHAVE = 'rickos:links:prefs'
@@ -53,7 +64,15 @@ export function lerPrefs(): PrefsLinks {
       categoria: bool(m.categoria, true),
       tags: bool(m.tags, true),
       acesso: bool(m.acesso, true)
-    }
+    },
+    modo: (MODOS as readonly string[]).includes(String(bruto.modo)) ? (bruto.modo as Modo) : 'lista',
+    agrupar: (AGRUPAMENTOS as readonly string[]).includes(String(bruto.agrupar)) ? (bruto.agrupar as Agrupamento) : 'categoria',
+    limiares: Object.fromEntries(
+      Object.entries(LIMIARES_PADRAO).map(([k, padrao]) => {
+        const v = (bruto.limiares as Record<string, unknown> | undefined)?.[k]
+        return [k, (LIMIARES_RADAR as readonly unknown[]).includes(v) ? v : padrao]
+      })
+    ) as unknown as LimiaresRadar
   }
 }
 

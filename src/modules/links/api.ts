@@ -1,7 +1,8 @@
 import type {
   CategoriaLinks, ContagensLinks, DadosLink, FiltrosLinks, LinkV2, OperacaoLote, OrdemLinks, PaginaLinks, PatchLink,
   PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks, PreviaImportacao, DecisoesImportacao,
-  ResultadoImportacao, PreviaMudou, EstimativaIa, JobIa, PropostaIa, AprovacaoProposta
+  ResultadoImportacao, PreviaMudou, EstimativaIa, JobIa, PropostaIa, AprovacaoProposta, ItemParaHoje, DestinoConsumo,
+  GrupoRadar, LimiaresRadar, RegraRadar, FiltroSalvo
 } from '../../../shared/links/tipos'
 import type { ArquivoJson, FormatoImportacao } from '../../../shared/links/importacao'
 
@@ -20,7 +21,22 @@ export interface LinksApi {
   remove: (id: number) => Promise<void>
   archive: (id: number, arquivado: boolean, cond?: { seAtualizadoEm?: string }) => Promise<LinkV2>
   mark: (id: number, marcado: boolean) => Promise<void>
-  opened: (ids: number[]) => Promise<void>
+  opened: (ids: number[], hoje?: string) => Promise<void>
+  paraHoje: (hoje: string) => Promise<ItemParaHoje[]>
+  recorrenciaResolver: (id: number, acao: 'concluir' | 'pular', hoje: string) => Promise<LinkV2>
+  recorrenciaAdiar: (id: number, ate: string | null, hoje: string) => Promise<LinkV2>
+  consumoConcluir: (id: number, destino: DestinoConsumo) => Promise<LinkV2>
+  fila: () => Promise<LinkV2[]>
+  filaAdicionar: (ids: number[]) => Promise<void>
+  filaRemover: (ids: number[]) => Promise<void>
+  filaReordenar: (ids: number[]) => Promise<void>
+  radar: (hoje: string, limiares?: Partial<LimiaresRadar>) => Promise<GrupoRadar[]>
+  radarAdiar: (linkId: number, regra: RegraRadar, ate: string, hoje: string) => Promise<void>
+  filtrosSalvos: () => Promise<FiltroSalvo[]>
+  filtroSalvoCriar: (nome: string, query: FiltrosLinks, fixar?: boolean) => Promise<FiltroSalvo>
+  filtroSalvoAtualizar: (id: number, patch: { name?: string; pinned?: boolean; query?: FiltrosLinks }) => Promise<FiltroSalvo>
+  filtroSalvoExcluir: (id: number) => Promise<void>
+  filtrosSalvosReordenar: (ids: number[]) => Promise<FiltroSalvo[]>
   tags: () => Promise<TagLinks[]>
   tagCreate: (nome: string) => Promise<TagLinks>
   tagUpdate: (id: number, patch: { name?: string; color?: string | null }) => Promise<TagLinks>
@@ -70,6 +86,8 @@ export type LinksWindowApi = LinksApi & {
 
 export const LINKS_METHODS: (keyof LinksApi)[] = [
   'list', 'ids', 'get', 'getMany', 'counts', 'add', 'edit', 'remove', 'archive', 'mark', 'opened',
+  'paraHoje', 'recorrenciaResolver', 'recorrenciaAdiar', 'consumoConcluir', 'fila', 'filaAdicionar', 'filaRemover', 'filaReordenar',
+  'radar', 'radarAdiar', 'filtrosSalvos', 'filtroSalvoCriar', 'filtroSalvoAtualizar', 'filtroSalvoExcluir', 'filtrosSalvosReordenar',
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
   'bulkPreview', 'bulkApply',

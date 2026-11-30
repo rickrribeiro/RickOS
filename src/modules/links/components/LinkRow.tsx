@@ -5,6 +5,7 @@ import { timeAgo } from '../../../utils/dates'
 import { useLinksStore } from '../store/linksStore'
 import { ItemMenu, Popover } from './Popover'
 import { Avatar } from './ui'
+import { rotuloRegra } from './Rotina'
 
 /**
  * Linha da lista (densidade compacta ou confortável, colunas conforme as preferências de exibição).
@@ -24,7 +25,10 @@ export function LinkRow({
   onMarcar,
   onFiltrarTag,
   onAviso,
-  onSugerirIa
+  onSugerirIa,
+  onAcao,
+  onConcluir,
+  card = false
 }: {
   link: LinkV2
   selecionado: boolean
@@ -37,11 +41,16 @@ export function LinkRow({
   onFiltrarTag: (tagId: number) => void
   onAviso: (msg: string) => void
   onSugerirIa?: () => void
+  /** Ação no servidor com erro tratado pela página (fila, consumo). */
+  onAcao?: (fn: () => Promise<unknown>) => void
+  onConcluir?: () => void
+  /** Apresentação em card (L2b). */
+  card?: boolean
 }): React.ReactElement {
   const categoria = useLinksStore((s) => s.categorias.find((c) => c.id === link.categoryId))
   const { densidade, mostrar, visao } = useLinksStore()
   const visto = link.lastOpenedAt ? timeAgo(link.lastOpenedAt) : null
-  const maxTags = densidade === 'compacta' ? 2 : 6
+  const maxTags = card ? 3 : densidade === 'compacta' ? 2 : 6
 
   async function copiar(): Promise<void> {
     try {
@@ -53,7 +62,7 @@ export function LinkRow({
   }
 
   return (
-    <div className={`lk-linha lk-d-${densidade} ${selecionado ? 'selecionada' : ''} ${link.archivedAt ? 'arquivada' : ''}`}>
+    <div className={`lk-linha ${card ? 'lk-card' : `lk-d-${densidade}`} ${selecionado ? 'selecionada' : ''} ${link.archivedAt ? 'arquivada' : ''}`}>
       <input type="checkbox" className="lk-sel" checked={selecionado} onChange={onSelecionar} aria-label={t('links.linha.selecionar', { titulo: link.title })} title={t('links.linha.selecaoDica')} />
       <button
         type="button"
@@ -91,7 +100,32 @@ export function LinkRow({
                 {tg.name}
               </button>
             ))}
-          {mostrar.tags && link.tags.length > maxTags && <span className="lk-mais">+{link.tags.length - maxTags}</span>}
+          {mostrar.tags && link.tags.length > maxTags && (
+            <Popover rotulo={t('links.linha.maisTags', { count: link.tags.length - maxTags })} conteudo={`+${link.tags.length - maxTags}`} className="lk-mais-tags">
+              {(fechar) => (
+                <div className="lk-tags-todas">
+                  {link.tags.slice(maxTags).map((tg) => (
+                    <button
+                      key={tg.id}
+                      type="button"
+                      className="lk-chip lk-chip-tag"
+                      onClick={() => {
+                        fechar()
+                        onFiltrarTag(tg.id)
+                      }}
+                    >
+                      {tg.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Popover>
+          )}
+          {link.recurrence && link.purpose === 'primary' && <span className="lk-rotina" title={t('links.rec.titulo')}>🔁 {rotuloRegra(link.recurrence)}</span>}
+          {link.consumeIntent && <span className="lk-chip lk-intencao">{t(`links.consumo.intencao.${link.consumeIntent}`)}</span>}
+          {link.consumeState === 'in_progress' && <span className="lk-estado-consumo">▶ {t('links.consumo.estado.in_progress')}</span>}
+          {link.consumeState === 'done' && <span className="lk-estado-consumo feito">✓ {t('links.consumo.estado.done')}</span>}
+          {link.queuePosition !== null && <span className="lk-rotina" title={t('links.fila.titulo')}>⏫ {t('links.fila.naFila')}</span>}
         </div>
       </div>
       {mostrar.acesso && (
@@ -122,6 +156,46 @@ export function LinkRow({
               >
                 📋 {t('links.linha.copiarUrl')}
               </ItemMenu>
+              {onAcao && (
+                <ItemMenu
+                  onClick={() => {
+                    fechar()
+                    onAcao(() => (link.queuePosition === null ? window.api.links.filaAdicionar([link.id]) : window.api.links.filaRemover([link.id])))
+                  }}
+                >
+                  ⏫ {link.queuePosition === null ? t('links.fila.adicionar') : t('links.fila.remover')}
+                </ItemMenu>
+              )}
+              {onAcao && link.consumeState !== 'in_progress' && link.consumeState !== 'done' && link.purpose !== 'library' && (
+                <ItemMenu
+                  onClick={() => {
+                    fechar()
+                    onAcao(() => window.api.links.edit(link.id, { consumeState: 'in_progress' }))
+                  }}
+                >
+                  ▶ {t('links.consumo.iniciar')}
+                </ItemMenu>
+              )}
+              {onConcluir && link.consumeState !== 'done' && (
+                <ItemMenu
+                  onClick={() => {
+                    fechar()
+                    onConcluir()
+                  }}
+                >
+                  ✓ {t('links.consumo.concluir')}
+                </ItemMenu>
+              )}
+              {onAcao && link.consumeState === 'done' && (
+                <ItemMenu
+                  onClick={() => {
+                    fechar()
+                    onAcao(() => window.api.links.edit(link.id, { consumeState: 'pending' }))
+                  }}
+                >
+                  ↩ {t('links.consumo.reabrir')}
+                </ItemMenu>
+              )}
               {onSugerirIa && (
                 <ItemMenu
                   onClick={() => {

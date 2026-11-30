@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react'
-import { FINALIDADES, type DadosLink, type Finalidade, type LinkV2 } from '../../../../shared/links/tipos'
+import { FINALIDADES, INTENCOES, type DadosLink, type Finalidade, type IntencaoConsumo, type LinkV2 } from '../../../../shared/links/tipos'
+import type { RegraRecorrencia } from '../../../../shared/links/recorrencia'
+import { CamposRecorrencia } from './Rotina'
 import { classificarRisco, redigir, validarUrl } from '../../../../shared/links/url'
 import { t } from '../../../i18n'
 import { useLinksStore } from '../store/linksStore'
@@ -32,7 +34,9 @@ export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSal
       description: link?.description ?? '',
       reason: link?.reason ?? '',
       projectIds: link?.projects.map((p) => p.id) ?? [],
-      checked: link?.checked ?? false
+      checked: link?.checked ?? false,
+      recurrence: link?.recurrence ?? (null as RegraRecorrencia | null),
+      consumeIntent: link?.consumeIntent ?? (null as IntencaoConsumo | null)
     }),
     [link?.id]
   )
@@ -70,7 +74,10 @@ export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSal
       description: f.description.trim() || null,
       reason: f.reason.trim() || null,
       projectIds: f.projectIds,
-      checked: f.checked
+      checked: f.checked,
+      // recorrência só vale para Primários: mudar de finalidade remove a regra
+      recurrence: f.purpose === 'primary' ? f.recurrence : null,
+      consumeIntent: f.consumeIntent
     }
     try {
       const salvo = link ? await window.api.links.edit(link.id, dados) : await window.api.links.add(dados)
@@ -137,6 +144,21 @@ export function LinkEditor({ link, urlInicial, finalidadeInicial, onClose, onSal
             ))}
           </div>
         </div>
+
+        {f.purpose === 'primary' && <CamposRecorrencia valor={f.recurrence} onChange={(r) => set('recurrence', r)} />}
+        {f.purpose !== 'library' && (
+          <label className="editor-field">
+            <span>{t('links.consumo.intencaoRotulo')}</span>
+            <select value={f.consumeIntent ?? ''} onChange={(e) => set('consumeIntent', (e.target.value || null) as IntencaoConsumo | null)}>
+              <option value="">{t('links.consumo.semIntencao')}</option>
+              {INTENCOES.map((x) => (
+                <option key={x} value={x}>
+                  {t(`links.consumo.intencao.${x}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <div className="editor-field">
           <span>{t('links.campo.categoria')}</span>
