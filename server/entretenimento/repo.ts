@@ -581,7 +581,9 @@ export function avancarProgresso(id: number, passo: Passo): Promise<ResultadoPro
 //
 // Antes da mudança, fotografa os ciclos e o status da obra e o último evento. Desfazer apaga os
 // eventos criados por ESSA ação (o clique acidental não foi consumo: o histórico continua fiel) e
-// restaura ciclos e status. Só vale se nada mais mudou na obra depois, e por pouco tempo.
+// restaura ciclos e status. Só vale se nenhum evento veio depois (outra aba, outro dispositivo,
+// outra requisição), se as datas dos ciclos não foram editadas (invalidarDesfazer) e por pouco
+// tempo. Edição de metadados posterior (nota, título…) não é tocada.
 
 interface Foto {
   obraId: number
@@ -592,6 +594,8 @@ interface Foto {
   ciclos: { id: number; progress: string; endedAt: string | null; outcome: string | null }[]
   status: string
   atualizadoEm: string
+  /** "Atualizado em" logo depois da ação: se mudou desde então, outra edição veio depois e fica. */
+  atualizadoDepois: string
   expira: number
 }
 const DESFAZER_MS = 10 * 60_000
@@ -613,7 +617,8 @@ async function comDesfazer(id: number, fn: (db: Database, o: Obra) => void): Pro
     const agoraMs = relogio().getTime()
     for (const [k, f] of desfazeres) if (f.expira < agoraMs) desfazeres.delete(k)
     const t = crypto.randomUUID()
-    desfazeres.set(t, { obraId: o.id, antes, depois, ciclos, status: o.status, atualizadoEm: o.atualizadoEm, expira: agoraMs + DESFAZER_MS })
+    const atualizadoDepois = String(one<{ u: string }>(db, 'SELECT updatedAt AS u FROM ent_works WHERE id = ?', [o.id])?.u ?? '')
+    desfazeres.set(t, { obraId: o.id, antes, depois, ciclos, status: o.status, atualizadoEm: o.atualizadoEm, atualizadoDepois, expira: agoraMs + DESFAZER_MS })
     return t
   })
   return { obra: await obterResumo(id), desfazer: token }
@@ -628,7 +633,9 @@ export function desfazer(token: string): Promise<ObraResumo> {
     const ids = f.ciclos.map((c) => c.id)
     exec(db, `DELETE FROM ent_cycles WHERE workId = ?${ids.length ? ` AND id NOT IN (${ids.map(() => '?').join(',')})` : ''}`, [f.obraId, ...ids])
     for (const c of f.ciclos) exec(db, 'UPDATE ent_cycles SET progress = ?, endedAt = ?, outcome = ? WHERE id = ?', [c.progress, c.endedAt, c.outcome, c.id])
-    exec(db, 'UPDATE ent_works SET status = ?, updatedAt = ? WHERE id = ?', [f.status, f.atualizadoEm, f.obraId])
+    // o status só muda por evento (e não houve evento depois); o "atualizado em" volta só se
+    // ninguém editou a obra desde a ação (senão a edição posterior continua sendo a última)
+    exec(db, 'UPDATE ent_works SET status = ?, updatedAt = CASE WHEN updatedAt = ? THEN ? ELSE updatedAt END WHERE id = ?', [f.status, f.atualizadoDepois, f.atualizadoEm, f.obraId])
     desfazeres.delete(String(token))
     return f.obraId
   }).then(obterResumo)
