@@ -120,6 +120,8 @@
 .lk-captura-bloco { margin: 6px 0 10px; }
 .lk-captura { display: flex; gap: 8px; }
 .lk-captura input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: var(--radius); font-size: 14px; }
+.lk-captura input.lk-captura-nome { flex: 0 1 34%; }
+@media (max-width: 640px) { .lk-captura { flex-wrap: wrap; } .lk-captura input { flex-basis: 100%; } .lk-captura input.lk-captura-nome { flex-basis: 100%; } }
 .lk-captura-linha2 { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; font-size: 12px; }
 .lk-captura-destino { color: var(--text-muted); }
 .lk-captura-opcoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }

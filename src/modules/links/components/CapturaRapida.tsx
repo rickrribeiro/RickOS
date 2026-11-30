@@ -25,6 +25,7 @@ export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, on
 }): React.ReactElement {
   const categorias = useLinksStore((s) => s.categorias)
   const [url, setUrl] = useState('')
+  const [nome, setNome] = useState('')
   const [finalidade, setFinalidade] = useState<Finalidade>(finalidadeInicial ?? 'inbox')
   const [categoria, setCategoria] = useState<number | null>(categoriaInicial ?? null)
   const [opcoes, setOpcoes] = useState(false)
@@ -45,8 +46,9 @@ export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, on
     setSalvando(true)
     setErro(null)
     try {
-      await window.api.links.add({ url, purpose: finalidade, categoryId: categoria })
+      await window.api.links.add({ url, title: nome.trim() || null, purpose: finalidade, categoryId: categoria })
       setUrl('') // só limpa depois de salvo: erro nunca perde o que foi colado
+      setNome('')
       onSalvo(t('links.captura.salvoEm', { destino: t(`links.finalidade.${finalidade}`) }))
       ref.current?.focus()
     } catch (e) {
@@ -77,6 +79,18 @@ export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, on
           aria-invalid={!!erro}
           aria-describedby="lk-captura-destino"
         />
+        {/* nome opcional: aparece quando há URL (sem ele, o título provisório é o endereço) */}
+        {url.trim() && (
+          <input
+            className="lk-captura-nome"
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && !salvando && void salvar()}
+            placeholder={t('links.captura.nomePlaceholder')}
+            aria-label={t('links.captura.nomeRotulo')}
+            maxLength={500}
+          />
+        )}
         <button type="button" className="btn btn-primary" onClick={() => void salvar()} disabled={!url.trim() || salvando}>
           {t('links.captura.salvar')}
         </button>

@@ -673,5 +673,7 @@ export const links = {
   'links.tar.criar': 'Criar tarefa',
   'links.tar.criada': 'Tarefa “{titulo}” criada no Inbox.',
   'links.vinc.titulo': 'Links',
-  'links.vinc.vazio': 'Nenhum link vinculado. Vincule pelo módulo Links (editor ou seleção).'
+  'links.vinc.vazio': 'Nenhum link vinculado. Vincule pelo módulo Links (editor ou seleção).',
+  'links.captura.nomePlaceholder': 'Nome (opcional)',
+  'links.captura.nomeRotulo': 'Nome do link (opcional)'
 }
