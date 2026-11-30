@@ -4,6 +4,14 @@ export const FINALIDADES = ['inbox', 'primary', 'later', 'library'] as const
 export type Finalidade = (typeof FINALIDADES)[number]
 export const ehFinalidade = (v: unknown): v is Finalidade => typeof v === 'string' && (FINALIDADES as readonly string[]).includes(v)
 
+import type { RegraRecorrencia } from './recorrencia'
+
+/** Ver depois (L4): intenção opcional e estado de consumo, só por ação explícita. */
+export const INTENCOES = ['assistir', 'ler', 'estudar', 'experimentar', 'investigar', 'comprar', 'fazer', 'revisitar'] as const
+export type IntencaoConsumo = (typeof INTENCOES)[number]
+export const ESTADOS_CONSUMO = ['pending', 'in_progress', 'done'] as const
+export type EstadoConsumo = (typeof ESTADOS_CONSUMO)[number]
+
 export const ORIGENS = ['manual', 'legado', 'colar', 'onetab', 'html', 'json', 'safari'] as const
 export type Origem = (typeof ORIGENS)[number]
 
@@ -51,6 +59,17 @@ export interface LinkV2 {
   checked: boolean
   tags: TagResumo[]
   projects: ProjetoResumo[]
+  /** L4: recorrência (só faz sentido em Primários) e o estado dela. */
+  recurrence: RegraRecorrencia | null
+  recurLastDoneOn: string | null
+  recurLastOutcome: 'done' | 'skipped' | null
+  recurSnoozedUntil: string | null
+  /** L4: consumo (Ver depois) e fila prioritária manual. */
+  consumeIntent: IntencaoConsumo | null
+  consumeState: EstadoConsumo | null
+  consumedAt: string | null
+  queuePosition: number | null
+  queuedAt: string | null
 }
 
 export interface DadosLink {
@@ -67,6 +86,10 @@ export interface DadosLink {
   checked?: boolean
   pinned?: boolean
   source?: Origem
+  /** L4. `null` remove. */
+  recurrence?: RegraRecorrencia | null
+  consumeIntent?: IntencaoConsumo | null
+  consumeState?: EstadoConsumo | null
 }
 
 export type PatchLink = Partial<Omit<DadosLink, 'source'>>
@@ -321,4 +344,37 @@ export interface AprovacaoProposta {
   tagsAdicionar?: string[]
   title?: string
   description?: string
+}
+
+// ── L4: rotina, fila e radar ─────────────────────────────────────────────────
+
+export interface ItemParaHoje {
+  link: LinkV2
+  pendente: boolean
+  atual: string | null
+  proxima: string
+  adiado: boolean
+}
+
+/** Destino ao concluir um conteúdo (RQ-V3). Excluir continua sendo a ação comum, com confirmação. */
+export type DestinoConsumo = 'manter' | 'library' | 'primary' | 'arquivar'
+
+export const REGRAS_RADAR = ['recorrencia', 'inbox_antigo', 'ver_depois_esquecido', 'em_andamento_parado', 'fila_parada'] as const
+export type RegraRadar = (typeof REGRAS_RADAR)[number]
+export const LIMIARES_RADAR = [7, 30, 60, 90] as const
+export type LimiaresRadar = Record<Exclude<RegraRadar, 'recorrencia'>, number>
+export const LIMIARES_PADRAO: LimiaresRadar = { inbox_antigo: 7, ver_depois_esquecido: 60, em_andamento_parado: 30, fila_parada: 30 }
+
+export interface GrupoRadar {
+  regra: RegraRadar
+  total: number
+  itens: LinkV2[]
+}
+
+export interface FiltroSalvo {
+  id: number
+  name: string
+  query: FiltrosLinks
+  pinned: boolean
+  sortOrder: number
 }

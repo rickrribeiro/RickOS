@@ -9,6 +9,7 @@ import * as importacao from './importacao'
 import * as metadados from './metadados'
 import * as ia from './ia'
 import { exportar, type PedidoExportacao } from './exportacao'
+import * as rotina from './rotina'
 import type { AprovacaoProposta } from '../../shared/links/tipos'
 import type { FormatoImportacao } from '../../shared/links/importacao'
 import type { DecisoesImportacao } from '../../shared/links/tipos'
@@ -37,7 +38,7 @@ export function registerLinksRpc(handle: Handle): void {
   handle('links:remove', (_, id: number) => repo.excluir(id))
   handle('links:archive', (_, id: number, arquivado: boolean, cond?: repo.Condicao) => repo.arquivar(id, arquivado === true, cond))
   handle('links:mark', (_, id: number, marcado: boolean) => repo.definirMarcado(id, marcado === true))
-  handle('links:opened', (_, ids: number[]) => repo.registrarAberturas(ids))
+  handle('links:opened', (_, ids: number[], hoje?: string) => repo.registrarAberturas(ids, hoje))
 
   handle('links:tags', () => repo.listarTags())
   handle('links:tagCreate', (_, nome: string) => repo.criarTag(nome))
@@ -58,6 +59,23 @@ export function registerLinksRpc(handle: Handle): void {
 
   handle('links:bulkPreview', (_, ids: number[], op: OperacaoLote) => repo.previaLote(ids, op))
   handle('links:bulkApply', (_, ids: number[], op: OperacaoLote, token: string) => repo.aplicarLote(ids, op, token))
+
+  // L4 — rotina (sem IA, sem rede; "hoje" vem do aparelho) e filtros salvos (L2b)
+  handle('links:paraHoje', (_, hoje: string) => rotina.paraHoje(hoje))
+  handle('links:recorrenciaResolver', (_, id: number, acao: 'concluir' | 'pular', hoje: string) => rotina.resolverRecorrencia(id, acao, hoje))
+  handle('links:recorrenciaAdiar', (_, id: number, ate: string | null, hoje: string) => rotina.adiarRecorrencia(id, ate, hoje))
+  handle('links:consumoConcluir', (_, id: number, destino: string) => rotina.concluirConsumo(id, destino))
+  handle('links:fila', () => rotina.listarFila())
+  handle('links:filaAdicionar', (_, ids: number[]) => rotina.adicionarFila(ids))
+  handle('links:filaRemover', (_, ids: number[]) => rotina.removerFila(ids))
+  handle('links:filaReordenar', (_, ids: number[]) => rotina.reordenarFila(ids))
+  handle('links:radar', (_, hoje: string, limiares?: unknown) => rotina.radar(hoje, limiares))
+  handle('links:radarAdiar', (_, linkId: number, regra: string, ate: string, hoje: string) => rotina.adiarRadar(linkId, regra, ate, hoje))
+  handle('links:filtrosSalvos', () => rotina.listarFiltros())
+  handle('links:filtroSalvoCriar', (_, nome: string, query: unknown, fixar?: boolean) => rotina.criarFiltro(nome, query, fixar))
+  handle('links:filtroSalvoAtualizar', (_, id: number, patch: { name?: string; pinned?: boolean; query?: unknown }) => rotina.atualizarFiltro(id, patch ?? {}))
+  handle('links:filtroSalvoExcluir', (_, id: number) => rotina.excluirFiltro(id))
+  handle('links:filtrosSalvosReordenar', (_, ids: number[]) => rotina.reordenarFiltros(ids))
 
   // importação (LK-303): prévia só em memória; confirmação transacional e idempotente por reqId
   handle('links:importPreview', (_, texto: string, formato?: FormatoImportacao) => importacao.previaDeTexto(texto, formato))

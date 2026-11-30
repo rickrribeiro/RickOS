@@ -137,3 +137,31 @@ export function migrarLinksV2Importacao(db: Database): void {
     throw e
   }
 }
+
+/**
+ * Migração 52 (L4): recorrência dos Primários, consumo do Ver depois e fila prioritária manual. Aditiva, num
+ * SAVEPOINT; só "duplicate column name" é tolerado. Tabelas novas (`link_radar_state`, `link_saved_filters`)
+ * nascem no SCHEMA.
+ */
+export function migrarLinksV2Rotina(db: Database): void {
+  db.run('SAVEPOINT links_v2_52')
+  try {
+    for (const [c, def] of [
+      ['recurrence', 'TEXT'],
+      ['recurLastDoneOn', 'TEXT'],
+      ['recurLastOutcome', 'TEXT'],
+      ['recurSnoozedUntil', 'TEXT'],
+      ['consumeIntent', 'TEXT'],
+      ['consumeState', 'TEXT'],
+      ['consumedAt', 'TEXT'],
+      ['queuePosition', 'REAL'],
+      ['queuedAt', 'TEXT']
+    ]) adicionarColuna(db, 'links', c, def)
+    db.run('CREATE INDEX IF NOT EXISTS idx_links_queue ON links(queuePosition)')
+    db.run('RELEASE links_v2_52')
+  } catch (e) {
+    db.run('ROLLBACK TO links_v2_52')
+    db.run('RELEASE links_v2_52')
+    throw e
+  }
+}

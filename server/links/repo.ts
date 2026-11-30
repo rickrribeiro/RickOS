@@ -17,12 +17,13 @@ import {
   urlAbrir, urlKey, validarUrl
 } from '../../shared/links/url'
 import {
-  ehFinalidade, FINALIDADES, LIMITES, ORDENS, type CategoriaLinks, type ContagensLinks, type DadosLink, type Finalidade,
+  ehFinalidade, ESTADOS_CONSUMO, FINALIDADES, INTENCOES, LIMITES, type EstadoConsumo, type IntencaoConsumo, ORDENS, type CategoriaLinks, type ContagensLinks, type DadosLink, type Finalidade,
   type FiltrosLinks, type LinkV2, type OperacaoLote, type OrdemLinks, type PaginaLinks, type PatchLink, type PreviaLote,
   type PreviaMesclagem, type ProjetoResumo, type RedundanciaTag, type ResultadoLote, type SugestaoTag, type TagLinks,
   type TagResumo
 } from '../../shared/links/tipos'
 import { montarWhere, ORDEM_SQL, type Param } from './busca'
+import { ehData, validarRegra, type RegraRecorrencia } from '../../shared/links/recorrencia'
 
 // ── SQL ──────────────────────────────────────────────────────────────────────
 
@@ -84,7 +85,7 @@ export async function tx<T>(fn: (db: Database) => T, evento = true): Promise<T> 
   if (evento) broadcast('links:changed', {})
   return r
 }
-const ler = async <T>(fn: (db: Database) => T): Promise<T> => fn(await getDb())
+export const ler = async <T>(fn: (db: Database) => T): Promise<T> => fn(await getDb())
 
 // ── Validação ────────────────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ function validarUrlOuFalhar(raw: unknown): string {
   return v.original
 }
 
-function texto(v: unknown, max: number = LIMITES.texto): string | null {
+export function texto(v: unknown, max: number = LIMITES.texto): string | null {
   if (v === null || v === undefined) return null
   if (typeof v !== 'string') throw new Error(tt('links.erro.dadosInvalidos'))
   const t = v.trim()
@@ -112,12 +113,12 @@ function texto(v: unknown, max: number = LIMITES.texto): string | null {
   return t || null
 }
 
-function idValido(v: unknown): number {
+export function idValido(v: unknown): number {
   if (!Number.isInteger(v) || (v as number) <= 0) throw new Error(tt('links.erro.dadosInvalidos'))
   return v as number
 }
 
-function idsValidos(v: unknown, max: number = LIMITES.lote): number[] {
+export function idsValidos(v: unknown, max: number = LIMITES.lote): number[] {
   if (!Array.isArray(v)) throw new Error(tt('links.erro.dadosInvalidos'))
   const ids = [...new Set(v.map(idValido))]
   if (ids.length > max) throw new Error(tt('links.erro.loteGrande', { max }))
@@ -148,9 +149,19 @@ interface LinhaLink {
   isInternal: number
   importId: number | null
   originGroup: string | null
+  recurrence: string | null
+  recurLastDoneOn: string | null
+  recurLastOutcome: string | null
+  recurSnoozedUntil: string | null
+  consumeIntent: string | null
+  consumeState: string | null
+  consumedAt: string | null
+  queuePosition: number | null
+  queuedAt: string | null
 }
 
-const COLS = 'l.id, l.title, l.url, l.checked, l.lastOpenedAt, l.createdAt, l.purpose, l.archivedAt, l.domain, l.description, l.note, l.reason, l.categoryId, l.pinned, l.sortOrder, l.openCount, l.updatedAt, l.source, l.isInternal, l.importId, l.originGroup'
+const COLS_L4 = ', l.recurrence, l.recurLastDoneOn, l.recurLastOutcome, l.recurSnoozedUntil, l.consumeIntent, l.consumeState, l.consumedAt, l.queuePosition, l.queuedAt'
+const COLS = 'l.id, l.title, l.url, l.checked, l.lastOpenedAt, l.createdAt, l.purpose, l.archivedAt, l.domain, l.description, l.note, l.reason, l.categoryId, l.pinned, l.sortOrder, l.openCount, l.updatedAt, l.source, l.isInternal, l.importId, l.originGroup' + COLS_L4
 
 /** Carrega tags e projetos de uma página inteira com uma consulta por relação (sem N+1). */
 function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
@@ -205,7 +216,16 @@ function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
       originGroup: l.originGroup ?? null,
       checked: l.checked === 1,
       tags: tags.get(l.id) ?? [],
-      projects: projs.get(l.id) ?? []
+      projects: projs.get(l.id) ?? [],
+      recurrence: lerRegra(l.recurrence),
+      recurLastDoneOn: l.recurLastDoneOn ?? null,
+      recurLastOutcome: l.recurLastOutcome === 'done' || l.recurLastOutcome === 'skipped' ? l.recurLastOutcome : null,
+      recurSnoozedUntil: l.recurSnoozedUntil ?? null,
+      consumeIntent: (INTENCOES as readonly string[]).includes(l.consumeIntent ?? '') ? (l.consumeIntent as IntencaoConsumo) : null,
+      consumeState: (ESTADOS_CONSUMO as readonly string[]).includes(l.consumeState ?? '') ? (l.consumeState as EstadoConsumo) : null,
+      consumedAt: l.consumedAt ?? null,
+      queuePosition: l.queuePosition ?? null,
+      queuedAt: l.queuedAt ?? null
     }
   })
 }
@@ -339,6 +359,35 @@ export function recalcularDerivados(db: Database, id: number): void {
   ])
 }
 
+function lerRegra(json: string | null): RegraRecorrencia | null {
+  if (!json) return null
+  try {
+    return validarRegra(JSON.parse(json))
+  } catch {
+    return null
+  }
+}
+
+/** Campos da L4 num INSERT/UPDATE já feito. Mudar a regra limpa o adiamento; concluir grava `consumedAt`. */
+function aplicarCamposL4(db: Database, id: number, p: PatchLink): void {
+  if ('recurrence' in p) {
+    if (p.recurrence === null) exec(db, 'UPDATE links SET recurrence = NULL, recurSnoozedUntil = NULL WHERE id = ?', [id])
+    else {
+      const r = validarRegra(p.recurrence)
+      if (!r) throw new Error(tt('links.erro.dadosInvalidos'))
+      exec(db, 'UPDATE links SET recurrence = ?, recurSnoozedUntil = NULL WHERE id = ?', [JSON.stringify(r), id])
+    }
+  }
+  if ('consumeIntent' in p) {
+    if (p.consumeIntent !== null && !(INTENCOES as readonly string[]).includes(String(p.consumeIntent))) throw new Error(tt('links.erro.dadosInvalidos'))
+    exec(db, 'UPDATE links SET consumeIntent = ? WHERE id = ?', [p.consumeIntent ?? null, id])
+  }
+  if ('consumeState' in p) {
+    if (p.consumeState !== null && !(ESTADOS_CONSUMO as readonly string[]).includes(String(p.consumeState))) throw new Error(tt('links.erro.dadosInvalidos'))
+    exec(db, 'UPDATE links SET consumeState = ?, consumedAt = ? WHERE id = ?', [p.consumeState ?? null, p.consumeState === 'done' ? agora() : null, id])
+  }
+}
+
 export async function criar(dados: DadosLink): Promise<LinkV2> {
   const url = validarUrlOuFalhar(dados?.url)
   const purpose = dados.purpose ?? 'inbox'
@@ -355,6 +404,7 @@ export async function criar(dados: DadosLink): Promise<LinkV2> {
     )
     const novo = lastId(db)
     recalcularDerivados(db, novo)
+    aplicarCamposL4(db, novo, dados)
     if (dados.tags?.length) definirTagsDoLink(db, novo, dados.tags)
     if (dados.projectIds?.length) definirProjetosDoLink(db, novo, dados.projectIds)
     return novo
@@ -402,6 +452,7 @@ export async function atualizar(id: number, patch: PatchLink, cond?: Condicao): 
     if ('pinned' in patch) set('pinned', patch.pinned ? 1 : 0)
     set('updatedAt', agora())
     exec(db, `UPDATE links SET ${sets.join(', ')} WHERE id = ?`, [...ps, lid])
+    aplicarCamposL4(db, lid, patch)
     if (patch.tags !== undefined) definirTagsDoLink(db, lid, patch.tags)
     if (patch.projectIds !== undefined) definirProjetosDoLink(db, lid, patch.projectIds)
     recalcularDerivados(db, lid)
@@ -441,12 +492,18 @@ export async function definirMarcado(id: number, marcado: boolean): Promise<void
  * Registra aberturas PEDIDAS ao navegador pelo rickOS (não prova de visita). Chamar só depois que o pedido
  * de abertura não falhou de forma detectável (LK-105).
  */
-export async function registrarAberturas(ids: number[]): Promise<void> {
+export async function registrarAberturas(ids: number[], hoje?: string): Promise<void> {
   const lista = idsValidos(ids)
   if (!lista.length) return
   const t = agora()
   await tx((db) => {
-    for (const b of emBlocos(lista)) exec(db, `UPDATE links SET openCount = openCount + 1, lastOpenedAt = ? WHERE id IN (${ph(b.length)})`, [t, ...b])
+    for (const b of emBlocos(lista)) {
+      exec(db, `UPDATE links SET openCount = openCount + 1, lastOpenedAt = ? WHERE id IN (${ph(b.length)})`, [t, ...b])
+      // abrir pelo rickOS resolve a ocorrência de hoje de um Primário recorrente (arquitetura §6); não mexe em consumo
+      if (ehData(hoje)) {
+        exec(db, `UPDATE links SET recurLastDoneOn = ?, recurLastOutcome = 'done', recurSnoozedUntil = NULL WHERE recurrence IS NOT NULL AND id IN (${ph(b.length)})`, [hoje, ...b])
+      }
+    }
   })
 }
 

@@ -566,6 +566,24 @@ export const SCHEMA = `
     decidedAt TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_link_ai_proposals_link ON link_ai_proposals(linkId, status);
+
+  -- Filtros salvos (L2b): o mesmo objeto de filtros da lista, com nome; fixáveis na navegação.
+  CREATE TABLE IF NOT EXISTS link_saved_filters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    query TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    sortOrder REAL NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL
+  );
+
+  -- Radar (L4): adiamento por link e regra. Não muda finalidade nem estado do link.
+  CREATE TABLE IF NOT EXISTS link_radar_state (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    rule TEXT NOT NULL,
+    snoozedUntil TEXT,
+    PRIMARY KEY (linkId, rule)
+  );
   -- Histórico operacional das importações (LK-303): só metadados e contagens, NUNCA o conteúdo importado.
   -- reqId = id do clique de confirmação (reenvio técnico devolve o mesmo resultado sem criar nada).
   CREATE TABLE IF NOT EXISTS link_imports (
