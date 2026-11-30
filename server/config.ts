@@ -13,7 +13,6 @@ import fs from 'fs'
  *  RICKOS_TOKEN       Bearer token; mandatory when RICKOS_HOST is not local
  *  RICKOS_PUBLIC_URL  public base URL (e.g. https://rickos.example.com) — used for OAuth callbacks
  *  RICKOS_STATIC_DIR  folder with the built web front (default ./dist), served at /
- *  RICKOS_PROIBIR_DADOS_REAIS=1  trava de desenvolvimento/teste: recusa usar a pasta de dados padrão (a real)
  */
 function defaultDataDir(): string {
   const home = os.homedir()
@@ -48,12 +47,25 @@ export function setConfig(patch: Partial<ServerConfig>): void {
   Object.assign(config, patch)
 }
 
-export function dataDir(): string {
-  // Trava opcional para dev/testes: com a variável, cair na pasta real (esqueceu RICKOS_DATA_DIR, setConfig
-  // errado) é erro, nunca silêncio.
-  if (process.env.RICKOS_PROIBIR_DADOS_REAIS === '1' && path.resolve(config.dataDir) === path.resolve(defaultDataDir())) {
-    throw new Error('[rickOS] RICKOS_PROIBIR_DADOS_REAIS=1: a pasta de dados padrão (real) não pode ser usada aqui.')
+/**
+ * Testes nunca tocam dados reais. Dentro do test runner do Node, que marca cada processo de teste com
+ * NODE_TEST_CONTEXT (o próprio Node define; ninguém precisa lembrar de nada), uma pasta de dados fora do
+ * diretório temporário do sistema é erro ANTES de qualquer leitura ou criação. Fora dos testes (app, `npm run
+ * dev`, `dev:web`) não faz nada. O `npm test` ainda dá a cada processo uma pasta temporária nova
+ * (server/__tests__/isolamento.ts).
+ */
+export function exigirIsolamentoEmTeste(dir: string): void {
+  if (!process.env.NODE_TEST_CONTEXT) return
+  const tmps = [os.tmpdir(), fs.realpathSync(os.tmpdir())].map((t) => path.resolve(t) + path.sep)
+  const alvo = path.resolve(dir)
+  const real = fs.existsSync(alvo) ? fs.realpathSync(alvo) : alvo
+  if (![alvo, real].every((p) => tmps.some((t) => p.startsWith(t)))) {
+    throw new Error(`[rickOS] teste tentou usar a pasta de dados ${alvo}, fora do diretório temporário: use uma pasta isolada (mkdtemp).`)
   }
+}
+
+export function dataDir(): string {
+  exigirIsolamentoEmTeste(config.dataDir)
   fs.mkdirSync(config.dataDir, { recursive: true })
   return config.dataDir
 }

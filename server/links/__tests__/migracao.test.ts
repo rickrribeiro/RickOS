@@ -7,7 +7,6 @@ import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import initSqlJs, { type Database } from 'sql.js'
 
-process.env.RICKOS_PROIBIR_DADOS_REAIS = '1'
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-mig-'))
 
 const LEGADO_DDL = `CREATE TABLE links (
@@ -180,14 +179,5 @@ describe('migração v50 — outros cenários', () => {
     const reaberto = new SQL.Database(fs.readFileSync(arq))
     assert.equal(reaberto.exec('PRAGMA user_version')[0].values[0][0], 49)
     reaberto.close()
-  })
-
-  it('trava: a pasta de dados real é recusada nos testes', async () => {
-    const { setConfig, dataDir } = await import('../../config')
-    const real = path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Application Support', 'time-tracker'] : ['.config', 'time-tracker']))
-    const anterior = process.env.RICKOS_DATA_DIR!
-    setConfig({ dataDir: real })
-    assert.throws(() => dataDir(), /RICKOS_PROIBIR_DADOS_REAIS/)
-    setConfig({ dataDir: anterior })
   })
 })

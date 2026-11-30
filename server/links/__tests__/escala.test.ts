@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { before, describe, it } from 'node:test'
 
-process.env.RICKOS_PROIBIR_DADOS_REAIS = '1'
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-escala-'))
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
