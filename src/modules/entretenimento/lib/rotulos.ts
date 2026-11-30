@@ -1,4 +1,4 @@
-import { ehLeitura, type Ciclo, type Evento, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
+import { ehLeitura, proximaUnidade, type Ciclo, type Evento, type Progresso, type StatusExterno, type StatusPessoal, type TipoObra } from '../../../../shared/entretenimento'
 import { t, type MessageKey } from '../../../i18n'
 
 /** Rótulos do Entretenimento no idioma atual. */
@@ -28,6 +28,13 @@ export function textoProgresso(tipo: TipoObra, p: Progresso | null | undefined):
   if (p.pagina != null) return p.totalPaginas ? t('ent.prog.paginaDe', { p: p.pagina, total: p.totalPaginas }) : t('ent.prog.pagina', { p: p.pagina })
   if (p.percentual != null) return t('ent.prog.percentual', { p: p.percentual })
   return null
+}
+
+/** "T2 · E5" / "Cap. 1045": a próxima unidade, só quando dá para saber pelo progresso. */
+export function textoProxima(tipo: TipoObra, p: Progresso | null | undefined): string | null {
+  const u = proximaUnidade(tipo, p)
+  if (!u) return null
+  return 'capitulo' in u ? t('ent.prog.capitulo', { c: u.capitulo }) : t('ent.prog.temporadaEp', { t: u.temporada, e: u.episodio })
 }
 
 /** Progresso para exibir numa obra: o do ciclo; sem marcador, o status. */

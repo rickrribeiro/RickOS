@@ -42,7 +42,8 @@ function CampoAoSair({ valor, onSalvar, multilinha, placeholder, tipo }: { valor
   )
 }
 
-export function DetalheDaObra({ id, ...nav }: Nav & { id: number }): React.ReactElement {
+/** `editarProgresso`: abre já com o "Definir progresso" aberto (o "Retomar" da Visão geral). */
+export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: number; editarProgresso?: boolean }): React.ReactElement {
   const obra = useEntStore((s) => s.obras.find((o) => o.id === id))
   const franquias = useEntStore((s) => s.franquias)
   const atualizar = useEntStore((s) => s.atualizar)
@@ -50,8 +51,8 @@ export function DetalheDaObra({ id, ...nav }: Nav & { id: number }): React.React
   const novoCiclo = useEntStore((s) => s.novoCiclo)
   const excluir = useEntStore((s) => s.excluir)
   const [det, setDet] = useState<DetalheObra | null>(null)
-  const [editarProg, setEditarProg] = useState(false)
-  const [prog, setProg] = useState<Partial<Progresso>>({})
+  const [editarProg, setEditarProg] = useState(!!editarProgresso)
+  const [prog, setProg] = useState<Partial<Progresso>>(() => obra?.ciclo?.progresso ?? {})
   const [correcao, setCorrecao] = useState(false)
   const [editar, setEditar] = useState(false)
   const [confirma, setConfirma] = useState<'excluir' | 'ciclo' | null>(null)

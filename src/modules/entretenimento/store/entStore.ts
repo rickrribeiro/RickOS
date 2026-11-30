@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 import type { Franquia, FranquiaInput, ObraInput, ObraResumo, Passo, Progresso } from '../../../../shared/entretenimento'
+import { DIAS_ESQUECIDA, PRAZOS_ESQUECIDA } from '../../../../shared/entretenimento'
 import { novoReqId } from '../lib/rotulos'
+
+const PREF_DIAS = 'ent_dias_esquecida'
+const diasValidos = (v: string | null | undefined): number => {
+  const n = Number(v)
+  return (PRAZOS_ESQUECIDA as readonly number[]).includes(n) ? n : DIAS_ESQUECIDA
+}
 
 /**
  * Estado do Entretenimento. Escritas aplicam a resposta do servidor na hora (sem recarregar a
@@ -14,9 +21,12 @@ interface EntState {
   carregando: boolean
   erro: string | null
   pendentes: Record<number, boolean>
+  /** Prazo do "ficou para trás" (preferência `ent_dias_esquecida`). */
+  diasEsquecida: number
   /** Último "desfazer" disponível (toast). */
   desfazer: { token: string; texto: string } | null
   carregar(): Promise<void>
+  definirDiasEsquecida(dias: number): Promise<void>
   aplicar(o: ObraResumo): void
   criar(input: ObraInput): Promise<ObraResumo>
   atualizar(id: number, patch: Partial<Omit<ObraInput, 'tipo' | 'progresso'>>): Promise<ObraResumo>
@@ -57,17 +67,24 @@ export const useEntStore = create<EntState>((set, get) => {
     erro: null,
     pendentes: {},
     desfazer: null,
+    diasEsquecida: DIAS_ESQUECIDA,
 
     async carregar() {
       set({ carregando: true })
       try {
-        const [obras, franquias] = await Promise.all([api().listar(), api().franquias()])
-        set({ obras, franquias, carregado: true, erro: null })
+        const [obras, franquias, dias] = await Promise.all([api().listar(), api().franquias(), window.api.settings.get(PREF_DIAS).catch(() => null)])
+        set({ obras, franquias, carregado: true, erro: null, diasEsquecida: diasValidos(dias) })
       } catch (e) {
         set({ erro: e instanceof Error ? e.message : String(e) })
       } finally {
         set({ carregando: false })
       }
+    },
+
+    async definirDiasEsquecida(dias) {
+      const d = diasValidos(String(dias))
+      set({ diasEsquecida: d })
+      await window.api.settings.set(PREF_DIAS, String(d))
     },
 
     aplicar(o) {

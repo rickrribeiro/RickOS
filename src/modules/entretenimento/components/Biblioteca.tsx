@@ -23,12 +23,23 @@ const gravar = (k: string, v: string): void => {
   }
 }
 
-export function Biblioteca({ onNova, onAbrirObra, onAbrirFranquia }: { onNova: () => void; onAbrirObra: (o: ObraResumo) => void; onAbrirFranquia: (id: number) => void }): React.ReactElement {
+export function Biblioteca({
+  onNova,
+  onAbrirObra,
+  onAbrirFranquia,
+  filtroInicial
+}: {
+  onNova: () => void
+  onAbrirObra: (o: ObraResumo) => void
+  onAbrirFranquia: (id: number) => void
+  /** Filtro já aplicado ao abrir (vindo da Visão geral). */
+  filtroInicial?: Partial<FiltroBiblioteca>
+}): React.ReactElement {
   const obras = useEntStore((s) => s.obras)
   const franquias = useEntStore((s) => s.franquias)
   const [vista, setVista] = useState<Vista>(() => ler('rickos:ent:vista', ['cards', 'lista'] as const, 'cards'))
   const [ordem, setOrdem] = useState<Ordem>(() => ler('rickos:ent:ordem', ORDENS, 'atualizado'))
-  const [f, setF] = useState<FiltroBiblioteca>(FILTRO_VAZIO)
+  const [f, setF] = useState<FiltroBiblioteca>(() => ({ ...FILTRO_VAZIO, ...filtroInicial }))
   const mudar = (p: Partial<FiltroBiblioteca>): void => setF((x) => ({ ...x, ...p }))
 
   const daBiblioteca = useMemo(() => obras.filter((o) => TIPOS_BIBLIOTECA.includes(o.tipo)), [obras])
