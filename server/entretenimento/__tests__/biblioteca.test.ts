@@ -1,44 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { PROGRESSO_VAZIO, type Franquia, type ObraResumo } from '../../../shared/entretenimento'
+import { PROGRESSO_VAZIO } from '../../../shared/entretenimento'
+import { franquia, obra } from './fixtures'
 import { FILTRO_VAZIO, agrupar, capaDaFranquia, filmeAssistido, generosDaColecao, listaIndividual, porTipo, type FiltroBiblioteca } from '../../../shared/entretenimentoBiblioteca'
 
-let seq = 0
-const obra = (o: Partial<ObraResumo>): ObraResumo => ({
-  id: ++seq,
-  franquiaId: null,
-  tipo: 'anime',
-  titulo: 'X',
-  titulosAlternativos: [],
-  ano: null,
-  generos: [],
-  autor: null,
-  status: 'quero',
-  statusExterno: 'desconhecido',
-  nota: null,
-  favorito: false,
-  prioridade: 0,
-  monitorar: true,
-  interesseContinuacao: false,
-  linkContinuar: null,
-  notas: null,
-  capa: null,
-  idsExternos: {},
-  radarVerificadoEm: null,
-  radarDesfecho: null,
-  criadoEm: '2026-01-01T00:00:00Z',
-  atualizadoEm: '2026-01-01T00:00:00Z',
-  franquiaTitulo: null,
-  ciclo: null,
-  ciclos: 0,
-  ultimoLancado: null,
-  proximoAnunciado: null,
-  ultimaAtividadeEm: null,
-  emDia: 'desconhecido',
-  novidades: 0,
-  ...o
-})
-const franquia = (f: Partial<Franquia>): Franquia => ({ id: ++seq, titulo: 'F', titulosAlternativos: [], notas: null, favorito: false, capa: null, criadoEm: '2026-01-01', atualizadoEm: '2026-01-01', ...f })
 const filtro = (f: Partial<FiltroBiblioteca>): FiltroBiblioteca => ({ ...FILTRO_VAZIO, ...f })
 
 describe('agrupamento por franquia', () => {

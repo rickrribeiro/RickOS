@@ -89,7 +89,12 @@ export interface Progresso {
   assistido: boolean
   /** "Já vi, mas não sei onde parei." */
   desconhecido: boolean
+  /** Livros: unidade principal de progresso escolhida (null = a que estiver preenchida). */
+  unidade: UnidadeLivro | null
 }
+
+export const UNIDADES_LIVRO = ['pagina', 'capitulo', 'percentual'] as const
+export type UnidadeLivro = (typeof UNIDADES_LIVRO)[number]
 
 export const PROGRESSO_VAZIO: Progresso = {
   temporada: null,
@@ -102,7 +107,8 @@ export const PROGRESSO_VAZIO: Progresso = {
   totalPaginas: null,
   percentual: null,
   assistido: false,
-  desconhecido: false
+  desconhecido: false,
+  unidade: null
 }
 
 export interface Franquia {
@@ -181,7 +187,10 @@ export interface ObraResumo extends Obra {
   ciclos: number
   ultimoLancado: Lancamento | null
   proximoAnunciado: Lancamento | null
+  /** Qualquer evento (inclui status e correções). */
   ultimaAtividadeEm: string | null
+  /** Último consumo registrado (progresso, temporada, filme): base do "ficou para trás". */
+  ultimoConsumoEm: string | null
   emDia: EmDia
   novidades: number
 }
@@ -311,6 +320,7 @@ export function normalizarProgresso(tipo: TipoObra, entrada: Partial<Progresso> 
     p.capitulo = cap || null
     p.capituloNum = numeroDoCapitulo(cap)
     if (tipo === 'livro') {
+      p.unidade = (UNIDADES_LIVRO as readonly string[]).includes(String(e.unidade)) ? (e.unidade as UnidadeLivro) : null
       p.totalPaginas = inteiro(e.totalPaginas, 100_000)
       const pag = inteiro(e.pagina, 100_000)
       p.pagina = pag != null && p.totalPaginas != null ? Math.min(pag, p.totalPaginas) : pag
@@ -497,13 +507,57 @@ export function elegivelAoRadar(o: Pick<Obra, 'tipo' | 'status' | 'monitorar'>):
 }
 
 export const DIAS_ESQUECIDA = 45
+/** Prazos oferecidos na Visão geral (preferência `ent_dias_esquecida`). */
+export const PRAZOS_ESQUECIDA = [15, 30, 45, 60, 90] as const
 
-/** Em andamento/pausada e sem atividade há `dias` (ou nunca mexida desde o cadastro antigo). */
-export function esquecida(o: Pick<Obra, 'status' | 'atualizadoEm'>, ultimaAtividadeEm: string | null, hoje: Date, dias = DIAS_ESQUECIDA): boolean {
-  if (o.status !== 'andamento' && o.status !== 'pausado') return false
-  const ref = ultimaAtividadeEm ?? o.atualizadoEm
-  const t = Date.parse(ref)
-  return Number.isFinite(t) && hoje.getTime() - t >= dias * 86_400_000
+/**
+ * "Ficou para trás": só obra EM ANDAMENTO sem consumo há `dias`. Nunca: concluída, abandonada,
+ * pausada (intencional), não iniciada, em dia, nem temporada concluída sem evidência de episódio
+ * pendente (aguardando continuação). Referência = último consumo registrado; sem nenhum, o início
+ * do ciclo; sem ciclo, o cadastro. Edição de metadados, capa ou nota NÃO conta (não é consumo).
+ */
+export function esquecida(
+  o: Pick<ObraResumo, 'status' | 'tipo' | 'emDia' | 'ciclo' | 'criadoEm' | 'ultimoConsumoEm'>,
+  hoje: Date,
+  dias = DIAS_ESQUECIDA
+): boolean {
+  return diasParado(o, hoje, dias) != null
+}
+
+/** Dias sem consumo de uma obra esquecida; null se ela não está esquecida. */
+export function diasParado(o: Pick<ObraResumo, 'status' | 'tipo' | 'emDia' | 'ciclo' | 'criadoEm' | 'ultimoConsumoEm'>, hoje: Date, dias = DIAS_ESQUECIDA): number | null {
+  if (o.status !== 'andamento' || o.emDia === 'em_dia') return null
+  // terminou a temporada e nada indica episódio novo: está esperando, não esqueceu
+  if (ehSeriado(o.tipo) && o.ciclo?.progresso.temporadaConcluida && o.emDia !== 'atrasado') return null
+  const t = Date.parse(o.ultimoConsumoEm ?? (o.ciclo && !o.ciclo.terminadoEm ? o.ciclo.iniciadoEm : null) ?? o.criadoEm)
+  if (!Number.isFinite(t)) return null
+  const n = Math.floor((hoje.getTime() - t) / 86_400_000)
+  return n >= dias ? n : null
+}
+
+// ── Consumo (Histórico e estatísticas) ───────────────────────────────────────
+
+/** Nota gravada nos eventos criados pelo cadastro: o progresso informado ao cadastrar não é consumo. */
+export const NOTA_CADASTRO = 'cadastro'
+
+/** Eventos que são consumo de verdade (quando não vêm do cadastro). Correção, status e ciclos não. */
+export const TIPOS_CONSUMO: TipoEvento[] = ['progresso', 'temporada_concluida', 'filme_assistido']
+/** O que o Histórico mostra no modo "só consumo": o consumo + início e conclusão de ciclos. */
+export const TIPOS_HISTORICO_CONSUMO: TipoEvento[] = [...TIPOS_CONSUMO, 'ciclo_iniciado', 'ciclo_concluido']
+
+/**
+ * Próxima unidade a consumir, só quando dá para saber pelo próprio progresso (nunca diz que ela já
+ * saiu). Temporada concluída, capítulo especial, progresso vazio/desconhecido → null.
+ */
+export function proximaUnidade(tipo: TipoObra, p: Progresso | null | undefined): { temporada: number; episodio: number } | { capitulo: number } | null {
+  if (!p || p.desconhecido) return null
+  if (ehSeriado(tipo)) {
+    if (p.temporadaConcluida) return null
+    if (p.episodio != null) return { temporada: p.temporada ?? 1, episodio: p.episodio + 1 }
+    return p.temporada != null ? { temporada: p.temporada, episodio: 1 } : null
+  }
+  if (tipo === 'manga' || (tipo === 'livro' && p.unidade === 'capitulo')) return p.capituloNum != null ? { capitulo: Math.floor(p.capituloNum) + 1 } : null
+  return null
 }
 
 /** Texto normalizado para comparar títulos (sem acento, caixa, pontuação). */

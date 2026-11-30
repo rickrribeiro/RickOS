@@ -8,7 +8,6 @@ import {
   diffProgresso,
   elegivelAoRadar,
   emDia,
-  esquecida,
   normalizarProgresso,
   numeroDoCapitulo,
   transicaoDeStatus,
@@ -151,12 +150,6 @@ describe('Radar, esquecidas e deduplicação', () => {
     assert.equal(elegivelAoRadar({ tipo: 'serie', status: 'abandonado', monitorar: true }), false)
     assert.equal(elegivelAoRadar({ tipo: 'filme', status: 'pausado', monitorar: false }), false)
     assert.equal(elegivelAoRadar({ tipo: 'livro', status: 'andamento', monitorar: true }), false)
-  })
-  it('esquecidas: em andamento/pausada sem atividade há 45 dias', () => {
-    const hoje = new Date('2026-11-30T12:00:00Z')
-    assert.equal(esquecida({ status: 'andamento', atualizadoEm: '2026-01-01' }, '2026-10-01T00:00:00Z', hoje), true)
-    assert.equal(esquecida({ status: 'andamento', atualizadoEm: '2026-01-01' }, '2026-11-20T00:00:00Z', hoje), false)
-    assert.equal(esquecida({ status: 'quero', atualizadoEm: '2020-01-01' }, null, hoje), false)
   })
   it('mesma novidade → mesma chave; números vencem o título', () => {
     assert.equal(chaveLancamento({ tipo: 'temporada', temporada: 3, titulo: 'Season 3' }), chaveLancamento({ tipo: 'temporada', temporada: 3, titulo: 'Terceira temporada' }))

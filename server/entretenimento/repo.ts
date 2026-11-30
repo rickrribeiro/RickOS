@@ -1,10 +1,12 @@
 import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import {
+  NOTA_CADASTRO,
   PROGRESSO_VAZIO,
   SITUACOES_LANCAMENTO,
   STATUS_EXTERNO,
   STATUS_PESSOAL,
+  TIPOS_CONSUMO,
   TIPOS_LANCAMENTO,
   TIPOS_OBRA,
   avancar,
@@ -298,7 +300,10 @@ function ultimoCiclo(db: Database, o: Obra): Ciclo | null {
   return r ? aCiclo(r, o.tipo) : null
 }
 
-function evento(db: Database, obraId: number, cicloId: number | null, tipo: TipoEvento, antes: unknown, depois: unknown, quando = agora(), nota: string | null = null): void {
+/** Nota aplicada a todo evento gravado enquanto vale (o cadastro marca os seus com NOTA_CADASTRO). */
+let notaDosEventos: string | null = null
+
+function evento(db: Database, obraId: number, cicloId: number | null, tipo: TipoEvento, antes: unknown, depois: unknown, quando = agora(), nota: string | null = notaDosEventos): void {
   exec(db, 'INSERT INTO ent_events (workId, cycleId, at, kind, before, after, note) VALUES (?, ?, ?, ?, ?, ?, ?)', [
     obraId,
     cicloId,
@@ -440,12 +445,18 @@ export function criarObra(input: ObraInput): Promise<ObraResumo> {
     )
     const o = obraRow(db, lastId(db))
     const p = input.progresso ? normalizarProgresso(tipo, input.progresso) : null
-    // status inicial com as mesmas transições de uma mudança (abre/fecha ciclo)
-    if (p && status !== 'quero') {
-      const c = abrirCiclo(db, o, p)
-      if (diffProgresso(PROGRESSO_VAZIO, p)) evento(db, o.id, c.id, 'progresso', null, p)
+    // o que se informa ao cadastrar é registro, não consumo: os eventos levam a nota do cadastro
+    notaDosEventos = NOTA_CADASTRO
+    try {
+      // status inicial com as mesmas transições de uma mudança (abre/fecha ciclo)
+      if (p && status !== 'quero') {
+        const c = abrirCiclo(db, o, p)
+        if (diffProgresso(PROGRESSO_VAZIO, p)) evento(db, o.id, c.id, 'progresso', null, p)
+      }
+      aplicarStatus(db, o, status)
+    } finally {
+      notaDosEventos = null
     }
-    aplicarStatus(db, o, status)
     return o.id
   })
   return id.then(obterResumo)
@@ -714,6 +725,7 @@ interface Indices {
   ciclos: Map<number, { ultimo: Row; total: number }>
   lancamentos: Map<number, Lancamento[]>
   atividade: Map<number, string>
+  consumo: Map<number, string>
   novidades: Map<number, number>
 }
 
@@ -735,10 +747,14 @@ function indices(db: Database, ids: number[] | null): Indices {
     lancamentos.set(l.obraId, [...(lancamentos.get(l.obraId) ?? []), l])
   }
   const atividade = new Map(all<{ workId: number; at: string }>(db, `SELECT workId, MAX(at) AS at FROM ent_events ${filtro} GROUP BY workId`, ps).map((r) => [Number(r.workId), String(r.at)]))
+  const tiposConsumo = TIPOS_CONSUMO.map((k) => `'${k}'`).join(', ')
+  const consumo = new Map(
+    all<{ workId: number; at: string }>(db, `SELECT workId, MAX(at) AS at FROM ent_events ${filtro ? filtro + ' AND' : 'WHERE'} kind IN (${tiposConsumo}) GROUP BY workId`, ps).map((r) => [Number(r.workId), String(r.at)])
+  )
   const novidades = new Map(
     all<{ workId: number; n: number }>(db, `SELECT workId, COUNT(*) AS n FROM ent_news ${filtro ? filtro + ' AND' : 'WHERE'} status = 'nova' AND workId IS NOT NULL GROUP BY workId`, ps).map((r) => [Number(r.workId), Number(r.n)])
   )
-  return { franquias, ciclos, lancamentos, atividade, novidades }
+  return { franquias, ciclos, lancamentos, atividade, consumo, novidades }
 }
 
 function resumo(o: Obra, ix: Indices): ObraResumo {
@@ -756,6 +772,7 @@ function resumo(o: Obra, ix: Indices): ObraResumo {
     ultimoLancado,
     proximoAnunciado: anunciados[0] ?? null,
     ultimaAtividadeEm: ix.atividade.get(o.id) ?? null,
+    ultimoConsumoEm: ix.consumo.get(o.id) ?? null,
     emDia: emDia(o.tipo, ciclo?.progresso ?? null, ultimoLancado),
     novidades: ix.novidades.get(o.id) ?? 0
   }
