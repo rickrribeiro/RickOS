@@ -512,7 +512,8 @@ export function normalizarTitulo(s: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    // letras e números de qualquer escrita (títulos alternativos em japonês, coreano…)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
 
