@@ -3,6 +3,7 @@ import { t, type MessageKey } from '../../../i18n'
 import { Biblioteca } from '../components/Biblioteca'
 import { DetalheDaFranquia, DetalheDaObra } from '../components/Detalhes'
 import { FormObra } from '../components/FormObra'
+import { Historico } from '../components/Historico'
 import { Livros } from '../components/Livros'
 import { VisaoGeral, type Destino } from '../components/VisaoGeral'
 import { ToastDesfazer } from '../components/ui'
@@ -13,7 +14,7 @@ import '../entretenimento.css'
 const ABAS = ['visao', 'biblioteca', 'radar', 'livros', 'historico'] as const
 type Aba = (typeof ABAS)[number]
 /** Abas que ainda não têm conteúdo (próximas etapas): mostram só um aviso honesto, sem dado fictício. */
-const PRONTAS: Aba[] = ['visao', 'biblioteca', 'livros']
+const PRONTAS: Aba[] = ['visao', 'biblioteca', 'livros', 'historico']
 
 type Aberto = { tipo: 'obra'; id: number; progresso?: boolean } | { tipo: 'franquia'; id: number }
 
@@ -105,6 +106,8 @@ export function EntretenimentoPage(): React.ReactElement {
         <div className="ent-estado">{carregando ? t('ent.bib.carregando') : null}</div>
       ) : aba === 'visao' ? (
         <VisaoGeral onNova={() => setNova(true)} onAbrirObra={(id, o) => abrir({ tipo: 'obra', id, progresso: o?.progresso }, false)} onAbrirFranquia={(id) => abrir({ tipo: 'franquia', id }, false)} onIr={ir} />
+      ) : aba === 'historico' ? (
+        <Historico onAbrirObra={(id) => abrir({ tipo: 'obra', id }, false)} />
       ) : aba === 'livros' ? (
         <Livros key={pedido.n} filtroInicial={pedido.filtro} onNova={() => setNova(true)} onAbrir={(id) => abrir({ tipo: 'obra', id }, false)} />
       ) : (

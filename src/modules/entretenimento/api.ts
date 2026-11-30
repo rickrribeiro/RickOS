@@ -8,6 +8,7 @@ import type {
   LancamentoInput,
   ObraInput,
   ObraResumo,
+  PaginaHistorico,
   Passo,
   Progresso,
   ResultadoProgresso
@@ -19,6 +20,8 @@ export interface EntApi {
   obter(id: number): Promise<DetalheObra>
   franquias(): Promise<Franquia[]>
   historico(filtro?: FiltroHistorico): Promise<EventoHistorico[]>
+  /** Página do histórico (cursor) com os mesmos filtros. */
+  paginaHistorico(filtro?: FiltroHistorico): Promise<PaginaHistorico>
   criar(input: ObraInput, reqId?: string): Promise<ObraResumo>
   atualizar(id: number, patch: Partial<Omit<ObraInput, 'tipo' | 'progresso'>>): Promise<ObraResumo>
   excluir(id: number): Promise<void>
@@ -48,6 +51,7 @@ export const ENT_METHODS: (keyof EntApi)[] = [
   'obter',
   'franquias',
   'historico',
+  'paginaHistorico',
   'criar',
   'atualizar',
   'excluir',

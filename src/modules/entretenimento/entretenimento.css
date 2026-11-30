@@ -275,6 +275,30 @@ textarea.ent-campo { resize: vertical; min-height: 80px; font-family: inherit; }
 .ent-vazia-livros span:nth-child(2) { height: 64px; opacity: 0.7; }
 .ent-vazia-livros span:nth-child(3) { height: 50px; transform: rotate(10deg); transform-origin: bottom left; opacity: 0.5; }
 
+/* histórico */
+.ent-hist-filtros input[type='date'] { height: 28px; font-size: 12.5px; padding: 0 8px; border-radius: 999px; }
+.ent-hist-filtros .ent-seg button { padding: 4px 12px; }
+.ent-hist { display: flex; flex-direction: column; gap: 18px; max-width: 860px; }
+.ent-hist-dia h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 6px; position: sticky; top: 0; padding: 4px 0; background: var(--bg-primary); z-index: 1; }
+.ent-hist-dia h3::first-letter { text-transform: uppercase; }
+.ent-hist-dia > ul { list-style: none; display: flex; flex-direction: column; border-left: 2px solid var(--border); margin-left: 4px; }
+.ent-hist-item { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 0 7px 14px; position: relative; font-size: 13px; }
+.ent-hist-item::before { content: ''; position: absolute; left: -5px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg-primary); }
+.ent-hist-item.ajuste::before { background: var(--text-muted); }
+.ent-hist-item[class*='k-ciclo']::before { background: var(--success); }
+.ent-hist-item.ajuste .ent-hist-texto { color: var(--text-secondary); }
+.ent-hist-item > time, .ent-hist-sub time { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; white-space: nowrap; }
+.ent-hist-corpo { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; align-items: baseline; }
+.ent-hist-obra { font-weight: 600; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ent-hist-obra small { font-weight: 400; color: var(--text-muted); margin-left: 6px; font-size: 11.5px; }
+.ent-hist-obra:hover { text-decoration: underline; }
+.ent-hist-texto { min-width: 0; overflow-wrap: anywhere; }
+.ent-hist-n { font-size: 12px; color: var(--accent); }
+.ent-hist-n:hover { text-decoration: underline; }
+.ent-hist-sub { list-style: none; flex-basis: 100%; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding: 6px 10px; border-radius: var(--radius); background: var(--bg-tertiary); font-size: 12.5px; }
+.ent-hist-sub li { display: flex; gap: 10px; }
+.ent-hist-mais { align-self: flex-start; }
+
 /* ── celular ─────────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   .ent-so-desktop { display: none; }
@@ -305,6 +329,8 @@ textarea.ent-campo { resize: vertical; min-height: 80px; font-family: inherit; }
   .ent-parada { grid-template-columns: 32px minmax(0, 1fr); }
   .ent-parada .ent-continuar-a { grid-column: 1 / -1; justify-content: flex-start; padding-left: 44px; }
   .ent-ciclo-linha { grid-template-columns: auto auto minmax(0, 1fr); }
+  .ent-hist-item { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ent-hist-corpo { flex-direction: column; gap: 1px; }
   .ent-ciclo-prog { grid-column: 1 / -1; }
   .ent-livro { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
   .ent-livro .ent-linha-c:not(.acoes) { display: none; }
