@@ -74,16 +74,36 @@ RICKOS_AUTORIZAR_MIGRACAO="<caminho do .db>:<versão>-><versão>#<sha dos objeto
 
 O valor exato aparece na mensagem de erro (ou em `previsaoDeMigracao`). O app grava `pre-migracao-*.db` antes de criar as tabelas. Depois, reinicie sem a variável.
 
+**Migração 49 (E02):** `ent_franchises.favorite` e `ent_franchises.cover` (`ALTER` dentro de `try/catch`; banco novo já nasce com as colunas). Exige uma autorização `…:48->49` na primeira abertura, do mesmo jeito.
+
 ## 6. API (`window.api.ent`)
 
-`listar`, `obter`, `franquias`, `historico(filtro)`, `criar`, `atualizar`, `excluir`, `progresso(id, progresso, { correcao })`, `avancar(id, passo)`, `novoCiclo`, `criarFranquia`, `atualizarFranquia`, `excluirFranquia`, `registrarLancamento`, `excluirLancamento`. Evento `ent:updated { kind, obraId }`. Nenhum canal chama IA.
+`listar`, `obter`, `franquias`, `historico(filtro)`, `criar(input, reqId)`, `atualizar`, `excluir`, `progresso(id, progresso, { correcao }, reqId)`, `avancar(id, passo, reqId)`, `desfazer(token)`, `novoCiclo(id, reqId)`, `criarFranquia(input, reqId)`, `atualizarFranquia`, `excluirFranquia`, `definirCapa(alvo, id, base64)`, `removerCapa(alvo, id)`, `registrarLancamento`, `excluirLancamento`. `progresso`/`avancar` devolvem `{ obra, desfazer }`. Evento `ent:updated { kind, obraId }`. Nenhum canal chama IA nem busca nada fora.
 
-## 7. Estado das fases
+## 7. Biblioteca (E02)
+
+* **Código:** `shared/entretenimentoBiblioteca.ts` (busca/filtros/ordem/agrupamento, puro e testado) e `src/modules/entretenimento/` (`store/entStore.ts`, `components/`, `lib/`, `entretenimento.css`).
+* **Abas:** só a Biblioteca funciona; Visão geral, Radar, Livros e Histórico mostram um aviso de "próxima etapa", sem dado fictício e sem botão de IA.
+* **Cards agrupados:** franquia com 2 obras ou mais = um card (linhas por tipo; vários filmes viram "N de M assistidos", derivado dos registros). Obra solta ou única da franquia = card próprio. Com filtro, a franquia aparece se alguma obra passar e o card diz "+N fora do filtro"; franquia vazia só aparece sem filtro. A visualização em lista mostra uma obra por linha. A escolha de visualização e a ordem ficam no `localStorage` (`rickos:ent:*`), como as outras preferências por aparelho.
+* **Livros** ficam fora da Biblioteca e do cadastro rápido (aba própria na E03).
+* **Ações de um clique:** o "+1" dos cards aparece em obras em andamento/pausadas; filme não visto ganha "Assisti" (que conclui). Capítulo especial ("Extra 3") desabilita o +1 (atualize à mão). Concluir temporada não conclui a obra.
+* **Duplicidade:** cada escrita leva um `reqId`; o servidor (`umaVez` em `rpc.ts`) devolve o mesmo resultado para o mesmo id por 2 min (duplo clique, reenvio). No cliente, uma ação por obra de cada vez (`pendentes`) e formulários travam o segundo envio.
+* **Desfazer:** `progresso`/`avancar` fotografam ciclos, status e o último evento da obra; o toast oferece "Desfazer" por 8 s (o servidor aceita por 10 min). Desfazer apaga os eventos criados por aquela ação (o clique acidental não foi consumo) e restaura ciclos e status; recusa se algo mais mudou na obra depois. Os tokens ficam em memória (reiniciar o servidor os descarta).
+* **Correção:** "Definir progresso" com "É uma correção" grava evento `correcao` (não conta como consumo, não muda o status) e pode corrigir o último ciclo já fechado.
+* **Capas:** o usuário escolhe a imagem (seletor do navegador, `src/api/files.ts`); o navegador reduz para no máximo 600×900 em JPEG (canvas) e envia em base64. O servidor (`capas.ts`) valida formato pelo conteúdo (JPG/PNG/WebP/GIF), até 5 MB, de 64 a 6000 px por lado e a proporção, grava em `<dataDir>/entretenimento/capas/<sha>.ext` e serve em `/api/ent/capa/<arquivo>` (mesma origem e sessão no desktop e na web, cache imutável). Trocar, remover ou excluir apaga o arquivo que ficou sem dono. Franquia sem capa própria mostra a de uma obra dela. Sem capa: placeholder com as iniciais sobre um degradê derivado do acento do tema.
+* **Metadados externos (TMDB/AniList):** ficam para a E04, por botão, com chave opcional pela infraestrutura de credenciais.
+
+## 8. Testes
+
+* `server/entretenimento/__tests__/`: domínio, repositório, E02 (desfazer, idempotência, capas, franquias) e biblioteca (agrupamento/filtros/ordem).
+* Interface: Playwright contra um servidor descartável (`RICKOS_DATA_DIR` temporário, portas próprias), desktop e 390px: +1/desfazer, cliques repetidos, capítulo especial, filtros parciais, busca por título japonês, cadastro com franquia nova, upload de capa, correção, exclusão de franquia, preferência de visualização e ausência de canais de IA. O script não é versionado (dados de teste).
+
+## 9. Estado das fases
 
 | Fase | Estado |
 |---|---|
 | E01 Fundação | concluída: domínio puro, tabelas, repositório, canais `ent:*`, `window.api.ent`, 45 testes |
-| E02 Biblioteca | — |
+| E02 Biblioteca | concluída: cards agrupados e lista, cadastro rápido, franquias, capas locais, detalhes, progresso com desfazer, busca/filtros/ordenação |
 | E03 Experiência pessoal | — |
 | E04 IA (enriquecimento, Radar) | — |
 | E05 Inteligência de franquias | — |
