@@ -93,7 +93,7 @@ export function Biblioteca({
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-secondary ent-so-desktop" onClick={() => setImportar(true)} title={t('ent.imp.titulo')}>
+        <button type="button" className="btn btn-secondary ent-imp-botao" onClick={() => setImportar(true)} title={t('ent.imp.titulo')}>
           {t('ent.imp.botao')}
         </button>
         <button type="button" className="btn btn-primary" onClick={onNova}>

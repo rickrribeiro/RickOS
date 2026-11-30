@@ -48,7 +48,13 @@ export function textoProxima(tipo: TipoObra, p: Progresso | null | undefined): s
 
 /** Progresso para exibir numa obra: o do ciclo; sem marcador, o status. */
 export function resumoDaObra(tipo: TipoObra, status: StatusPessoal, ciclo: Ciclo | null): string {
-  return textoProgresso(tipo, ciclo?.progresso) ?? (status === 'quero' || !ciclo ? rotuloStatus(tipo, status) : t('ent.prog.naoIniciado'))
+  const p = textoProgresso(tipo, ciclo?.progresso)
+  if (p) return p
+  // sem marcador: concluída/abandonada/na fila mostram o status; em andamento cadastrada/importada
+  // sem progresso não é "não iniciada", é progresso não informado
+  if (status !== 'andamento' && status !== 'pausado') return rotuloStatus(tipo, status)
+  if (!ciclo) return rotuloStatus(tipo, status)
+  return ciclo.datasDoRegistro ? t('ent.prog.naoInformado') : t('ent.prog.naoIniciado')
 }
 
 /** Pedaço de progresso (antes/depois de um evento) em texto curto. */

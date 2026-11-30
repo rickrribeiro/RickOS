@@ -397,5 +397,6 @@ export const entretenimento = {
   'ent.imp.confirmarAcao': 'Importar',
   'ent.imp.confirmaTexto': '¿Crear {criar} obras y {franquias} franquicias y completar {atualizar} existentes? Antes se guarda una copia de la base. Todo se guarda de una vez (si algo falla, no se aplica nada) y el progreso importado no cuenta como consumo.',
   'ent.imp.feito': 'Listo: {criadas} obras creadas, {atualizadas} completadas, {franquias} franquicias nuevas.',
-  'ent.imp.backup': 'Copia de seguridad previa: {arquivo}'
+  'ent.imp.backup': 'Copia de seguridad previa: {arquivo}',
+  'ent.prog.naoInformado': 'Progreso no indicado'
 }

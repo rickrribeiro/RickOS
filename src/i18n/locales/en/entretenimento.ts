@@ -397,5 +397,6 @@ export const entretenimento = {
   'ent.imp.confirmarAcao': 'Import',
   'ent.imp.confirmaTexto': 'Create {criar} titles and {franquias} franchises and fill in {atualizar} existing ones? A copy of the database is saved first. Everything is saved at once (if anything fails, nothing is applied) and imported progress does not count as watched/read.',
   'ent.imp.feito': 'Done: {criadas} titles created, {atualizadas} filled in, {franquias} new franchises.',
-  'ent.imp.backup': 'Backup taken before: {arquivo}'
+  'ent.imp.backup': 'Backup taken before: {arquivo}',
+  'ent.prog.naoInformado': 'Progress not provided'
 }

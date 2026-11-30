@@ -26,6 +26,8 @@ export function passoPrincipal(o: ObraResumo): Passo | null {
   if (o.status === 'concluido' || o.status === 'abandonado') return null
   // nos cards, o "+1" fica para o que está em andamento/pausado; filme não visto ganha o "Assisti"
   if (o.status === 'quero' && o.tipo !== 'filme') return null
+  // cadastrada/importada sem saber onde parou: "+1" marcaria o 1º episódio/capítulo, errado; informe antes
+  if (o.ciclo?.datasDoRegistro && o.tipo !== 'filme' && !textoProgresso(o.tipo, o.ciclo.progresso)) return null
   // livro: "+1" só quando lê por capítulo (página e % se digitam: AtualizarLivro)
   if (o.tipo === 'livro') return o.ciclo && unidadeDoLivro(o.ciclo.progresso) === 'capitulo' ? 'capitulo' : null
   return passosDoTipo(o.tipo)[0] ?? null
@@ -88,8 +90,9 @@ export function CardItem({ item, onAbrirObra, onAbrirFranquia }: { item: ItemBib
     const o = item.obra
     const prog = textoProgresso(o.tipo, o.ciclo?.progresso)
     return (
-      <article className="ent-card" onClick={() => onAbrirObra(o)}>
-        <Capa nome={o.capa} titulo={o.titulo} tipo={o.tipo} />
+      <article className={`ent-card ${o.capa ? '' : 'sem-capa'}`} onClick={() => onAbrirObra(o)}>
+        {/* sem capa: selo pequeno de iniciais, card compacto (a maior parte da coleção não tem imagem) */}
+        <Capa nome={o.capa} titulo={o.titulo} tipo={o.tipo} tamanho={o.capa ? 'm' : 'p'} />
         <div className="ent-card-corpo">
           <div className="ent-card-topo">
             <h3 title={o.titulo}>{o.titulo}</h3>
@@ -125,8 +128,8 @@ export function CardItem({ item, onAbrirObra, onAbrirFranquia }: { item: ItemBib
   }
   const escondidas = grupos.slice(visiveis.length).reduce((n, g) => n + g.obras.length, 0)
   return (
-    <article className="ent-card franquia" onClick={() => onAbrirFranquia(franquia.id)}>
-      <Capa nome={capaDaFranquia(franquia, obras)} titulo={franquia.titulo} />
+    <article className={`ent-card franquia ${capaDaFranquia(franquia, obras) ? '' : 'sem-capa'}`} onClick={() => onAbrirFranquia(franquia.id)}>
+      <Capa nome={capaDaFranquia(franquia, obras)} titulo={franquia.titulo} tamanho={capaDaFranquia(franquia, obras) ? 'm' : 'p'} />
       <div className="ent-card-corpo">
         <div className="ent-card-topo">
           <h3 title={franquia.titulo}>{franquia.titulo}</h3>
