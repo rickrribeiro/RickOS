@@ -432,5 +432,17 @@ export const links = {
   'links.ia.aprovarMarcadas': 'Aplicar {count} selecionada|Aplicar {count} selecionadas',
   'links.ia.rejeitarMarcadas': 'Rejeitar {count}',
   'links.ia.aprovadas': '{count} sugestão aplicada.|{count} sugestões aplicadas.',
-  'links.ia.rejeitadas': '{count} sugestão rejeitada.|{count} sugestões rejeitadas.'
+  'links.ia.rejeitadas': '{count} sugestão rejeitada.|{count} sugestões rejeitadas.',
+  'links.exp.botao': 'Exportar…',
+  'links.exp.titulo': 'Exportar links (JSON)',
+  'links.exp.tudo': 'Todos os links (inclusive arquivados)',
+  'links.exp.resultado': 'O resultado atual (visão e filtros)',
+  'links.exp.selecionados': 'Só o selecionado ({count})|Só os selecionados ({count})',
+  'links.exp.integral': 'Completo (backup: notas, datas, aberturas, projetos)',
+  'links.exp.compartilhar': 'Para compartilhar (só endereço, título, finalidade, categoria, tags e descrição)',
+  'links.exp.avisoIntegral': 'O arquivo completo contém suas notas e seu histórico: guarde-o em lugar privado. Ele pode ser restaurado em Importar.',
+  'links.exp.avisoCompartilhar': 'Links com credenciais/tokens no endereço ou internos ficam de fora. Revise o arquivo antes de enviar.',
+  'links.exp.baixar': 'Baixar JSON',
+  'links.exp.feito': '{count} link exportado.|{count} links exportados.',
+  'links.exp.omitidos': '{count} omitido (sensível ou interno).|{count} omitidos (sensíveis ou internos).'
 }

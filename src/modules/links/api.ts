@@ -3,7 +3,7 @@ import type {
   PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks, PreviaImportacao, DecisoesImportacao,
   ResultadoImportacao, PreviaMudou, EstimativaIa, JobIa, PropostaIa, AprovacaoProposta
 } from '../../../shared/links/tipos'
-import type { FormatoImportacao } from '../../../shared/links/importacao'
+import type { ArquivoJson, FormatoImportacao } from '../../../shared/links/importacao'
 
 type CategoriaInput = { name: string; color?: string; icon?: string | null }
 
@@ -43,6 +43,7 @@ export interface LinksApi {
   importCorrigir: (previaId: string, i: number, url: string) => Promise<PreviaImportacao>
   importAplicar: (previaId: string, decisoes: DecisoesImportacao) => Promise<ResultadoImportacao | PreviaMudou>
   importDescartar: (previaId: string) => Promise<void>
+  exportar: (p: { escopo: 'tudo' | 'ids' | 'filtros'; ids?: number[]; filtros?: FiltrosLinks; modo: 'integral' | 'compartilhar' }) => Promise<{ arquivo: ArquivoJson; omitidos: number }>
   /** "Buscar título" (só por botão; nunca grava; links internos são recusados). */
   buscarTitulo: (alvo: { id?: number; url?: string }) => Promise<ResultadoTitulo>
   buscarTitulos: (ids: number[]) => Promise<ResultadoTitulo[]>
@@ -72,6 +73,6 @@ export const LINKS_METHODS: (keyof LinksApi)[] = [
   'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
   'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
   'bulkPreview', 'bulkApply',
-  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar', 'buscarTitulo', 'buscarTitulos',
+  'importPreview', 'importPreviewItens', 'importCorrigir', 'importAplicar', 'importDescartar', 'exportar', 'buscarTitulo', 'buscarTitulos',
   'iaEstimar', 'iaIniciar', 'iaCancelar', 'iaJob', 'iaPropostas', 'iaAprovar', 'iaRejeitar'
 ]

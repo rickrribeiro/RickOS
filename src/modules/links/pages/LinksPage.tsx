@@ -8,6 +8,7 @@ import { Organizar } from '../components/Organizar'
 import { VisaoGeral } from '../components/VisaoGeral'
 import { Importar } from '../components/importacao/Importar'
 import { CapturarSafari } from '../components/importacao/CapturarSafari'
+import { Exportar } from '../components/importacao/Exportar'
 import { ConfirmarIa, PainelIa, PropostasIa } from '../components/ia/SugestoesIa'
 import type { JobIa } from '../../../../shared/links/tipos'
 import { reiniciarTriagem, Triagem } from '../components/Triagem'
@@ -28,6 +29,7 @@ export function LinksPage(): React.ReactElement {
   const [excluindo, setExcluindo] = useState<LinkV2 | null>(null)
   const [organizando, setOrganizando] = useState(false)
   const [importando, setImportando] = useState(false)
+  const [exportando, setExportando] = useState(false)
   const [capturando, setCapturando] = useState(false)
   const [iaIds, setIaIds] = useState<number[] | null>(null)
   const [job, setJob] = useState<JobIa | null>(null)
@@ -102,6 +104,7 @@ export function LinksPage(): React.ReactElement {
     aviso: setAviso,
     detalhes: (url) => setNovoCom(url),
     importar: () => setImportando(true),
+    exportar: () => setExportando(true),
     triar: () => s.setVisao('triagem'),
     capturarSafari: () => setCapturando(true),
     sugerirIa: (ids) => ids.length && setIaIds(ids)
@@ -189,6 +192,7 @@ export function LinksPage(): React.ReactElement {
           }}
         />
       )}
+      {exportando && <Exportar onClose={() => setExportando(false)} onAviso={setAviso} />}
       {importando && (
         <Importar
           destinoInicial={(['inbox', 'primary', 'later', 'library'] as const).find((f) => f === s.visao)}

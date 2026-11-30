@@ -8,6 +8,7 @@ import * as repo from './repo'
 import * as importacao from './importacao'
 import * as metadados from './metadados'
 import * as ia from './ia'
+import { exportar, type PedidoExportacao } from './exportacao'
 import type { AprovacaoProposta } from '../../shared/links/tipos'
 import type { FormatoImportacao } from '../../shared/links/importacao'
 import type { DecisoesImportacao } from '../../shared/links/tipos'
@@ -27,6 +28,7 @@ export function registerLinksRpc(handle: Handle): void {
   // ── V2 ──
   handle('links:list', (_, filtros: FiltrosLinks, ordem: OrdemLinks, limite: number, offset: number) => repo.listar(filtros, ordem, limite, offset))
   handle('links:ids', (_, filtros: FiltrosLinks, ordem: OrdemLinks) => repo.idsQueCasam(filtros, ordem))
+  handle('links:exportar', (_, pedido: PedidoExportacao) => exportar(pedido))
   handle('links:get', (_, id: number) => repo.obter(id))
   handle('links:getMany', (_, ids: number[]) => repo.obterVarios(ids))
   handle('links:counts', () => repo.contagens())

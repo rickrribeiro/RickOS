@@ -432,5 +432,17 @@ export const links = {
   'links.ia.aprovarMarcadas': 'Apply {count} selected|Apply {count} selected',
   'links.ia.rejeitarMarcadas': 'Reject {count}',
   'links.ia.aprovadas': '{count} suggestion applied.|{count} suggestions applied.',
-  'links.ia.rejeitadas': '{count} suggestion rejected.|{count} suggestions rejected.'
+  'links.ia.rejeitadas': '{count} suggestion rejected.|{count} suggestions rejected.',
+  'links.exp.botao': 'Export…',
+  'links.exp.titulo': 'Export links (JSON)',
+  'links.exp.tudo': 'All links (including archived)',
+  'links.exp.resultado': 'The current result (view and filters)',
+  'links.exp.selecionados': 'Only the selected one ({count})|Only the selected ({count})',
+  'links.exp.integral': 'Full (backup: notes, dates, opens, projects)',
+  'links.exp.compartilhar': 'For sharing (address, title, purpose, category, tags and description only)',
+  'links.exp.avisoIntegral': 'The full file contains your notes and history: keep it somewhere private. It can be restored via Import.',
+  'links.exp.avisoCompartilhar': 'Links with credentials/tokens in the address or internal links are left out. Review the file before sending.',
+  'links.exp.baixar': 'Download JSON',
+  'links.exp.feito': '{count} link exported.|{count} links exported.',
+  'links.exp.omitidos': '{count} left out (sensitive or internal).|{count} left out (sensitive or internal).'
 }

@@ -108,6 +108,7 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     await c('links:importAplicar', pv.id, { reqId: 'req-semia-0001', destino: 'inbox' })
     const pv2 = await c<{ id: string }>('links:importPreviewItens', [{ url: 'https://example.com/aba', titulo: 'Aba', grupo: 'Janela 1' }])
     await c('links:importDescartar', pv2.id)
+    await c('links:exportar', { escopo: 'tudo', modo: 'integral' })
     // buscar título (L3) com link interno: recusado antes de qualquer rede
     const interno = await c<{ id: number }>('links:add', { url: 'http://10.0.0.1/painel' })
     const rt = await c<{ ok: boolean; motivo?: string }>('links:buscarTitulo', { id: interno.id })

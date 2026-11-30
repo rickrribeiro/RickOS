@@ -18,6 +18,7 @@ export interface AcoesLista {
   importar: () => void
   triar: () => void
   capturarSafari: () => void
+  exportar: () => void
   /** IA manual (LK-307): abre a confirmação com o escopo dado. */
   sugerirIa: (ids: number[]) => void
 }
@@ -86,6 +87,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
           onSalvo={acoes.aviso}
           onDetalhes={acoes.detalhes}
           onImportar={acoes.importar}
+          onExportar={acoes.exportar}
           onCapturarSafari={acoes.capturarSafari}
         />
       )}

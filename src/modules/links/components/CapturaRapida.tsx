@@ -11,13 +11,14 @@ import { mensagemDe } from './ui'
  * classificação silenciosa. Categoria é opcional. Nada de IA nem busca de conteúdo.
  * Ao lado: "Importar…" (várias URLs, OneTab, favoritos, JSON — LK-304).
  */
-export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, onDetalhes, onImportar, onCapturarSafari, autoFocus }: {
+export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, onDetalhes, onImportar, onExportar, onCapturarSafari, autoFocus }: {
   finalidadeInicial?: Finalidade
   categoriaInicial?: number | null
   onSalvo: (mensagem: string) => void
   onDetalhes: (url: string) => void
   /** Abre a importação de várias URLs / OneTab / favoritos / JSON (LK-304). */
   onImportar?: () => void
+  onExportar?: () => void
   /** Captura de abas do Safari: só aparece no app desktop do macOS (LK-308). */
   onCapturarSafari?: () => void
   autoFocus?: boolean
@@ -94,6 +95,11 @@ export function CapturaRapida({ finalidadeInicial, categoriaInicial, onSalvo, on
         {onImportar && (
           <button type="button" className="lk-link lk-importar" onClick={onImportar}>
             ⇪ {t('links.imp.botao')}
+          </button>
+        )}
+        {onExportar && (
+          <button type="button" className="lk-link lk-importar" onClick={onExportar}>
+            ⇩ {t('links.exp.botao')}
           </button>
         )}
         {onCapturarSafari && window.desktop?.safari && (

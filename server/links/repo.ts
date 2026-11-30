@@ -237,10 +237,10 @@ export async function listar(filtros: FiltrosLinks = {}, ordem: OrdemLinks = 're
 }
 
 /** Ids que casam com os filtros (para "abrir por tag" e seleção de todos os resultados). */
-export async function idsQueCasam(filtros: FiltrosLinks = {}, ordem: OrdemLinks = 'recentes'): Promise<number[]> {
+export async function idsQueCasam(filtros: FiltrosLinks = {}, ordem: OrdemLinks = 'recentes', limite: number = LIMITES.lote): Promise<number[]> {
   return ler((db) => {
     const { where, params } = montarWhere(filtros ?? {}, projetosQueCasam(db))
-    return all<{ id: number }>(db, `SELECT l.id FROM links l ${where} ORDER BY ${ORDEM_SQL[ordem] ?? ORDEM_SQL.recentes} LIMIT ?`, [...params, LIMITES.lote]).map((r) => r.id)
+    return all<{ id: number }>(db, `SELECT l.id FROM links l ${where} ORDER BY ${ORDEM_SQL[ordem] ?? ORDEM_SQL.recentes} LIMIT ?`, [...params, Math.min(limite, 50_000)]).map((r) => r.id)
   })
 }
 
