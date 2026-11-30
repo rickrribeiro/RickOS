@@ -29,6 +29,7 @@ function abaSalva(): Aba {
 
 export function EntretenimentoPage(): React.ReactElement {
   const { carregar, carregado, carregando, erro } = useEntStore()
+  const temObras = useEntStore((s) => s.obras.length > 0)
   const [aba, setAba] = useState<Aba>(abaSalva)
   const [nova, setNova] = useState(false)
   const [pilha, setPilha] = useState<Aberto[]>([])
@@ -78,7 +79,7 @@ export function EntretenimentoPage(): React.ReactElement {
           <h2>{t('nav.page.entretenimento')}</h2>
           <p>{t('ent.subtitulo')}</p>
         </div>
-        {aba === 'visao' && carregado && (
+        {aba === 'visao' && carregado && temObras && (
           <button type="button" className="btn btn-primary" onClick={() => setNova(true)}>
             ＋ <span className="ent-so-desktop">{t('ent.acao.adicionar')}</span>
           </button>
