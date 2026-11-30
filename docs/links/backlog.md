@@ -11,9 +11,9 @@ Critérios `CA-*` estão em [aceite-e-testes.md](aceite-e-testes.md).
 | L0 | Auditoria, arquitetura, backlog, PoC Safari | ✅ aprovada com ajustes (2026-12-01) |
 | L1 | Fundação: modelo de dados, migração, categorias, tags, projetos, busca, filtros, lote, segurança de abertura | ✅ aprovada |
 | L2a | Navegação interna, visão geral v1, lista compacta, captura contextual, editor, preferências (base para a L3) | ✅ (aguardando aprovação) |
-| L3 | Importação, Inbox, triagem (com IA manual) e captura do Safari via JXA | ⬜ |
-| L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ⬜ |
-| L4 | Recorrência, consumo, fila, radar | ⬜ |
+| L3 | Importação, Inbox, triagem (com IA manual) e captura do Safari via JXA | ✅ |
+| L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ✅ |
+| L4 | Recorrência, consumo, fila, radar | ✅ |
 | L5 | Coleções e sessões | ⬜ |
 | L6 | rickOS Capture (Safari) | ⬜ |
 | L7 | Enriquecimento manual | ⬜ |

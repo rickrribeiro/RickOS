@@ -1,5 +1,12 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L2b e L4 concluídas (aguardando validação manual; L5 não iniciada)
+
+- **L2b:** apresentação em lista, cards ou agrupada (categoria, domínio, finalidade, tag, grupo de origem), por aparelho; tags extras num popover "+N"; filtros salvos (`link_saved_filters`) criados na lista, fixáveis na navegação e geridos em Organizar; categorias com mesclagem e arrastar; tags com cor e busca.
+- **L4:** recorrência pura em `shared/links/recorrencia.ts` (sem acúmulo, dia 31 → último dia, "hoje" do aparelho); migração 52; abrir pelo rickOS conclui a ocorrência; "Para abrir hoje" (concluir, pular, adiar, abrir todos); intenção/estado de consumo e "Concluir…" com destino; fila prioritária manual (`queuePosition`); radar determinístico (`server/links/rotina.ts`, limiares 7/30/60/90 por aparelho, adiar por regra em `link_radar_state`, Biblioteca nunca entra).
+- **Visão geral:** Primários → Para abrir hoje → Fila → Inbox → Radar → Categorias → Recentes (espaço para coleções marcado no código).
+- Testes: `recorrencia.test.ts`, `rotina.test.ts`, `semIa` e migração atualizados. Sem IA nessas funções.
+
 ## 2026-12-01 — L3 concluída (aguardando aprovação para a L2b)
 
 | Tarefa | Entrega |
