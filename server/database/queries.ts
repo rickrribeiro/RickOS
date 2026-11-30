@@ -2152,53 +2152,7 @@ export async function deleteExecution(id: string): Promise<void> {
   run(db, 'DELETE FROM prompt_executions WHERE id = ?', [id])
 }
 
-// ── Links ─────────────────────────────────────────────────────────────────────
-
-export interface DbLink {
-  id: number
-  title: string
-  url: string
-  checked: number
-  tags: string // JSON array
-  lastOpenedAt: string | null
-  createdAt: string
-}
-
-export async function getLinks(): Promise<DbLink[]> {
-  const db = await getDb()
-  return getAll<DbLink>(db, 'SELECT * FROM links ORDER BY id ASC')
-}
-
-export async function createLink(title: string, url: string, tags = '[]'): Promise<DbLink> {
-  const db = await getDb()
-  run(db, 'INSERT INTO links (title, url, checked, tags, createdAt) VALUES (?, ?, 0, ?, ?)', [
-    title,
-    url,
-    tags,
-    new Date().toISOString()
-  ])
-  return getOne<DbLink>(db, 'SELECT * FROM links WHERE id = ?', [lastInsertId(db)])!
-}
-
-export async function updateLink(id: number, title: string, url: string, tags = '[]'): Promise<void> {
-  const db = await getDb()
-  run(db, 'UPDATE links SET title = ?, url = ?, tags = ? WHERE id = ?', [title, url, tags, id])
-}
-
-export async function setLinkChecked(id: number, checked: number): Promise<void> {
-  const db = await getDb()
-  run(db, 'UPDATE links SET checked = ? WHERE id = ?', [checked, id])
-}
-
-export async function setLinkOpened(id: number): Promise<void> {
-  const db = await getDb()
-  run(db, 'UPDATE links SET lastOpenedAt = ? WHERE id = ?', [new Date().toISOString(), id])
-}
-
-export async function deleteLink(id: number): Promise<void> {
-  const db = await getDb()
-  run(db, 'DELETE FROM links WHERE id = ?', [id])
-}
+// ── Links: ver server/links/repo.ts (Links V2) ─────────────────────────────────
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Travel Stay Finder (favoritos, watches, histórico de preço/busca)

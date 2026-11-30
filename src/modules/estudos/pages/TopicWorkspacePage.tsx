@@ -1,3 +1,4 @@
+import { LinksVinculados } from '../../links/components/LinksVinculados'
 import React, { useEffect, useState } from 'react'
 import { useUIStore } from '../../../store/uiStore'
 import { useStudyStore } from '../store/studyStore'
@@ -151,6 +152,7 @@ export function TopicWorkspacePage(): React.ReactElement {
               {topicMeta.goal ? `${topicMeta.goal} · ` : ''}
               {tr('estudos.concluidos2', { done, count: nodes.length, pct })}
             </p>
+            <LinksVinculados filtro={{ estudoId: topic.id }} />
           </div>
         </div>
         <div className="study-header-actions">

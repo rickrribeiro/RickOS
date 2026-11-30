@@ -5,6 +5,8 @@
  * estudos:updated (dados de Estudos mudaram), estudos:ia (execução do tutor), estudos:sync (Sincronizar),
  * estudos:v2ia (execução do Learning Engine v2, piloto; ids próprios, separados do tutor),
  * chatgpt:estado / chatgpt:run / chatgpt:delta (Sign in with ChatGPT: conexão, execuções e texto ao vivo; nunca tokens).
+ * links:changed (Links V2: algum link, tag ou categoria mudou; payload vazio, o cliente recarrega),
+ * links:ia (Links V2: progresso de uma classificação por IA pedida pelo usuário; só contagens).
  */
 export type EventListener = (channel: string, payload: unknown) => void
 

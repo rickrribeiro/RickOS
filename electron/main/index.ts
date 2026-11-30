@@ -3,6 +3,7 @@ import fs from 'fs'
 import os from 'os'
 import { join } from 'path'
 import { startServer, StartedServer } from '../../server/index'
+import { registrarSafari } from './safari'
 
 /**
  * The desktop app is a client of the rickOS server — same as the web version.
@@ -117,6 +118,9 @@ ipcMain.on('desktop:openExternal', (_e, url: string) => {
 
 /** A interface vem do próprio servidor (mesma origem da API): nada de file:// nem Origin "null". */
 const uiUrl = (): string => RENDERER_DEV || `${serverUrl}/`
+
+// Captura de abas do Safari (LK-308): só macOS, só pela própria interface do rickOS.
+registrarSafari(uiUrl)
 
 function createWindow(): void {
   const win = new BrowserWindow({

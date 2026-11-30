@@ -15,11 +15,14 @@ npm run build:web && npm start           # produção web (dist/ + dist-server/)
 npm run screenshots                      # prints desktop×celular×skins em docs/screenshots/ (exige dev:web rodando)
 ```
 
-* Testes automatizados no monitoramento de passagens, na Central de Mensagens, no parser de transcripts do Prompt Runner, na Memória Pessoal, em Estudos, no Entretenimento e o guardrail do catálogo de IA: `npm test` (`node:test` via tsx, em `server/flights/__tests__/`, `server/chats/__tests__/`, `server/aiconv/__tests__/`, `server/memory/__tests__/`, `server/estudos/__tests__/`, `server/entretenimento/__tests__/` e `server/ia/__tests__/`). Extração da memória com LLM real: `npm run memory:evals`; prompts pedagógicos de Estudos com o Codex real: `npm run estudos:evals` (sob demanda). No resto, a verificação é typecheck + uso real.
+* Testes automatizados no monitoramento de passagens, na Central de Mensagens, no parser de transcripts do Prompt Runner, na Memória Pessoal, em Estudos, no Entretenimento, em Links e o guardrail do catálogo de IA: `npm test` (`node:test` via tsx, em `server/flights/__tests__/`, `server/chats/__tests__/`, `server/aiconv/__tests__/`, `server/memory/__tests__/`, `server/estudos/__tests__/`, `server/entretenimento/__tests__/`, `server/links/__tests__/` e `server/ia/__tests__/`). Extração da memória com LLM real: `npm run memory:evals`; prompts pedagógicos de Estudos com o Codex real: `npm run estudos:evals` (sob demanda). No resto, a verificação é typecheck + uso real.
 * **Nunca** use `tsc -b` nem `tsc` sem `--noEmit`: ele gera `.js` ao lado dos fontes.
 * Mudou `server/` ou `electron/`? Reinicie o `npm run dev`. O `dev:web` recarrega o servidor sozinho.
 * 🚨 **Banco real × migrações.** Abrir um banco cujo schema mudou migra **na hora, sem pedir confirmação** (só grava antes `pre-migracao-*.db` ao lado). Um `dev:web` sem `RICKOS_DATA_DIR` usa o banco **real** (`~/Library/Application Support/time-tracker`) e o hot reload do `tsx watch` aplica nele qualquer migração ou tabela nova que você acabou de escrever (foi o incidente da migração 48, em 2026-11-28). Por isso:
-  * Desenvolvendo ou testando: **sempre** em pasta descartável e porta própria: `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399 npm run dev:web` (com `RICKOS_PORT`, o Vite também aponta para ela). Para ter dados reais, copie o `timetracker.db` para essa pasta antes.
+  * `npm run dev` / `npm run dev:web` sem variáveis = uso cotidiano do usuário, com os dados reais. **Agentes nunca usam essa forma** para testar, validar ou experimentar.
+  * 🚨 **Agentes: todo teste, validação, roteiro de navegador, script ou experimento que possa escrever dados roda isolado**: banco em pasta descartável e porta própria, `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399 RICKOS_WEB_PORT=5399 npm run dev:web` (com `RICKOS_PORT`, o Vite também aponta para ela), com dados sintéticos. Para validar compatibilidade, use uma **cópia** do `timetracker.db` nessa pasta e apague-a depois. Nunca aponte nada para a pasta real.
+  * **Electron também grava na pasta real**: o perfil dele (`userData`: cookies, storage, cache) é `~/Library/Application Support/time-tracker`, a mesma pasta do banco. Para validar o desktop, rode uma **cópia** do build com outro `name` no `package.json`, `--user-data-dir=<pasta temporária>`, `--use-mock-keychain` e `RICKOS_SERVER_URL`/`ELECTRON_RENDERER_URL` apontando para o servidor/Vite isolados (assim o processo principal nem abre banco). Nunca abra o navegador real do usuário em testes: substitua `shell.openExternal` no processo principal.
+  * Testes automatizados já nascem isolados: o `npm test` pré-carrega `server/__tests__/isolamento.ts` (pasta temporária nova por processo, mesmo com `RICKOS_DATA_DIR` herdado), e `dataDir()` (`server/config.ts`) recusa, dentro do test runner do Node, qualquer pasta fora do diretório temporário, antes de ler ou criar algo (vale também para `npx tsx --test arquivo`). Teste novo que usa banco: crie a pasta com `mkdtemp` (ou os helpers `isolateDb`) e não contorne essa barreira.
   * **Nunca** suba, reinicie nem deixe rodando um servidor sobre o banco real enquanto edita `server/database/` (`schema.ts`, `MIGRATIONS`, `schemaPlanejamento.ts`). Se encontrar um `dev:web` do usuário rodando sobre o banco real, avise antes de mexer no schema.
   * Migração nova só chega ao banco real quando o usuário abrir o app/servidor dele. Se ela der errado: pare o servidor e restaure o `pre-migracao-*.db` como `timetracker.db`.
 
@@ -48,6 +51,7 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 | `server/aiconv/` | Prompt Runner: conversas com o Claude CLI (`--resume`, ramificação com `--fork-session`), permissões/perguntas via `--permission-prompt-tool stdio`, fila, imagens, worktree por conversa e mudanças/commit/PR (`git.ts`), importação de sessões do terminal (`~/.claude*/projects`), skills/comandos do Claude Code do usuário e dos projetos (`claudeSkills.ts`) |
 | `server/estudos/` | **Estudos**, em dois modos escolhidos em "＋ Novo estudo": **Estudo livre** (caderno: o que segue nesta linha) e **Estudo guiado** (`v2/`, Learning Engine; `study_topics.engine = 'v2'`; a IA do caderno recusa esses tópicos). Nunca chamar de v1/v2 na UI. Caderno: biblioteca/Continuar/SRS por direção sem IA (`repo.ts`), anexos, exportação/restauração e Sincronizar com Git (`bundle.ts`, `git.ts`, `adopt.ts`), tutor no Codex (`tutor.ts`, `material.ts`; prompts A–E em `shared/prompts/estudos/pedagogia/`) (ver `docs/estudos.md`) |
 | `server/memory/` | **Memória Pessoal**: memórias atômicas, Inbox de sugestões, Memory Agent, `getMemoryContext` (única saída de memória para IA) e política deny-by-default em `policy.ts` (ver `docs/memoria/README.md`) |
+| `server/links/` | **Links V2**: repositório (`repo.ts`), filtros → SQL (`busca.ts`), canais `links:*` (`rpc.ts`), migração 50 (`migracao.ts`); regras puras de URL (validação, duplicata exata conservadora × possível, risco, redação, texto de busca) e contratos em `shared/links/`. Nada chama IA na L1 (ver `docs/links/`) |
 | `server/entretenimento/` | **Entretenimento** (Pessoal): obras, franquias, ciclos de consumo, eventos de progresso, lançamentos conhecidos; Visão geral, Biblioteca, Livros e Histórico; regras puras em `shared/entretenimento*.ts` (consumo × cadastro, "ficaram para trás", estatísticas); IA só por botão, nunca automática (ver `docs/entretenimento.md`) |
 | `shared/` | tipos/helpers puros compartilhados entre servidor e front (incluído nos dois tsconfigs) |
 | `server/ia/` | **gateway de IA**: `executarChamada(id, dados)` lê a config da chamada no banco (`ai_chamadas`: prompt sobrescrito), monta o prompt e executa pelo motor certo (`motores/`: factory `criarMotor` com Claude Code, Codex e ChatGPT; este último é a Responses API com o plano do usuário via Sign in with ChatGPT, em `chatgpt/`, nunca padrão, ver `docs/ia-sign-in-with-chatgpt.md`) |
@@ -120,16 +124,36 @@ Molde simples para copiar: `todos` / `habits`.
 4. Se precisar mesmo de um padrão, rode antes `pgrep -lf '<padrão>'` sozinho e leia a lista. Mate somente se **todos** os itens forem seus. No BSD/macOS, opções vêm sempre **antes** do padrão (`pkill -U 501 -f x`, nunca `pkill -f x -U 501`).
 5. **Nunca** mate processos do VS Code, Code Helper, Electron, ptyHost, `claude` ou `codex`, nem pais/avós de processos (`kill $(ps -o ppid=…)`): há dezenas de sessões rodando em terminais do VS Code, e perdê-las custa caro.
 
+## 🚨 Privacidade: o repositório é PÚBLICO
+
+Nenhum dado pessoal real do usuário entra em commit, em **qualquer** módulo. Não é só segredo:
+
+* Proibido versionar: links/URLs, títulos de abas, favoritos, exportações (Safari, OneTab, bancos, planilhas), histórico de navegação, conteúdo ou **contagens/datas/estatísticas** derivadas do banco real, bancos e backups, anotações, finanças, projetos privados, conversas, memórias, screenshots com dados reais, transcripts e logs de ferramentas/agentes, caminhos absolutos com nome de usuário, configuração específica da máquina, tokens, credenciais, endereços privados.
+* Docs, fixtures, benchmarks, exemplos, screenshots e testes usam **só dados sintéticos** (domínios reservados: `example.com`, `.test`, `.invalid`). Nada de dado real "parcialmente anonimizado" quando sintético resolve.
+* Arquivo real para validar algo: cópia em pasta privada **fora do repo** (`$SCRATCHPAD`), nunca em fixture/snapshot, nunca impresso em log; apague a cópia ao terminar. Relatórios dizem só "passou/falhou", sem os registros. Nada vai para serviço externo sem autorização específica.
+* **Antes de cada commit:** leia `git diff --cached` e a lista de arquivos adicionados; confirme que exemplos/fixtures são sintéticos; procure segredos e dados pessoais; nada de bancos, exportações, screenshots pessoais, logs ou transcripts; nada alheio à tarefa (ex.: alterações pré-existentes do usuário). Rode `npm run check:privacy` (complementar, não substitui ler o diff).
+* Antes de qualquer push: `npm run check:privacy -- --range origin/main..HEAD` e revisão do intervalo inteiro. Achou dado pessoal em commit **local**: reescreva só esses commits (com autorização); em commit publicado, pare e avise o usuário.
+
 ## Git
 
 * Commits convencionais em pt-BR: `feat(projetos): …`, `fix(scripts): …`.
 * `dist-electron/` é versionado (o `TimeTracker.app` usa esse build). Atualize com `npm run build` num commit separado: `build: atualiza dist-electron`.
 * `docs/screenshots/` contém dados pessoais e fica fora do git.
 
+## Processo enxuto (vale para todo o rickOS; prevalece sobre exigências antigas de docs/backlogs)
+
+App pessoal de um usuário só: o processo tem que ser proporcional. Priorize entregar a funcionalidade.
+
+* **Nunca** automatize o Safari, o navegador real nem janelas/abas do usuário (nem "janela descartável"): integração com Safari/JXA se testa com executor **falso** (mock). Incidente 2026-12-01: um teste "descartável" pegou `windows[0]` e fechou uma janela real.
+* Não rode o Electron nem roteiros Playwright por conta própria; validação manual de interface (desktop, 390px, skins, temas) é do usuário.
+* Testes novos: unitários simples e focados (regras de negócio, segurança, persistência, operações destrutivas). Nada de testes redundantes nem infraestrutura nova de teste sem necessidade concreta.
+* Rode só os testes do que mudou (`npx tsx --test --import ./server/__tests__/isolamento.ts <arquivo>`); suíte completa (`npm test`) só antes de commit que mexe em código compartilhado/IA, não a cada passo. Não repita teste que já passou sem mudança no código.
+* Sem ADR para decisão trivial, sem relatórios longos, sem atualizar vários docs com a mesma informação, sem refatorar o que funciona sem motivo concreto. Decisões técnicas simples: decida e siga.
+
 ## Antes de concluir
 
-1. Os dois `tsc --noEmit` passam, e `npm test` também (inclui o guardrail do catálogo de IA).
-2. Testou no desktop e na web, inclusive em viewport de 390px.
+1. Os dois `tsc --noEmit` passam e os testes afetados também (o guardrail do catálogo de IA, se mexeu em IA).
+2. `git diff --cached` revisado contra a política de privacidade e `npm run check:privacy` sem falhas.
 
 ## Outros docs
 
@@ -142,4 +166,5 @@ Molde simples para copiar: `todos` / `habits`.
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.
 * `docs/mensagens.md`: Central de Mensagens (Beeper, agente local, dados, classificação, IA, novo provedor).
 * `docs/memoria/`: Memória Pessoal (guia, arquitetura, inventário de IA, matriz de integração, tracker).
+* `docs/links/`: Links V2 (central de navegação): auditoria, arquitetura, decisões ADR-L*, backlog L0–L8, critérios de aceite, integração com Safari e progresso. PoC isolado em `experiments/safari-capture-poc/` (fora de produção).
 * `docs/ROADMAP_RICKOS.md`: formato do arquivo de roadmap que a Central de Projetos lê de cada repositório.

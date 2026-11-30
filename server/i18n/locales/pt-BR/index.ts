@@ -8,6 +8,7 @@ import { db } from './db'
 import { estudos } from './estudos'
 import { chatgpt } from './chatgpt'
 import { entretenimento } from './entretenimento'
+import { links } from './links'
 
 /** Textos que o servidor manda para a interface (notificações, alertas, erros). Prompts de IA NÃO entram aqui. */
 export const ptBR = {
@@ -20,7 +21,8 @@ export const ptBR = {
   ...db,
   ...estudos,
   ...chatgpt,
-  ...entretenimento
+  ...entretenimento,
+  ...links
 }
 
 export type ServerKey = keyof typeof ptBR

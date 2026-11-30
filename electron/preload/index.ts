@@ -17,7 +17,17 @@ const desktop = {
     }
   },
   notify: (title: string, body: string) => ipcRenderer.send('desktop:notify', title, body),
-  openExternal: (url: string) => ipcRenderer.send('desktop:openExternal', url)
+  openExternal: (url: string) => ipcRenderer.send('desktop:openExternal', url),
+  /** Captura de abas do Safari (LK-308): só no app desktop do macOS (na web não existe). */
+  safari:
+    process.platform === 'darwin'
+      ? {
+          estado: () => ipcRenderer.invoke('desktop:safari:estado'),
+          ler: (ids: number[]) => ipcRenderer.invoke('desktop:safari:ler', ids),
+          mostrar: (id: number) => ipcRenderer.invoke('desktop:safari:mostrar', id),
+          fechar: (pedidos: Array<{ janelaId: number; url: string; titulo: string }>) => ipcRenderer.invoke('desktop:safari:fechar', pedidos)
+        }
+      : undefined
 }
 
 contextBridge.exposeInMainWorld('desktop', desktop)

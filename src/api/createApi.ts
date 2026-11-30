@@ -4,12 +4,14 @@ import type { NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, Pro
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
 import { ENT_METHODS, type EntWindowApi } from '../modules/entretenimento/api'
+import { LINKS_METHODS, type LinksWindowApi } from '../modules/links/api'
 import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { NewsConfig, NewsDigest, NewsState } from '../../shared/news'
 import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../shared/chatgpt'
 import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import { t } from '../i18n'
+import { podeAbrir } from '../../shared/links/url'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
 
 /** `window.api.chats`: cada método vira o canal `chats:<método>` + assinaturas de eventos SSE. */
@@ -54,10 +56,42 @@ function entApi(): EntWindowApi {
   return out as unknown as EntWindowApi
 }
 
-/** Open a URL outside the app: system browser on desktop, new tab on web. */
-export function openExternal(url: string): void {
-  if (window.desktop) window.desktop.openExternal(url)
-  else window.open(url, '_blank', 'noopener')
+/** `window.api.links`: canais `links:<método>` + evento `links:changed` (Links V2). */
+function linksApi(): LinksWindowApi {
+  const out: Record<string, unknown> = {}
+  for (const m of LINKS_METHODS) out[m] = (...args: unknown[]) => invoke(`links:${m}`, ...args)
+  out.onChanged = (cb: () => void) => subscribe('links:changed', () => cb())
+  out.onIa = (cb: (j: unknown) => void) => subscribe('links:ia', (p) => cb(p))
+  return out as unknown as LinksWindowApi
+}
+
+/**
+ * Abre uma URL fora do app: navegador do sistema no desktop, nova aba na web. Só esquema explícito
+ * http/https/mailto (o processo principal do Electron aplica a mesma regra); `javascript:`, `data:` etc. nunca.
+ * Devolve `false` quando o pedido não pôde ser feito de forma detectável (URL recusada, pop-up bloqueado).
+ */
+export function openExternal(url: string): boolean {
+  if (!podeAbrir(url, ['mailto'])) return false
+  if (window.desktop) {
+    window.desktop.openExternal(url)
+    return true
+  }
+  if (/^mailto:/i.test(url)) {
+    window.location.href = url
+    return true
+  }
+  // 'noopener' faria window.open devolver sempre null (bloqueio indetectável): abre em branco, corta o
+  // opener antes de navegar e então carrega a URL.
+  const w = window.open('about:blank', '_blank')
+  if (!w) return false
+  try {
+    w.opener = null
+    w.location.replace(url)
+    return true
+  } catch {
+    w.close()
+    return false
+  }
 }
 
 async function exportFile(channel: string, id: string | number): Promise<boolean> {
@@ -573,14 +607,7 @@ export function createApi() {
         invoke('executions:create', agentId, skillIds, userPrompt, finalPrompt, response),
       delete: (id: string) => invoke('executions:delete', id)
     },
-    links: {
-      getAll: () => invoke('links:getAll'),
-      create: (title: string, url: string, tags?: string) => invoke('links:create', title, url, tags),
-      update: (id: number, title: string, url: string, tags?: string) => invoke('links:update', id, title, url, tags),
-      setChecked: (id: number, checked: number) => invoke('links:setChecked', id, checked),
-      markOpened: (id: number) => invoke('links:markOpened', id),
-      delete: (id: number) => invoke('links:delete', id)
-    },
+    links: linksApi(),
     estudos: estudosApi(),
     study: {
       topics: () => invoke('study:topics'),
@@ -773,7 +800,7 @@ export function createApi() {
         if (ok) window.location.reload()
         return ok
       },
-      openExternal: async (url: string) => openExternal(url)
+      openExternal: async (url: string): Promise<boolean> => openExternal(url)
     }
   }
   return api

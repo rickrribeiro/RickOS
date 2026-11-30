@@ -1,0 +1,14 @@
+{
+  "formato": "rickos-links",
+  "versao": 1,
+  "modo": "integral",
+  "exportadoEm": "2026-01-15T12:00:00.000Z",
+  "categorias": [{ "nome": "Trabalho", "cor": "#2563eb", "icone": "💼", "ordem": 1 }, { "nome": "Estudos", "cor": "#0891b2", "icone": null, "ordem": 2 }],
+  "tags": [{ "nome": "Documentação", "cor": null }, { "nome": "Vídeo" }],
+  "links": [
+    { "url": "https://example.com/a", "titulo": "Link A", "finalidade": "primary", "categoria": "Trabalho", "tags": ["Documentação"], "nota": "nota sintética", "marcado": true, "criadoEm": "2025-12-01T10:00:00.000Z", "ultimoAcesso": "2026-01-10T09:00:00.000Z", "aberturas": 3, "origem": "manual" },
+    { "url": "https://example.org/b", "titulo": "Link B", "finalidade": "library", "categoria": null, "tags": [], "arquivadoEm": "2026-01-05T00:00:00.000Z" },
+    { "url": "", "titulo": "inválido" },
+    { "url": "https://example.net/c", "finalidade": "desconhecida", "tags": ["Vídeo", "Nova"] }
+  ]
+}

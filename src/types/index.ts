@@ -1,3 +1,5 @@
+import type { LinksWindowApi } from '../modules/links/api'
+import type { AbaSafari, JanelaSafari, MotivoMantida, PedidoFechar, ResultadoSafari } from '../../shared/links/safari'
 import type { FlightMonApi } from '../modules/flights/api'
 import type { ChatsApi } from '../modules/chats/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
@@ -610,16 +612,6 @@ export interface PromptExecution {
   response: string | null
 }
 
-export interface Link {
-  id: number
-  title: string
-  url: string
-  checked: number
-  tags: string // JSON array
-  lastOpenedAt: string | null
-  createdAt: string
-}
-
 export interface StudyTopic {
   id: number
   name: string
@@ -849,6 +841,13 @@ export interface DesktopBridge {
   notify: (title: string, body: string) => void
   /** Open a URL in the system browser. */
   openExternal: (url: string) => void
+  /** Captura de abas do Safari (Links, LK-308): só no app desktop do macOS. */
+  safari?: {
+    estado: () => Promise<ResultadoSafari<{ rodando: boolean; janelas: JanelaSafari[] }>>
+    ler: (ids: number[]) => Promise<ResultadoSafari<{ abas: AbaSafari[]; faltando: number[] }>>
+    mostrar: (id: number) => Promise<ResultadoSafari<null>>
+    fechar: (pedidos: PedidoFechar[]) => Promise<ResultadoSafari<{ fechadas: PedidoFechar[]; mantidas: Array<{ pedido: PedidoFechar; motivo: MotivoMantida }> }>>
+  }
 }
 
 declare global {
@@ -1327,14 +1326,7 @@ declare global {
         create: (agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) => Promise<PromptExecution>
         delete: (id: string) => Promise<void>
       }
-      links: {
-        getAll: () => Promise<Link[]>
-        create: (title: string, url: string, tags?: string) => Promise<Link>
-        update: (id: number, title: string, url: string, tags?: string) => Promise<void>
-        setChecked: (id: number, checked: number) => Promise<void>
-        markOpened: (id: number) => Promise<void>
-        delete: (id: number) => Promise<void>
-      }
+      links: LinksWindowApi
       study: {
         topics: () => Promise<StudyTopic[]>
         createTopic: (name: string, category: string | null, status: string, targetDate: string | null, priority: number, color: string) => Promise<StudyTopic>
@@ -1376,7 +1368,8 @@ declare global {
         importDb: () => Promise<boolean>
         snapshots: () => Promise<{ name: string; path: string; date: string; size: number }[]>
         restoreSnapshot: (snapPath: string) => Promise<boolean>
-        openExternal: (url: string) => Promise<void>
+        /** false = recusada ou bloqueada (pedido ao navegador não feito). */
+        openExternal: (url: string) => Promise<boolean>
       }
     }
   }

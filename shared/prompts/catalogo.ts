@@ -50,6 +50,9 @@ import { mensagensResumo } from './mensagens/resumo'
 import { mensagensSugerir } from './mensagens/sugerirRespostas'
 import { noticiasResumo } from './noticias/resumoCategoria'
 import { entretenimentoRadar } from './entretenimento/radar'
+import { linksClassificar } from './links/classificar'
+import { linksEnriquecer } from './links/enriquecer'
+import { linksRelacionar } from './links/relacionar'
 import { passagensAnaliseOfertas } from './passagens/analiseOfertas'
 import { passagensSkyscanner } from './passagens/consultaSkyscanner'
 import { passagensCriarMonitor } from './passagens/criarMonitor'
@@ -142,7 +145,10 @@ export const DEFINICOES = {
   'crm.retomarContato': crmRetomarContato,
   'financas.sugerirRegras': financasSugerirRegras,
   'noticias.resumo': noticiasResumo,
-  'entretenimento.radar': entretenimentoRadar
+  'entretenimento.radar': entretenimentoRadar,
+  'links.classificar': linksClassificar,
+  'links.enriquecer': linksEnriquecer,
+  'links.relacionar': linksRelacionar
 } as const
 
 export type IdChamadaIa = keyof typeof DEFINICOES

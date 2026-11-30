@@ -18,6 +18,7 @@ import { WORKTREES_FILTER_KEY } from '../git'
 import { timeAgo, localDateStr } from '../../../utils/dates'
 import { renderMarkdown } from '../../estudos/markdown'
 import '../projects-hub.css'
+import { LinksVinculados } from '../../links/components/LinksVinculados'
 import { t as tr, getLocale } from '../../../i18n'
 
 type Tab = 'geral' | 'roadmap' | 'tarefas' | 'codigo' | 'notas' | 'historico'
@@ -637,6 +638,8 @@ export function ProjectDetailPage(): React.ReactElement {
               {events.length === 0 && <div className="ph-muted">{tr('projects.nadaRegistradoAinda')}</div>}
             </div>
           </div>
+          {/* L8: links do módulo Links associados a este projeto (sem duplicar registros) */}
+          <LinksVinculados filtro={{ projetoId: project.id }} />
         </div>
       )}
 

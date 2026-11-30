@@ -1,0 +1,10 @@
+https://example.com/artigo-um
+Guia de referência - https://docs.example.org/guia?v=2
+https://blog.example.net/post | Post com título depois
+
+Veja [Documentação de exemplo](https://example.com/docs) e depois
+https://a.example.com/1 https://b.example.com/2, https://c.example.com/3.
+example.org/sem-esquema
+isto não é um link
+https://example.com/artigo-um
+javascript:alert(1)

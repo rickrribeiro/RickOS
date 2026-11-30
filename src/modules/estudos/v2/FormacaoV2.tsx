@@ -1,3 +1,4 @@
+import { LinksVinculados } from '../../links/components/LinksVinculados'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PainelV2, RunV2View } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'
@@ -143,6 +144,7 @@ export function FormacaoV2({ topicId, onVoltar }: { topicId: number; onVoltar: (
           <h1>{painel.topico.nome}</h1>
           <span className="project-chip">{t('mp.piloto')}</span>
           <button className="btn btn-secondary btn-sm" onClick={() => setEditando(true)}>{t('mp.editarTopico')}</button>
+          <LinksVinculados filtro={{ estudoId: topicId }} />
           {painel.ativa && aba === 'estudar' && (
             <button className="btn btn-secondary btn-sm mp-foco-btn" onClick={() => setFoco(!foco)} aria-pressed={foco}>
               {foco ? t('mp.sairFoco') : t('mp.modoFoco')}

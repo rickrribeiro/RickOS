@@ -78,6 +78,10 @@ Produção mantém **uma versão vigente por finalidade**; candidatas são desen
 | **inbox/** | | |
 | `ocrImagem.ts` | Imagem → item do Inbox (JSON) | `server/rpc.ts` (`inbox:ocr`) |
 | `classificarProjetos.ts` | Sugere o projeto de cada item do inbox | `src/modules/inbox/pages/InboxPage.tsx` |
+| **links/** | | |
+| `classificar.ts` | Sugerir classificação de links (finalidade, categoria, tags; só por botão, propostas aprovadas pelo usuário) | `server/links/ia.ts` |
+| `enriquecer.ts` | Resumo, conceitos e palavras-chave do texto público da página (só por botão; o texto não é gravado) | `server/links/enriquecimento.ts` |
+| `relacionar.ts` | Analisar com IA quais candidatos (pré-selecionados por regras) se relacionam com um link (só por botão; nada é gravado) | `server/links/enriquecimento.ts` |
 | **memoria/** | | |
 | `regras.ts` | Regras de segurança comuns a todo system prompt da Memória | (incluído pelos abaixo) |
 | `extracao.ts` | Memory Agent: texto → sugestões de memória (system + prompt + formato) | `server/memory/agent.ts` |

@@ -142,3 +142,16 @@ Uma linha por minuto por padrão: código, motivo, método, rota **sem query str
 - **HTTP na rede local (celular sem HTTPS):** cookie e chave trafegam sem cifra na LAN. Para fora de casa, use HTTPS (VPS atrás de proxy).
 - **Electron:** o fluxo foi testado no protocolo e no navegador, mas a janela do Electron não foi aberta nesta etapa (o build versionado não foi regerado).
 - **Time Machine e backups do sistema:** não foram alterados (configuração global). Cópias completas do diretório de dados incluem `access.key`, `secret.key` e `chatgpt/` cifrado (cuja chave está no cofre).
+
+## Privacidade no repositório (público)
+
+O código é público; os dados são do usuário. A política completa está no `CLAUDE.md` ("Privacidade: o repositório
+é PÚBLICO") e vale para todos os módulos: nenhum dado pessoal real (links, abas, exportações, conteúdo ou
+estatísticas do banco, conversas, memórias, finanças, screenshots, transcripts, caminhos e configurações da máquina,
+credenciais) entra em commit; documentação e testes usam dados sintéticos.
+
+Verificação complementar: `npm run check:privacy` (stage) ou `npm run check:privacy -- --range origin/main..HEAD`
+(intervalo ainda não publicado), em `scripts/checar-privacidade.mjs`. Ela barra bancos, backups, `.env`, chaves,
+JSONL, exportações de navegador, `docs/screenshots/`, segredos com formato conhecido, e-mails não sintéticos e
+caminhos de home com nome de usuário; avisa sobre IPs privados, mídia e URLs de domínio real em testes. Os padrões
+são genéricos: o script nunca contém dados reais do usuário. Ele não substitui a leitura do diff.

@@ -522,6 +522,152 @@ export const SCHEMA = `
     createdAt TEXT NOT NULL
   );
 
+  -- ── Links V2 (docs/links/arquitetura.md §3). Colunas novas de \`links\` e seus índices ficam na migração 50:
+  -- o SCHEMA roda antes das migrações e não pode citar coluna ainda inexistente.
+  CREATE TABLE IF NOT EXISTS link_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    nameKey TEXT NOT NULL UNIQUE,          -- sem acento/caixa/espaços extras (shared/links/url.ts nomeKey)
+    color TEXT NOT NULL DEFAULT '#6366f1',
+    icon TEXT,
+    sortOrder REAL NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    nameKey TEXT NOT NULL UNIQUE,
+    color TEXT,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_tag_map (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    tagId INTEGER NOT NULL REFERENCES link_tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (linkId, tagId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_tag_map_tag ON link_tag_map(tagId);
+  CREATE TABLE IF NOT EXISTS link_projects (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    projectId INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    createdAt TEXT NOT NULL,
+    PRIMARY KEY (linkId, projectId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_projects_project ON link_projects(projectId);
+  -- Propostas da IA (LK-307): SÓ os valores sugeridos (compactos), nunca o prompt nem a resposta bruta. Nada muda
+  -- no link antes de o usuário aprovar; baseUpdatedAt detecta mudança no link entre a sugestão e a aprovação.
+  CREATE TABLE IF NOT EXISTS link_ai_proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    jobId TEXT NOT NULL,
+    fields TEXT NOT NULL,
+    baseUpdatedAt TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',   -- pending | applied | partial | rejected | replaced
+    createdAt TEXT NOT NULL,
+    decidedAt TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_ai_proposals_link ON link_ai_proposals(linkId, status);
+
+  -- Filtros salvos (L2b): o mesmo objeto de filtros da lista, com nome; fixáveis na navegação.
+  CREATE TABLE IF NOT EXISTS link_saved_filters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    query TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    sortOrder REAL NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL
+  );
+
+  -- Coleções (L5): grupos manuais e ordenados de links. Excluir a coleção não exclui os links.
+  CREATE TABLE IF NOT EXISTS link_collections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT,
+    icon TEXT,
+    color TEXT NOT NULL DEFAULT '#6366f1',
+    favorite INTEGER NOT NULL DEFAULT 0,
+    sortOrder REAL NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_collection_items (
+    collectionId INTEGER NOT NULL REFERENCES link_collections(id) ON DELETE CASCADE,
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    position REAL NOT NULL,
+    PRIMARY KEY (collectionId, linkId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_collection_items_link ON link_collection_items(linkId);
+
+  -- Sessões (L5): snapshot de navegação. Guarda URL/título/ordem/janela como estavam; o vínculo com um link
+  -- permanente é opcional e some (SET NULL) se o link for excluído, sem perder o item.
+  CREATE TABLE IF NOT EXISTS link_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    note TEXT,
+    source TEXT NOT NULL,
+    capturedAt TEXT NOT NULL,
+    archivedAt TEXT,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_session_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sessionId INTEGER NOT NULL REFERENCES link_sessions(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    windowIndex INTEGER NOT NULL DEFAULT 0,
+    url TEXT NOT NULL,
+    title TEXT,
+    linkId INTEGER REFERENCES links(id) ON DELETE SET NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_session_items_session ON link_session_items(sessionId, position);
+
+  -- Enriquecimento (L7): SÓ o resultado compacto (resumo, conceitos, palavras-chave) e metadados técnicos.
+  -- Nunca HTML, texto integral, transcrição ou cópia da página.
+  CREATE TABLE IF NOT EXISTS link_enrichment (
+    linkId INTEGER PRIMARY KEY REFERENCES links(id) ON DELETE CASCADE,
+    summary TEXT NOT NULL,
+    keyPoints TEXT NOT NULL,
+    keywords TEXT NOT NULL,
+    searchText TEXT NOT NULL,
+    generatedAt TEXT NOT NULL,
+    meta TEXT
+  );
+
+  -- Integrações (L8): link ↔ tópico de Estudos; link → tarefa criada no Inbox geral (referência preservada).
+  CREATE TABLE IF NOT EXISTS link_study (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    createdAt TEXT NOT NULL,
+    PRIMARY KEY (linkId, topicId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_study_topic ON link_study(topicId);
+  CREATE TABLE IF NOT EXISTS link_todos (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    todoId INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
+    createdAt TEXT NOT NULL,
+    PRIMARY KEY (linkId, todoId)
+  );
+
+  -- Radar (L4): adiamento por link e regra. Não muda finalidade nem estado do link.
+  CREATE TABLE IF NOT EXISTS link_radar_state (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    rule TEXT NOT NULL,
+    snoozedUntil TEXT,
+    PRIMARY KEY (linkId, rule)
+  );
+  -- Histórico operacional das importações (LK-303): só metadados e contagens, NUNCA o conteúdo importado.
+  -- reqId = id do clique de confirmação (reenvio técnico devolve o mesmo resultado sem criar nada).
+  CREATE TABLE IF NOT EXISTS link_imports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reqId TEXT NOT NULL UNIQUE,
+    formato TEXT NOT NULL,
+    contentHash TEXT NOT NULL,
+    createdAt TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    criados INTEGER NOT NULL,
+    reutilizados INTEGER NOT NULL,
+    ignorados INTEGER NOT NULL,
+    invalidos INTEGER NOT NULL,
+    resultado TEXT NOT NULL                 -- JSON: [[índice, resultado, linkId|null], …] (sem URLs nem títulos)
+  );
+
   -- ── Estudos (Learning OS) ──
   CREATE TABLE IF NOT EXISTS study_topics (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -47,7 +47,25 @@ export function setConfig(patch: Partial<ServerConfig>): void {
   Object.assign(config, patch)
 }
 
+/**
+ * Testes nunca tocam dados reais. Dentro do test runner do Node, que marca cada processo de teste com
+ * NODE_TEST_CONTEXT (o próprio Node define; ninguém precisa lembrar de nada), uma pasta de dados fora do
+ * diretório temporário do sistema é erro ANTES de qualquer leitura ou criação. Fora dos testes (app, `npm run
+ * dev`, `dev:web`) não faz nada. O `npm test` ainda dá a cada processo uma pasta temporária nova
+ * (server/__tests__/isolamento.ts).
+ */
+export function exigirIsolamentoEmTeste(dir: string): void {
+  if (!process.env.NODE_TEST_CONTEXT) return
+  const tmps = [os.tmpdir(), fs.realpathSync(os.tmpdir())].map((t) => path.resolve(t) + path.sep)
+  const alvo = path.resolve(dir)
+  const real = fs.existsSync(alvo) ? fs.realpathSync(alvo) : alvo
+  if (![alvo, real].every((p) => tmps.some((t) => p.startsWith(t)))) {
+    throw new Error(`[rickOS] teste tentou usar a pasta de dados ${alvo}, fora do diretório temporário: use uma pasta isolada (mkdtemp).`)
+  }
+}
+
 export function dataDir(): string {
+  exigirIsolamentoEmTeste(config.dataDir)
   fs.mkdirSync(config.dataDir, { recursive: true })
   return config.dataDir
 }
