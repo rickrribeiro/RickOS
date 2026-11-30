@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import type { ObraResumo } from '../../../../shared/entretenimento'
 import type { ConsultaRadar, EscopoRadar, NovidadeRadar, PlanoRadar } from '../../../../shared/entretenimentoRadar'
 import { openExternal } from '../../../api/createApi'
 import { fmtDateTime, t } from '../../../i18n'
 import { novoReqId, resumoDaObra, rotuloTipo, textoData, textoLancamento } from '../lib/rotulos'
+import { useUIStore } from '../../../store/uiStore'
 import { useEntStore } from '../store/entStore'
 import { useRadarStore } from '../store/radarStore'
 import { BotaoPasso } from './Itens'
@@ -185,6 +186,47 @@ function Consulta({ c }: { c: ConsultaRadar }): React.ReactElement {
   )
 }
 
+const PREF_LEMBRETE = 'ent_radar_lembrete_dispensado'
+
+/** Lembrete de melhoria futura (dispensável; a preferência fica nas Configurações do servidor). */
+function Lembrete({ modelo }: { modelo: string }): React.ReactElement | null {
+  const [visivel, setVisivel] = useState(false)
+  const setPage = useUIStore((s) => s.setPage)
+  useEffect(() => {
+    let vivo = true
+    void window.api.settings
+      .get(PREF_LEMBRETE)
+      .then((v) => vivo && setVisivel(v !== '1'))
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [])
+  if (!visivel) return null
+  return (
+    <div className="ent-radar-lembrete">
+      <span>
+        {t('ent.radar.lembrete')} {t('ent.radar.modeloAtual', { modelo })}
+      </span>
+      <span className="ent-radar-lembrete-a">
+        <button type="button" className="ent-link" onClick={() => setPage('settings')} title={t('ent.radar.configurarModeloDica')}>
+          {t('ent.radar.configurarModelo')}
+        </button>
+        <button
+          type="button"
+          className="ent-link"
+          onClick={() => {
+            setVisivel(false)
+            void window.api.settings.set(PREF_LEMBRETE, '1').catch(() => undefined)
+          }}
+        >
+          {t('ent.radar.dispensarLembrete')}
+        </button>
+      </span>
+    </div>
+  )
+}
+
 /** Aba Radar: botão, estado da última verificação, novidades e o que saiu e ainda não vi. */
 export function Radar({ onAbrirObra }: { onAbrirObra: (id: number) => void }): React.ReactElement {
   const obras = useEntStore((s) => s.obras)
@@ -231,6 +273,10 @@ export function Radar({ onAbrirObra }: { onAbrirObra: (id: number) => void }): R
         </div>
       </div>
 
+      {/* resultados de pesquisa da IA, não fatos infalíveis: aviso permanente */}
+      <p className="ent-radar-aviso">ⓘ {t('ent.radar.aviso')}</p>
+      <Lembrete modelo={estado.modelo} />
+
       {!ultima.length && !pend.length && !novidades.length ? (
         <p className="ent-sem-resultado">{estado.monitoradas ? t('ent.radar.vazioNunca') : t('ent.radar.vazioSemObras')}</p>
       ) : (
@@ -274,7 +320,7 @@ export function Radar({ onAbrirObra }: { onAbrirObra: (id: number) => void }): R
               </ul>
             </section>
           )}
-          {ultima.length > 0 && !pend.length && !visiveis.length && <p className="ent-sem-resultado">{t('ent.radar.semNovidades')}</p>}
+          {ultima.length > 0 && statusUltima !== 'erro' && !pend.length && !visiveis.length && <p className="ent-sem-resultado">{t('ent.radar.semNovidades')}</p>}
         </>
       )}
 

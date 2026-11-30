@@ -353,5 +353,11 @@ export const entretenimento = {
   'ent.lanc.continuacao': 'Sequel',
   'ent.lanc.cancelamento': 'Cancellation',
   'ent.lanc.outro': 'Release',
-  'ent.radar.semDataAnunciada': 'no date announced yet'
+  'ent.radar.semDataAnunciada': 'no date announced yet',
+  'ent.radar.aviso': 'AI searches may contain incorrect, outdated or incomplete information. Check the sources when in doubt.',
+  'ent.radar.lembrete': 'Future improvement: test newer Gemini models to improve search accuracy and availability.',
+  'ent.radar.modeloAtual': 'Current model: {modelo}.',
+  'ent.radar.configurarModelo': 'Configure model',
+  'ent.radar.configurarModeloDica': 'Settings → AI → Where AI is used → News radar',
+  'ent.radar.dispensarLembrete': 'Dismiss reminder'
 }

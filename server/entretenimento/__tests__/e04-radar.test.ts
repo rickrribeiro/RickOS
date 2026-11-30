@@ -177,6 +177,20 @@ describe('Radar: transporte do Gemini (mock, sem rede)', () => {
       await assert.rejects(gerarComBusca({ chave: 'k', modelo: 'm', prompt: 'p', schema: {} }, c), (e: ErroGemini) => e.codigo === codigo)
       assert.equal(c.n, 1)
     })
+  for (const [status, msg, codigo] of [
+    [429, 'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-3.5-flash-lite', 'sem_busca'],
+    [400, 'Search Grounding is not supported for this model.', 'sem_busca'],
+    [404, 'models/gemini-2.5-flash is not found for API version v1beta', 'modelo_indisponivel']
+  ] as const)
+    it(`indisponibilidade da busca/modelo vira mensagem clara (${codigo}), sem retry nem fallback`, async () => {
+      const modelos: unknown[] = []
+      const c = cli(async (req) => {
+        modelos.push(req.model)
+        throw falha(status, msg)
+      })
+      await assert.rejects(gerarComBusca({ chave: 'k', modelo: 'gemini-2.5-flash', prompt: 'p' }, c), (e: ErroGemini) => e.codigo === codigo && e.message === msg)
+      assert.deepEqual(modelos, ['gemini-2.5-flash'])
+    })
   it('timeout aborta a chamada', async () => {
     const c = cli((req) => new Promise((_, rej) => ((req.config as { abortSignal: AbortSignal }).abortSignal).addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })))))
     await assert.rejects(gerarComBusca({ chave: 'k', modelo: 'm', prompt: 'p', timeoutMs: 20 }, c), (e: ErroGemini) => e.codigo === 'tempo')

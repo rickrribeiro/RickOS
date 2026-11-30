@@ -134,6 +134,8 @@ function custo(modelo: string, r: ResultadoGemini | null): { inferenciaUsd: numb
 const MENSAGENS: Record<ErroGemini['codigo'], Parameters<typeof tt>[0]> = {
   sem_chave: 'ent.erro.radarSemChave',
   chave_invalida: 'ent.erro.radarChave',
+  sem_busca: 'ent.erro.radarSemBusca',
+  modelo_indisponivel: 'ent.erro.radarModelo',
   limite: 'ent.erro.radarLimite',
   tempo: 'ent.erro.radarTempo',
   bloqueado: 'ent.erro.radarProvedor',
@@ -416,6 +418,7 @@ export async function estadoRadar(): Promise<EstadoRadar> {
   const consultas = await repo.ler((db) => repo.all(db, "SELECT * FROM ent_ai_queries WHERE kind = 'radar' ORDER BY id DESC LIMIT 20").map(aConsulta))
   const ultima = consultas[0]
   return {
+    modelo: await modeloAtual(),
     monitoradas: obras.filter(elegivelAoRadar).length,
     rodando: rodando ? { inicio: rodando.inicio, obras: rodando.obras, chamadas: rodando.chamadas, feitas: rodando.feitas } : null,
     ultima: ultima ? consultas.filter((c) => c.execucao === ultima.execucao) : [],

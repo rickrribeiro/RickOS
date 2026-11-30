@@ -353,5 +353,11 @@ export const entretenimento = {
   'ent.lanc.continuacao': 'Continuação',
   'ent.lanc.cancelamento': 'Cancelamento',
   'ent.lanc.outro': 'Lançamento',
-  'ent.radar.semDataAnunciada': 'data ainda não anunciada'
+  'ent.radar.semDataAnunciada': 'data ainda não anunciada',
+  'ent.radar.aviso': 'As pesquisas realizadas pela IA podem conter informações incorretas, desatualizadas ou incompletas. Confira as fontes em caso de dúvida.',
+  'ent.radar.lembrete': 'Melhoria futura: testar modelos Gemini mais recentes para melhorar a precisão e a disponibilidade das pesquisas.',
+  'ent.radar.modeloAtual': 'Modelo atual: {modelo}.',
+  'ent.radar.configurarModelo': 'Configurar modelo',
+  'ent.radar.configurarModeloDica': 'Configurações → IA → Onde a IA é usada → Radar de novidades',
+  'ent.radar.dispensarLembrete': 'Dispensar lembrete'
 }

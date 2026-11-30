@@ -30,5 +30,7 @@ export const entretenimento = {
   'ent.erro.radarTempo': 'O Gemini demorou demais para responder. Nada foi alterado.',
   'ent.erro.radarProvedor': 'O Gemini não conseguiu responder agora. Nada foi alterado.',
   'ent.erro.radarResposta': 'A resposta veio incompleta ou inválida; nada foi confirmado.',
-  'ent.erro.radarSemPesquisa': 'O Gemini não fez pesquisa na web nesta consulta; nada foi confirmado.'
+  'ent.erro.radarSemPesquisa': 'O Gemini não fez pesquisa na web nesta consulta; nada foi confirmado.',
+  'ent.erro.radarSemBusca': 'O modelo configurado não tem acesso à pesquisa na web no plano gratuito (ou a cota acabou). Nada foi alterado. Tente mais tarde ou escolha outro modelo em Configurações → IA.',
+  'ent.erro.radarModelo': 'O modelo configurado não está mais disponível no Gemini. Nada foi alterado. Escolha outro modelo em Configurações → IA.'
 }

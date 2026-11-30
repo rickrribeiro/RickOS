@@ -34,7 +34,7 @@ export interface ResultadoGemini {
   semSchema: boolean
 }
 
-export type CodigoErroGemini = 'sem_chave' | 'chave_invalida' | 'limite' | 'tempo' | 'bloqueado' | 'provedor'
+export type CodigoErroGemini = 'sem_chave' | 'chave_invalida' | 'sem_busca' | 'modelo_indisponivel' | 'limite' | 'tempo' | 'bloqueado' | 'provedor'
 export class ErroGemini extends Error {
   constructor(
     readonly codigo: CodigoErroGemini,
@@ -58,6 +58,9 @@ function classificar(e: unknown): ErroGemini {
   const status = e instanceof ApiError ? e.status : Number((e as { status?: number })?.status)
   const msg = e instanceof Error ? e.message : String(e)
   if ((e as Error)?.name === 'AbortError' || /aborted|timeout/i.test(msg)) return new ErroGemini('tempo', msg)
+  // o modelo (ou o plano gratuito) não tem a busca na web: cota zero, recurso não suportado ou exige faturamento
+  if (/limit:\s*0\b|grounding|google[_ ]?search|search tool|billing|FAILED_PRECONDITION/i.test(msg)) return new ErroGemini('sem_busca', msg)
+  if (status === 404 || /NOT_FOUND|is not found|not supported for generateContent|deprecated|retired/i.test(msg)) return new ErroGemini('modelo_indisponivel', msg)
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) return new ErroGemini('limite', msg)
   if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(msg)) return new ErroGemini('chave_invalida', msg)
   return new ErroGemini('provedor', msg)

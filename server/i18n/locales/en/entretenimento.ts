@@ -30,5 +30,7 @@ export const entretenimento = {
   'ent.erro.radarTempo': 'Gemini took too long to answer. Nothing was changed.',
   'ent.erro.radarProvedor': 'Gemini could not answer right now. Nothing was changed.',
   'ent.erro.radarResposta': 'The answer was incomplete or invalid; nothing was confirmed.',
-  'ent.erro.radarSemPesquisa': 'Gemini did not search the web in this check; nothing was confirmed.'
+  'ent.erro.radarSemPesquisa': 'Gemini did not search the web in this check; nothing was confirmed.',
+  'ent.erro.radarSemBusca': 'The configured model has no web search access on the free plan (or the quota ran out). Nothing was changed. Try later or pick another model in Settings → AI.',
+  'ent.erro.radarModelo': 'The configured model is no longer available on Gemini. Nothing was changed. Pick another model in Settings → AI.'
 }

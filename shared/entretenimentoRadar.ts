@@ -40,6 +40,8 @@ export interface ConsultaRadar {
 }
 
 export interface EstadoRadar {
+  /** Modelo em uso (Configurações → IA ou o padrão do catálogo). */
+  modelo: string
   monitoradas: number
   rodando: { inicio: string; obras: number; chamadas: number; feitas: number } | null
   /** Consultas da última execução (um ou mais lotes). */
