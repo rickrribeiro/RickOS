@@ -9,7 +9,7 @@ Critérios `CA-*` estão em [aceite-e-testes.md](aceite-e-testes.md).
 | Fase | Entrega | Status |
 |---|---|---|
 | L0 | Auditoria, arquitetura, backlog, PoC Safari | ✅ aprovada com ajustes (2026-12-01) |
-| L1 | Fundação: modelo de dados, migração, categorias, tags, projetos, busca, filtros, lote, segurança de abertura | ⬜ |
+| L1 | Fundação: modelo de dados, migração, categorias, tags, projetos, busca, filtros, lote, segurança de abertura | ✅ (aguardando aprovação) |
 | L2a | Navegação interna, lista compacta, captura rápida, edição completa (base para a L3) | ⬜ |
 | L3 | Importação, Inbox, triagem (com IA manual) e captura do Safari via JXA | ⬜ |
 | L2b | Acabamento visual: cards, agrupado, Visão geral completa, gerenciadores com mesclagem, filtros salvos | ⬜ |
@@ -39,7 +39,7 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Aceite: CA-URL-1…6.
 - Testes: `server/links/__tests__/url.test.ts` (IDN, portas, `#/`, utm, query preservada, userinfo, IPs privados v4/v6,
   esquemas perigosos, sem esquema).
-- Status: ⬜
+- Status: ✅
 
 ### LK-102 — Schema e migração v50
 - Objetivo: colunas novas em `links`, tabelas `link_categories`, `link_tags`, `link_tag_map`, `link_projects`;
@@ -53,7 +53,7 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Testes: `migracao.test.ts` com banco sintético na versão 49 (tags variadas, duplicadas por caixa/espaço, JSON
   inválido, URL sem esquema, `checked` misto, 2.000 links) → contagens e associações preservadas; reexecução não
   duplica; cópia isolada do banco existente migrada e conferida fora do repositório (resultado sem dados).
-- Status: ⬜
+- Status: ✅
 
 ### LK-103 — Repositório e RPC do novo modelo
 - Objetivo: `server/links/repo.ts` (CRUD completo, categorias, tags, projetos, contadores de abertura) e canais
@@ -63,7 +63,7 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Dependências: LK-102.
 - Aceite: CA-CRUD-1…5, CA-IA-0 (zero IA).
 - Testes: `repo.test.ts` (inclui spy de `definirMotorDeTeste`).
-- Status: ⬜
+- Status: ✅
 
 ### LK-104 — Categorias e tags (servidor)
 - Objetivo: criar, renomear, cor/ícone, reordenar, mesclar (prévia: quantos links mudam), excluir seguro
@@ -73,7 +73,7 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Dependências: LK-103.
 - Aceite: CA-ORG-1…6.
 - Testes: `organizacao.test.ts`.
-- Status: ⬜
+- Status: ✅
 
 ### LK-105 — Abertura segura
 - Objetivo: toda abertura passa por `esquemaPermitido` no front (web e desktop); `openExternal` web recusa esquemas
@@ -81,7 +81,7 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Escopo: `src/api/createApi.ts` (validação mínima, sem mudar o comportamento de http/https/mailto) e store de Links.
 - Dependências: LK-101.
 - Aceite: CA-SEC-1, CA-SEC-2.
-- Status: ⬜
+- Status: ✅
 
 ### LK-106 — Busca e filtros no servidor
 - Objetivo: `server/links/busca.ts` + `links:query` com filtros (finalidade, arquivado, categoria, tags qualquer/todas,
@@ -90,14 +90,14 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Dependências: LK-103.
 - Aceite: CA-BUSCA-1…4.
 - Testes: `busca.test.ts` com 5.000 links sintéticos, tempos medidos e registrados em `progresso.md`.
-- Status: ⬜
+- Status: ✅
 
 ### LK-107 — Operações em massa (servidor)
 - Objetivo: `links:bulk({ ids, op })` transacional: finalidade, categoria, tags ±, projetos ±, arquivar, restaurar,
   excluir; `links:bulkPreview` devolve o que muda. Um `saveDb()` por operação.
 - Dependências: LK-104.
 - Aceite: CA-LOTE-1…3.
-- Status: ⬜
+- Status: ✅
 
 ### LK-108 — Página mínima sobre o novo modelo
 - Objetivo: trocar a página atual sem perder funções: lista com busca e filtros, captura só com URL, editor completo
@@ -106,11 +106,11 @@ e `RICKOS_PORT` próprio. A migração do banco real é uma etapa posterior, aut
 - Nota: se a divisão L2a for aprovada, a navegação interna completa fica para a L2a; aqui é a tela única.
 - Dependências: LK-103…107.
 - Aceite: CA-UI-1…4; desktop e 390 px; duas skins × claro/escuro.
-- Status: ⬜
+- Status: ✅
 
 ### LK-109 — Documentação e fechamento da L1
 - `docs/links/progresso.md`, `CLAUDE.md` (linha da tabela de caminhos para `server/links/` e testes em `npm test`).
-- Status: ⬜
+- Status: ✅
 
 ---
 

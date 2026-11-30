@@ -130,6 +130,9 @@ Formato curto: contexto → decisão → consequência. Status: **proposta**, **
 - Decisão: banco começa sem categorias e sem tags. Estados vazios oferecem "Criar categorias sugeridas" (com prévia e
   seleção) e o seletor de tags mostra sugestões iniciais como opções "criar". Tags e categorias de Links são
   tabelas próprias, separadas de `labels` (CRM/Mensagens) e das tags do time tracker.
+- Implementação (L1): as sugestões vivem no i18n do front (`links.sugestoes.*`). Só os grupos genéricos do briefing
+  entram (conteúdo, aprendizado, desenvolvimento, carreira, referências, serviços); o grupo "Assuntos" descreve
+  interesses pessoais e ficou fora do repositório público (política de privacidade).
 - Status: **aceita**.
 
 ## ADR-L13 — Busca de título/metadados só por ação e com guarda SSRF

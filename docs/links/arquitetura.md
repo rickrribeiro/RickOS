@@ -44,6 +44,10 @@ Dimensões independentes (nunca confundidas):
 
 ## 3. Schema alvo
 
+> **Implementado na L1:** migração 50 (colunas de `links` + índices + backfill) e as tabelas `link_categories`,
+> `link_tags`, `link_tag_map`, `link_projects` (`server/database/schema.ts`, `server/links/migracao.ts`). O
+> restante deste esquema é das fases seguintes. Evento SSE: `links:changed`. Canais: `server/links/rpc.ts`.
+
 `schema.ts` cria as **tabelas novas** (`CREATE TABLE IF NOT EXISTS`). Colunas novas em `links` e **índices sobre
 colunas novas** vão numa migração em `MIGRATIONS`, porque o `SCHEMA` roda antes das migrações e um índice ou seed
 que cite coluna ainda inexistente derruba o boot (lição registrada na memória do projeto).

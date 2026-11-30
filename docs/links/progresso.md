@@ -1,5 +1,42 @@
 # Links V2: registro de progresso
 
+## 2026-12-01 — L1 concluída (aguardando aprovação para a L2a)
+
+Tudo testado em pasta temporária / servidor isolado (`RICKOS_DATA_DIR` próprio, porta 4399, web 5399,
+`RICKOS_PROIBIR_DADOS_REAIS=1`) com dados **sintéticos** (`example.com`/`.org`/`.net`). O banco real não foi
+aberto por nenhum servidor desta fase.
+
+| Tarefa | Resultado |
+|---|---|
+| LK-101 | `shared/links/url.ts` + 22 testes (esquemas perigosos inclusive disfarçados, host:porta sem esquema, IDN, IPv4 em notações alternativas, IPv6/mapeado/NAT64, sufixos internos, credenciais em query e fragmento, redação, LIKE) |
+| LK-102 | Migração 50 (aditiva, SAVEPOINT, só `duplicate column name` tolerado) + 10 testes: 2.000 links sintéticos, banco novo, falha injetada em 3 etapas, erro real na abertura (arquivo intacto, versão 49), consultas legadas, idempotência, `foreign_key_check`. Cópia isolada do banco existente migrada fora do repositório: **passou** nos 5 critérios (versão, colunas legadas idênticas, Inbox/legado, `foreign_key_check`, `integrity_check`); cópia apagada |
+| LK-103/104/106/107 | `server/links/{repo,busca,rpc}.ts`: 23 testes de repositório, teste de zero IA/zero rede exercitando **todos** os canais registrados, escala sintética |
+| LK-105 | `openExternal` valida esquema também na web e detecta pop-up bloqueado; o processo principal do Electron não mudou |
+| LK-108 | Página nova; roteiro Playwright sobre servidor isolado: 35 verificações passaram (captura, recusa de `javascript:`, busca sem acento, visões, filtro por tag + "Abrir por tag", lote com prévia, marcados intactos, editor com progressive disclosure, autocomplete/criação de tag, URL sensível mascarada, exclusão de categoria exige escolha, abertura sem `opener` e registrada, "Abrir marcados", 390 px sem rolagem horizontal e alvos de 40 px, skins classic/devlytics × escuro/claro sem erros de console) |
+
+### Medições (sintéticas, sql.js, Node 24; mediana de 10)
+
+| Links | termo + 2 filtros (página de 100) | lista sem filtro | 2 termos | contagens | prévia de lote (1.000 ids) | aplicar lote (1.000 ids + `saveDb`) |
+|---|---|---|---|---|---|---|
+| 1.000 | 3,2 ms | 1,7 ms | 2,7 ms | 0,2 ms | 2,7 ms | 4,7 ms |
+| 5.000 | 9,4 ms | 2,7 ms | 7,9 ms | 0,8 ms | 3,3 ms | 9,6 ms |
+| 20.000 | 33,1 ms | 4,4 ms | 24,0 ms | 2,9 ms | 2,6 ms | 7,5 ms |
+
+CA-BUSCA-3 (< 50 ms com 5.000): atendido. "Aplicar lote" inclui gravar o arquivo, cujo custo cresce com o banco
+**inteiro** (o banco de teste só tem links); num banco grande o `saveDb` domina.
+
+### Limitações conhecidas
+
+- **Electron não foi aberto nesta fase**: o renderer é o mesmo da web (testado) e o processo principal não mudou,
+  mas falta a validação manual no desktop.
+- Web/PWA: navegadores aceitam poucas abas por clique; as bloqueadas são contadas e informadas ("permita pop-ups").
+- Os quatro serviços do servidor (LK-103/104/106/107) estão num único commit, por serem a mesma camada.
+- Ordem manual de Primários, cards, visão agrupada, gerenciador completo e filtros salvos: L2a/L2b.
+- Sugestões iniciais de tags só com os grupos genéricos do briefing (o grupo "Assuntos", de interesses pessoais,
+  ficou fora do repositório público; o usuário cria esses nomes ao usar).
+- **Migração do banco real pendente**: qualquer servidor iniciado a partir deste código sobre o banco real aplica a
+  migração 50 na abertura (com `pre-migracao-*.db`). Fazer só na etapa autorizada.
+
 ## 2026-12-01 — L0 aprovada com ajustes
 
 - Histórico local da L0 sanitizado (commits da L0 reescritos antes de qualquer push; nenhum dado pessoal).

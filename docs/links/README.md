@@ -26,4 +26,5 @@ Prova de conceito da extensão: [`experiments/safari-capture-poc/`](../../experi
 ## Estado
 
 - **L0: aprovada com ajustes em 2026-12-01.**
+- **L1 (fundação e tela mínima): concluída em 2026-12-01**, aguardando aprovação para a L2a. Migração do banco real ainda não feita (etapa a autorizar).
 - Ordem: L1 → L2a → L3 → L2b → L4 → L5 → L6 → L7 → L8. Andamento em [progresso.md](progresso.md).
