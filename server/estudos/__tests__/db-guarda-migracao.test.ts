@@ -37,7 +37,7 @@ before(async () => {
 describe('guarda de migração (fail-closed)', () => {
   it('sem autorização (ex.: hot reload com migração nova): recusa e NÃO grava o arquivo', async () => {
     const antes = sha()
-    await assert.rejects(dbm.getDb(), /Migração não autorizada: .*:47->48/)
+    await assert.rejects(dbm.getDb(), new RegExp(`Migração não autorizada: .*:47->${dbm.VERSAO_ALVO}`))
     assert.equal(sha(), antes)
   })
 
@@ -45,9 +45,9 @@ describe('guarda de migração (fail-closed)', () => {
     const link = `${dir}-link`
     fs.symlinkSync(dir, link)
     const antes = sha()
-    process.env.RICKOS_AUTORIZAR_MIGRACAO = `${path.join(link, 'timetracker.db')}:47->48`
+    process.env.RICKOS_AUTORIZAR_MIGRACAO = `${path.join(link, 'timetracker.db')}:47->${dbm.VERSAO_ALVO}`
     await assert.rejects(dbm.getDb(), /não autorizada/)
-    process.env.RICKOS_AUTORIZAR_MIGRACAO = `${fs.realpathSync(arquivo)}:46->48`
+    process.env.RICKOS_AUTORIZAR_MIGRACAO = `${fs.realpathSync(arquivo)}:46->${dbm.VERSAO_ALVO}`
     await assert.rejects(dbm.getDb(), /não autorizada/)
     assert.equal(sha(), antes)
   })
@@ -57,7 +57,7 @@ describe('guarda de migração (fail-closed)', () => {
     const db = await dbm.getDb()
     assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
     assert.equal(db.exec("SELECT name FROM study_topics")[0].values[0][0], 'legado')
-    assert.ok(fs.readdirSync(fs.realpathSync(dir)).some((f) => /^pre-migracao-v47-v48-\d{8}-\d{6}\.db$/.test(f)))
+    assert.ok(fs.readdirSync(fs.realpathSync(dir)).some((f) => new RegExp(`^pre-migracao-v47-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f)))
   })
 
   it('reabrir sem mudança não exige autorização; objeto novo do SCHEMA na mesma versão exige', async () => {
@@ -67,7 +67,7 @@ describe('guarda de migração (fail-closed)', () => {
     db.run('DROP TABLE study_v2_events')
     dbm.closeDb()
     const antes = sha()
-    await assert.rejects(dbm.getDb(), /:48->48/)
+    await assert.rejects(dbm.getDb(), new RegExp(`:${dbm.VERSAO_ALVO}->${dbm.VERSAO_ALVO}`))
     assert.equal(sha(), antes)
     const m = dbm.mudancaDeSchema({ versao: 48, objetos: ['table:a'] }, { versao: 48, objetos: ['table:a', 'table:b'] })
     assert.deepEqual(m, { de: 48, para: 48, objetosNovos: ['table:b'] })

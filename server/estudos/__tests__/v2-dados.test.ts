@@ -72,7 +72,8 @@ async function topicoComVersao(): Promise<{ topicId: number; v1: import('../v2/r
 describe('v2 · migração 48 sobre banco legado (v47)', () => {
   it('cria tabelas e colunas, preserva os dados v1 e não muda a cópia de um tópico v1', async () => {
     const v = await sql.read((db) => db.exec('PRAGMA user_version')[0].values[0][0])
-    assert.equal(v, 48)
+    // a migração 48 foi aplicada (o alvo pode ser maior: migrações posteriores de outros módulos)
+    assert.ok(Number(v) >= 48)
     assert.equal((await um<{ engine: string | null }>('SELECT engine FROM study_topics WHERE id = 1'))?.engine, null)
     assert.equal((await um<{ content: string }>('SELECT content FROM study_notes WHERE nodeId = 1'))?.content, 'nota v1')
     assert.ok(await um("SELECT 1 FROM sqlite_master WHERE name = 'study_v2_events'"))
