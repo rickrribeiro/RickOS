@@ -1,12 +1,8 @@
 import { create } from 'zustand'
-import type {
-  CategoriaLinks, ContagensLinks, FiltrosLinks, LinkV2, OrdemLinks, TagLinks
-} from '../../../../shared/links/tipos'
-import { ORDENS } from '../../../../shared/links/tipos'
+import type { CategoriaLinks, ContagensLinks, FiltrosLinks, LinkV2, OrdemLinks, TagLinks } from '../../../../shared/links/tipos'
+import { gravarPrefs, lerPrefs, VISOES_LISTA, type Densidade, type Mostrar, type PrefsLinks, type Visao } from '../lib/prefs'
 
-/** Visões da tela mínima da L1 (a navegação interna completa chega na L2a). */
-export const VISOES = ['ativos', 'inbox', 'primary', 'later', 'library', 'marcados', 'arquivados'] as const
-export type Visao = (typeof VISOES)[number]
+export { VISOES, type Visao } from '../lib/prefs'
 
 export interface ProjetoOpcao {
   id: number
@@ -14,40 +10,41 @@ export interface ProjetoOpcao {
   status?: string | null
 }
 
+/** Dados da Visão geral: só leituras reais, nada inventado. */
+export interface DadosGeral {
+  primarios: LinkV2[]
+  totalPrimarios: number
+  inbox: LinkV2[]
+  recentes: LinkV2[]
+}
+
 const PAGINA = 100
-const CHAVE = 'rickos:links:prefs'
 
-function lerPrefs(): { visao: Visao; ordem: OrdemLinks } {
-  try {
-    const p = JSON.parse(localStorage.getItem(CHAVE) ?? '{}') as { visao?: string; ordem?: string }
-    return {
-      visao: (VISOES as readonly string[]).includes(p.visao ?? '') ? (p.visao as Visao) : 'ativos',
-      ordem: (ORDENS as readonly string[]).includes(p.ordem ?? '') ? (p.ordem as OrdemLinks) : 'recentes'
-    }
-  } catch {
-    return { visao: 'ativos', ordem: 'recentes' }
-  }
-}
-function gravarPrefs(visao: Visao, ordem: OrdemLinks): void {
-  try {
-    localStorage.setItem(CHAVE, JSON.stringify({ visao, ordem }))
-  } catch {
-    /* preferência é só conveniência */
-  }
-}
+/** Categoria aberta dentro da visão Categorias (null = grade de categorias). */
+export type CategoriaAberta = number | 'nenhuma' | null
 
-/** Filtros da visão + filtros escolhidos pelo usuário. */
-export function filtrosEfetivos(visao: Visao, f: FiltrosLinks): FiltrosLinks {
+/** Filtros da visão + filtros temporários escolhidos pelo usuário. */
+export function filtrosEfetivos(visao: Visao, f: FiltrosLinks, categoria: CategoriaAberta = null): FiltrosLinks {
   const base: FiltrosLinks = { ...f, arquivados: 'nao' }
-  if (visao === 'arquivados') return { ...base, arquivados: 'sim' }
-  if (visao === 'marcados') return { ...base, marcados: true }
-  if (visao === 'ativos') return base
-  return { ...base, finalidades: [visao] }
+  switch (visao) {
+    case 'arquivados':
+      return { ...base, arquivados: 'sim' }
+    case 'marcados':
+      return { ...base, marcados: true }
+    case 'categorias':
+      return categoria === null ? base : { ...base, categoriaId: categoria }
+    case 'ativos':
+    case 'geral':
+      return base
+    default:
+      return { ...base, finalidades: [visao] }
+  }
 }
 
-interface Estado {
-  visao: Visao
-  ordem: OrdemLinks
+export const ehVisaoDeLista = (v: Visao, categoria: CategoriaAberta): boolean => VISOES_LISTA.includes(v) && (v !== 'categorias' || categoria !== null)
+
+interface Estado extends PrefsLinks {
+  categoriaAberta: CategoriaAberta
   filtros: FiltrosLinks
   itens: LinkV2[]
   total: number
@@ -59,24 +56,35 @@ interface Estado {
   tags: TagLinks[]
   categorias: CategoriaLinks[]
   projetos: ProjetoOpcao[]
+  geral: DadosGeral | null
   carregar: () => Promise<void>
   carregarMais: () => Promise<void>
   carregarApoio: () => Promise<void>
-  setVisao: (v: Visao) => void
+  carregarGeral: () => Promise<void>
+  /** Recarrega o que a visão atual mostra (lista ou Visão geral) + apoio. */
+  recarregarTudo: () => Promise<void>
+  /** Troca de visão limpa os filtros temporários, salvo `manterFiltros` (ex.: busca iniciada na Visão geral). */
+  setVisao: (v: Visao, opts?: { manterFiltros?: boolean }) => void
+  abrirCategoria: (c: CategoriaAberta) => void
   setOrdem: (o: OrdemLinks) => void
+  setDensidade: (d: Densidade) => void
+  setMostrar: (patch: Partial<Mostrar>) => void
   setFiltros: (patch: Partial<FiltrosLinks>) => void
   limparFiltros: () => void
   alternarSelecao: (id: number) => void
   selecionar: (ids: number[]) => void
   limparSelecao: () => void
-  /** Atualiza um item na lista sem recarregar tudo. */
   substituir: (l: LinkV2) => void
 }
 
 let seq = 0 // descarta respostas antigas (digitação rápida, troca de visão)
+let seqGeral = 0
+
+const prefsDe = (s: Estado): PrefsLinks => ({ visao: s.visao, ordem: s.ordem, densidade: s.densidade, mostrar: s.mostrar })
 
 export const useLinksStore = create<Estado>((set, get) => ({
   ...lerPrefs(),
+  categoriaAberta: null,
   filtros: {},
   itens: [],
   total: 0,
@@ -87,13 +95,15 @@ export const useLinksStore = create<Estado>((set, get) => ({
   tags: [],
   categorias: [],
   projetos: [],
+  geral: null,
 
   carregar: async () => {
+    const { visao, filtros, ordem, categoriaAberta } = get()
+    if (!ehVisaoDeLista(visao, categoriaAberta)) return
     const meu = ++seq
     set({ carregando: true, erro: null })
     try {
-      const { visao, filtros, ordem } = get()
-      const p = await window.api.links.list(filtrosEfetivos(visao, filtros), ordem, PAGINA, 0)
+      const p = await window.api.links.list(filtrosEfetivos(visao, filtros, categoriaAberta), ordem, PAGINA, 0)
       if (meu !== seq) return
       // a seleção sobrevive ao recarregamento (ids que sumiram aparecem como "ausentes" na prévia do lote)
       set({ itens: p.itens, total: p.total, carregando: false })
@@ -103,12 +113,12 @@ export const useLinksStore = create<Estado>((set, get) => ({
   },
 
   carregarMais: async () => {
-    const { itens, total, visao, filtros, ordem, carregando } = get()
-    if (carregando || itens.length >= total) return
+    const { itens, total, visao, filtros, ordem, carregando, categoriaAberta } = get()
+    if (carregando || itens.length >= total || !ehVisaoDeLista(visao, categoriaAberta)) return
     const meu = ++seq
     set({ carregando: true })
     try {
-      const p = await window.api.links.list(filtrosEfetivos(visao, filtros), ordem, PAGINA, itens.length)
+      const p = await window.api.links.list(filtrosEfetivos(visao, filtros, categoriaAberta), ordem, PAGINA, itens.length)
       if (meu !== seq) return
       const vistos = new Set(itens.map((l) => l.id))
       set({ itens: [...itens, ...p.itens.filter((l) => !vistos.has(l.id))], total: p.total, carregando: false })
@@ -132,15 +142,51 @@ export const useLinksStore = create<Estado>((set, get) => ({
     })
   },
 
-  setVisao: (visao) => {
-    gravarPrefs(visao, get().ordem)
-    set({ visao, selecao: [] })
+  carregarGeral: async () => {
+    const meu = ++seqGeral
+    const [primarios, inbox, recentes] = await Promise.all([
+      window.api.links.list({ finalidades: ['primary'] }, 'mais_abertos', 12, 0),
+      window.api.links.list({ finalidades: ['inbox'] }, 'recentes', 5, 0),
+      window.api.links.list({}, 'ultimo_acesso', 8, 0)
+    ])
+    if (meu !== seqGeral) return
+    set({
+      geral: {
+        primarios: primarios.itens,
+        totalPrimarios: primarios.total,
+        inbox: inbox.itens,
+        // só o que o rickOS realmente registrou como aberto
+        recentes: recentes.itens.filter((l) => !!l.lastOpenedAt).slice(0, 6)
+      }
+    })
+  },
+
+  recarregarTudo: async () => {
+    const { visao } = get()
+    await Promise.all([get().carregarApoio(), visao === 'geral' ? get().carregarGeral() : get().carregar()])
+  },
+
+  setVisao: (visao, opts) => {
+    set({ visao, selecao: [], categoriaAberta: null, itens: [], total: 0, erro: null, ...(opts?.manterFiltros ? {} : { filtros: {} }) })
+    gravarPrefs(prefsDe(get()))
+    void (visao === 'geral' ? get().carregarGeral() : get().carregar())
+  },
+  abrirCategoria: (categoriaAberta) => {
+    set({ categoriaAberta, selecao: [], itens: [], total: 0 })
     void get().carregar()
   },
   setOrdem: (ordem) => {
-    gravarPrefs(get().visao, ordem)
     set({ ordem })
+    gravarPrefs(prefsDe(get()))
     void get().carregar()
+  },
+  setDensidade: (densidade) => {
+    set({ densidade })
+    gravarPrefs(prefsDe(get()))
+  },
+  setMostrar: (patch) => {
+    set({ mostrar: { ...get().mostrar, ...patch } })
+    gravarPrefs(prefsDe(get()))
   },
   setFiltros: (patch) => {
     set({ filtros: { ...get().filtros, ...patch } })

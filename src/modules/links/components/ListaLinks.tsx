@@ -1,0 +1,314 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import { ORDENS, type Finalidade, type LinkV2, type OrdemLinks } from '../../../../shared/links/tipos'
+import { t } from '../../../i18n'
+import { filtrosEfetivos, useLinksStore } from '../store/linksStore'
+import { BulkBar } from './BulkBar'
+import { CapturaRapida } from './CapturaRapida'
+import { LinkRow } from './LinkRow'
+import { Popover } from './Popover'
+
+export interface AcoesLista {
+  abrir: (links: LinkV2[]) => void
+  abrirIds: (ids: number[]) => void
+  editar: (l: LinkV2) => void
+  excluir: (l: LinkV2) => void
+  acaoLinha: (fn: () => Promise<unknown>) => void
+  aviso: (msg: string) => void
+  detalhes: (url: string) => void
+}
+
+const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
+
+/** Lista de uma visão (finalidade, todos, marcados, arquivados ou uma categoria). */
+export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusca?: boolean }): React.ReactElement {
+  const s = useLinksStore()
+  const [busca, setBusca] = useState(s.filtros.termo ?? '')
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+
+  // busca com pequeno atraso (sem consulta a cada tecla)
+  useEffect(() => {
+    if ((s.filtros.termo ?? '') === busca) return
+    const id = setTimeout(() => s.setFiltros({ termo: busca || undefined }), 200)
+    return () => clearTimeout(id)
+  }, [busca])
+  useEffect(() => setBusca(s.filtros.termo ?? ''), [s.filtros.termo])
+
+  const tagFiltrada = s.filtros.tagIds?.length === 1 ? s.tags.find((x) => x.id === s.filtros.tagIds![0]) : null
+  const filtrosAtivos = useMemo(
+    () => Object.entries(s.filtros).filter(([k, v]) => k !== 'termo' && v !== undefined && !(Array.isArray(v) && v.length === 0)).length,
+    [s.filtros]
+  )
+  const categoria = typeof s.categoriaAberta === 'number' ? s.categorias.find((c) => c.id === s.categoriaAberta) : null
+
+  async function abrirPorTag(): Promise<void> {
+    if (!tagFiltrada) return
+    acoes.abrirIds(await window.api.links.ids({ tagIds: [tagFiltrada.id], arquivados: 'nao' }, 'titulo'))
+  }
+  async function selecionarTodos(): Promise<void> {
+    s.selecionar(await window.api.links.ids(filtrosEfetivos(s.visao, s.filtros, s.categoriaAberta), s.ordem))
+  }
+
+  return (
+    <section className="lk-conteudo-lista" aria-label={t(`links.visao.${s.visao}`)}>
+      <header className="lk-visao-topo">
+        {s.visao === 'categorias' ? (
+          <h3>
+            <button type="button" className="lk-link" onClick={() => s.abrirCategoria(null)}>
+              {t('links.visao.categorias')}
+            </button>{' '}
+            › {s.categoriaAberta === 'nenhuma' ? t('links.categoria.nenhuma') : `${categoria?.icon ? `${categoria.icon} ` : ''}${categoria?.name ?? ''}`}
+          </h3>
+        ) : (
+          <h3>{t(`links.visao.${s.visao}`)}</h3>
+        )}
+        <p className="lk-visao-desc">{t(`links.visaoDesc.${s.visao}`)}</p>
+      </header>
+
+      {s.visao !== 'arquivados' && (
+        <CapturaRapida
+          finalidadeInicial={FINALIDADE_DA_VISAO[s.visao]}
+          categoriaInicial={typeof s.categoriaAberta === 'number' ? s.categoriaAberta : null}
+          onSalvo={acoes.aviso}
+          onDetalhes={acoes.detalhes}
+        />
+      )}
+
+      <div className="lk-barra">
+        <input
+          type="search"
+          value={busca}
+          autoFocus={focarBusca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder={t('links.busca.placeholder')}
+          aria-label={t('links.busca.rotulo')}
+        />
+        <button type="button" className={`btn btn-secondary btn-sm ${filtrosAtivos ? 'lk-com-filtro' : ''}`} aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
+          {t('links.filtros.botao')}
+          {filtrosAtivos > 0 && ` (${filtrosAtivos})`}
+        </button>
+        <select value={s.ordem} onChange={(e) => s.setOrdem(e.target.value as OrdemLinks)} aria-label={t('links.ordem.rotulo')}>
+          {ORDENS.filter((o) => o !== 'manual').map((o) => (
+            <option key={o} value={o}>
+              {t(`links.ordem.${o}`)}
+            </option>
+          ))}
+        </select>
+        <Popover rotulo={t('links.exibicao.titulo')} conteudo="⚙" className="lk-exibicao">
+          {() => (
+            <div className="lk-exibicao-painel">
+              <strong>{t('links.exibicao.densidade')}</strong>
+              <div className="lk-seg" role="radiogroup" aria-label={t('links.exibicao.densidade')}>
+                {(['compacta', 'confortavel'] as const).map((d) => (
+                  <button key={d} type="button" role="radio" aria-checked={s.densidade === d} className={s.densidade === d ? 'on' : ''} onClick={() => s.setDensidade(d)}>
+                    {t(`links.exibicao.${d}`)}
+                  </button>
+                ))}
+              </div>
+              <strong>{t('links.exibicao.mostrar')}</strong>
+              {(['finalidade', 'categoria', 'tags', 'acesso'] as const).map((k) => (
+                <label key={k} className="lk-check">
+                  <input type="checkbox" checked={s.mostrar[k]} onChange={(e) => s.setMostrar({ [k]: e.target.checked })} />
+                  {t(`links.exibicao.${k}`)}
+                </label>
+              ))}
+            </div>
+          )}
+        </Popover>
+      </div>
+      {filtrosAbertos && <PainelFiltros />}
+      {tagFiltrada && (
+        <div className="lk-tag-ativa">
+          <span>{t('links.filtros.tagAtiva', { nome: tagFiltrada.name })}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void abrirPorTag()}>
+            {t('links.abrirPorTag', { count: tagFiltrada.count })}
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => s.setFiltros({ tagIds: undefined })}>
+            {t('links.filtros.limparTag')}
+          </button>
+        </div>
+      )}
+
+      <BulkBar onAbrir={(ids) => acoes.abrirIds(ids)} onConcluido={acoes.aviso} />
+
+      {s.erro && (
+        <p className="lk-erro" role="alert">
+          {s.erro}{' '}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void s.carregar()}>
+            {t('links.acao.tentarDeNovo')}
+          </button>
+        </p>
+      )}
+
+      <div className="lk-lista-topo">
+        <span>{t('links.lista.total', { count: s.total })}</span>
+        {s.total > 0 && s.selecao.length < s.total && (
+          <button type="button" className="lk-link" onClick={() => void selecionarTodos()}>
+            {t('links.lista.selecionarTodos', { count: s.total })}
+          </button>
+        )}
+      </div>
+
+      <div className={`lk-lista lk-lista-${s.densidade}`} aria-busy={s.carregando}>
+        {!s.carregando && s.itens.length === 0 && !s.erro && (
+          <div className="empty-hint">{s.filtros.termo || filtrosAtivos ? t('links.vazio.filtro') : t(`links.vazio.${s.visao}`)}</div>
+        )}
+        {s.itens.map((l) => (
+          <LinkRow
+            key={l.id}
+            link={l}
+            selecionado={s.selecao.includes(l.id)}
+            onSelecionar={() => s.alternarSelecao(l.id)}
+            onAbrir={() => acoes.abrir([l])}
+            onEditar={() => acoes.editar(l)}
+            onArquivar={() => acoes.acaoLinha(() => window.api.links.archive(l.id, !l.archivedAt))}
+            onExcluir={() => acoes.excluir(l)}
+            onMarcar={() => acoes.acaoLinha(() => window.api.links.mark(l.id, !l.checked))}
+            onFiltrarTag={(id) => s.setFiltros({ tagIds: [id] })}
+            onAviso={acoes.aviso}
+          />
+        ))}
+        {s.itens.length < s.total && (
+          <button type="button" className="btn btn-secondary lk-mais-itens" onClick={() => void s.carregarMais()} disabled={s.carregando}>
+            {s.carregando ? t('links.lista.carregando') : t('links.lista.carregarMais', { count: s.total - s.itens.length })}
+          </button>
+        )}
+        {s.carregando && s.itens.length === 0 && <div className="empty-hint">{t('links.lista.carregando')}</div>}
+      </div>
+    </section>
+  )
+}
+
+/** Grade da visão Categorias: cada categoria com a contagem real de links ativos. */
+export function GradeCategorias({ onOrganizar }: { onOrganizar: () => void }): React.ReactElement {
+  const { categorias, contagens, abrirCategoria } = useLinksStore()
+  const comCategoria = categorias.reduce((n, c) => n + c.count, 0)
+  const semCategoria = contagens ? Math.max(0, contagens.ativos - comCategoria) : null
+  return (
+    <section className="lk-conteudo-lista" aria-label={t('links.visao.categorias')}>
+      <header className="lk-visao-topo">
+        <h3>{t('links.visao.categorias')}</h3>
+        <p className="lk-visao-desc">{t('links.visaoDesc.categorias')}</p>
+      </header>
+      {categorias.length === 0 ? (
+        <div className="lk-vazio-acao">
+          <p>{t('links.organizar.semCategorias')}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onOrganizar}>
+            {t('links.organizar.botao')}
+          </button>
+        </div>
+      ) : (
+        <div className="lk-grade-cat">
+          {categorias.map((c) => (
+            <button key={c.id} type="button" className="lk-cat-card" style={{ borderLeftColor: c.color }} onClick={() => abrirCategoria(c.id)}>
+              <span className="lk-cat-card-nome">
+                {c.icon ? `${c.icon} ` : ''}
+                {c.name}
+              </span>
+              <span className="lk-cat-card-n">{t('links.organizar.nLinks', { count: c.count })}</span>
+            </button>
+          ))}
+          {semCategoria !== null && semCategoria > 0 && (
+            <button type="button" className="lk-cat-card lk-cat-card-sem" onClick={() => abrirCategoria('nenhuma')}>
+              <span className="lk-cat-card-nome">{t('links.categoria.nenhuma')}</span>
+              <span className="lk-cat-card-n">{t('links.organizar.nLinks', { count: semCategoria })}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function PainelFiltros(): React.ReactElement {
+  const { filtros, setFiltros, limparFiltros, categorias, tags, projetos, visao } = useLinksStore()
+  const tagIds = filtros.tagIds ?? []
+  return (
+    <div className="lk-filtros">
+      {visao !== 'categorias' && (
+        <label>
+          <span>{t('links.campo.categoria')}</span>
+          <select
+            value={filtros.categoriaId === undefined ? '' : String(filtros.categoriaId)}
+            onChange={(e) => setFiltros({ categoriaId: e.target.value === '' ? undefined : e.target.value === 'nenhuma' ? 'nenhuma' : Number(e.target.value) })}
+          >
+            <option value="">{t('links.filtros.todas')}</option>
+            <option value="nenhuma">{t('links.categoria.nenhuma')}</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="lk-filtro-tags">
+        <span>{t('links.campo.tags')}</span>
+        <div className="lk-filtro-tags-linha">
+          {tagIds.map((id) => {
+            const tg = tags.find((x) => x.id === id)
+            return (
+              <span key={id} className="lk-chip">
+                {tg?.name ?? id}
+                <button type="button" onClick={() => setFiltros({ tagIds: tagIds.filter((x) => x !== id) })} aria-label={t('links.tags.remover', { nome: tg?.name ?? String(id) })}>
+                  ✕
+                </button>
+              </span>
+            )
+          })}
+          <select
+            value=""
+            onChange={(e) => e.target.value && setFiltros({ tagIds: [...tagIds, Number(e.target.value)], semTags: undefined })}
+            aria-label={t('links.filtros.adicionarTag')}
+          >
+            <option value="">{t('links.filtros.adicionarTag')}</option>
+            {tags
+              .filter((x) => !tagIds.includes(x.id))
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name} ({x.count})
+                </option>
+              ))}
+          </select>
+          {tagIds.length > 1 && (
+            <select value={filtros.tagsModo ?? 'qualquer'} onChange={(e) => setFiltros({ tagsModo: e.target.value as 'qualquer' | 'todas' })} aria-label={t('links.filtros.modoTags')}>
+              <option value="qualquer">{t('links.filtros.qualquer')}</option>
+              <option value="todas">{t('links.filtros.todasAsTags')}</option>
+            </select>
+          )}
+          <label className="lk-check">
+            <input type="checkbox" checked={!!filtros.semTags} onChange={(e) => setFiltros({ semTags: e.target.checked || undefined, tagIds: e.target.checked ? undefined : filtros.tagIds })} />
+            {t('links.filtros.semTags')}
+          </label>
+        </div>
+      </div>
+      {projetos.length > 0 && (
+        <label>
+          <span>{t('links.campo.projetos')}</span>
+          <select value={filtros.projetoId ?? ''} onChange={(e) => setFiltros({ projetoId: e.target.value ? Number(e.target.value) : undefined })}>
+            <option value="">{t('links.filtros.todos')}</option>
+            {projetos.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        <span>{t('links.filtros.dominio')}</span>
+        <input defaultValue={filtros.dominio ?? ''} onBlur={(e) => setFiltros({ dominio: e.target.value.trim() || undefined })} placeholder="example.com" />
+      </label>
+      <label>
+        <span>{t('links.filtros.criadoDesde')}</span>
+        <input type="date" value={filtros.criadoDe?.slice(0, 10) ?? ''} onChange={(e) => setFiltros({ criadoDe: e.target.value ? new Date(`${e.target.value}T00:00:00`).toISOString() : undefined })} />
+      </label>
+      <label className="lk-check">
+        <input type="checkbox" checked={!!filtros.nuncaAberto} onChange={(e) => setFiltros({ nuncaAberto: e.target.checked || undefined })} />
+        {t('links.filtros.nuncaAberto')}
+      </label>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={limparFiltros}>
+        {t('links.filtros.limpar')}
+      </button>
+    </div>
+  )
+}

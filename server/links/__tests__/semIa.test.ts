@@ -111,6 +111,24 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     assert.equal(chamadasRede, 0, 'nenhuma requisição de rede')
   })
 
+  it('a interface do módulo (src/modules/links) não referencia nenhuma entrada de IA', () => {
+    const raiz = path.join(__dirname, '..', '..', '..', 'src', 'modules', 'links')
+    const arquivos: string[] = []
+    const varrer = (d: string): void => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name)
+        if (e.isDirectory()) varrer(p)
+        else if (/\.(ts|tsx)$/.test(e.name)) arquivos.push(p)
+      }
+    }
+    varrer(raiz)
+    assert.ok(arquivos.length >= 10, 'arquivos do módulo encontrados')
+    for (const f of arquivos) {
+      const src = fs.readFileSync(f, 'utf8')
+      assert.ok(!/window\.api\.ai\b|\bai\.(start|executar)\(|runJson|runText|iaChamadas|executarChamada/.test(src), path.relative(raiz, f))
+    }
+  })
+
   it('o código da L1 não referencia o gateway de IA', () => {
     const dir = path.join(__dirname, '..')
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts'))) {
