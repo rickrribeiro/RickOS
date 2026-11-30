@@ -1,6 +1,7 @@
 /** Links V2: mensagens do servidor. */
 export const links = {
   'links.erro.previaExpirou': 'La vista previa expiró o ya no existe. Genérala de nuevo.',
+  'links.erro.alteradoEmOutroLugar': 'Este enlace cambió en otro lugar después; no se deshizo nada. Revisa su estado actual.',
   'links.erro.urlVazia': 'Ingresa la URL.',
   'links.erro.urlInvalida': 'URL no válida.',
   'links.erro.esquemaPerigoso': 'Este tipo de dirección no está permitido por seguridad.',

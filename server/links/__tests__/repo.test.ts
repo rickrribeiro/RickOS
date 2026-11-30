@@ -328,3 +328,19 @@ describe('persistência', () => {
     }
   })
 })
+
+describe('concorrência (LK-305: desfazer seguro)', () => {
+  it('edição/arquivamento condicionais recusam versão antiga e não alteram nada', async () => {
+    repo.definirRelogio(() => new Date('2026-05-01T00:00:00Z'))
+    const l = await repo.criar({ url: 'https://example.com/cas' })
+    repo.definirRelogio(() => new Date('2026-05-02T00:00:00Z'))
+    const v1 = await repo.atualizar(l.id, { purpose: 'library' }, { seAtualizadoEm: l.updatedAt })
+    assert.equal(v1.purpose, 'library')
+    repo.definirRelogio(() => new Date('2026-05-03T00:00:00Z'))
+    await repo.atualizar(l.id, { note: 'outro aparelho' }) // mudança posterior
+    await assert.rejects(repo.atualizar(l.id, { purpose: 'inbox' }, { seAtualizadoEm: v1.updatedAt }), /outro lugar|somewhere else|otro lugar/)
+    await assert.rejects(repo.arquivar(l.id, true, { seAtualizadoEm: v1.updatedAt }))
+    const atual = await repo.obter(l.id)
+    assert.deepEqual([atual.purpose, atual.archivedAt, atual.note], ['library', null, 'outro aparelho'])
+  })
+})

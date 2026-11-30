@@ -16,6 +16,7 @@ export interface AcoesLista {
   aviso: (msg: string) => void
   detalhes: (url: string) => void
   importar: () => void
+  triar: () => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -63,6 +64,11 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
           <h3>{t(`links.visao.${s.visao}`)}</h3>
         )}
         <p className="lk-visao-desc">{t(`links.visaoDesc.${s.visao}`)}</p>
+        {s.visao === 'inbox' && s.total > 0 && (
+          <button type="button" className="btn btn-primary btn-sm lk-triar" onClick={acoes.triar}>
+            ⚡ {t('links.tri.comecar', { count: s.total })}
+          </button>
+        )}
       </header>
 
       {s.visao !== 'arquivados' && (

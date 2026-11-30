@@ -11,6 +11,7 @@ const PRINCIPAIS: Visao[] = ['geral', 'inbox', 'primary', 'later', 'library']
 const SECUNDARIAS: Visao[] = ['ativos', 'marcados', 'categorias', 'arquivados']
 
 const ICONE: Record<Visao, string> = {
+  triagem: '⚡',
   geral: '◎',
   inbox: '📥',
   primary: '⭐',
@@ -29,6 +30,7 @@ export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.R
     if (!contagens) return null
     switch (v) {
       case 'geral':
+      case 'triagem':
         return null
       case 'ativos':
         return contagens.ativos
@@ -44,12 +46,13 @@ export function Navegacao({ onOrganizar }: { onOrganizar: () => void }): React.R
   }
   const destaque = (v: Visao): boolean => v === 'inbox' && (contagens?.porFinalidade.inbox ?? 0) > 0
 
+  const ativa = (v: Visao): boolean => visao === v || (v === 'inbox' && visao === 'triagem')
   const item = (v: Visao): React.ReactElement => (
     <button
       key={v}
       type="button"
-      className={`lk-nav-item ${visao === v ? 'ativa' : ''}`}
-      aria-current={visao === v ? 'page' : undefined}
+      className={`lk-nav-item ${ativa(v) ? 'ativa' : ''}`}
+      aria-current={ativa(v) ? 'page' : undefined}
       onClick={() => setVisao(v)}
     >
       <span className="lk-nav-ico" aria-hidden="true">

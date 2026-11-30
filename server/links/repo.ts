@@ -362,11 +362,22 @@ export async function criar(dados: DadosLink): Promise<LinkV2> {
   return obter(id)
 }
 
-export async function atualizar(id: number, patch: PatchLink): Promise<LinkV2> {
+/** Opções de concorrência: só altera se o link ainda estiver na versão vista (`updatedAt`). */
+export interface Condicao {
+  seAtualizadoEm?: string
+}
+function exigirVersao(db: Database, lid: number, cond?: Condicao): void {
+  if (!cond?.seAtualizadoEm) return
+  const l = linhaOuFalhar(db, lid)
+  if ((l.updatedAt ?? l.createdAt) !== cond.seAtualizadoEm) throw new Error(tt('links.erro.alteradoEmOutroLugar'))
+}
+
+export async function atualizar(id: number, patch: PatchLink, cond?: Condicao): Promise<LinkV2> {
   const lid = idValido(id)
   if (!patch || typeof patch !== 'object') throw new Error(tt('links.erro.dadosInvalidos'))
   await tx((db) => {
     linhaOuFalhar(db, lid)
+    exigirVersao(db, lid, cond)
     const sets: string[] = []
     const ps: Param[] = []
     const set = (col: string, v: Param): void => {
@@ -406,10 +417,11 @@ export async function excluir(id: number): Promise<void> {
   })
 }
 
-export async function arquivar(id: number, arquivado: boolean): Promise<LinkV2> {
+export async function arquivar(id: number, arquivado: boolean, cond?: Condicao): Promise<LinkV2> {
   const lid = idValido(id)
   await tx((db) => {
     linhaOuFalhar(db, lid)
+    exigirVersao(db, lid, cond)
     // só o estado de arquivamento muda: finalidade, categoria, tags e projetos ficam (ADR-L02)
     exec(db, 'UPDATE links SET archivedAt = ?, updatedAt = ? WHERE id = ?', [arquivado ? agora() : null, agora(), lid])
   })

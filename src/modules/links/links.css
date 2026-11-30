@@ -246,3 +246,31 @@
 .lk-imp-resultado h3 { font-size: 15px; margin-bottom: 8px; }
 .lk-imp-resultado ul { margin: 0 0 12px 18px; font-size: 13.5px; line-height: 1.7; }
 .lk-imp-final { flex-wrap: wrap; }
+
+/* ── L3: triagem ────────────────────────────────────────────────────────────── */
+.lk-visao-topo { position: relative; }
+.lk-triar { position: absolute; top: 0; right: 0; }
+.lk-bloco-links { display: inline-flex; gap: 10px; align-items: center; }
+.lk-tri { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.lk-tri-topo { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.lk-tri-topo h3 { font-size: 15px; font-weight: 700; }
+.lk-tri-topo-acoes { display: flex; gap: 6px; }
+.lk-tri-barra { height: 4px; border-radius: 999px; background: var(--bg-tertiary); overflow: hidden; }
+.lk-tri-barra span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.lk-tri-cartao { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg, 10px); background: var(--bg-secondary); }
+.lk-tri-cabeca { display: flex; gap: 10px; align-items: flex-start; }
+.lk-tri-cabeca .lk-avatar { width: 32px; height: 32px; font-size: 15px; }
+.lk-tri-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lk-tri-titulo { font-size: 16px; font-weight: 700; border: 1px solid transparent !important; background: transparent !important; padding: 2px 4px !important; margin-left: -4px; width: 100%; }
+.lk-tri-titulo:hover, .lk-tri-titulo:focus { border-color: var(--border) !important; background: var(--bg-primary) !important; }
+.lk-tri-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--text-muted); }
+.lk-tri-meta .lk-pop-url { flex-basis: 100%; margin: 0; }
+.lk-tri-acoes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.lk-tri-btn { display: inline-flex; gap: 6px; align-items: center; justify-content: center; padding: 10px 8px; font-weight: 600; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-primary); }
+.lk-tri-btn:hover:not(:disabled) { border-color: var(--accent); }
+.lk-tri-primary { background: color-mix(in srgb, var(--accent) 22%, var(--bg-tertiary)); }
+.lk-tri-btn kbd { font: 11px ui-monospace, monospace; padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); }
+.lk-tri-extra summary { cursor: pointer; font-size: 12.5px; color: var(--text-secondary); }
+.lk-tri-extra-campos { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.lk-tri-atalhos { font-size: 11px; color: var(--text-muted); }
+.lk-tri:focus { outline: none; }

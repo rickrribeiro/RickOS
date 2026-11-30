@@ -35,6 +35,7 @@ export function filtrosEfetivos(visao: Visao, f: FiltrosLinks, categoria: Catego
       return categoria === null ? base : { ...base, categoriaId: categoria }
     case 'ativos':
     case 'geral':
+    case 'triagem':
       return base
     default:
       return { ...base, finalidades: [visao] }

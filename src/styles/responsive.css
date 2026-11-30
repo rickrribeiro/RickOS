@@ -466,3 +466,10 @@
   .lk-imp-itens { max-height: none; }
   .lk-imp-cont { min-height: 36px; }
 }
+@media (max-width: 899px) {
+  .lk-triar { position: static; margin-top: 6px; }
+  .lk-tri-acoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lk-tri-btn { min-height: 48px; font-size: 15px; }
+  .lk-tri-atalhos, .lk-tri-btn kbd { display: none; }
+  .lk-bloco-links { flex-wrap: wrap; justify-content: flex-end; }
+}

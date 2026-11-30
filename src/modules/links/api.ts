@@ -15,9 +15,10 @@ export interface LinksApi {
   getMany: (ids: number[]) => Promise<LinkV2[]>
   counts: () => Promise<ContagensLinks>
   add: (dados: DadosLink) => Promise<LinkV2>
-  edit: (id: number, patch: PatchLink) => Promise<LinkV2>
+  /** `cond.seAtualizadoEm`: só altera se o link ainda estiver nessa versão (desfazer seguro). */
+  edit: (id: number, patch: PatchLink, cond?: { seAtualizadoEm?: string }) => Promise<LinkV2>
   remove: (id: number) => Promise<void>
-  archive: (id: number, arquivado: boolean) => Promise<LinkV2>
+  archive: (id: number, arquivado: boolean, cond?: { seAtualizadoEm?: string }) => Promise<LinkV2>
   mark: (id: number, marcado: boolean) => Promise<void>
   opened: (ids: number[]) => Promise<void>
   tags: () => Promise<TagLinks[]>

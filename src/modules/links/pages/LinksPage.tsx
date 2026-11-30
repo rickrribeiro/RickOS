@@ -7,6 +7,7 @@ import { Navegacao } from '../components/Navegacao'
 import { Organizar } from '../components/Organizar'
 import { VisaoGeral } from '../components/VisaoGeral'
 import { Importar } from '../components/importacao/Importar'
+import { reiniciarTriagem, Triagem } from '../components/Triagem'
 import { Confirmar, mensagemDe } from '../components/ui'
 import { abrirLinks, type ResultadoAbertura } from '../lib/abrir'
 import { useLinksStore } from '../store/linksStore'
@@ -90,7 +91,8 @@ export function LinksPage(): React.ReactElement {
       }),
     aviso: setAviso,
     detalhes: (url) => setNovoCom(url),
-    importar: () => setImportando(true)
+    importar: () => setImportando(true),
+    triar: () => s.setVisao('triagem')
   }
 
   return (
@@ -110,7 +112,9 @@ export function LinksPage(): React.ReactElement {
       <div className="lk-corpo">
         <Navegacao onOrganizar={() => setOrganizando(true)} />
         <main className="lk-conteudo">
-          {s.visao === 'geral' ? (
+          {s.visao === 'triagem' ? (
+            <Triagem acoes={acoes} onSair={() => s.setVisao('inbox')} />
+          ) : s.visao === 'geral' ? (
             <VisaoGeral acoes={acoes} onOrganizar={() => setOrganizando(true)} />
           ) : s.visao === 'categorias' && s.categoriaAberta === null ? (
             <GradeCategorias onOrganizar={() => setOrganizando(true)} />
@@ -152,7 +156,10 @@ export function LinksPage(): React.ReactElement {
           onClose={() => setImportando(false)}
           acoes={{
             irInbox: () => s.setVisao('inbox'),
-            triar: () => s.setVisao('inbox'),
+            triar: () => {
+              reiniciarTriagem()
+              s.setVisao('triagem')
+            },
             verImportados: (importId) => {
               s.setFiltros({ importId })
               s.setVisao('ativos', { manterFiltros: true })

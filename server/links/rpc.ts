@@ -27,9 +27,9 @@ export function registerLinksRpc(handle: Handle): void {
   handle('links:getMany', (_, ids: number[]) => repo.obterVarios(ids))
   handle('links:counts', () => repo.contagens())
   handle('links:add', (_, dados: DadosLink) => repo.criar(dados))
-  handle('links:edit', (_, id: number, patch: PatchLink) => repo.atualizar(id, patch))
+  handle('links:edit', (_, id: number, patch: PatchLink, cond?: repo.Condicao) => repo.atualizar(id, patch, cond))
   handle('links:remove', (_, id: number) => repo.excluir(id))
-  handle('links:archive', (_, id: number, arquivado: boolean) => repo.arquivar(id, arquivado === true))
+  handle('links:archive', (_, id: number, arquivado: boolean, cond?: repo.Condicao) => repo.arquivar(id, arquivado === true, cond))
   handle('links:mark', (_, id: number, marcado: boolean) => repo.definirMarcado(id, marcado === true))
   handle('links:opened', (_, ids: number[]) => repo.registrarAberturas(ids))
 

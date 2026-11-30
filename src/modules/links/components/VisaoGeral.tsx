@@ -88,9 +88,14 @@ export function VisaoGeral({ acoes, onOrganizar }: { acoes: AcoesLista; onOrgani
                 {t('links.geral.aguardando')} {inbox > 0 && <span className="lk-nav-n destaque">{inbox}</span>}
               </h3>
               {inbox > 0 && (
-                <button type="button" className="lk-link" onClick={() => setVisao('inbox')}>
-                  {t('links.geral.abrirInbox')}
-                </button>
+                <span className="lk-bloco-links">
+                  <button type="button" className="lk-link" onClick={() => setVisao('inbox')}>
+                    {t('links.geral.abrirInbox')}
+                  </button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={acoes.triar}>
+                    ⚡ {t('links.tri.comecar', { count: inbox })}
+                  </button>
+                </span>
               )}
             </div>
             {inbox === 0 && <p className="lk-bloco-vazio">{t('links.geral.inboxVazio')}</p>}
