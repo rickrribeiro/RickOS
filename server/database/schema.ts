@@ -522,6 +522,38 @@ export const SCHEMA = `
     createdAt TEXT NOT NULL
   );
 
+  -- ── Links V2 (docs/links/arquitetura.md §3). Colunas novas de \`links\` e seus índices ficam na migração 50:
+  -- o SCHEMA roda antes das migrações e não pode citar coluna ainda inexistente.
+  CREATE TABLE IF NOT EXISTS link_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    nameKey TEXT NOT NULL UNIQUE,          -- sem acento/caixa/espaços extras (shared/links/url.ts nomeKey)
+    color TEXT NOT NULL DEFAULT '#6366f1',
+    icon TEXT,
+    sortOrder REAL NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    nameKey TEXT NOT NULL UNIQUE,
+    color TEXT,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_tag_map (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    tagId INTEGER NOT NULL REFERENCES link_tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (linkId, tagId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_tag_map_tag ON link_tag_map(tagId);
+  CREATE TABLE IF NOT EXISTS link_projects (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    projectId INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    createdAt TEXT NOT NULL,
+    PRIMARY KEY (linkId, projectId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_projects_project ON link_projects(projectId);
+
   -- ── Estudos (Learning OS) ──
   CREATE TABLE IF NOT EXISTS study_topics (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

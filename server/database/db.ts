@@ -6,6 +6,7 @@ import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
+import { migrarLinksV2 } from '../links/migracao'
 
 let db: Database | null = null
 let dbPath: string
@@ -680,6 +681,12 @@ const MIGRATIONS: Migration[] = [
         } catch { /* exists */ }
       }
     }
+  },
+  {
+    version: 50,
+    label: 'Links V2: finalidade, arquivamento, metadados, busca e tags reutilizáveis (LK-102)',
+    // Aditiva, num SAVEPOINT; erro inesperado propaga (nada de try/catch genérico). Ver server/links/migracao.ts.
+    run: (db) => migrarLinksV2(db)
   }
 ]
 
