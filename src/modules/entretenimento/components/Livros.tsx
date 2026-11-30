@@ -99,6 +99,8 @@ export function AtualizarLivro({ obra: o }: { obra: ObraResumo }): React.ReactEl
 function datas(o: ObraResumo): string | null {
   const c = o.ciclo
   if (!c) return null
+  // ciclo registrado no cadastro: a conclusão é conhecida, a data não (nunca mostrar a do cadastro como leitura)
+  if (c.datasDoRegistro) return c.terminadoEm && c.resultado === 'concluido' ? t('ent.livro.lidoSemData') : null
   const f = (d: string): string => fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' })
   if (c.terminadoEm && c.resultado === 'concluido') return t('ent.livro.lidoEm', { data: f(c.terminadoEm) })
   if (!c.terminadoEm) return t('ent.livro.desde', { data: f(c.iniciadoEm) })

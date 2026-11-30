@@ -276,5 +276,10 @@ export const entretenimento = {
   'ent.est.paginas': 'página lida|páginas lidas',
   'ent.est.temporadas': 'temporada concluída|temporadas concluídas',
   'ent.est.obrasConcluidas': 'obra concluída|obras concluídas',
-  'ent.est.livrosConcluidos': 'livro concluído|livros concluídos'
+  'ent.est.livrosConcluidos': 'livro concluído|livros concluídos',
+  'ent.est.capitulosExtras': 'extra ou parte de capítulo|extras e partes de capítulo',
+  'ent.ev.ciclo_datas': 'Datas do {n}º ciclo corrigidas',
+  'ent.ciclo.semData': 'data não informada',
+  'ent.ciclo.semDataDica': 'Registrado em {data}. Informe as datas reais, se souber.',
+  'ent.livro.lidoSemData': 'lido (data não informada)'
 }

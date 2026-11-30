@@ -276,5 +276,10 @@ export const entretenimento = {
   'ent.est.paginas': 'page read|pages read',
   'ent.est.temporadas': 'season finished|seasons finished',
   'ent.est.obrasConcluidas': 'title completed|titles completed',
-  'ent.est.livrosConcluidos': 'book finished|books finished'
+  'ent.est.livrosConcluidos': 'book finished|books finished',
+  'ent.est.capitulosExtras': 'extra or partial chapter|extras and partial chapters',
+  'ent.ev.ciclo_datas': 'Dates of cycle {n} corrected',
+  'ent.ciclo.semData': 'date not provided',
+  'ent.ciclo.semDataDica': 'Recorded on {data}. Enter the real dates if you know them.',
+  'ent.livro.lidoSemData': 'read (date not provided)'
 }

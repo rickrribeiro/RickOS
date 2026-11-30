@@ -59,23 +59,31 @@ export function Ciclos({ obra, det }: { obra: ObraResumo; det: DetalheObra | nul
 
 function LinhaCiclo({ obra, ciclo: c, det, aberto, onAlternar }: { obra: ObraResumo; ciclo: Ciclo; det: DetalheObra; aberto: boolean; onAlternar: () => void }): React.ReactElement {
   const editar = useEntStore((s) => s.editarCiclo)
-  const [inicio, setInicio] = useState(paraInput(c.iniciadoEm))
-  const [fim, setFim] = useState(paraInput(c.terminadoEm))
+  const [inicio, setInicio] = useState(c.datasDoRegistro ? '' : paraInput(c.iniciadoEm))
+  const [fim, setFim] = useState(c.datasDoRegistro ? '' : paraInput(c.terminadoEm))
   const [erro, setErro] = useState<string | null>(null)
   // acompanha o que está salvo (inclusive depois de uma edição recusada)
   const volta = (): void => {
-    setInicio(paraInput(c.iniciadoEm))
-    setFim(paraInput(c.terminadoEm))
+    // datas do registro não são datas de consumo: os campos começam vazios para preencher as reais
+    setInicio(c.datasDoRegistro ? '' : paraInput(c.iniciadoEm))
+    setFim(c.datasDoRegistro ? '' : paraInput(c.terminadoEm))
   }
-  useEffect(volta, [c.iniciadoEm, c.terminadoEm])
+  useEffect(volta, [c.iniciadoEm, c.terminadoEm, c.datasDoRegistro])
   const ativo = !c.terminadoEm
   const eventos = det.eventos.filter((e) => e.cicloId === c.id)
   const prog = textoProgresso(obra.tipo, c.progresso)
   const resultado = ativo ? t('ent.ciclo.atual') : t(`ent.ciclo.resultado.${c.resultado ?? 'concluido'}` as MessageKey)
   const salvar = (): void => {
     const datas: { iniciadoEm?: string; terminadoEm?: string } = {}
-    if (inicio && inicio !== paraInput(c.iniciadoEm)) datas.iniciadoEm = deInput(inicio)
-    if (!ativo && fim && fim !== paraInput(c.terminadoEm)) datas.terminadoEm = deInput(fim)
+    if (c.datasDoRegistro) {
+      // datas reais de um ciclo registrado: grava quando as necessárias estiverem preenchidas
+      if (!inicio || (!ativo && !fim)) return
+      datas.iniciadoEm = deInput(inicio)
+      if (!ativo) datas.terminadoEm = deInput(fim)
+    } else {
+      if (inicio && inicio !== paraInput(c.iniciadoEm)) datas.iniciadoEm = deInput(inicio)
+      if (!ativo && fim && fim !== paraInput(c.terminadoEm)) datas.terminadoEm = deInput(fim)
+    }
     if (!Object.keys(datas).length) return
     void editar(obra.id, c.id, datas)
       .then(() => setErro(null))
@@ -89,7 +97,9 @@ function LinhaCiclo({ obra, ciclo: c, det, aberto, onAlternar }: { obra: ObraRes
       <button type="button" className="ent-ciclo-linha" onClick={onAlternar} aria-expanded={aberto}>
         <b>{t('ent.det.ciclo', { n: c.numero })}</b>
         <span className={`ent-ciclo-res r-${ativo ? 'ativo' : c.resultado}`}>{resultado}</span>
-        <span className="ent-ciclo-datas">{ativo ? t('ent.ciclo.desde', { data: dia(c.iniciadoEm) }) : `${dia(c.iniciadoEm)} – ${dia(c.terminadoEm!)}`}</span>
+        <span className="ent-ciclo-datas" title={c.datasDoRegistro ? t('ent.ciclo.semDataDica', { data: dia(c.iniciadoEm) }) : undefined}>
+          {c.datasDoRegistro ? t('ent.ciclo.semData') : ativo ? t('ent.ciclo.desde', { data: dia(c.iniciadoEm) }) : `${dia(c.iniciadoEm)} – ${dia(c.terminadoEm!)}`}
+        </span>
         <span className="ent-ciclo-prog">{prog ?? '—'}</span>
       </button>
       {aberto && (

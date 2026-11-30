@@ -233,7 +233,7 @@ export function LinhaDoTempo({ filtro, onAbrirObra }: { filtro: FiltroHistorico;
   )
 }
 
-const METRICAS: (keyof Estatisticas)[] = ['episodios', 'capitulos', 'filmes', 'paginas', 'temporadas', 'obrasConcluidas', 'livrosConcluidos']
+const METRICAS: (keyof Estatisticas)[] = ['episodios', 'capitulos', 'capitulosExtras', 'filmes', 'paginas', 'temporadas', 'obrasConcluidas', 'livrosConcluidos']
 
 /** Números do período (só os que aconteceram), derivados dos eventos de consumo. */
 function Numeros({ filtro }: { filtro: FiltroHistorico }): React.ReactElement | null {
