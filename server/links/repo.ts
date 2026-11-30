@@ -464,6 +464,9 @@ export async function excluir(id: number): Promise<void> {
   const lid = idValido(id)
   await tx((db) => {
     linhaOuFalhar(db, lid)
+    // explícito (não depende de PRAGMA foreign_keys): sai das coleções; nas sessões o item fica, sem vínculo
+    exec(db, 'DELETE FROM link_collection_items WHERE linkId = ?', [lid])
+    exec(db, 'UPDATE link_session_items SET linkId = NULL WHERE linkId = ?', [lid])
     exec(db, 'DELETE FROM links WHERE id = ?', [lid])
   })
 }
@@ -892,6 +895,8 @@ export async function aplicarLote(ids: number[], op: OperacaoLote, token: string
         porBloco('UPDATE links SET archivedAt = NULL, updatedAt = ? WHERE id IN ($IDS)', [t])
         break
       case 'excluir':
+        porBloco('DELETE FROM link_collection_items WHERE linkId IN ($IDS)')
+        porBloco('UPDATE link_session_items SET linkId = NULL WHERE linkId IN ($IDS)')
         porBloco('DELETE FROM links WHERE id IN ($IDS)')
         break
       case 'tags_adicionar': {

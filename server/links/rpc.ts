@@ -10,9 +10,11 @@ import * as metadados from './metadados'
 import * as ia from './ia'
 import { exportar, type PedidoExportacao } from './exportacao'
 import * as rotina from './rotina'
+import * as colecoes from './colecoes'
+import * as sessoes from './sessoes'
 import type { AprovacaoProposta } from '../../shared/links/tipos'
 import type { FormatoImportacao } from '../../shared/links/importacao'
-import type { DecisoesImportacao } from '../../shared/links/tipos'
+import type { DadosColecao, DadosSessao, DecisoesImportacao } from '../../shared/links/tipos'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Handle = (channel: string, fn: (event: unknown, ...args: any[]) => unknown) => void
@@ -76,6 +78,27 @@ export function registerLinksRpc(handle: Handle): void {
   handle('links:filtroSalvoAtualizar', (_, id: number, patch: { name?: string; pinned?: boolean; query?: unknown }) => rotina.atualizarFiltro(id, patch ?? {}))
   handle('links:filtroSalvoExcluir', (_, id: number) => rotina.excluirFiltro(id))
   handle('links:filtrosSalvosReordenar', (_, ids: number[]) => rotina.reordenarFiltros(ids))
+
+  // L5 — coleções (grupos manuais) e sessões (snapshots de navegação); sem IA, sem rede
+  handle('links:colecoes', () => colecoes.listarColecoes())
+  handle('links:colecaoCriar', (_, d: DadosColecao, linkIds?: number[]) => colecoes.criarColecao(d, linkIds ?? []))
+  handle('links:colecaoAtualizar', (_, id: number, patch: Partial<DadosColecao>) => colecoes.atualizarColecao(id, patch ?? {}))
+  handle('links:colecaoExcluir', (_, id: number) => colecoes.excluirColecao(id))
+  handle('links:colecoesReordenar', (_, ids: number[]) => colecoes.reordenarColecoes(ids))
+  handle('links:colecaoMembros', (_, id: number) => colecoes.membros(id))
+  handle('links:colecaoAdicionar', (_, id: number, linkIds: number[]) => colecoes.adicionarMembros(id, linkIds))
+  handle('links:colecaoRemover', (_, id: number, linkIds: number[]) => colecoes.removerMembros(id, linkIds))
+  handle('links:colecaoReordenarMembros', (_, id: number, linkIds: number[]) => colecoes.reordenarMembros(id, linkIds))
+  handle('links:colecoesDoLink', (_, linkId: number) => colecoes.colecoesDoLink(linkId))
+  handle('links:colecaoDosMarcados', (_, d: DadosColecao) => colecoes.colecaoDosMarcados(d))
+  handle('links:sessoes', (_, arquivadas?: boolean) => sessoes.listarSessoes(arquivadas === true))
+  handle('links:sessaoCriar', (_, d: DadosSessao) => sessoes.criarSessao(d))
+  handle('links:sessaoDeLinks', (_, nome: string, nota: string | null, linkIds: number[]) => sessoes.sessaoDeLinks(nome, nota, linkIds))
+  handle('links:sessaoItens', (_, id: number) => sessoes.itensDaSessao(id))
+  handle('links:sessaoAtualizar', (_, id: number, patch: { name?: string; note?: string | null; arquivada?: boolean }) => sessoes.atualizarSessao(id, patch ?? {}))
+  handle('links:sessaoExcluir', (_, id: number) => sessoes.excluirSessao(id))
+  handle('links:sessaoParaLinks', (_, id: number, itemIds: number[], finalidade?: string) => sessoes.itensParaLinks(id, itemIds, finalidade ?? 'inbox'))
+  handle('links:sessaoParaColecao', (_, id: number, itemIds: number[], colecaoId: number) => sessoes.itensParaColecao(id, itemIds, colecaoId))
 
   // importação (LK-303): prévia só em memória; confirmação transacional e idempotente por reqId
   handle('links:importPreview', (_, texto: string, formato?: FormatoImportacao) => importacao.previaDeTexto(texto, formato))

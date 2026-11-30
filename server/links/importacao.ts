@@ -26,6 +26,8 @@ import {
 } from '../../shared/links/tipos'
 import { chaveParecida, classificarRisco, diferencasEntre, dominio, nomeKey, redigir, textoDeBusca, tituloProvisorio, urlKey, validarUrl } from '../../shared/links/url'
 import { agora, all, emBlocos, espelharTags, exec, garantirTag, lastId, one, ph, validarCategoria } from './repo'
+import { ehData, validarRegra } from '../../shared/links/recorrencia'
+import { ESTADOS_CONSUMO, INTENCOES } from '../../shared/links/tipos'
 
 const TTL_MS = 30 * 60_000
 const MAX_PREVIAS = 5
@@ -401,11 +403,13 @@ export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<
         if (j?.projetos?.length) {
           for (const pr of j.projetos) if (one(db, 'SELECT 1 AS x FROM projects WHERE id = ? AND name = ?', [pr.id, pr.nome])) exec(db, 'INSERT OR IGNORE INTO link_projects (linkId, projectId, createdAt) VALUES (?, ?, ?)', [linkId, pr.id, t])
         }
+        if (j) restaurarCamposL4(db, linkId, j)
         if (tagIds.size) criadosIds.push(linkId)
         criados++
         porItem.push({ i: it.i, resultado: 'criado', linkId })
       }
       espelharTags(db, criadosIds)
+      if (d.restaurarJson && p.leitura.json) restaurarExtras(db, p.leitura, porItem, t)
       exec(db, 'UPDATE link_imports SET criados = ?, reutilizados = ?, ignorados = ?, invalidos = ?, resultado = ? WHERE id = ?', [
         criados, reutilizados + completados, ignorados, invalidos, JSON.stringify(porItem.map((x) => [x.i, x.resultado, x.linkId])), importId
       ])
@@ -429,4 +433,86 @@ export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<
 /** Só para testes. */
 export function _previasEmMemoria(): number {
   return previas.size
+}
+
+/** L4: recorrência, consumo e fila de um item do JSON próprio (valores inválidos são ignorados). */
+function restaurarCamposL4(db: Database, linkId: number, j: NonNullable<ItemBruto['json']>): void {
+  const regra = j.recorrencia ? validarRegra(j.recorrencia) : null
+  const intencao = (INTENCOES as readonly string[]).includes(j.intencao ?? '') ? j.intencao : null
+  const estado = (ESTADOS_CONSUMO as readonly string[]).includes(j.estadoConsumo ?? '') ? j.estadoConsumo : null
+  exec(db, 'UPDATE links SET recurrence = ?, recurLastDoneOn = ?, recurLastOutcome = ?, consumeIntent = ?, consumeState = ?, consumedAt = ?, queuePosition = ?, queuedAt = ? WHERE id = ?', [
+    regra ? JSON.stringify(regra) : null,
+    regra && ehData(j.recorrenciaUltima) ? j.recorrenciaUltima : null,
+    regra && (j.recorrenciaResultado === 'done' || j.recorrenciaResultado === 'skipped') ? j.recorrenciaResultado : null,
+    intencao ?? null,
+    estado ?? null,
+    estado === 'done' ? (j.consumidoEm ?? null) : null,
+    typeof j.posicaoFila === 'number' ? j.posicaoFila : null,
+    typeof j.posicaoFila === 'number' ? (j.naFilaDesde ?? null) : null,
+    linkId
+  ])
+}
+
+/**
+ * L5: coleções (membros por URL: links desta importação ou já existentes), sessões (snapshots, não criam links) e
+ * filtros salvos (ids remapeados pelos nomes). Coleção/filtro com o mesmo nome já existente é reaproveitado;
+ * sessão igual (nome + data de captura) não é duplicada.
+ */
+function restaurarExtras(db: Database, leitura: ResultadoLeitura, porItem: ResultadoImportacao['porItem'], t: string): void {
+  const json = leitura.json!
+  const porChave = new Map<string, number>()
+  for (const r of porItem) if (r.linkId) porChave.set(urlKey(leitura.itens[r.i].url), r.linkId)
+  const linkDe = (url: string): number | null => {
+    const k = urlKey(url)
+    return porChave.get(k) ?? one<{ id: number }>(db, 'SELECT id FROM links WHERE urlKey = ? ORDER BY id LIMIT 1', [k])?.id ?? null
+  }
+  const colecaoPorNome = new Map<string, number>()
+  for (const c of json.colecoes ?? []) {
+    let cid = one<{ id: number }>(db, 'SELECT id FROM link_collections WHERE lower(name) = lower(?)', [c.nome])?.id
+    if (!cid) {
+      exec(db, 'INSERT INTO link_collections (name, description, icon, color, favorite, sortOrder, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+        c.nome, c.descricao ?? null, c.icone ?? null, c.cor ?? '#6366f1', c.favorita ? 1 : 0, c.ordem ?? 0, t
+      ])
+      cid = lastId(db)
+    }
+    colecaoPorNome.set(c.nome.toLowerCase(), cid)
+    let pos = Number(one<{ m: number | null }>(db, 'SELECT max(position) AS m FROM link_collection_items WHERE collectionId = ?', [cid])?.m ?? 0)
+    for (const url of c.links) {
+      const lid = linkDe(url)
+      if (lid) exec(db, 'INSERT OR IGNORE INTO link_collection_items (collectionId, linkId, position) VALUES (?, ?, ?)', [cid, lid, ++pos])
+    }
+  }
+  for (const s of json.sessoes ?? []) {
+    const capturada = s.capturadaEm && !Number.isNaN(Date.parse(s.capturadaEm)) ? s.capturadaEm : t
+    if (one(db, 'SELECT id FROM link_sessions WHERE name = ? AND capturedAt = ?', [s.nome, capturada])) continue
+    const itens = s.itens.filter((i) => validarUrl(i.url).ok)
+    if (!itens.length) continue
+    exec(db, 'INSERT INTO link_sessions (name, note, source, capturedAt, archivedAt, createdAt) VALUES (?, ?, ?, ?, ?, ?)', [
+      s.nome, s.nota ?? null, ['selecao', 'safari', 'importacao'].includes(s.origem ?? '') ? s.origem! : 'importacao', capturada, s.arquivadaEm ?? null, t
+    ])
+    const sid = lastId(db)
+    itens.forEach((i, k) => exec(db, 'INSERT INTO link_session_items (sessionId, position, windowIndex, url, title, linkId) VALUES (?, ?, ?, ?, ?, NULL)', [sid, k + 1, i.janela ?? 0, i.url, i.titulo ?? null]))
+  }
+  for (const f of json.filtrosSalvos ?? []) {
+    if (one(db, 'SELECT id FROM link_saved_filters WHERE lower(name) = lower(?)', [f.nome])) continue
+    const q: Record<string, unknown> = { ...f.consulta }
+    delete q.projetoId // projetos não fazem parte do arquivo
+    delete q.importId
+    if ('categoriaId' in q && q.categoriaId !== 'nenhuma') {
+      const id = f.refs?.categoria ? one<{ id: number }>(db, 'SELECT id FROM link_categories WHERE nameKey = ?', [nomeKey(f.refs.categoria)])?.id : undefined
+      if (id) q.categoriaId = id
+      else delete q.categoriaId
+    }
+    if ('tagIds' in q) {
+      const ids = (f.refs?.tags ?? []).map((n) => one<{ id: number }>(db, 'SELECT id FROM link_tags WHERE nameKey = ?', [nomeKey(n)])?.id).filter((x): x is number => !!x)
+      if (ids.length) q.tagIds = ids
+      else delete q.tagIds
+    }
+    if ('colecaoId' in q) {
+      const id = f.refs?.colecao ? (colecaoPorNome.get(f.refs.colecao.toLowerCase()) ?? one<{ id: number }>(db, 'SELECT id FROM link_collections WHERE lower(name) = lower(?)', [f.refs.colecao])?.id) : undefined
+      if (id) q.colecaoId = id
+      else delete q.colecaoId
+    }
+    exec(db, 'INSERT INTO link_saved_filters (name, query, pinned, sortOrder, createdAt) VALUES (?, ?, ?, ?, ?)', [f.nome, JSON.stringify(q), f.fixado ? 1 : 0, f.ordem ?? 0, t])
+  }
 }

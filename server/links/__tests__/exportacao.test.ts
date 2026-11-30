@@ -22,7 +22,7 @@ before(async () => {
 
 const limpar = async (): Promise<void> => {
   const d = await db.getDb()
-  for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
+  for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'link_collection_items', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
 }
 
 describe('exportação JSON', () => {
@@ -43,6 +43,42 @@ describe('exportação JSON', () => {
     assert.deepEqual([a2.purpose, a2.note, a2.tags.map((t) => t.name), a2.createdAt], ['library', 'nota sintética', ['Guia'], a.createdAt])
     assert.equal((await repo.listarCategorias()).find((c) => c.id === a2.categoryId)?.name, 'Leituras')
     assert.ok(todos.find((l) => l.url === 'https://example.org/b')!.archivedAt)
+  })
+  it('integral (tudo): ida e volta com recorrência, consumo, fila, coleções, sessões e filtros salvos', async () => {
+    await limpar()
+    const d = await db.getDb()
+    for (const t of ['link_collections', 'link_sessions', 'link_saved_filters']) d.run(`DELETE FROM ${t}`)
+    const { criarColecao } = await import('../colecoes')
+    const { criarSessao } = await import('../sessoes')
+    const rot = await import('../rotina')
+    const tag = (await repo.criarTag('Vídeo')).id
+    const a = await repo.criar({ url: 'https://example.com/rec', purpose: 'primary', recurrence: { tipo: 'mensal', dia: 31, inicio: '2026-01-01' } })
+    const b = await repo.criar({ url: 'https://example.com/ler', purpose: 'later', consumeIntent: 'ler', consumeState: 'in_progress', tags: ['Vídeo'] })
+    await rot.adicionarFila([b.id])
+    const col = await criarColecao({ name: 'Favoritos', favorite: true, color: '#123456' }, [b.id, a.id])
+    await criarSessao({ name: 'Sessão sintética', source: 'safari', capturedAt: '2026-05-01T10:00:00.000Z', itens: [{ url: 'https://example.net/x', title: 'X', windowIndex: 1 }] })
+    await rot.criarFiltro('Por tag e coleção', { tagIds: [tag], colecaoId: col.id }, true)
+    const { arquivo } = await exp.exportar({ escopo: 'tudo', modo: 'integral' })
+    await limpar()
+    for (const t of ['link_collections', 'link_sessions', 'link_saved_filters']) d.run(`DELETE FROM ${t}`)
+    const p = await imp.previaDeTexto(JSON.stringify(arquivo))
+    assert.ok(!('previaMudou' in (await imp.aplicar(p.id, { reqId: 'req-exp-l5-1', destino: 'inbox', restaurarJson: true }))))
+    const todos = (await repo.listar({ arquivados: 'todos' })).itens
+    const a2 = todos.find((l) => l.url === 'https://example.com/rec')!
+    const b2 = todos.find((l) => l.url === 'https://example.com/ler')!
+    assert.deepEqual(a2.recurrence, { tipo: 'mensal', dia: 31, inicio: '2026-01-01' })
+    assert.deepEqual([b2.consumeIntent, b2.consumeState, b2.queuePosition !== null], ['ler', 'in_progress', true])
+    const { listarColecoes, membros } = await import('../colecoes')
+    const [c2] = await listarColecoes()
+    assert.deepEqual([c2.name, c2.favorite, c2.color], ['Favoritos', true, '#123456'])
+    assert.deepEqual((await membros(c2.id)).map((l) => l.url), ['https://example.com/ler', 'https://example.com/rec'], 'ordem preservada')
+    const { listarSessoes, itensDaSessao } = await import('../sessoes')
+    const [s2] = await listarSessoes()
+    assert.deepEqual((await itensDaSessao(s2.id)).map((i) => [i.url, i.windowIndex]), [['https://example.net/x', 1]])
+    assert.equal((await repo.listar({ arquivados: 'todos' })).total, 2, 'item de sessão não virou link')
+    const [f2] = await rot.listarFiltros()
+    const novaTag = (await repo.listarTags()).find((x) => x.name === 'Vídeo')!.id
+    assert.deepEqual(f2.query, { tagIds: [novaTag], colecaoId: c2.id }, 'ids remapeados pelo nome')
   })
   it('compartilhar: sem nota/datas/aberturas; links sensíveis ou internos omitidos; escopo por ids', async () => {
     await limpar()

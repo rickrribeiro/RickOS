@@ -147,6 +147,8 @@ export interface FiltrosLinks {
   marcados?: boolean
   /** Links criados por uma importação ("Ver links importados"). */
   importId?: number
+  /** L5: membros de uma coleção. */
+  colecaoId?: number
 }
 
 export const ORDENS = ['recentes', 'atualizados', 'titulo', 'ultimo_acesso', 'mais_abertos', 'manual'] as const
@@ -377,4 +379,59 @@ export interface FiltroSalvo {
   query: FiltrosLinks
   pinned: boolean
   sortOrder: number
+}
+
+// ── L5: coleções e sessões ───────────────────────────────────────────────────
+
+/** Grupo MANUAL de links (≠ filtro salvo, que é uma consulta). Excluir a coleção não exclui links. */
+export interface Colecao {
+  id: number
+  name: string
+  description: string | null
+  color: string
+  icon: string | null
+  favorite: boolean
+  sortOrder: number
+  count: number
+}
+
+export interface DadosColecao {
+  name: string
+  description?: string | null
+  color?: string
+  icon?: string | null
+  favorite?: boolean
+}
+
+/** Snapshot de navegação: referências (URL, título, ordem, janela), nunca o estado das páginas. */
+export interface SessaoResumo {
+  id: number
+  name: string
+  note: string | null
+  source: string
+  capturedAt: string
+  archivedAt: string | null
+  itens: number
+  janelas: number
+}
+
+export interface ItemSessao {
+  id: number
+  position: number
+  windowIndex: number
+  /** URL e título como estavam na captura (não mudam se o link for editado ou excluído). */
+  url: string
+  title: string | null
+  abrir: string | null
+  urlExibicao: string
+  /** Link permanente associado: o vinculado na captura ou um existente com a mesma URL. */
+  linkId: number | null
+}
+
+export interface DadosSessao {
+  name: string
+  note?: string | null
+  source: 'selecao' | 'safari' | 'importacao'
+  capturedAt?: string
+  itens: Array<{ url: string; title?: string | null; windowIndex?: number; linkId?: number | null }>
 }

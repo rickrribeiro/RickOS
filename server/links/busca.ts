@@ -65,6 +65,10 @@ export function montarWhere(f: FiltrosLinks, projetosPorTermo: (termo: string) =
     w.push('l.id IN (SELECT linkId FROM link_projects WHERE projectId = ?)')
     p.push(f.projetoId)
   }
+  if (typeof f.colecaoId === 'number') {
+    w.push('l.id IN (SELECT linkId FROM link_collection_items WHERE collectionId = ?)')
+    p.push(f.colecaoId)
+  }
   if (f.dominio) {
     w.push('l.domain = ?')
     p.push(f.dominio.trim().toLowerCase().replace(/^www\./, ''))

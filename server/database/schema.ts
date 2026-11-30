@@ -577,6 +577,47 @@ export const SCHEMA = `
     createdAt TEXT NOT NULL
   );
 
+  -- Coleções (L5): grupos manuais e ordenados de links. Excluir a coleção não exclui os links.
+  CREATE TABLE IF NOT EXISTS link_collections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT,
+    icon TEXT,
+    color TEXT NOT NULL DEFAULT '#6366f1',
+    favorite INTEGER NOT NULL DEFAULT 0,
+    sortOrder REAL NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_collection_items (
+    collectionId INTEGER NOT NULL REFERENCES link_collections(id) ON DELETE CASCADE,
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    position REAL NOT NULL,
+    PRIMARY KEY (collectionId, linkId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_collection_items_link ON link_collection_items(linkId);
+
+  -- Sessões (L5): snapshot de navegação. Guarda URL/título/ordem/janela como estavam; o vínculo com um link
+  -- permanente é opcional e some (SET NULL) se o link for excluído, sem perder o item.
+  CREATE TABLE IF NOT EXISTS link_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    note TEXT,
+    source TEXT NOT NULL,
+    capturedAt TEXT NOT NULL,
+    archivedAt TEXT,
+    createdAt TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS link_session_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sessionId INTEGER NOT NULL REFERENCES link_sessions(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    windowIndex INTEGER NOT NULL DEFAULT 0,
+    url TEXT NOT NULL,
+    title TEXT,
+    linkId INTEGER REFERENCES links(id) ON DELETE SET NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_session_items_session ON link_session_items(sessionId, position);
+
   -- Radar (L4): adiamento por link e regra. Não muda finalidade nem estado do link.
   CREATE TABLE IF NOT EXISTS link_radar_state (
     linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,

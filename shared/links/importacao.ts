@@ -58,8 +58,8 @@ export interface ResultadoLeitura {
   grupos: GrupoImportacao[]
   /** true quando parou no limite de itens. */
   truncado: boolean
-  /** Categorias/tags declaradas no JSON próprio (restauração). */
-  json?: { categorias: CategoriaJson[]; tags: TagJson[] }
+  /** Categorias/tags (e, desde a L5, coleções, sessões e filtros salvos) declaradas no JSON próprio (restauração). */
+  json?: { categorias: CategoriaJson[]; tags: TagJson[]; colecoes?: ColecaoJson[]; sessoes?: SessaoJson[]; filtrosSalvos?: FiltroSalvoJson[] }
 }
 
 // ── JSON próprio (versão 1) ──────────────────────────────────────────────────
@@ -96,6 +96,42 @@ export interface ItemJson {
   origem?: string | null
   grupoOrigem?: string | null
   projetos?: Array<{ id: number; nome: string }>
+  /** L4 (opcionais; arquivos antigos não têm). */
+  recorrencia?: unknown
+  recorrenciaUltima?: string | null
+  recorrenciaResultado?: string | null
+  intencao?: string | null
+  estadoConsumo?: string | null
+  consumidoEm?: string | null
+  posicaoFila?: number | null
+  naFilaDesde?: string | null
+}
+/** L5: coleção com os membros por URL, na ordem manual. */
+export interface ColecaoJson {
+  nome: string
+  descricao?: string | null
+  cor?: string
+  icone?: string | null
+  favorita?: boolean
+  ordem?: number
+  links: string[]
+}
+/** L5: sessão (snapshot), itens com URL/título/janela como capturados. */
+export interface SessaoJson {
+  nome: string
+  nota?: string | null
+  origem?: string
+  capturadaEm?: string
+  arquivadaEm?: string | null
+  itens: Array<{ url: string; titulo?: string | null; janela?: number }>
+}
+/** L4: filtro salvo; ids de categoria/tags/coleção vão também por NOME (`refs`) para remapear na restauração. */
+export interface FiltroSalvoJson {
+  nome: string
+  consulta: Record<string, unknown>
+  fixado?: boolean
+  ordem?: number
+  refs?: { categoria?: string | null; tags?: string[]; colecao?: string | null }
 }
 export interface ArquivoJson {
   formato: typeof FORMATO_JSON
@@ -106,6 +142,10 @@ export interface ArquivoJson {
   categorias: CategoriaJson[]
   tags: TagJson[]
   links: ItemJson[]
+  /** Desde a L5 (opcionais, só no modo completo). */
+  colecoes?: ColecaoJson[]
+  sessoes?: SessaoJson[]
+  filtrosSalvos?: FiltroSalvoJson[]
 }
 
 // ── utilidades ───────────────────────────────────────────────────────────────
@@ -428,7 +468,15 @@ export function lerJson(texto: string): ResultadoLeitura {
       grupoOrigem: str(l.grupoOrigem, 200),
       projetos: Array.isArray(l.projetos)
         ? l.projetos.filter((p) => p && Number.isInteger(p.id) && typeof p.nome === 'string').map((p) => ({ id: p.id, nome: str(p.nome, 200) ?? '' }))
-        : []
+        : [],
+      recorrencia: l.recorrencia ?? null,
+      recorrenciaUltima: str(l.recorrenciaUltima, 10),
+      recorrenciaResultado: str(l.recorrenciaResultado, 10),
+      intencao: str(l.intencao, 20),
+      estadoConsumo: str(l.estadoConsumo, 20),
+      consumidoEm: str(l.consumidoEm, 40),
+      posicaoFila: typeof l.posicaoFila === 'number' && Number.isFinite(l.posicaoFila) ? l.posicaoFila : null,
+      naFilaDesde: str(l.naFilaDesde, 40)
     }
     itens.push(novoItem(itens.length, json.url, { linha: k + 1, titulo: json.titulo ?? null, grupo: json.grupoOrigem ?? null, tags, descricao: json.descricao ?? null, adicionadoEm: json.criadoEm ?? null, json }))
   }
@@ -440,5 +488,42 @@ export function lerJson(texto: string): ResultadoLeitura {
     .filter((t) => t && typeof t.nome === 'string' && t.nome.trim())
     .slice(0, 5000)
     .map((t) => ({ nome: limparTexto(t.nome, 60)!, cor: typeof t.cor === 'string' ? t.cor.slice(0, 32) : null }))
-  return finalizar('json', itens, erros, truncado, { json: { categorias, tags: tagsDecl } })
+  const urls = (v: unknown, max: number): string[] => (Array.isArray(v) ? v.filter((u): u is string => typeof u === 'string' && !!u.trim()).slice(0, max) : [])
+  const colecoes: ColecaoJson[] = (Array.isArray(d.colecoes) ? d.colecoes : [])
+    .filter((c) => c && typeof c.nome === 'string' && c.nome.trim())
+    .slice(0, 1000)
+    .map((c) => ({
+      nome: limparTexto(c.nome, 80)!,
+      descricao: str(c.descricao, 2000),
+      cor: typeof c.cor === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.cor) ? c.cor : undefined,
+      icone: str(c.icone, 8),
+      favorita: c.favorita === true,
+      ordem: Number(c.ordem) || 0,
+      links: urls(c.links, LIMITES_IMPORTACAO.itens)
+    }))
+  const sessoes: SessaoJson[] = (Array.isArray(d.sessoes) ? d.sessoes : [])
+    .filter((s) => s && typeof s.nome === 'string' && s.nome.trim() && Array.isArray(s.itens))
+    .slice(0, 1000)
+    .map((s) => ({
+      nome: limparTexto(s.nome, 120)!,
+      nota: str(s.nota, 4000),
+      origem: typeof s.origem === 'string' ? s.origem.slice(0, 20) : undefined,
+      capturadaEm: str(s.capturadaEm, 40) ?? undefined,
+      arquivadaEm: str(s.arquivadaEm, 40),
+      itens: s.itens
+        .filter((i) => i && typeof i.url === 'string' && i.url.trim())
+        .slice(0, 2000)
+        .map((i) => ({ url: i.url.trim(), titulo: str(i.titulo, 500), janela: Number.isInteger(i.janela) && (i.janela as number) >= 0 ? i.janela : 0 }))
+    }))
+  const filtrosSalvos: FiltroSalvoJson[] = (Array.isArray(d.filtrosSalvos) ? d.filtrosSalvos : [])
+    .filter((f) => f && typeof f.nome === 'string' && f.nome.trim() && f.consulta && typeof f.consulta === 'object' && !Array.isArray(f.consulta))
+    .slice(0, 500)
+    .map((f) => ({
+      nome: limparTexto(f.nome, 80)!,
+      consulta: f.consulta,
+      fixado: f.fixado === true,
+      ordem: Number(f.ordem) || 0,
+      refs: f.refs && typeof f.refs === 'object' ? { categoria: str(f.refs.categoria, 60), tags: Array.isArray(f.refs.tags) ? f.refs.tags.filter((x): x is string => typeof x === 'string').slice(0, 50) : undefined, colecao: str(f.refs.colecao, 80) } : undefined
+    }))
+  return finalizar('json', itens, erros, truncado, { json: { categorias, tags: tagsDecl, colecoes, sessoes, filtrosSalvos } })
 }

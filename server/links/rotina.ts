@@ -176,7 +176,7 @@ export async function adiarRadar(linkId: unknown, regra: unknown, ate: unknown, 
 
 const CHAVES_FILTRO = new Set([
   'termo', 'finalidades', 'arquivados', 'categoriaId', 'tagIds', 'tagsModo', 'semTags', 'projetoId', 'dominio', 'criadoDe', 'criadoAte',
-  'abertoDe', 'abertoAte', 'nuncaAberto', 'origem', 'marcados'
+  'abertoDe', 'abertoAte', 'nuncaAberto', 'origem', 'marcados', 'colecaoId'
 ])
 function limparFiltro(q: unknown): FiltrosLinks {
   if (!q || typeof q !== 'object' || Array.isArray(q)) throw new Error(tt('links.erro.dadosInvalidos'))
