@@ -1,4 +1,5 @@
 import type { LinksWindowApi } from '../modules/links/api'
+import type { AbaSafari, JanelaSafari, MotivoMantida, PedidoFechar, ResultadoSafari } from '../../shared/links/safari'
 import type { FlightMonApi } from '../modules/flights/api'
 import type { ChatsApi } from '../modules/chats/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
@@ -840,6 +841,13 @@ export interface DesktopBridge {
   notify: (title: string, body: string) => void
   /** Open a URL in the system browser. */
   openExternal: (url: string) => void
+  /** Captura de abas do Safari (Links, LK-308): só no app desktop do macOS. */
+  safari?: {
+    estado: () => Promise<ResultadoSafari<{ rodando: boolean; janelas: JanelaSafari[] }>>
+    ler: (ids: number[]) => Promise<ResultadoSafari<{ abas: AbaSafari[]; faltando: number[] }>>
+    mostrar: (id: number) => Promise<ResultadoSafari<null>>
+    fechar: (pedidos: PedidoFechar[]) => Promise<ResultadoSafari<{ fechadas: PedidoFechar[]; mantidas: Array<{ pedido: PedidoFechar; motivo: MotivoMantida }> }>>
+  }
 }
 
 declare global {

@@ -7,6 +7,7 @@ import { Navegacao } from '../components/Navegacao'
 import { Organizar } from '../components/Organizar'
 import { VisaoGeral } from '../components/VisaoGeral'
 import { Importar } from '../components/importacao/Importar'
+import { CapturarSafari } from '../components/importacao/CapturarSafari'
 import { reiniciarTriagem, Triagem } from '../components/Triagem'
 import { Confirmar, mensagemDe } from '../components/ui'
 import { abrirLinks, type ResultadoAbertura } from '../lib/abrir'
@@ -25,6 +26,7 @@ export function LinksPage(): React.ReactElement {
   const [excluindo, setExcluindo] = useState<LinkV2 | null>(null)
   const [organizando, setOrganizando] = useState(false)
   const [importando, setImportando] = useState(false)
+  const [capturando, setCapturando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [veioDaBusca, setVeioDaBusca] = useState(false)
 
@@ -92,7 +94,8 @@ export function LinksPage(): React.ReactElement {
     aviso: setAviso,
     detalhes: (url) => setNovoCom(url),
     importar: () => setImportando(true),
-    triar: () => s.setVisao('triagem')
+    triar: () => s.setVisao('triagem'),
+    capturarSafari: () => setCapturando(true)
   }
 
   return (
@@ -150,6 +153,22 @@ export function LinksPage(): React.ReactElement {
         />
       )}
       {organizando && <Organizar onClose={() => setOrganizando(false)} />}
+      {capturando && (
+        <CapturarSafari
+          onClose={() => setCapturando(false)}
+          acoes={{
+            irInbox: () => s.setVisao('inbox'),
+            triar: () => {
+              reiniciarTriagem()
+              s.setVisao('triagem')
+            },
+            verImportados: (importId) => {
+              s.setFiltros({ importId })
+              s.setVisao('ativos', { manterFiltros: true })
+            }
+          }}
+        />
+      )}
       {importando && (
         <Importar
           destinoInicial={(['inbox', 'primary', 'later', 'library'] as const).find((f) => f === s.visao)}

@@ -17,6 +17,7 @@ export interface AcoesLista {
   detalhes: (url: string) => void
   importar: () => void
   triar: () => void
+  capturarSafari: () => void
 }
 
 const FINALIDADE_DA_VISAO: Partial<Record<string, Finalidade>> = { inbox: 'inbox', primary: 'primary', later: 'later', library: 'library' }
@@ -78,6 +79,7 @@ export function ListaLinks({ acoes, focarBusca }: { acoes: AcoesLista; focarBusc
           onSalvo={acoes.aviso}
           onDetalhes={acoes.detalhes}
           onImportar={acoes.importar}
+          onCapturarSafari={acoes.capturarSafari}
         />
       )}
 
