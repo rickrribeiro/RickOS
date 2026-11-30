@@ -1,3 +1,4 @@
+import type { LinksWindowApi } from '../modules/links/api'
 import type { FlightMonApi } from '../modules/flights/api'
 import type { ChatsApi } from '../modules/chats/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
@@ -608,16 +609,6 @@ export interface PromptExecution {
   userPrompt: string
   finalPrompt: string
   response: string | null
-}
-
-export interface Link {
-  id: number
-  title: string
-  url: string
-  checked: number
-  tags: string // JSON array
-  lastOpenedAt: string | null
-  createdAt: string
 }
 
 export interface StudyTopic {
@@ -1327,14 +1318,7 @@ declare global {
         create: (agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) => Promise<PromptExecution>
         delete: (id: string) => Promise<void>
       }
-      links: {
-        getAll: () => Promise<Link[]>
-        create: (title: string, url: string, tags?: string) => Promise<Link>
-        update: (id: number, title: string, url: string, tags?: string) => Promise<void>
-        setChecked: (id: number, checked: number) => Promise<void>
-        markOpened: (id: number) => Promise<void>
-        delete: (id: number) => Promise<void>
-      }
+      links: LinksWindowApi
       study: {
         topics: () => Promise<StudyTopic[]>
         createTopic: (name: string, category: string | null, status: string, targetDate: string | null, priority: number, color: string) => Promise<StudyTopic>

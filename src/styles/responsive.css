@@ -405,3 +405,32 @@
 @media (max-width: 899px) {
   .study-modo-opcoes { grid-template-columns: 1fr; }
 }
+
+/* ── Links V2 (src/modules/links): celular prioriza busca, captura, abrir e tocar com conforto ── */
+@media (max-width: 899px) {
+  .lk-cabecalho-acoes { width: 100%; }
+  .lk-captura { flex-wrap: wrap; }
+  .lk-captura input { flex-basis: 100%; }
+  .lk-captura .btn { flex: 1; }
+  .lk-barra { flex-wrap: wrap; }
+  .lk-barra input[type='search'] { flex-basis: 100%; }
+  .lk-linha { flex-wrap: wrap; align-items: flex-start; }
+  .lk-linha-corpo { flex: 1 1 0; min-width: 0; }
+  .lk-acoes { width: 100%; justify-content: flex-end; }
+  .lk-visto { margin-left: 0; }
+  .lk-dominio { max-width: 100%; }
+  .lk-lote { top: 0; }
+  .lk-form-linha { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .lk-linha { gap: 6px 8px; }
+  .lk-estrela { font-size: 20px; padding: 4px; min-width: 36px; min-height: 40px; margin: -6px -4px; }
+  .lk-sel { width: 22px; height: 22px; }
+  .lk-titulo { white-space: normal; font-size: 15px; }
+  .lk-acoes .btn { min-height: 40px; }
+  .lk-filtros { flex-direction: column; align-items: stretch; }
+  .lk-filtros select, .lk-filtros input:not([type='checkbox']) { min-width: 0; width: 100%; }
+  .lk-lote select, .lk-lote .btn { flex: 1 1 45%; max-width: none; min-height: 40px; }
+  .lk-org-lista li { flex-wrap: wrap; }
+  .lk-org-sugeridas { grid-template-columns: 1fr; }
+}

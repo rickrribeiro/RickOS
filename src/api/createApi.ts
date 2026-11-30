@@ -4,6 +4,7 @@ import type { NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, Pro
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
 import { ENT_METHODS, type EntWindowApi } from '../modules/entretenimento/api'
+import { LINKS_METHODS, type LinksWindowApi } from '../modules/links/api'
 import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { NewsConfig, NewsDigest, NewsState } from '../../shared/news'
@@ -53,6 +54,14 @@ function entApi(): EntWindowApi {
   for (const m of ENT_METHODS) out[m] = (...args: unknown[]) => invoke(`ent:${m}`, ...args)
   out.onUpdated = (cb: (p: { kind: string; obraId: number | null }) => void) => subscribe('ent:updated', (p) => cb(p as { kind: string; obraId: number | null }))
   return out as unknown as EntWindowApi
+}
+
+/** `window.api.links`: canais `links:<método>` + evento `links:changed` (Links V2). */
+function linksApi(): LinksWindowApi {
+  const out: Record<string, unknown> = {}
+  for (const m of LINKS_METHODS) out[m] = (...args: unknown[]) => invoke(`links:${m}`, ...args)
+  out.onChanged = (cb: () => void) => subscribe('links:changed', () => cb())
+  return out as unknown as LinksWindowApi
 }
 
 /**
@@ -597,14 +606,7 @@ export function createApi() {
         invoke('executions:create', agentId, skillIds, userPrompt, finalPrompt, response),
       delete: (id: string) => invoke('executions:delete', id)
     },
-    links: {
-      getAll: () => invoke('links:getAll'),
-      create: (title: string, url: string, tags?: string) => invoke('links:create', title, url, tags),
-      update: (id: number, title: string, url: string, tags?: string) => invoke('links:update', id, title, url, tags),
-      setChecked: (id: number, checked: number) => invoke('links:setChecked', id, checked),
-      markOpened: (id: number) => invoke('links:markOpened', id),
-      delete: (id: number) => invoke('links:delete', id)
-    },
+    links: linksApi(),
     estudos: estudosApi(),
     study: {
       topics: () => invoke('study:topics'),

@@ -1,0 +1,50 @@
+import type {
+  CategoriaLinks, ContagensLinks, DadosLink, FiltrosLinks, LinkV2, OperacaoLote, OrdemLinks, PaginaLinks, PatchLink,
+  PreviaLote, PreviaMesclagem, RedundanciaTag, ResultadoLote, SugestaoTag, TagLinks
+} from '../../../shared/links/tipos'
+
+type CategoriaInput = { name: string; color?: string; icon?: string | null }
+
+/** `window.api.links`: canais `links:<método>` (server/links/rpc.ts). Nenhum chama IA nem faz rede. */
+export interface LinksApi {
+  list: (filtros: FiltrosLinks, ordem: OrdemLinks, limite: number, offset: number) => Promise<PaginaLinks>
+  ids: (filtros: FiltrosLinks, ordem: OrdemLinks) => Promise<number[]>
+  get: (id: number) => Promise<LinkV2>
+  getMany: (ids: number[]) => Promise<LinkV2[]>
+  counts: () => Promise<ContagensLinks>
+  add: (dados: DadosLink) => Promise<LinkV2>
+  edit: (id: number, patch: PatchLink) => Promise<LinkV2>
+  remove: (id: number) => Promise<void>
+  archive: (id: number, arquivado: boolean) => Promise<LinkV2>
+  mark: (id: number, marcado: boolean) => Promise<void>
+  opened: (ids: number[]) => Promise<void>
+  tags: () => Promise<TagLinks[]>
+  tagCreate: (nome: string) => Promise<TagLinks>
+  tagUpdate: (id: number, patch: { name?: string; color?: string | null }) => Promise<TagLinks>
+  tagDelete: (id: number) => Promise<void>
+  tagMergePreview: (origens: number[], destino: number) => Promise<PreviaMesclagem>
+  tagMerge: (origens: number[], destino: number, token: string) => Promise<{ links: number }>
+  tagSuggest: (opts: { prefixo?: string; selecionadas?: number[]; limite?: number }) => Promise<SugestaoTag[]>
+  tagRedundancies: () => Promise<RedundanciaTag[]>
+  categories: () => Promise<CategoriaLinks[]>
+  categoryCreate: (d: CategoriaInput) => Promise<CategoriaLinks>
+  categoryCreateMany: (lista: CategoriaInput[]) => Promise<CategoriaLinks[]>
+  categoryUpdate: (id: number, patch: Partial<CategoriaInput>) => Promise<CategoriaLinks>
+  categoryReorder: (ids: number[]) => Promise<CategoriaLinks[]>
+  categoryPreview: (origem: number, destino: number | null) => Promise<PreviaMesclagem>
+  categoryDelete: (id: number, escolha?: { destinoId: number | null; token: string }) => Promise<{ links: number }>
+  bulkPreview: (ids: number[], op: OperacaoLote) => Promise<PreviaLote>
+  bulkApply: (ids: number[], op: OperacaoLote, token: string) => Promise<ResultadoLote>
+}
+
+export type LinksWindowApi = LinksApi & {
+  /** `links:changed`: algo mudou (nesta ou em outra janela/aparelho). */
+  onChanged: (cb: () => void) => () => void
+}
+
+export const LINKS_METHODS: (keyof LinksApi)[] = [
+  'list', 'ids', 'get', 'getMany', 'counts', 'add', 'edit', 'remove', 'archive', 'mark', 'opened',
+  'tags', 'tagCreate', 'tagUpdate', 'tagDelete', 'tagMergePreview', 'tagMerge', 'tagSuggest', 'tagRedundancies',
+  'categories', 'categoryCreate', 'categoryCreateMany', 'categoryUpdate', 'categoryReorder', 'categoryPreview', 'categoryDelete',
+  'bulkPreview', 'bulkApply'
+]
