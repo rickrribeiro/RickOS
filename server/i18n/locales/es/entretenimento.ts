@@ -32,5 +32,8 @@ export const entretenimento = {
   'ent.erro.radarResposta': 'La respuesta llegó incompleta o inválida; no se confirmó nada.',
   'ent.erro.radarSemPesquisa': 'Gemini no buscó en la web en esta consulta; no se confirmó nada.',
   'ent.erro.radarSemBusca': 'El modelo configurado no tiene acceso a la búsqueda web en el plan gratuito (o se agotó la cuota). No se cambió nada. Inténtalo más tarde o elige otro modelo en Configuración → IA.',
-  'ent.erro.radarModelo': 'El modelo configurado ya no está disponible en Gemini. No se cambió nada. Elige otro modelo en Configuración → IA.'
+  'ent.erro.radarModelo': 'El modelo configurado ya no está disponible en Gemini. No se cambió nada. Elige otro modelo en Configuración → IA.',
+  'ent.erro.importVazio': 'El archivo está vacío.',
+  'ent.erro.importGrande': 'El archivo es demasiado grande para importar (máximo 2 MB).',
+  'ent.erro.importSemTitulo': 'No encontré la columna "titulo" en el encabezado del archivo.'
 }

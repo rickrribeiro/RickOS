@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import {
   NOTA_CADASTRO,
+  NOTA_IMPORTACAO,
   NOTAS_DE_REGISTRO,
   PROGRESSO_VAZIO,
   SITUACOES_LANCAMENTO,
@@ -371,7 +372,12 @@ function aplicarStatus(db: Database, o: Obra, novo: StatusPessoal): void {
 export const listarFranquias = (): Promise<Franquia[]> => read((db) => all(db, 'SELECT * FROM ent_franchises ORDER BY title COLLATE NOCASE').map(aFranquia))
 
 export function criarFranquia(input: FranquiaInput): Promise<Franquia> {
-  return tx((db) => {
+  return tx((db) => criarFranquiaSync(db, input))
+}
+
+/** Criação dentro de uma transação já aberta (usada também pela importação). */
+export function criarFranquiaSync(db: Database, input: FranquiaInput): Franquia {
+  {
     const t = agora()
     exec(db, 'INSERT INTO ent_franchises (title, altTitles, notes, favorite, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
       titulo(input.titulo),
@@ -382,7 +388,7 @@ export function criarFranquia(input: FranquiaInput): Promise<Franquia> {
       t
     ])
     return aFranquia(one(db, 'SELECT * FROM ent_franchises WHERE id = ?', [lastId(db)])!)
-  })
+  }
 }
 
 export function atualizarFranquia(id: number, patch: Partial<FranquiaInput>): Promise<Franquia> {
@@ -423,7 +429,15 @@ function franquiaExistente(db: Database, v: unknown): number | null {
 }
 
 export function criarObra(input: ObraInput): Promise<ObraResumo> {
-  const id = tx((db) => {
+  return tx((db) => criarObraSync(db, input, NOTA_CADASTRO)).then(obterResumo)
+}
+
+/**
+ * Criação dentro de uma transação já aberta. `notaEventos` marca os eventos gerados (cadastro ou
+ * importação): o progresso informado é registro, nunca consumo. Devolve o id.
+ */
+export function criarObraSync(db: Database, input: ObraInput, notaEventos: string): number {
+  {
     const tipo = oneOf(TIPOS_OBRA, input.tipo)
     if (!tipo) throw new EntError(tt('ent.erro.tipoInvalido'))
     const status = input.status == null ? 'quero' : oneOf(STATUS_PESSOAL, input.status)
@@ -458,8 +472,8 @@ export function criarObra(input: ObraInput): Promise<ObraResumo> {
     )
     const o = obraRow(db, lastId(db))
     const p = input.progresso ? normalizarProgresso(tipo, input.progresso) : null
-    // o que se informa ao cadastrar é registro, não consumo: os eventos levam a nota do cadastro
-    notaDosEventos = NOTA_CADASTRO
+    // o que se informa ao cadastrar/importar é registro, não consumo: os eventos levam a nota
+    notaDosEventos = notaEventos
     try {
       // status inicial com as mesmas transições de uma mudança (abre/fecha ciclo)
       if (p && status !== 'quero') {
@@ -471,8 +485,20 @@ export function criarObra(input: ObraInput): Promise<ObraResumo> {
       notaDosEventos = null
     }
     return o.id
-  })
-  return id.then(obterResumo)
+  }
+}
+
+/** Progresso/status vindos de importação numa obra sem ciclo (mesmas transições do cadastro, nota de importação). */
+export function registrarProgressoImportado(db: Database, id: number, p: Progresso, status: StatusPessoal): void {
+  const o = obraRow(db, id)
+  notaDosEventos = NOTA_IMPORTACAO
+  try {
+    const c = abrirCiclo(db, o, p)
+    if (diffProgresso(PROGRESSO_VAZIO, p)) evento(db, o.id, c.id, 'progresso', null, p)
+    aplicarStatus(db, obraRow(db, id), status)
+  } finally {
+    notaDosEventos = null
+  }
 }
 
 const CAMPOS_OBRA: Record<string, (db: Database, v: unknown, o: Obra) => [string, string | number | null]> = {

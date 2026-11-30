@@ -2,6 +2,7 @@ import { PASSOS, type Passo } from '../../shared/entretenimento'
 import { broadcast } from '../events'
 import { tt } from '../i18n'
 import { definirCapa, limparCapa, removerCapa, type AlvoCapa } from './capas'
+import * as importacao from './importacao'
 import * as radar from './radar'
 import * as repo from './repo'
 
@@ -144,6 +145,18 @@ export function registerEntretenimentoRpc(handle: Handle): void {
       const o = await radar.adicionarRelacionada(id, input)
       mudou('obra', o.id)
       return o
+    })
+  )
+
+  // importação (CSV): a prévia só lê; importar grava após confirmação, numa transação, com backup antes
+  handle('ent:importarPrevia', (_e, texto: string, edicoes?: Parameters<typeof importacao.previaImportacao>[1], acoes?: Parameters<typeof importacao.previaImportacao>[2]) =>
+    importacao.previaImportacao(texto, edicoes ?? {}, acoes ?? {})
+  )
+  handle('ent:importar', (_e, texto: string, edicoes?: Parameters<typeof importacao.importar>[1], acoes?: Parameters<typeof importacao.importar>[2], reqId?: string) =>
+    umaVez(reqId, async () => {
+      const r = await importacao.importar(texto, edicoes ?? {}, acoes ?? {})
+      mudou('importacao')
+      return r
     })
   )
 
