@@ -51,7 +51,6 @@ before(async () => {
   const bytes = Buffer.from(db.export())
   dbm.closeDb()
   fs.writeFileSync(path.join(dir, 'timetracker.db'), bytes)
-  process.env.RICKOS_AUTORIZAR_MIGRACAO = dbm.autorizacaoMigracao(path.join(dir, 'timetracker.db'), (await dbm.previsaoDeMigracao(path.join(dir, 'timetracker.db')))!)
   repo = await import('../v2/repo')
   id = await import('../v2/identidade')
   bundle = await import('../bundle')

@@ -62,19 +62,13 @@ Nada de linhas por episódio/capítulo: o progresso é um marcador, e o históri
 1. **Gemini sem pesquisa na internet hoje.** A única integração (`server/services/news.ts`) chama o SDK `@google/genai` com `responseSchema`, sem a ferramenta `googleSearch`, e o gateway não tem motor Gemini (`criarMotor` recusa `gemini`). Proposta para E04: motor Gemini na camada de transporte (`server/ia/motores/gemini.ts`) com **grounding do Google Search** (`tools: [{ googleSearch: {} }]`), devolvendo texto + `groundingMetadata` (URLs das fontes efetivamente consultadas) e uso de tokens. O resultado é validado no servidor; fonte que não veio do grounding ou de URL válida é marcada como não verificada. Sem chave/grounding o Radar recusa rodar, em vez de responder só com o conhecimento do modelo.
 2. **JSON estruturado + busca.** Nos modelos 2.5, `googleSearch` não combina com `responseSchema`; nesse caso o prompt pede JSON e o servidor faz o parse e a validação estrita (IDs, tipos, datas, URLs). Em modelos que aceitam os dois, o schema é usado.
 3. **Observabilidade do Gemini.** O Notícias não grava `ai_usage`; o motor novo grava (tokens de `usageMetadata`, duração, modelo; custo estimado por tabela de preços local, marcada como estimativa).
-4. **Guarda de migração.** Tabelas novas fazem o banco existente recusar a abertura até ser autorizado (`RICKOS_AUTORIZAR_MIGRACAO`, ver `docs/banco-integridade-e-operacao.md`). Por isso todas as tabelas do módulo entram de uma vez na E01: uma autorização só.
+4. **Migração.** As tabelas do módulo entraram de uma vez na E01. Hoje o banco existente migra sozinho com cópia `pre-migracao-*.db` (ver `docs/banco-integridade-e-operacao.md`).
 
 ## 5. Ativação no banco existente
 
-As tabelas `ent_*` são objetos novos do schema (sem `ALTER`, sem mudar `user_version`). Na primeira abertura de um banco existente depois deste commit, a guarda recusa abrir até autorizar uma vez:
+As tabelas `ent_*` são objetos novos do schema (sem `ALTER`, sem mudar `user_version`). Na primeira abertura de um banco existente, o app grava `pre-migracao-*.db` e cria as tabelas, sem precisar de autorização.
 
-```
-RICKOS_AUTORIZAR_MIGRACAO="<caminho do .db>:<versão>-><versão>#<sha dos objetos>" npm run dev:web
-```
-
-O valor exato aparece na mensagem de erro (ou em `previsaoDeMigracao`). O app grava `pre-migracao-*.db` antes de criar as tabelas. Depois, reinicie sem a variável.
-
-**Migração 49 (E02):** `ent_franchises.favorite` e `ent_franchises.cover` (`ALTER` dentro de `try/catch`; banco novo já nasce com as colunas). Exige uma autorização `…:48->49` na primeira abertura, do mesmo jeito.
+**Migração 49 (E02):** `ent_franchises.favorite` e `ent_franchises.cover` (`ALTER` dentro de `try/catch`; banco novo já nasce com as colunas). Aplicada na primeira abertura, com a mesma cópia.
 
 ## 6. API (`window.api.ent`)
 

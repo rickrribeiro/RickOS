@@ -2,7 +2,7 @@
  * Transferência de UM tópico (inclusive o planejamento por fases) entre instâncias do rickOS — sem IA.
  *
  *   exportar: npx tsx scripts/transferir-topico.ts exportar --origem <dataDir> (--topico <id> | --uid <uid>) --saida <pasta>
- *   importar: npx tsx scripts/transferir-topico.ts importar --destino <dataDir> --pasta <pasta> [--autorizar-migracao]
+ *   importar: npx tsx scripts/transferir-topico.ts importar --destino <dataDir> --pasta <pasta>
  *   conferir: npx tsx scripts/transferir-topico.ts conferir --a <pasta> --b <pasta>
  *
  * - exportar lê uma CÓPIA do banco de origem (num diretório temporário), nunca o arquivo em uso, e grava só
@@ -60,13 +60,6 @@ async function importar(): Promise<void> {
   process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
   process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
   const db = await import('../server/database/db')
-  if (process.argv.includes('--autorizar-migracao') && fs.existsSync(db.dbFilePath())) {
-    const m = await db.previsaoDeMigracao(db.dbFilePath())
-    if (m) {
-      console.error(`[transferir-topico] migração autorizada só para: ${m.de}->${m.para} · ${m.objetosNovos.join(', ')}`)
-      process.env.RICKOS_AUTORIZAR_MIGRACAO = db.autorizacaoMigracao(db.dbFilePath(), m)
-    }
-  }
   const { restoreFromFolder } = await import('../server/estudos/bundle')
   const r = await restoreFromFolder(pasta)
   const d = await db.getDb()

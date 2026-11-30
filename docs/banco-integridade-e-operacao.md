@@ -27,20 +27,14 @@ Com a integridade ativa:
 
 **Limite:** a trava usa pid. Se um pid de processo morto for reaproveitado, a abertura é recusada por engano: confira que o app está parado e apague `<banco>.lock`.
 
-## 3. Migrações (guarda fail-closed)
+## 3. Migrações (cópia automática)
 
-- Abrir um banco **existente** cujo schema mudaria (migração nova em `MIGRATIONS` ou objeto novo do schema) exige autorização exata para aquele arquivo, intervalo de versões e conjunto de objetos:
-
-  ```
-  RICKOS_AUTORIZAR_MIGRACAO="<caminho canônico do .db>:<versão atual>-><versão alvo>"
-  ```
-
-- Sem ela, a abertura falha **antes** de qualquer gravação. Com ela, o app grava `pre-migracao-v<de>-v<para>-<data>.db` antes de migrar.
+- Abrir um banco **existente** cujo schema muda (migração nova em `MIGRATIONS` ou objeto novo do schema) migra direto, mas antes grava `pre-migracao-v<de>-v<para>-<data>.db` ao lado do arquivo. Para voltar atrás, pare o servidor e restaure essa cópia como `timetracker.db`.
+- Até 2026-11-30 isso também exigia `RICKOS_AUTORIZAR_MIGRACAO` (guarda fail-closed criada depois do incidente da migração 48). A exigência foi removida: a variável não tem mais efeito.
 - `previsaoDeMigracao(arquivo)` mostra o conjunto exato de mudanças sem gravar.
-- Depois de abrir, reinicie sem a variável, para ela não valer para mudanças futuras enquanto um `tsx watch` estiver vivo.
-- Nunca desenvolva sobre o banco real: `RICKOS_DATA_DIR=<pasta descartável> RICKOS_PORT=4399 npm run dev:web`.
+- Um `tsx watch` (`npm run dev:web`) sobre o banco real aplica migrações novas no hot reload. Nunca desenvolva sobre o banco real: `RICKOS_DATA_DIR=<pasta descartável> RICKOS_PORT=4399 npm run dev:web`.
 
-**Planejamento por fases:** os objetos de `server/database/schemaPlanejamento.ts` (`study_v2_plans`, `study_v2_plan_parts`, `study_v2_plan_decisions`, índices e gatilhos; nenhum `ALTER`) são criados só com `RICKOS_PLANEJAMENTO_HIERARQUICO=1`, que exige a integridade, e passam pela mesma guarda. Depois de criados, a marca `rickos_planejamento_hierarquico` em `settings` mantém o planejamento ativo. Sem a flag e sem a marca, nenhum banco muda.
+**Planejamento por fases:** os objetos de `server/database/schemaPlanejamento.ts` (`study_v2_plans`, `study_v2_plan_parts`, `study_v2_plan_decisions`, índices e gatilhos; nenhum `ALTER`) são criados só com `RICKOS_PLANEJAMENTO_HIERARQUICO=1`, que exige a integridade, e ganham a mesma cópia pré-migração. Depois de criados, a marca `rickos_planejamento_hierarquico` em `settings` mantém o planejamento ativo. Sem a flag e sem a marca, nenhum banco muda.
 
 ## 4. Reparo de órfãos
 

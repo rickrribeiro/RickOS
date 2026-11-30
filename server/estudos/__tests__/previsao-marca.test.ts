@@ -22,7 +22,6 @@ it('previsão honra a marca de integridade do arquivo e lista exatamente os 9 ob
   const antes = fs.readFileSync(arquivo)
   const m = await dbm.previsaoDeMigracao(arquivo)
   assert.equal(m?.objetosNovos.length, 9)
-  assert.match(dbm.autorizacaoMigracao(arquivo, m!), /:\d+->\d+#2701ea365851$/)
   assert.deepEqual(fs.readFileSync(arquivo), antes, 'a previsão não grava')
   process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '0'
   await assert.rejects(dbm.previsaoDeMigracao(arquivo), /exige RICKOS_INTEGRIDADE_REFERENCIAL=1/, 'integridade desligada explicitamente: recusa')
