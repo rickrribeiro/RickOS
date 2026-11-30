@@ -58,9 +58,12 @@ describe('exportação JSON', () => {
     const col = await criarColecao({ name: 'Favoritos', favorite: true, color: '#123456' }, [b.id, a.id])
     await criarSessao({ name: 'Sessão sintética', source: 'safari', capturedAt: '2026-05-01T10:00:00.000Z', itens: [{ url: 'https://example.net/x', title: 'X', windowIndex: 1 }] })
     await rot.criarFiltro('Por tag e coleção', { tagIds: [tag], colecaoId: col.id }, true)
+    d.run("INSERT INTO link_enrichment (linkId, summary, keyPoints, keywords, searchText, generatedAt) VALUES (?, 'Resumo sintético', '[\"Conceito\"]', '[\"chave\"]', 'resumo sintetico', '2026-05-01T00:00:00.000Z')", [b.id])
+    d.run("INSERT INTO study_topics (name, createdAt) VALUES ('Estudo sintético', '2026-01-01')")
+    d.run("INSERT INTO link_study (linkId, topicId, createdAt) VALUES (?, (SELECT max(id) FROM study_topics), '2026-01-01')", [b.id])
     const { arquivo } = await exp.exportar({ escopo: 'tudo', modo: 'integral' })
     await limpar()
-    for (const t of ['link_collections', 'link_sessions', 'link_saved_filters']) d.run(`DELETE FROM ${t}`)
+    for (const t of ['link_collections', 'link_sessions', 'link_saved_filters', 'link_enrichment', 'link_study']) d.run(`DELETE FROM ${t}`)
     const p = await imp.previaDeTexto(JSON.stringify(arquivo))
     assert.ok(!('previaMudou' in (await imp.aplicar(p.id, { reqId: 'req-exp-l5-1', destino: 'inbox', restaurarJson: true }))))
     const todos = (await repo.listar({ arquivados: 'todos' })).itens
@@ -68,6 +71,9 @@ describe('exportação JSON', () => {
     const b2 = todos.find((l) => l.url === 'https://example.com/ler')!
     assert.deepEqual(a2.recurrence, { tipo: 'mensal', dia: 31, inicio: '2026-01-01' })
     assert.deepEqual([b2.consumeIntent, b2.consumeState, b2.queuePosition !== null], ['ler', 'in_progress', true])
+    assert.deepEqual([b2.resumo?.summary, b2.resumo?.keywords], ['Resumo sintético', ['chave']])
+    assert.equal((await repo.listar({ termo: 'resumo sintetico' })).total, 1, 'resumo restaurado entra na busca')
+    assert.equal(d.exec(`SELECT count(*) FROM link_study WHERE linkId = ${b2.id}`)[0].values[0][0], 1, 'vínculo com Estudos restaurado pelo nome')
     const { listarColecoes, membros } = await import('../colecoes')
     const [c2] = await listarColecoes()
     assert.deepEqual([c2.name, c2.favorite, c2.color], ['Favoritos', true, '#123456'])

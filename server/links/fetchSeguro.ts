@@ -42,9 +42,11 @@ export interface OpcoesBusca {
   timeoutMs?: number
   maxBytes?: number
   maxRedirecionamentos?: number
+  /** Corpo inteiro (até maxBytes) em vez de parar no fim do <head>. Usado só pelo enriquecimento (L7). */
+  corpoInteiro?: boolean
 }
 
-const PADRAO = { portas: [80, 443], timeoutMs: 8000, maxBytes: 512 * 1024, maxRedirecionamentos: 3 }
+const PADRAO = { portas: [80, 443], timeoutMs: 8000, maxBytes: 512 * 1024, maxRedirecionamentos: 3, corpoInteiro: false }
 const USER_AGENT = 'Mozilla/5.0 (compatible; rickOS-links/1.0; +metadados)'
 
 // ── limite de concorrência ───────────────────────────────────────────────────
@@ -130,7 +132,7 @@ function requisitar(u: URL, o: Required<Omit<OpcoesBusca, 'resolver' | 'ipPermit
           if (terminou) return
           partes.push(c)
           total += c.length
-          if (total >= o.maxBytes || /<\/head\s*>/i.test(c.toString('latin1'))) {
+          if (total >= o.maxBytes || (!o.corpoInteiro && /<\/head\s*>/i.test(c.toString('latin1')))) {
             terminou = true
             resolve({ status, location, contentType, corpo: Buffer.concat(partes).subarray(0, o.maxBytes) })
             req.destroy()
@@ -180,6 +182,60 @@ function extrair(corpo: Buffer, contentType: string): { titulo: string | null; s
   }
   const titulo = limpar(meta('og:title') ?? meta('twitter:title') ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? null)
   return { titulo, site: limpar(meta('og:site_name')) }
+}
+
+/** Texto visível de um HTML (sem scripts, estilos, menus, rodapés nem formulários); prefere <article>/<main>. */
+export function extrairTexto(html: string): string {
+  let h = html.replace(/<!--[\s\S]*?-->/g, ' ')
+  for (const tag of ['script', 'style', 'noscript', 'svg', 'nav', 'header', 'footer', 'form', 'aside', 'template', 'iframe']) {
+    h = h.replace(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}\\s*>`, 'gi'), ' ')
+  }
+  const foco = /<article\b[\s\S]*?<\/article\s*>/i.exec(h)?.[0] ?? /<main\b[\s\S]*?<\/main\s*>/i.exec(h)?.[0] ?? /<body\b[\s\S]*$/i.exec(h)?.[0] ?? h
+  return decodificarEntidades(foco.replace(/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, ' '))
+    .replace(/[ \t\f\v]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim()
+}
+
+/**
+ * Texto público de uma página (L7), com as MESMAS proteções de rede (SSRF, portas, redirecionamentos, tempo, tamanho
+ * até 1 MB, só HTML). Fica só em memória: quem chama usa e descarta. Não envia cookies nem credenciais, então não
+ * passa de login/paywall — nesses casos o texto vem curto e o enriquecimento informa a limitação.
+ */
+export async function buscarTextoPublico(url: string, opcoes: OpcoesBusca = {}): Promise<{ titulo: string | null; texto: string; urlFinal: string }> {
+  const o = { ...PADRAO, maxBytes: 1024 * 1024, timeoutMs: 12_000, ...opcoes, corpoInteiro: true }
+  const v = validarUrl(url)
+  if (!v.ok) throw new ErroBusca('url_invalida')
+  return comVaga(async () => {
+    const prazo = Date.now() + o.timeoutMs
+    let atual = new URL(v.abrir)
+    for (let salto = 0; salto <= o.maxRedirecionamentos; salto++) {
+      validarDestino(atual, o.portas)
+      const r = await requisitar(atual, o, prazo)
+      if (r.status >= 300 && r.status < 400) {
+        if (!r.location) throw new ErroBusca('status')
+        try {
+          atual = new URL(r.location, atual)
+        } catch {
+          throw new ErroBusca('url_invalida')
+        }
+        continue
+      }
+      if (r.status < 200 || r.status >= 300) throw new ErroBusca('status')
+      if (!/text\/html|application\/xhtml\+xml/i.test(r.contentType)) throw new ErroBusca('tipo')
+      const { titulo } = extrair(r.corpo, r.contentType)
+      const charset = /charset=["']?([\w-]+)/i.exec(r.contentType)?.[1] ?? 'utf-8'
+      let html: string
+      try {
+        html = new TextDecoder(charset.toLowerCase(), { fatal: false }).decode(r.corpo)
+      } catch {
+        html = new TextDecoder('utf-8').decode(r.corpo)
+      }
+      return { titulo, texto: extrairTexto(html), urlFinal: redigir(atual.href) }
+    }
+    throw new ErroBusca('redirecionamentos')
+  })
 }
 
 /** Busca título e nome do site de uma URL pública. Lança ErroBusca com o motivo; nunca grava nada. */

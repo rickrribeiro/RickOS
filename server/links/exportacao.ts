@@ -23,6 +23,8 @@ export interface ResultadoExportacao {
   omitidos: number
 }
 
+let estudosDe = new Map<number, string[]>()
+
 function item(l: LinkV2, categoria: string | null, integral: boolean): ItemJson {
   const base: ItemJson = { url: l.url, titulo: l.title, finalidade: l.purpose, categoria, tags: l.tags.map((t) => t.name), descricao: l.description }
   if (!integral) return base
@@ -47,7 +49,9 @@ function item(l: LinkV2, categoria: string | null, integral: boolean): ItemJson 
     estadoConsumo: l.consumeState,
     consumidoEm: l.consumedAt,
     posicaoFila: l.queuePosition,
-    naFilaDesde: l.queuedAt
+    naFilaDesde: l.queuedAt,
+    enriquecimento: l.resumo ? { resumo: l.resumo.summary, conceitos: l.resumo.keyPoints, palavrasChave: l.resumo.keywords, geradoEm: l.resumo.generatedAt } : null,
+    estudos: estudosDe.get(l.id) ?? []
   }
 }
 
@@ -64,6 +68,12 @@ export async function exportar(p: PedidoExportacao): Promise<ResultadoExportacao
   const incluidos = integral ? links : links.filter((l) => !l.sensivel && !l.interno)
   const tagsUsadas = new Set(incluidos.flatMap((l) => l.tags.map((t) => t.name)))
   const catsUsadas = new Set(incluidos.map((l) => l.categoryId).filter((c): c is number => c !== null))
+  estudosDe = new Map()
+  if (integral) {
+    for (const r of await ler((db) => all<{ linkId: number; name: string }>(db, 'SELECT ls.linkId, t.name FROM link_study ls JOIN study_topics t ON t.id = ls.topicId'))) {
+      estudosDe.set(r.linkId, [...(estudosDe.get(r.linkId) ?? []), r.name])
+    }
+  }
   const extras = integral ? await extrasIntegral(incluidos, p.escopo === 'tudo') : {}
   return {
     omitidos: links.length - incluidos.length,

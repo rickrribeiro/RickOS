@@ -12,6 +12,9 @@ import { exportar, type PedidoExportacao } from './exportacao'
 import * as rotina from './rotina'
 import * as colecoes from './colecoes'
 import * as sessoes from './sessoes'
+import * as enriquecimento from './enriquecimento'
+import * as integracoes from './integracoes'
+import { consultar, type Consulta } from './consultas'
 import type { AprovacaoProposta } from '../../shared/links/tipos'
 import type { FormatoImportacao } from '../../shared/links/importacao'
 import type { DadosColecao, DadosSessao, DecisoesImportacao } from '../../shared/links/tipos'
@@ -99,6 +102,23 @@ export function registerLinksRpc(handle: Handle): void {
   handle('links:sessaoExcluir', (_, id: number) => sessoes.excluirSessao(id))
   handle('links:sessaoParaLinks', (_, id: number, itemIds: number[], finalidade?: string) => sessoes.itensParaLinks(id, itemIds, finalidade ?? 'inbox'))
   handle('links:sessaoParaColecao', (_, id: number, itemIds: number[], colecaoId: number) => sessoes.itensParaColecao(id, itemIds, colecaoId))
+
+  // L7 — enriquecimento e relacionados (IA só por pedido explícito; relacionados por regras não usam IA)
+  handle('links:enriquecerEstimar', (_, ids: number[]) => enriquecimento.estimarEnriquecimento(ids))
+  handle('links:enriquecer', (_, ids: number[]) => enriquecimento.enriquecer(ids))
+  handle('links:resumoRemover', (_, id: number) => enriquecimento.removerResumo(id))
+  handle('links:relacionados', (_, id: number) => enriquecimento.relacionados(id))
+  handle('links:relacionarIa', (_, id: number) => enriquecimento.relacionarComIa(id))
+
+  // L8 — Estudos, Inbox geral e consultas determinísticas (contratos para o Jarvis)
+  handle('links:estudos', () => integracoes.listarEstudos())
+  handle('links:estudosDoLink', (_, id: number) => integracoes.estudosDoLink(id))
+  handle('links:estudosDefinir', (_, id: number, topicIds: number[]) => integracoes.definirEstudos(id, topicIds))
+  handle('links:estudoVincular', (_, ids: number[], topicId: number) => integracoes.vincularEstudo(ids, topicId))
+  handle('links:estudoDesvincular', (_, id: number, topicId: number) => integracoes.desvincularEstudo(id, topicId))
+  handle('links:tarefaCriar', (_, id: number, titulo: string, descricao: string | null) => integracoes.criarTarefa(id, titulo, descricao))
+  handle('links:tarefasDoLink', (_, id: number) => integracoes.tarefasDoLink(id))
+  handle('links:consulta', (_, c: Consulta) => consultar(c))
 
   // importação (LK-303): prévia só em memória; confirmação transacional e idempotente por reqId
   handle('links:importPreview', (_, texto: string, formato?: FormatoImportacao) => importacao.previaDeTexto(texto, formato))

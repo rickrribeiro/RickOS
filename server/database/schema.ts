@@ -618,6 +618,33 @@ export const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_link_session_items_session ON link_session_items(sessionId, position);
 
+  -- Enriquecimento (L7): SÓ o resultado compacto (resumo, conceitos, palavras-chave) e metadados técnicos.
+  -- Nunca HTML, texto integral, transcrição ou cópia da página.
+  CREATE TABLE IF NOT EXISTS link_enrichment (
+    linkId INTEGER PRIMARY KEY REFERENCES links(id) ON DELETE CASCADE,
+    summary TEXT NOT NULL,
+    keyPoints TEXT NOT NULL,
+    keywords TEXT NOT NULL,
+    searchText TEXT NOT NULL,
+    generatedAt TEXT NOT NULL,
+    meta TEXT
+  );
+
+  -- Integrações (L8): link ↔ tópico de Estudos; link → tarefa criada no Inbox geral (referência preservada).
+  CREATE TABLE IF NOT EXISTS link_study (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    topicId INTEGER NOT NULL REFERENCES study_topics(id) ON DELETE CASCADE,
+    createdAt TEXT NOT NULL,
+    PRIMARY KEY (linkId, topicId)
+  );
+  CREATE INDEX IF NOT EXISTS idx_link_study_topic ON link_study(topicId);
+  CREATE TABLE IF NOT EXISTS link_todos (
+    linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    todoId INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
+    createdAt TEXT NOT NULL,
+    PRIMARY KEY (linkId, todoId)
+  );
+
   -- Radar (L4): adiamento por link e regra. Não muda finalidade nem estado do link.
   CREATE TABLE IF NOT EXISTS link_radar_state (
     linkId INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,

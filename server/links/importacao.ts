@@ -24,7 +24,7 @@ import {
   ehFinalidade, LIMITES, type AcaoImportacao, type DecisoesImportacao, type Finalidade, type ItemPrevia, type PreviaImportacao,
   type PreviaMudou, type ResultadoImportacao, type ResultadoItemImportacao, type StatusPrevia
 } from '../../shared/links/tipos'
-import { chaveParecida, classificarRisco, diferencasEntre, dominio, nomeKey, redigir, textoDeBusca, tituloProvisorio, urlKey, validarUrl } from '../../shared/links/url'
+import { chaveParecida, classificarRisco, diferencasEntre, dominio, nomeKey, normalizarTexto, redigir, textoDeBusca, tituloProvisorio, urlKey, validarUrl } from '../../shared/links/url'
 import { agora, all, emBlocos, espelharTags, exec, garantirTag, lastId, one, ph, validarCategoria } from './repo'
 import { ehData, validarRegra } from '../../shared/links/recorrencia'
 import { ESTADOS_CONSUMO, INTENCOES } from '../../shared/links/tipos'
@@ -451,6 +451,18 @@ function restaurarCamposL4(db: Database, linkId: number, j: NonNullable<ItemBrut
     typeof j.posicaoFila === 'number' ? (j.naFilaDesde ?? null) : null,
     linkId
   ])
+  if (j.enriquecimento?.resumo) {
+    const e = j.enriquecimento
+    exec(db, 'INSERT OR REPLACE INTO link_enrichment (linkId, summary, keyPoints, keywords, searchText, generatedAt, meta) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      linkId, e.resumo, JSON.stringify(e.conceitos ?? []), JSON.stringify(e.palavrasChave ?? []),
+      normalizarTexto([e.resumo, ...(e.conceitos ?? []), ...(e.palavrasChave ?? [])].join(' ')), e.geradoEm ?? new Date().toISOString(), JSON.stringify({ base: 'importado' })
+    ])
+  }
+  // L8: tópicos de Estudos por nome (só os que existem neste banco)
+  for (const nome of j.estudos ?? []) {
+    const t = one<{ id: number }>(db, 'SELECT id FROM study_topics WHERE lower(name) = lower(?)', [nome])
+    if (t) exec(db, 'INSERT OR IGNORE INTO link_study (linkId, topicId, createdAt) VALUES (?, ?, ?)', [linkId, t.id, new Date().toISOString()])
+  }
 }
 
 /**

@@ -417,6 +417,8 @@ export const settings = {
   'settings.iaChamada.noticias.resumo': 'Resumo diário de notícias',
   'settings.iaChamada.entretenimento.radar': 'Radar de novidades (episódios, capítulos, continuações)',
   'settings.iaChamada.links.classificar': 'Sugerir classificação de links (finalidade, categoria, tags)',
+  'settings.iaChamada.links.enriquecer': 'Resumir links (resumo, conceitos e palavras-chave)',
+  'settings.iaChamada.links.relacionar': 'Encontrar links relacionados com IA',
   'settings.iaPrompt.personalizado': '✏️ Personalizado',
   'settings.iaPrompt.editar': 'Editar prompt',
   'settings.iaPrompt.salvar': 'Salvar prompt',

@@ -87,7 +87,8 @@ const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'server/services/financeRuleSuggestions.ts': ['financas.sugerirRegras'],
   'server/services/news.ts': ['noticias.resumo'],
   'server/entretenimento/radar.ts': ['entretenimento.radar'],
-  'server/links/ia.ts': ['links.classificar']
+  'server/links/ia.ts': ['links.classificar'],
+  'server/links/enriquecimento.ts': ['links.enriquecer', 'links.relacionar']
 }
 
 function walk(dir: string, out: string[] = []): string[] {

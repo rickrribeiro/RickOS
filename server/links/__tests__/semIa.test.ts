@@ -148,6 +148,18 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     await c('links:sessoes', true)
     await c('links:sessaoExcluir', ses.id)
     await c('links:colecaoExcluir', col.id)
+    // L7 (sem IA) e L8
+    await c('links:enriquecerEstimar', [rec.id])
+    await c('links:relacionados', rec.id)
+    await c('links:resumoRemover', rec.id)
+    await c('links:estudos')
+    await c('links:estudosDoLink', rec.id)
+    await c('links:estudosDefinir', rec.id, [])
+    await assert.rejects(c('links:estudoVincular', [rec.id], 999999))
+    await c('links:estudoDesvincular', rec.id, 1)
+    await c('links:tarefaCriar', rec.id, 'Tarefa sintética', null)
+    await c('links:tarefasDoLink', rec.id)
+    await c('links:consulta', { tipo: 'buscar', texto: 'rec' })
     // buscar título (L3) com link interno: recusado antes de qualquer rede
     const interno = await c<{ id: number }>('links:add', { url: 'http://10.0.0.1/painel' })
     const rt = await c<{ ok: boolean; motivo?: string }>('links:buscarTitulo', { id: interno.id })
@@ -158,7 +170,8 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     await c('links:delete', (await c<{ id: number }>('links:add', { url: 'https://example.com/c' })).id)
 
     // os canais de IA explícita (LK-307) são testados à parte (ia.test.ts): só rodam por pedido do usuário
-    const naoExercitados = [...canais.keys()].filter((k) => !usados.has(k) && !k.startsWith('links:ia'))
+    // canais de IA explícita (LK-307, L7) têm teste próprio (ia.test.ts, enriquecimento.test.ts): só rodam por pedido do usuário
+    const naoExercitados = [...canais.keys()].filter((k) => !usados.has(k) && !k.startsWith('links:ia') && k !== 'links:enriquecer' && k !== 'links:relacionarIa')
     assert.deepEqual(naoExercitados, [], 'todo canal registrado deve estar neste teste')
     assert.equal(chamadasIa, 0, 'nenhuma chamada ao gateway de IA')
     assert.equal(chamadasRede, 0, 'nenhuma requisição de rede')
@@ -182,10 +195,10 @@ describe('zero IA e zero rede em todas as operações da L1', () => {
     }
   })
 
-  it('fora de ia.ts, o código do módulo não referencia o gateway de IA', () => {
+  it('fora de ia.ts e enriquecimento.ts, o código do módulo não referencia o gateway de IA', () => {
     const dir = path.join(__dirname, '..')
-    // só server/links/ia.ts fala com a IA (pedido explícito, LK-307)
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts') && x !== 'ia.ts')) {
+    // só ia.ts (LK-307) e enriquecimento.ts (L7) falam com a IA, sempre por pedido explícito
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts') && x !== 'ia.ts' && x !== 'enriquecimento.ts')) {
       const src = fs.readFileSync(path.join(dir, f), 'utf8')
       assert.ok(!/executarChamada|montarChamada|criarMotor|runClaude|gerarComBusca|\bfetch\(/.test(src), f)
     }

@@ -65,6 +65,10 @@ export function montarWhere(f: FiltrosLinks, projetosPorTermo: (termo: string) =
     w.push('l.id IN (SELECT linkId FROM link_projects WHERE projectId = ?)')
     p.push(f.projetoId)
   }
+  if (typeof f.estudoId === 'number') {
+    w.push('l.id IN (SELECT linkId FROM link_study WHERE topicId = ?)')
+    p.push(f.estudoId)
+  }
   if (typeof f.colecaoId === 'number') {
     w.push('l.id IN (SELECT linkId FROM link_collection_items WHERE collectionId = ?)')
     p.push(f.colecaoId)
@@ -101,9 +105,11 @@ export function montarWhere(f: FiltrosLinks, projetosPorTermo: (termo: string) =
     const partes = [
       "l.searchText LIKE ? ESCAPE '\\'",
       "l.categoryId IN (SELECT id FROM link_categories WHERE nameKey LIKE ? ESCAPE '\\')",
-      "l.id IN (SELECT m.linkId FROM link_tag_map m JOIN link_tags t ON t.id = m.tagId WHERE t.nameKey LIKE ? ESCAPE '\\')"
+      "l.id IN (SELECT m.linkId FROM link_tag_map m JOIN link_tags t ON t.id = m.tagId WHERE t.nameKey LIKE ? ESCAPE '\\')",
+      // L7: resumo, conceitos e palavras-chave entram na busca convencional
+      "l.id IN (SELECT linkId FROM link_enrichment WHERE searchText LIKE ? ESCAPE '\\')"
     ]
-    p.push(like, like, like)
+    p.push(like, like, like, like)
     const proj = projetosPorTermo(termo)
     if (proj.length) {
       partes.push(`l.id IN (SELECT linkId FROM link_projects WHERE projectId IN (${lista(proj.length)}))`)

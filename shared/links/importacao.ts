@@ -105,6 +105,9 @@ export interface ItemJson {
   consumidoEm?: string | null
   posicaoFila?: number | null
   naFilaDesde?: string | null
+  /** L7: resumo gerado (nunca o conteúdo da página). L8: tópicos de Estudos por nome. */
+  enriquecimento?: { resumo: string; conceitos?: string[]; palavrasChave?: string[]; geradoEm?: string } | null
+  estudos?: string[]
 }
 /** L5: coleção com os membros por URL, na ordem manual. */
 export interface ColecaoJson {
@@ -476,7 +479,17 @@ export function lerJson(texto: string): ResultadoLeitura {
       estadoConsumo: str(l.estadoConsumo, 20),
       consumidoEm: str(l.consumidoEm, 40),
       posicaoFila: typeof l.posicaoFila === 'number' && Number.isFinite(l.posicaoFila) ? l.posicaoFila : null,
-      naFilaDesde: str(l.naFilaDesde, 40)
+      naFilaDesde: str(l.naFilaDesde, 40),
+      enriquecimento:
+        l.enriquecimento && typeof l.enriquecimento === 'object' && typeof l.enriquecimento.resumo === 'string' && l.enriquecimento.resumo.trim()
+          ? {
+              resumo: l.enriquecimento.resumo.slice(0, 600),
+              conceitos: Array.isArray(l.enriquecimento.conceitos) ? l.enriquecimento.conceitos.filter((x): x is string => typeof x === 'string').slice(0, 6).map((x) => x.slice(0, 80)) : [],
+              palavrasChave: Array.isArray(l.enriquecimento.palavrasChave) ? l.enriquecimento.palavrasChave.filter((x): x is string => typeof x === 'string').slice(0, 10).map((x) => x.slice(0, 40)) : [],
+              geradoEm: str(l.enriquecimento.geradoEm, 40) ?? undefined
+            }
+          : null,
+      estudos: Array.isArray(l.estudos) ? l.estudos.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 50) : []
     }
     itens.push(novoItem(itens.length, json.url, { linha: k + 1, titulo: json.titulo ?? null, grupo: json.grupoOrigem ?? null, tags, descricao: json.descricao ?? null, adicionadoEm: json.criadoEm ?? null, json }))
   }

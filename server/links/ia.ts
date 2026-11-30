@@ -32,7 +32,15 @@ interface JobInterno extends JobIa {
 }
 const jobs = new Map<string, JobInterno>()
 
-const publico = (j: JobInterno): JobIa => ({ id: j.id, total: j.total, feitos: j.feitos, propostas: j.propostas, falhas: [...j.falhas], estado: j.estado })
+const publico = (j: JobInterno): JobIa => ({
+  id: j.id,
+  total: j.total,
+  feitos: j.feitos,
+  propostas: j.propostas,
+  falhas: [...j.falhas],
+  estado: j.estado,
+  ...(j.tipo ? { tipo: j.tipo, inacessiveis: [...(j.inacessiveis ?? [])] } : {})
+})
 const avisar = (j: JobInterno): void => broadcast('links:ia', publico(j))
 
 function validarEscopo(ids: unknown): number[] {
@@ -166,6 +174,44 @@ async function executar(job: JobInterno, escopo: number[]): Promise<void> {
     job.estado = job.cancelado ? 'cancelado' : 'concluido'
     avisar(job)
   }
+}
+
+export type ResultadoPasso = 'ok' | 'falha' | 'inacessivel'
+
+/**
+ * Job manual de um link por vez (L7: enriquecimento), com o MESMO controle da classificação: escopo fixo, progresso
+ * por SSE (só contagens e ids), cancelar mata o processo atual e não inicia o próximo, sem nova tentativa automática.
+ * `propostas` conta os links concluídos com sucesso.
+ */
+export function iniciarJobPorLink(tipo: 'enriquecer', ids: number[], passo: (id: number, registrar: (matar: () => void) => void) => Promise<ResultadoPasso>): JobIa {
+  const escopo = validarEscopo(ids)
+  const job: JobInterno = { id: crypto.randomUUID(), total: escopo.length, feitos: 0, propostas: 0, falhas: [], estado: 'rodando', cancelado: false, tipo, inacessiveis: [] }
+  jobs.set(job.id, job)
+  void (async () => {
+    try {
+      for (const id of escopo) {
+        if (job.cancelado) break
+        let r: ResultadoPasso
+        try {
+          r = await passo(id, (matar) => (job.matar = matar))
+        } catch {
+          r = 'falha'
+        } finally {
+          job.matar = undefined
+        }
+        if (job.cancelado) break
+        if (r === 'ok') job.propostas++
+        else if (r === 'inacessivel') job.inacessiveis!.push(id)
+        else job.falhas.push(id)
+        job.feitos++
+        avisar(job)
+      }
+    } finally {
+      job.estado = job.cancelado ? 'cancelado' : 'concluido'
+      avisar(job)
+    }
+  })()
+  return publico(job)
 }
 
 export function cancelar(jobId: string): JobIa | null {

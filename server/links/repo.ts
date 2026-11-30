@@ -19,7 +19,7 @@ import {
 import {
   ehFinalidade, ESTADOS_CONSUMO, FINALIDADES, INTENCOES, LIMITES, type EstadoConsumo, type IntencaoConsumo, ORDENS, type CategoriaLinks, type ContagensLinks, type DadosLink, type Finalidade,
   type FiltrosLinks, type LinkV2, type OperacaoLote, type OrdemLinks, type PaginaLinks, type PatchLink, type PreviaLote,
-  type PreviaMesclagem, type ProjetoResumo, type RedundanciaTag, type ResultadoLote, type SugestaoTag, type TagLinks,
+  type PreviaMesclagem, type ProjetoResumo, type ResumoLink, type RedundanciaTag, type ResultadoLote, type SugestaoTag, type TagLinks,
   type TagResumo
 } from '../../shared/links/tipos'
 import { montarWhere, ORDEM_SQL, type Param } from './busca'
@@ -168,7 +168,15 @@ function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
   const ids = linhas.map((l) => l.id)
   const tags = new Map<number, TagResumo[]>()
   const projs = new Map<number, ProjetoResumo[]>()
+  const resumos = new Map<number, ResumoLink>()
   for (const bloco of emBlocos(ids)) {
+    for (const r of all<{ linkId: number; summary: string; keyPoints: string; keywords: string; generatedAt: string }>(
+      db,
+      `SELECT linkId, summary, keyPoints, keywords, generatedAt FROM link_enrichment WHERE linkId IN (${ph(bloco.length)})`,
+      bloco
+    )) {
+      resumos.set(r.linkId, { summary: r.summary, keyPoints: listaJson(r.keyPoints), keywords: listaJson(r.keywords), generatedAt: r.generatedAt })
+    }
     for (const r of all<{ linkId: number; id: number; name: string; color: string | null }>(
       db,
       `SELECT m.linkId, t.id, t.name, t.color FROM link_tag_map m JOIN link_tags t ON t.id = m.tagId WHERE m.linkId IN (${ph(bloco.length)}) ORDER BY t.nameKey`,
@@ -225,7 +233,8 @@ function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
       consumeState: (ESTADOS_CONSUMO as readonly string[]).includes(l.consumeState ?? '') ? (l.consumeState as EstadoConsumo) : null,
       consumedAt: l.consumedAt ?? null,
       queuePosition: l.queuePosition ?? null,
-      queuedAt: l.queuedAt ?? null
+      queuedAt: l.queuedAt ?? null,
+      resumo: resumos.get(l.id) ?? null
     }
   })
 }
@@ -359,6 +368,15 @@ export function recalcularDerivados(db: Database, id: number): void {
   ])
 }
 
+function listaJson(json: string): string[] {
+  try {
+    const v = JSON.parse(json)
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 function lerRegra(json: string | null): RegraRecorrencia | null {
   if (!json) return null
   try {
@@ -466,6 +484,7 @@ export async function excluir(id: number): Promise<void> {
     linhaOuFalhar(db, lid)
     // explícito (não depende de PRAGMA foreign_keys): sai das coleções; nas sessões o item fica, sem vínculo
     exec(db, 'DELETE FROM link_collection_items WHERE linkId = ?', [lid])
+    for (const t of ['link_enrichment', 'link_study', 'link_todos']) exec(db, `DELETE FROM ${t} WHERE linkId = ?`, [lid])
     exec(db, 'UPDATE link_session_items SET linkId = NULL WHERE linkId = ?', [lid])
     exec(db, 'DELETE FROM links WHERE id = ?', [lid])
   })
@@ -896,6 +915,7 @@ export async function aplicarLote(ids: number[], op: OperacaoLote, token: string
         break
       case 'excluir':
         porBloco('DELETE FROM link_collection_items WHERE linkId IN ($IDS)')
+        for (const tabela of ['link_enrichment', 'link_study', 'link_todos']) porBloco(`DELETE FROM ${tabela} WHERE linkId IN ($IDS)`)
         porBloco('UPDATE link_session_items SET linkId = NULL WHERE linkId IN ($IDS)')
         porBloco('DELETE FROM links WHERE id IN ($IDS)')
         break

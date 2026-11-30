@@ -70,6 +70,15 @@ export interface LinkV2 {
   consumedAt: string | null
   queuePosition: number | null
   queuedAt: string | null
+  /** L7: resumo gerado por pedido explícito (o conteúdo da página nunca é guardado). */
+  resumo: ResumoLink | null
+}
+
+export interface ResumoLink {
+  summary: string
+  keyPoints: string[]
+  keywords: string[]
+  generatedAt: string
 }
 
 export interface DadosLink {
@@ -149,6 +158,8 @@ export interface FiltrosLinks {
   importId?: number
   /** L5: membros de uma coleção. */
   colecaoId?: number
+  /** L8: links vinculados a um tópico de Estudos. */
+  estudoId?: number
 }
 
 export const ORDENS = ['recentes', 'atualizados', 'titulo', 'ultimo_acesso', 'mais_abertos', 'manual'] as const
@@ -336,6 +347,9 @@ export interface JobIa {
   propostas: number
   falhas: number[]
   estado: 'rodando' | 'concluido' | 'cancelado'
+  /** L7: job de enriquecimento (ausente = classificação). `inacessiveis`: conteúdo público não disponível. */
+  tipo?: 'enriquecer'
+  inacessiveis?: number[]
 }
 
 /** Valores escolhidos/corrigidos pelo usuário ao aprovar (só os campos aprovados). */
@@ -434,4 +448,18 @@ export interface DadosSessao {
   source: 'selecao' | 'safari' | 'importacao'
   capturedAt?: string
   itens: Array<{ url: string; title?: string | null; windowIndex?: number; linkId?: number | null }>
+}
+
+// ── L7/L8: relacionados, integrações ─────────────────────────────────────────
+
+export interface Relacionado {
+  link: LinkV2
+  /** Por que entrou (regras determinísticas) ou o motivo dado pela IA. */
+  motivos: string[]
+  pontos: number
+}
+
+export interface EstudoResumo {
+  id: number
+  name: string
 }
