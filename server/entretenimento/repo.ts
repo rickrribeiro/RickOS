@@ -51,6 +51,7 @@ import {
   type TipoLancamento,
   type TipoObra
 } from '../../shared/entretenimento'
+import { calcularEstatisticas, type Estatisticas } from '../../shared/entretenimentoHistorico'
 import { getDb, saveDb } from '../database/db'
 import { tt } from '../i18n'
 
@@ -912,6 +913,14 @@ export const paginaHistorico = (f: FiltroHistorico = {}): Promise<PaginaHistoric
     const eventos = rows.slice(0, n).map(aEventoHistorico)
     const ultimo = eventos[eventos.length - 1]
     return { eventos, proximo: rows.length > n && ultimo ? { em: ultimo.em, id: ultimo.id } : null }
+  })
+
+/** Estatísticas do período/filtro: derivadas só dos eventos de consumo (mesmo filtro do histórico). */
+export const estatisticas = (f: FiltroHistorico = {}): Promise<Estatisticas> =>
+  read((db) => {
+    const { where, ps } = filtroDoHistorico({ ...f, incluirAjustes: false })
+    const rows = all(db, `SELECT e.kind, e.before, e.after, w.kind AS workKind FROM ent_events e JOIN ent_works w ON w.id = e.workId WHERE ${where.join(' AND ')}`, ps)
+    return calcularEstatisticas(rows.map((r) => ({ tipo: r.kind as TipoEvento, obraTipo: r.workKind as TipoObra, antes: jparse(r.before, null), depois: jparse(r.after, null), cadastro: false })))
   })
 
 /** Histórico como lista simples (primeira página). */
