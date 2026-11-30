@@ -81,14 +81,17 @@ export function agruparHistorico(eventos: EventoHistorico[], diaDe: (iso: string
 
 export interface Estatisticas {
   episodios: number
+  /** Capítulos regulares inteiros (conservador). */
   capitulos: number
+  /** Partes, decimais e especiais alcançados (contados à parte, nunca como capítulo inteiro). */
+  capitulosExtras: number
   filmes: number
   paginas: number
   temporadas: number
   obrasConcluidas: number
   livrosConcluidos: number
 }
-export const ESTATISTICAS_VAZIAS: Estatisticas = { episodios: 0, capitulos: 0, filmes: 0, paginas: 0, temporadas: 0, obrasConcluidas: 0, livrosConcluidos: 0 }
+export const ESTATISTICAS_VAZIAS: Estatisticas = { episodios: 0, capitulos: 0, capitulosExtras: 0, filmes: 0, paginas: 0, temporadas: 0, obrasConcluidas: 0, livrosConcluidos: 0 }
 
 type EventoContavel = Pick<EventoHistorico, 'tipo' | 'obraTipo' | 'antes' | 'depois' | 'cadastro'>
 type P = Partial<Progresso> & Record<string, unknown>
@@ -115,16 +118,20 @@ function episodiosDo(a: P, d: P): number {
 const capituloNum = (v: unknown): number | null => (v == null ? 0 : numeroDoCapitulo(String(v))) // sem capítulo ainda: começa do zero
 
 /**
- * Capítulos de UM evento. Inteiros: a diferença. Com decimais no caminho, só os capítulos inteiros
- * atravessados (mínimo 1 se avançou): "12 → 12.5" = 1, "10.5 → 15" = 5. Especiais (sem número) = 0.
+ * Capítulos de UM evento, conservador. Regulares = só os capítulos inteiros efetivamente
+ * atravessados: "10 → 15" = 5, "12.5 → 13" = 1, "10.5 → 15" = 5, "12 → 12.5" = 0 (é uma parte ou
+ * um extra, não um capítulo inteiro). Chegar num decimal ou num especial nomeado ("Extra 3") conta
+ * como 1 extra. Partindo de um especial (sem número) a base é desconhecida: nada é contado como
+ * regular. Voltar não é ler.
  */
-function capitulosDo(a: P, d: P): number {
-  if (!('capitulo' in d)) return 0
+function capitulosDo(a: P, d: P): { regulares: number; extras: number } {
+  const nada = { regulares: 0, extras: 0 }
+  if (!('capitulo' in d) || d.capitulo == null) return nada
   const x = capituloNum(a.capitulo)
   const y = capituloNum(d.capitulo)
-  if (x == null || y == null || y <= x) return 0
-  if (Number.isInteger(x) && Number.isInteger(y)) return y - x
-  return Math.max(1, Math.floor(y) - Math.floor(x))
+  if (y == null) return { regulares: 0, extras: 1 }
+  if (x == null || y <= x) return nada
+  return { regulares: Math.max(0, Math.floor(y) - Math.floor(x)), extras: Number.isInteger(y) ? 0 : 1 }
 }
 
 /**
@@ -140,7 +147,11 @@ export function calcularEstatisticas(eventos: EventoContavel[]): Estatisticas {
     switch (e.tipo) {
       case 'progresso':
         if (e.obraTipo === 'anime' || e.obraTipo === 'serie') s.episodios += episodiosDo(a, d)
-        else if (e.obraTipo === 'manga') s.capitulos += capitulosDo(a, d)
+        else if (e.obraTipo === 'manga') {
+          const c = capitulosDo(a, d)
+          s.capitulos += c.regulares
+          s.capitulosExtras += c.extras
+        }
         else if (e.obraTipo === 'livro' && 'pagina' in d) s.paginas += Math.max(0, (num(d.pagina) ?? 0) - (num(a.pagina) ?? 0))
         break
       case 'filme_assistido':

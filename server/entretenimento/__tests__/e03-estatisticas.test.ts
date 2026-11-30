@@ -25,17 +25,32 @@ describe('estatísticas (puro)', () => {
     ])
     assert.equal(s.episodios, 1 + 4 + 1 + 3)
   })
-  it('capítulos: inteiros, decimais (só inteiros atravessados) e especiais (fora)', () => {
-    const c = (a: string | null, d: string | null): number => calcularEstatisticas([prog('manga', { capitulo: a }, { capitulo: d })]).capitulos
-    assert.equal(c('10', '11'), 1)
-    assert.equal(c('10', '15'), 5)
-    assert.equal(c('12', '12.5'), 1)
-    assert.equal(c('12.5', '13'), 1)
-    assert.equal(c('10.5', '15'), 5)
-    assert.equal(c('15', 'Extra 3'), 0)
-    assert.equal(c('Extra 3', '16'), 0)
-    assert.equal(c(null, '1'), 1)
-    assert.equal(c('20', '18'), 0, 'voltar não é ler')
+  it('capítulos conservadores: regulares inteiros atravessados; partes, decimais e especiais à parte', () => {
+    const c = (a: string | null, d: string | null): [number, number] => {
+      const s = calcularEstatisticas([prog('manga', { capitulo: a }, { capitulo: d })])
+      return [s.capitulos, s.capitulosExtras]
+    }
+    assert.deepEqual(c('10', '11'), [1, 0], 'regular')
+    assert.deepEqual(c('10', '15'), [5, 0], 'salto regular')
+    assert.deepEqual(c('12', '12.5'), [0, 1], 'parte/decimal não é um capítulo inteiro')
+    assert.deepEqual(c('12.5', '13'), [1, 0], 'chegou ao 13')
+    assert.deepEqual(c('12.1', '12.2'), [0, 1], 'partes do mesmo capítulo')
+    assert.deepEqual(c('10.5', '15'), [5, 0])
+    assert.deepEqual(c('15', 'Extra 3'), [0, 1], 'especial nomeado: extra')
+    assert.deepEqual(c('Extra 3', '16'), [0, 0], 'a partir de especial a base é desconhecida')
+    assert.deepEqual(c(null, '1'), [1, 0])
+    assert.deepEqual(c('20', '18'), [0, 0], 'voltar não é ler')
+  })
+  it('sequência realista: regulares, decimal, especial e correção', () => {
+    const s = calcularEstatisticas([
+      prog('manga', { capitulo: '100' }, { capitulo: '101' }),
+      prog('manga', { capitulo: '101' }, { capitulo: '101.5' }),
+      prog('manga', { capitulo: '101.5' }, { capitulo: '102' }),
+      prog('manga', { capitulo: '102' }, { capitulo: 'Extra' }),
+      { tipo: 'correcao', obraTipo: 'manga', antes: { capitulo: 'Extra' } as never, depois: { capitulo: '110' } as never, cadastro: false },
+      prog('manga', { capitulo: '110' }, { capitulo: '111' })
+    ])
+    assert.deepEqual([s.capitulos, s.capitulosExtras], [3, 2])
   })
   it('filmes, páginas, temporadas e conclusões; livro por % não vira página', () => {
     const s = calcularEstatisticas([
@@ -46,7 +61,7 @@ describe('estatísticas (puro)', () => {
       { tipo: 'ciclo_concluido', obraTipo: 'filme', antes: null, depois: null, cadastro: false },
       { tipo: 'ciclo_concluido', obraTipo: 'livro', antes: null, depois: null, cadastro: false }
     ])
-    assert.deepEqual(s, { episodios: 0, capitulos: 0, filmes: 1, paginas: 60, temporadas: 1, obrasConcluidas: 1, livrosConcluidos: 1 })
+    assert.deepEqual(s, { episodios: 0, capitulos: 0, capitulosExtras: 0, filmes: 1, paginas: 60, temporadas: 1, obrasConcluidas: 1, livrosConcluidos: 1 })
   })
   it('cadastro, correção e status nunca contam', () => {
     const s = calcularEstatisticas([
@@ -55,7 +70,7 @@ describe('estatísticas (puro)', () => {
       { tipo: 'status', obraTipo: 'anime', antes: null, depois: null, cadastro: false },
       { tipo: 'ciclo_concluido', obraTipo: 'filme', antes: null, depois: null, cadastro: true }
     ])
-    assert.deepEqual(Object.values(s), [0, 0, 0, 0, 0, 0, 0])
+    assert.ok(Object.values(s).every((v) => v === 0))
   })
 })
 
@@ -90,7 +105,7 @@ describe('estatísticas no banco', () => {
     assert.equal(nov.filmes, 1)
     assert.equal(nov.obrasConcluidas, 1)
     const out = await repo.estatisticas({ de: '2026-10-01T00:00:00Z', ate: '2026-11-01T00:00:00Z' })
-    assert.deepEqual(Object.values(out), [0, 0, 0, 0, 0, 0, 0], 'o cadastro de outubro não é consumo')
+    assert.ok(Object.values(out).every((v) => v === 0), 'o cadastro de outubro não é consumo')
   })
   it('respeita os filtros do histórico (tipo, obra)', async () => {
     em('2026-11-10T10:00:00Z')

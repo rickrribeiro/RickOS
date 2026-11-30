@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import type { Database } from 'sql.js'
 import {
   NOTA_CADASTRO,
+  NOTAS_DE_REGISTRO,
   PROGRESSO_VAZIO,
   SITUACOES_LANCAMENTO,
   STATUS_EXTERNO,
@@ -672,7 +673,7 @@ function dataDoCiclo(v: unknown): string {
 
 /**
  * Corrige as datas conhecidas de um ciclo (início; fim, só de ciclo já encerrado). Não é consumo:
- * não gera evento. Invalida o "desfazer" pendente da obra (ele restauraria as datas antigas).
+ * grava um evento 'ciclo_datas' (só aparece em "todas as atividades"). Invalida o "desfazer" pendente da obra (ele restauraria as datas antigas).
  */
 export function editarCiclo(cicloId: number, datas: { iniciadoEm?: string; terminadoEm?: string }): Promise<ObraResumo> {
   return tx((db) => {
@@ -686,6 +687,8 @@ export function editarCiclo(cicloId: number, datas: { iniciadoEm?: string; termi
     }
     if (fim && fim < inicio) throw new EntError(tt('ent.erro.datasForaDeOrdem'))
     exec(db, 'UPDATE ent_cycles SET startedAt = ?, endedAt = ? WHERE id = ?', [inicio, fim, Number(r.id)])
+    // registro da correção (atividade, não consumo): também marca que as datas passaram a ser conhecidas
+    evento(db, Number(r.workId), Number(r.id), 'ciclo_datas', { iniciadoEm: r.startedAt, terminadoEm: r.endedAt ?? null }, { iniciadoEm: inicio, terminadoEm: fim, numero: Number(r.number) })
     invalidarDesfazer(Number(r.workId))
     return Number(r.workId)
   }).then(obterResumo)
@@ -776,6 +779,7 @@ interface Indices {
   lancamentos: Map<number, Lancamento[]>
   atividade: Map<number, string>
   consumo: Map<number, string>
+  doRegistro: Set<number>
   novidades: Map<number, number>
 }
 
@@ -804,12 +808,13 @@ function indices(db: Database, ids: number[] | null): Indices {
   const novidades = new Map(
     all<{ workId: number; n: number }>(db, `SELECT workId, COUNT(*) AS n FROM ent_news ${filtro ? filtro + ' AND' : 'WHERE'} status = 'nova' AND workId IS NOT NULL GROUP BY workId`, ps).map((r) => [Number(r.workId), Number(r.n)])
   )
-  return { franquias, ciclos, lancamentos, atividade, consumo, novidades }
+  return { franquias, ciclos, lancamentos, atividade, consumo, doRegistro: ciclosDoRegistro(db, ids), novidades }
 }
 
 function resumo(o: Obra, ix: Indices): ObraResumo {
   const c = ix.ciclos.get(o.id)
   const ciclo = c ? aCiclo(c.ultimo, o.tipo) : null
+  if (ciclo && ix.doRegistro.has(ciclo.id)) ciclo.datasDoRegistro = true
   const ls = ix.lancamentos.get(o.id) ?? []
   const lancados = ls.filter((l) => l.situacao === 'lancado' && l.tipo !== 'cancelamento' && l.tipo !== 'spinoff')
   const ultimoLancado = lancados.length ? lancados.reduce((a, b) => (compararLancamentos(a, b) >= 0 ? a : b)) : null
@@ -846,7 +851,10 @@ export const obterObra = (id: number): Promise<DetalheObra> =>
     const o = obraRow(db, idValido(id))
     return {
       obra: resumo(o, indices(db, [o.id])),
-      ciclos: all(db, 'SELECT * FROM ent_cycles WHERE workId = ? ORDER BY number DESC', [o.id]).map((r) => aCiclo(r, o.tipo)),
+      ciclos: (() => {
+        const reg = ciclosDoRegistro(db, [o.id])
+        return all(db, 'SELECT * FROM ent_cycles WHERE workId = ? ORDER BY number DESC', [o.id]).map((r) => ({ ...aCiclo(r, o.tipo), ...(reg.has(Number(r.id)) ? { datasDoRegistro: true } : {}) }))
+      })(),
       eventos: all(db, 'SELECT * FROM ent_events WHERE workId = ? ORDER BY at DESC, id DESC LIMIT 200', [o.id]).map(aEvento),
       lancamentos: all(db, 'SELECT * FROM ent_releases WHERE workId = ? ORDER BY COALESCE(date, createdAt) DESC', [o.id]).map(aLancamento)
     }
@@ -857,11 +865,31 @@ export const obterObra = (id: number): Promise<DetalheObra> =>
 
 
 /**
- * Evento do cadastro (não é consumo). Desde a E03 o cadastro grava a nota NOTA_CADASTRO; antes
- * disso, o único rastro inequívoco é o progresso inicial: um evento 'progresso' sem "antes" só
- * nasce no cadastro (toda mudança posterior grava o valor anterior).
+ * Evento de REGISTRO (cadastro/importação), que nunca é consumo. Desde a E03 o cadastro grava a nota
+ * NOTA_CADASTRO. Para registros anteriores (sem nota, nada é reescrito no banco):
+ *  - progresso inicial: 'progresso' sem "antes" só nasce no cadastro;
+ *  - status/ciclo/filme assistido gravados na MESMA transação do cadastro (até 2 s do createdAt)
+ *    de uma obra que não tem nenhum evento com nota de registro (= cadastrada antes da E03).
  */
-const SQL_DO_CADASTRO = `(COALESCE(e.note, '') = '${NOTA_CADASTRO}' OR (e.kind = 'progresso' AND e.before IS NULL))`
+const NOTAS_SQL = NOTAS_DE_REGISTRO.map((n) => `'${n}'`).join(', ')
+const SQL_DO_CADASTRO = `(COALESCE(e.note, '') IN (${NOTAS_SQL})
+  OR (e.kind = 'progresso' AND e.before IS NULL)
+  OR (e.note IS NULL AND e.kind <> 'correcao' AND ABS(julianday(e.at) - julianday(w.createdAt)) * 86400 < 2
+      AND NOT EXISTS (SELECT 1 FROM ent_events x WHERE x.workId = e.workId AND x.note IN (${NOTAS_SQL}))))`
+
+/** Ciclos cujas datas são as do registro (aberto no cadastro e nunca corrigido). */
+function ciclosDoRegistro(db: Database, obraIds: number[] | null): Set<number> {
+  const filtro = obraIds ? `AND e.workId IN (${obraIds.map(() => '?').join(',') || 'NULL'})` : ''
+  return new Set(
+    all<{ c: number }>(
+      db,
+      `SELECT e.cycleId AS c FROM ent_events e JOIN ent_works w ON w.id = e.workId
+       WHERE e.kind = 'ciclo_iniciado' AND e.cycleId IS NOT NULL AND ${SQL_DO_CADASTRO} ${filtro}
+         AND NOT EXISTS (SELECT 1 FROM ent_events y WHERE y.cycleId = e.cycleId AND y.kind = 'ciclo_datas')`,
+      obraIds ?? []
+    ).map((r) => Number(r.c))
+  )
+}
 
 /** Limite do período: instante ISO como veio; só a data = meia-noite UTC (compatível com a E01). */
 function limite(v: unknown, fimDoDia: boolean): string | null {

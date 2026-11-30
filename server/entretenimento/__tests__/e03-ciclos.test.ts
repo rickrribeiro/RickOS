@@ -81,14 +81,17 @@ describe('reassistir e reler: ciclo novo na mesma obra', () => {
 })
 
 describe('datas conhecidas dos ciclos', () => {
-  it('corrige início e conclusão de um ciclo encerrado, sem gerar evento', async () => {
+  it('corrige início e conclusão de um ciclo encerrado (evento de atividade, não consumo)', async () => {
     const o = await repo.criarObra({ titulo: 'O Hobbit', tipo: 'livro', status: 'concluido' })
     const det = await repo.obterObra(o.id)
     const c = det.ciclos[0]
     const r = await repo.editarCiclo(c.id, { iniciadoEm: '2024-03-01T12:00:00.000Z', terminadoEm: '2024-04-15T12:00:00.000Z' })
     assert.equal(r.ciclo?.iniciadoEm, '2024-03-01T12:00:00.000Z')
     assert.equal(r.ciclo?.terminadoEm, '2024-04-15T12:00:00.000Z')
-    assert.equal((await repo.obterObra(o.id)).eventos.length, det.eventos.length)
+    const depois = await repo.obterObra(o.id)
+    assert.equal(depois.eventos.length, det.eventos.length + 1)
+    assert.equal(depois.eventos[0].tipo, 'ciclo_datas')
+    assert.equal((await repo.paginaHistorico({})).eventos.length, 0, 'não aparece como consumo')
   })
   it('recusa fim antes do início, data no futuro e fim em ciclo ativo', async () => {
     const o = await repo.criarObra({ titulo: 'X', tipo: 'livro', status: 'concluido' })

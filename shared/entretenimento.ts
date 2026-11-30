@@ -29,6 +29,7 @@ export const TIPOS_EVENTO = [
   'ciclo_concluido',
   'ciclo_abandonado',
   'ciclo_interrompido',
+  'ciclo_datas', // datas de um ciclo corrigidas pelo usuário (não é consumo)
   'status' // mudança de status pessoal
 ] as const
 export type TipoEvento = (typeof TIPOS_EVENTO)[number]
@@ -131,6 +132,11 @@ export interface Ciclo {
   terminadoEm: string | null
   resultado: ResultadoCiclo | null
   progresso: Progresso
+  /**
+   * Ciclo registrado pelo cadastro/importação e com datas nunca corrigidas: início e fim são a data
+   * do REGISTRO, não do consumo (a conclusão é conhecida; a data, não). A UI mostra "data não informada".
+   */
+  datasDoRegistro?: boolean
 }
 
 export interface Lancamento {
@@ -594,6 +600,10 @@ export function diasParado(o: Pick<ObraResumo, 'status' | 'tipo' | 'emDia' | 'ci
 
 /** Nota gravada nos eventos criados pelo cadastro: o progresso informado ao cadastrar não é consumo. */
 export const NOTA_CADASTRO = 'cadastro'
+/** Nota para a futura importação da planilha (E06): mesmo tratamento do cadastro. */
+export const NOTA_IMPORTACAO = 'importacao'
+/** Eventos com estas notas são registro, nunca consumo (nem estatística, nem "último consumo"). */
+export const NOTAS_DE_REGISTRO = [NOTA_CADASTRO, NOTA_IMPORTACAO] as const
 
 /** Eventos que são consumo de verdade (quando não vêm do cadastro). Correção, status e ciclos não. */
 export const TIPOS_CONSUMO: TipoEvento[] = ['progresso', 'temporada_concluida', 'filme_assistido']
