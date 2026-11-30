@@ -140,11 +140,20 @@ Nenhum dado pessoal real do usuário entra em commit, em **qualquer** módulo. N
 * `dist-electron/` é versionado (o `TimeTracker.app` usa esse build). Atualize com `npm run build` num commit separado: `build: atualiza dist-electron`.
 * `docs/screenshots/` contém dados pessoais e fica fora do git.
 
+## Processo enxuto (vale para todo o rickOS; prevalece sobre exigências antigas de docs/backlogs)
+
+App pessoal de um usuário só: o processo tem que ser proporcional. Priorize entregar a funcionalidade.
+
+* **Nunca** automatize o Safari, o navegador real nem janelas/abas do usuário (nem "janela descartável"): integração com Safari/JXA se testa com executor **falso** (mock). Incidente 2026-12-01: um teste "descartável" pegou `windows[0]` e fechou uma janela real.
+* Não rode o Electron nem roteiros Playwright por conta própria; validação manual de interface (desktop, 390px, skins, temas) é do usuário.
+* Testes novos: unitários simples e focados (regras de negócio, segurança, persistência, operações destrutivas). Nada de testes redundantes nem infraestrutura nova de teste sem necessidade concreta.
+* Rode só os testes do que mudou (`npx tsx --test --import ./server/__tests__/isolamento.ts <arquivo>`); suíte completa (`npm test`) só antes de commit que mexe em código compartilhado/IA, não a cada passo. Não repita teste que já passou sem mudança no código.
+* Sem ADR para decisão trivial, sem relatórios longos, sem atualizar vários docs com a mesma informação, sem refatorar o que funciona sem motivo concreto. Decisões técnicas simples: decida e siga.
+
 ## Antes de concluir
 
-1. Os dois `tsc --noEmit` passam, e `npm test` também (inclui o guardrail do catálogo de IA).
-2. Testou no desktop e na web, inclusive em viewport de 390px.
-3. Diff revisado contra a política de privacidade acima e `npm run check:privacy` sem falhas.
+1. Os dois `tsc --noEmit` passam e os testes afetados também (o guardrail do catálogo de IA, se mexeu em IA).
+2. `git diff --cached` revisado contra a política de privacidade e `npm run check:privacy` sem falhas.
 
 ## Outros docs
 

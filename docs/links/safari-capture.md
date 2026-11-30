@@ -64,6 +64,8 @@ Checklist para executar com o usuário (LK-601). Cada item registra resultado em
 11. Assinar com a equipe pessoal (Xcode → Signing & Capabilities → Team = Apple ID pessoal) e repetir o item 10.
 
 ### Caminho B (automação)
+> **2026-12-01:** nenhum teste automatizado contra o Safari real, nem com janela "descartável": um script de teste pegou `windows[0]` (a janela da frente do usuário, não a recém-criada) e fechou uma janela real. A automação se valida com executor falso (`server/links/__tests__/safari.test.ts`); o roteiro abaixo é só para o **usuário** executar manualmente, se quiser.
+
 1. Com uma janela privada **descartável** aberta, listar janelas (só id/índice/quantidade): confirmar que a janela
    privada aparece na lista e que, portanto, a escolha explícita de janelas antes da leitura é obrigatória.
 2. Com grupos de abas: confirmar que só o grupo visível é lido.

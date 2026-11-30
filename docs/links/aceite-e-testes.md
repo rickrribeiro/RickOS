@@ -1,5 +1,7 @@
 # Links V2: critérios de aceite e plano de testes
 
+> **Atualização 2026-12-01:** vale o "Processo enxuto" do `CLAUDE.md`. Roteiros Playwright, Electron e matrizes de resolução × skin × tema citados abaixo foram feitos até a L3 e **não são mais obrigatórios**: validação de interface é manual, do usuário. Safari/JXA só com executor falso; nunca contra o navegador real.
+
 ## Plano de testes
 
 | Nível | Ferramenta | Onde |
