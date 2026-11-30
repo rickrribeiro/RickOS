@@ -52,17 +52,16 @@ Nada de linhas por episódio/capítulo: o progresso é um marcador, e o históri
 
 ## 3. Decisões técnicas
 
-* **Nenhuma IA automática.** Todo `ent:ia*` só roda a partir de um botão; nada em abertura de tela, cadastro, edição, progresso, boot ou agendador. Um teste de regressão (E04) garante que os canais de CRUD não chamam o gateway.
-* **Memória Pessoal: nenhuma integração.** A especificação proíbe enviar memórias/contexto pessoal; os prompts do módulo recebem só os dados da tarefa (vale como a resposta exigida pelo CLAUDE.md).
-* **Capas nunca são geradas por IA.** A IA (ou o usuário) identifica a obra e os ids externos; o servidor baixa a capa da fonte de metadados pelo id (AniList para anime/mangá e TVmaze para séries, ambos sem chave; TMDB para filmes se houver chave configurada), só de hosts permitidos, e guarda em `<dataDir>/entretenimento/capas/`. O usuário pode substituir a capa manualmente.
-* **Importação**: CSV com preview editável; interpretação por IA só por botão.
+* **Nenhuma IA automática.** A única chamada de IA é `ent:verificar` (Radar), disparada por clique com confirmação; nada em abertura de tela, cadastro, edição, progresso, boot ou agendador. Testes garantem que os canais de CRUD não chamam o gateway e que abrir o Radar não consulta nada.
+* **Memória Pessoal: nenhuma integração** (decisão do usuário). O prompt do Radar recebe só id, título, tipo, franquia, onde parei e último lançamento conhecido: nada de anotações, links, histórico, imagens ou outros módulos.
+* **Capas:** só upload manual (E02). Nenhum provedor de metadados ou capas (TMDB, AniList etc.): cancelados na E04 por decisão do usuário.
+* **Importação**: planilha na etapa final.
 
-## 4. Limitações encontradas
+## 4. Limitações e ressalvas
 
-1. **Gemini sem pesquisa na internet hoje.** A única integração (`server/services/news.ts`) chama o SDK `@google/genai` com `responseSchema`, sem a ferramenta `googleSearch`, e o gateway não tem motor Gemini (`criarMotor` recusa `gemini`). Proposta para E04: motor Gemini na camada de transporte (`server/ia/motores/gemini.ts`) com **grounding do Google Search** (`tools: [{ googleSearch: {} }]`), devolvendo texto + `groundingMetadata` (URLs das fontes efetivamente consultadas) e uso de tokens. O resultado é validado no servidor; fonte que não veio do grounding ou de URL válida é marcada como não verificada. Sem chave/grounding o Radar recusa rodar, em vez de responder só com o conhecimento do modelo.
-2. **JSON estruturado + busca.** Nos modelos 2.5, `googleSearch` não combina com `responseSchema`; nesse caso o prompt pede JSON e o servidor faz o parse e a validação estrita (IDs, tipos, datas, URLs). Em modelos que aceitam os dois, o schema é usado.
-3. **Observabilidade do Gemini.** O Notícias não grava `ai_usage`; o motor novo grava (tokens de `usageMetadata`, duração, modelo; custo estimado por tabela de preços local, marcada como estimativa).
-4. **Migração.** As tabelas do módulo entraram de uma vez na E01. Hoje o banco existente migra sozinho com cópia `pre-migracao-*.db` (ver `docs/banco-integridade-e-operacao.md`).
+1. **Termos do Grounding with Google Search** (ressalva aceita pelo usuário em 2026-11-30): os termos do Gemini restringem guardar o resultado gerado com grounding (exceção: histórico de conversa, até 2 anos), proíbem extrair partes dele para outro fim/montar base e não preveem guardar links; também falam em uso profissional. O rickOS é pessoal e local; o Radar guarda **só fatos extraídos** (temporada, episódio, capítulo, data, situação) e as **referências das fontes** devolvidas pelo provedor, nunca o texto gerado nem páginas, e mostra as Search Suggestions junto do resultado.
+2. **Teste real (2026-11-30, uma chamada, 6 obras públicas):** com `gemini-3.1-flash-lite` a chamada foi recusada (HTTP 429: a busca nos modelos 3.x não existe no plano gratuito da chave). Com `gemini-2.5-flash-lite` a chamada respondeu (2,8 s, 881/639 tokens, ~US$ 0,0003), mas **sem usar a busca** (groundingMetadata vazio): o modelo repetiu o "onde parei" como último lançamento. A validação recusou tudo (nenhuma pesquisa comprovada → 6 inconclusivas, nada gravado). O prompt foi para `radar-v2` (pesquisa obrigatória por obra e "onde parei" explicitamente pessoal), ainda **não validado com chamada real**.
+3. **Migração.** As tabelas do módulo entraram de uma vez na E01; a E04 não criou tabela nem coluna. O banco existente migra sozinho com cópia `pre-migracao-*.db` (ver `docs/banco-integridade-e-operacao.md`).
 
 ## 5. Ativação no banco existente
 
@@ -72,7 +71,7 @@ As tabelas `ent_*` são objetos novos do schema (sem `ALTER`, sem mudar `user_ve
 
 ## 6. API (`window.api.ent`)
 
-`listar`, `obter`, `franquias`, `historico(filtro)`, `paginaHistorico(filtro)` (cursor), `estatisticas(filtro)`, `criar(input, reqId)`, `atualizar`, `excluir`, `progresso(id, progresso, { correcao }, reqId)`, `avancar(id, passo, reqId)`, `desfazer(token)`, `novoCiclo(id, reqId)`, `editarCiclo(cicloId, { iniciadoEm, terminadoEm })`, `criarFranquia(input, reqId)`, `atualizarFranquia`, `excluirFranquia`, `definirCapa(alvo, id, base64)`, `removerCapa(alvo, id)`, `registrarLancamento`, `excluirLancamento`. `progresso`/`avancar` devolvem `{ obra, desfazer }`. Evento `ent:updated { kind, obraId }`. Nenhum canal chama IA nem busca nada fora.
+`listar`, `obter`, `franquias`, `historico(filtro)`, `paginaHistorico(filtro)` (cursor), `estatisticas(filtro)`, `criar(input, reqId)`, `atualizar`, `excluir`, `progresso(id, progresso, { correcao }, reqId)`, `avancar(id, passo, reqId)`, `desfazer(token)`, `novoCiclo(id, reqId)`, `editarCiclo(cicloId, { iniciadoEm, terminadoEm })`, `criarFranquia(input, reqId)`, `atualizarFranquia`, `excluirFranquia`, `definirCapa(alvo, id, base64)`, `removerCapa(alvo, id)`, `registrarLancamento`, `excluirLancamento`; Radar: `radarEstado`, `radarPlano(escopo)`, `verificar(escopo, reqId)` (o único que chama IA), `novidades({ dispensadas })`, `marcarNovidade(id, status)`, `adicionarRelacionada(id, input, reqId)`. `progresso`/`avancar` devolvem `{ obra, desfazer }`. Evento `ent:updated { kind, obraId }`. Fora `verificar`, nenhum canal chama IA nem busca nada fora.
 
 ## 7. Biblioteca (E02)
 
@@ -99,18 +98,31 @@ As tabelas `ent_*` são objetos novos do schema (sem `ALTER`, sem mudar `user_ve
 * **Estatísticas** (`calcularEstatisticas`, no servidor com o mesmo filtro do histórico): episódios, capítulos de mangá, filmes, páginas, temporadas, obras e livros concluídos. Só eventos de consumo registrados; correção, status, cadastro e eventos desfeitos (apagados) não entram. Episódios: diferença na mesma temporada, absoluto quando os dois lados têm, só os da nova temporada na virada (+1 temporada), nada ao pular temporadas. Capítulos: diferença entre inteiros; com decimal no caminho, só os inteiros atravessados (mínimo 1); especiais não contam. % de livro não vira página. Sem horas estimadas. Na tela só aparecem os números maiores que zero.
 * **Desfazer (revisado):** recusa se houve qualquer evento depois na obra (outra aba, outro dispositivo, requisição concorrente; testado com dois navegadores), se as datas de um ciclo foram editadas depois, ou se passou o prazo. O "atualizado em" só volta se ninguém editou a obra desde a ação (edição de metadados posterior fica). Continua em memória: reiniciar o servidor descarta os tokens (aceitável para um toast de 8 s).
 
-## 9. Testes
+## 9. Radar de novidades (E04)
 
-* `server/entretenimento/__tests__/`: domínio, repositório, E02 (desfazer, idempotência, capas, franquias), biblioteca (agrupamento/filtros/ordem) e E03 (`e03-visao`, `e03-livros`, `e03-ciclos`, `e03-historico`, `e03-estatisticas`); `fixtures.ts` tem a obra/franquia de exemplo dos testes puros.
+* **Fluxo:** botão "Verificar novidades" (aba Radar, detalhe da obra ou da franquia, reconsulta das inconclusivas) → confirmação com nº de obras, chamadas e modelo → `ent:verificar` → uma chamada ao Gemini com Google Search para todas as obras monitoradas (lotes só acima de 60, sem quebrar franquias) → validação no servidor → gravação em transação. A chamada segue em segundo plano (a UI acompanha por `ent:updated`); uma por vez (trava no servidor + `reqId`).
+* **Elegíveis (no servidor):** anime, série, filme e mangá com monitoramento ligado, em qualquer status menos abandonado. Livros nunca.
+* **Arquivos:** `server/ia/motores/gemini.ts` (motor/transporte: busca, uso de tokens, grounding, erros classificados, sem retry nem troca de modelo), `shared/prompts/entretenimento/radar.ts` (prompt `entretenimento.radar`, versão `VERSAO_RADAR`, contrato `RADAR_SCHEMA`), `server/entretenimento/radarContrato.ts` (entrada compacta, lotes, validação, fontes; puro), `server/entretenimento/radar.ts` (execução, persistência, leitura), `shared/entretenimentoRadar.ts` (tipos), `src/modules/entretenimento/components/Radar.tsx` e `store/radarStore.ts`.
+* **Guardrail:** `server/ia/motores/gemini.ts` entrou em `TRANSPORTE` (server/ia/__tests__/guardrails.test.ts) como novo motor oficial, **com autorização explícita do usuário (2026-11-30)**, na mesma arquitetura dos motores Claude Code, Codex e ChatGPT; `server/entretenimento/radar.ts` está no MANIFESTO com `entretenimento.radar`. Nenhuma outra proteção foi alterada. O Notícias não foi tocado.
+* **Modelo:** padrão `gemini-2.5-flash-lite` (único econômico com busca no plano gratuito); troca pela setting `ent_radar_modelo` (catálogo de IA). Nos 2.x o JSON é pedido pelo prompt; nos 3+ vai também o JSON Schema. Sem fallback para outro modelo.
+* **Validação:** obra omitida, ambígua ou sem item válido = inconclusiva (nunca "sem novidades"); sem pesquisa comprovada pelo provedor (consultas/fontes no groundingMetadata), nada é confirmado; tipo de lançamento coerente com a obra (episódio ≠ capítulo); episódio sem temporada = numeração absoluta; "lançado" com data futura = anúncio; datas com a precisão da fonte (`dataComPrecisao`); títulos sem marcação. Fontes só as do grounding, ligadas à obra pelo trecho que sustentam (`groundingSupports`); links escritos pelo modelo não contam.
+* **Persistência (tabelas da E01, sem migração):** fatos confirmados em `ent_releases` (origem `ia`, dedup pela chave; anunciado → lançado nunca volta); novidades em `ent_news` só quando o fato é novo ou muda de forma relevante (anúncio → lançamento, data mais precisa ou remarcada); dispensada continua dispensada; relacionadas (filmes/especiais/spin-offs da franquia) como sugestão, cadastradas só com confirmação. `ent_works.radarCheckedAt/radarOutcome` = última tentativa; `ent_ai_queries` guarda status, desfechos, tokens (inclui raciocínio), pesquisas, custo de inferência e teto do custo de pesquisa (separados), fontes, Search Suggestions, versão do prompt e a mensagem do provedor em caso de erro. Falha nunca apaga o que já estava confirmado.
+* **Cálculo local:** "já saiu e você ainda não viu" = `emDia === 'atrasado'` com o último fato confirmado e o progresso ATUAL (reavaliado na gravação, então progresso mudado durante a consulta vale). Consumir faz a pendência sumir sem nova chamada.
+* **Consumo:** cada chamada grava `ai_usage` (fonte `entretenimento`); o histórico do Radar mostra tokens, pesquisas e custo estimado. O custo de pesquisa é um teto (não desconta a franquia gratuita; `webSearchQueries` não é a contagem de cobrança).
+* **UI:** aba Radar (estado, "Já saiu e você ainda não viu", "Anunciado", "Da mesma franquia", fontes e Search Suggestions, dispensadas recuperáveis, histórico simples), seção Novidades na Visão geral, selo nos cards/lista da Biblioteca e "Lançamentos" no detalhe (último lançado, anunciado, verificado em; aviso se passou de 30 dias, sem consultar sozinho).
+
+## 10. Testes
+
+* `server/entretenimento/__tests__/`: domínio, repositório, E02 (desfazer, idempotência, capas, franquias), biblioteca (agrupamento/filtros/ordem) e E03 (`e03-visao`, `e03-livros`, `e03-ciclos`, `e03-historico`, `e03-estatisticas`), E04 (`e04a-registro`, `e04-radar`: contrato, transporte e persistência com o Gemini simulado; nenhum teste chama a IA de verdade); `fixtures.ts` tem a obra/franquia de exemplo dos testes puros.
 * Interface: Playwright contra um servidor descartável (`RICKOS_DATA_DIR` temporário, portas próprias), desktop e 390px. E02: +1/desfazer, cliques repetidos, capítulo especial, filtros parciais, busca por título japonês, cadastro com franquia nova, upload de capa, correção, exclusão de franquia, preferência de visualização. E03: seções da Visão geral e prazo, Retomar/Pausar/Começar, números que abrem filtros, livros nas três unidades (sem total, inline, desfazer, concluir), ciclos (reassistir, consultar e editar datas), histórico (grupos, modos, filtros, fusos de São Paulo e Tóquio), dois dispositivos ao mesmo tempo (SSE e desfazer recusado), três idiomas sem chave crua, skins/temas e estados vazios. Sempre sem canais de IA e sem requisições externas. Os scripts não são versionados (dados de teste).
 
-## 10. Estado das fases
+## 11. Estado das fases
 
 | Fase | Estado |
 |---|---|
 | E01 Fundação | concluída: domínio puro, tabelas, repositório, canais `ent:*`, `window.api.ent`, 45 testes |
 | E02 Biblioteca | concluída: cards agrupados e lista, cadastro rápido, franquias, capas locais, detalhes, progresso com desfazer, busca/filtros/ordenação |
 | E03 Experiência pessoal | concluída: Visão geral, Livros, ciclos, Histórico com filtros e grupos, estatísticas simples, desfazer revisado |
-| E04 IA (enriquecimento, Radar) | — |
-| E05 Inteligência de franquias | — |
-| E06 Migração e refinamento | — |
+| E04 Radar de novidades | concluída (escopo simplificado): correções da E03, motor Gemini com busca, consulta em lote validada, Radar, Visão geral e Biblioteca. Metadados, capas automáticas, enriquecimento e recomendações cancelados |
+| E05 | cancelada |
+| Final | importação da planilha e ajustes de usabilidade |
