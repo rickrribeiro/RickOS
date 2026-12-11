@@ -598,6 +598,8 @@ export interface Agent {
   defaultSkillIds: string // JSON array
   tags: string // JSON array
   isFavorite: number
+  /** Projeto do agente; null = genérico. */
+  projectId: number | null
   createdAt: string
   updatedAt: string
 }
@@ -1314,8 +1316,8 @@ declare global {
       }
       agents: {
         getAll: () => Promise<Agent[]>
-        create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string) => Promise<Agent>
-        update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string) => Promise<Agent>
+        create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) => Promise<Agent>
+        update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) => Promise<Agent>
         delete: (id: string) => Promise<void>
         toggleFavorite: (id: string) => Promise<void>
         export: (id: string) => Promise<boolean>

@@ -1172,11 +1172,11 @@ ipcMain.handle('skills:delete', (_, id: string) => deleteSkill(id))
 ipcMain.handle('skills:toggleFavorite', (_, id: string) => toggleSkillFavorite(id))
 
 ipcMain.handle('agents:getAll', () => getAgents())
-ipcMain.handle('agents:create', (_, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string) =>
-  createAgent(name, description, role, systemPrompt, defaultSkillIds, tags)
+ipcMain.handle('agents:create', (_, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId?: number | null) =>
+  createAgent(name, description, role, systemPrompt, defaultSkillIds, tags, projectId ?? null)
 )
-ipcMain.handle('agents:update', (_, id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string) =>
-  updateAgent(id, name, description, role, systemPrompt, defaultSkillIds, tags)
+ipcMain.handle('agents:update', (_, id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId?: number | null) =>
+  updateAgent(id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId ?? null)
 )
 ipcMain.handle('agents:delete', (_, id: string) => deleteAgent(id))
 ipcMain.handle('agents:toggleFavorite', (_, id: string) => toggleAgentFavorite(id))

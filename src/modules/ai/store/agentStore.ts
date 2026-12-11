@@ -4,8 +4,8 @@ import { Agent } from '../../../types'
 interface AgentState {
   agents: Agent[]
   refresh: () => Promise<void>
-  create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string[], tags: string[]) => Promise<void>
-  update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string[], tags: string[]) => Promise<void>
+  create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string[], tags: string[], projectId: number | null) => Promise<void>
+  update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string[], tags: string[], projectId: number | null) => Promise<void>
   remove: (id: string) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
   duplicate: (a: Agent) => Promise<void>
@@ -18,12 +18,12 @@ export const useAgentStore = create<AgentState>((set, get) => ({
 
   refresh: async () => set({ agents: await window.api.agents.getAll() }),
 
-  create: async (name, description, role, systemPrompt, defaultSkillIds, tags) => {
-    await window.api.agents.create(name, description, role, systemPrompt, JSON.stringify(defaultSkillIds), JSON.stringify(tags))
+  create: async (name, description, role, systemPrompt, defaultSkillIds, tags, projectId) => {
+    await window.api.agents.create(name, description, role, systemPrompt, JSON.stringify(defaultSkillIds), JSON.stringify(tags), projectId)
     await get().refresh()
   },
-  update: async (id, name, description, role, systemPrompt, defaultSkillIds, tags) => {
-    await window.api.agents.update(id, name, description, role, systemPrompt, JSON.stringify(defaultSkillIds), JSON.stringify(tags))
+  update: async (id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId) => {
+    await window.api.agents.update(id, name, description, role, systemPrompt, JSON.stringify(defaultSkillIds), JSON.stringify(tags), projectId)
     await get().refresh()
   },
   remove: async (id) => {
@@ -35,7 +35,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     await get().refresh()
   },
   duplicate: async (a) => {
-    await window.api.agents.create(`${a.name} (cópia)`, a.description, a.role, a.systemPrompt, a.defaultSkillIds, a.tags)
+    await window.api.agents.create(`${a.name} (cópia)`, a.description, a.role, a.systemPrompt, a.defaultSkillIds, a.tags, a.projectId)
     await get().refresh()
   },
   exportOne: async (id) => {

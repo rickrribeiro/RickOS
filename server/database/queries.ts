@@ -902,6 +902,7 @@ export async function deleteProject(id: number): Promise<void> {
   const db = await getDb()
   // o export do sql.js desliga o PRAGMA foreign_keys: o CASCADE não é confiável
   run(db, 'DELETE FROM project_repos WHERE projectId = ?', [id])
+  run(db, 'UPDATE agents SET projectId = NULL WHERE projectId = ?', [id]) // agente do projeto vira genérico
   run(db, 'DELETE FROM projects WHERE id = ?', [id])
 }
 
@@ -1938,6 +1939,8 @@ export interface DbAgent {
   defaultSkillIds: string // JSON array
   tags: string // JSON array
   isFavorite: number
+  /** Projeto do agente; null = genérico. */
+  projectId: number | null
   createdAt: string
   updatedAt: string
 }
@@ -2048,16 +2051,17 @@ export async function createAgent(
   role: string | null,
   systemPrompt: string,
   defaultSkillIds: string,
-  tags: string
+  tags: string,
+  projectId: number | null = null
 ): Promise<DbAgent> {
   const db = await getDb()
   const now = new Date().toISOString()
   const id = randomUUID()
   run(
     db,
-    `INSERT INTO agents (id, name, description, role, systemPrompt, defaultSkillIds, tags, isFavorite, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-    [id, name, description, role, systemPrompt, defaultSkillIds, tags, now, now]
+    `INSERT INTO agents (id, name, description, role, systemPrompt, defaultSkillIds, tags, isFavorite, projectId, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+    [id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId, now, now]
   )
   return getOne<DbAgent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
 }
@@ -2069,13 +2073,14 @@ export async function updateAgent(
   role: string | null,
   systemPrompt: string,
   defaultSkillIds: string,
-  tags: string
+  tags: string,
+  projectId: number | null = null
 ): Promise<DbAgent> {
   const db = await getDb()
   run(
     db,
-    'UPDATE agents SET name = ?, description = ?, role = ?, systemPrompt = ?, defaultSkillIds = ?, tags = ?, updatedAt = ? WHERE id = ?',
-    [name, description, role, systemPrompt, defaultSkillIds, tags, new Date().toISOString(), id]
+    'UPDATE agents SET name = ?, description = ?, role = ?, systemPrompt = ?, defaultSkillIds = ?, tags = ?, projectId = ?, updatedAt = ? WHERE id = ?',
+    [name, description, role, systemPrompt, defaultSkillIds, tags, projectId, new Date().toISOString(), id]
   )
   return getOne<DbAgent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
 }
@@ -2095,10 +2100,13 @@ export async function importAgent(a: Partial<DbAgent> & { name: string }): Promi
   const now = new Date().toISOString()
   const exists = a.id ? getOne<DbAgent>(db, 'SELECT id FROM agents WHERE id = ?', [a.id]) : null
   const id = exists || !a.id ? randomUUID() : a.id
+  // Projeto só é mantido se existir neste banco (arquivo pode vir de outra instalação).
+  const projectId =
+    typeof a.projectId === 'number' && getOne<{ id: number }>(db, 'SELECT id FROM projects WHERE id = ?', [a.projectId]) ? a.projectId : null
   run(
     db,
-    `INSERT INTO agents (id, name, description, role, systemPrompt, defaultSkillIds, tags, isFavorite, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO agents (id, name, description, role, systemPrompt, defaultSkillIds, tags, isFavorite, projectId, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       a.name,
@@ -2108,6 +2116,7 @@ export async function importAgent(a: Partial<DbAgent> & { name: string }): Promi
       a.defaultSkillIds ?? '[]',
       a.tags ?? '[]',
       a.isFavorite ?? 0,
+      projectId,
       a.createdAt ?? now,
       now
     ]

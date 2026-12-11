@@ -697,6 +697,15 @@ const MIGRATIONS: Migration[] = [
     version: 52,
     label: 'Links V2: recorrência, consumo e fila prioritária (L4)',
     run: (db) => migrarLinksV2Rotina(db)
+  },
+  {
+    version: 53,
+    label: 'Agentes: projeto opcional (agrupamento por projeto; sem projeto = genérico)',
+    run: (db) => {
+      try {
+        db.run('ALTER TABLE agents ADD COLUMN projectId INTEGER')
+      } catch { /* exists */ }
+    }
   }
 ]
 

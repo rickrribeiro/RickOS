@@ -589,10 +589,10 @@ export function createApi() {
     },
     agents: {
       getAll: () => invoke('agents:getAll'),
-      create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string) =>
-        invoke('agents:create', name, description, role, systemPrompt, defaultSkillIds, tags),
-      update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string) =>
-        invoke('agents:update', id, name, description, role, systemPrompt, defaultSkillIds, tags),
+      create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) =>
+        invoke('agents:create', name, description, role, systemPrompt, defaultSkillIds, tags, projectId),
+      update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) =>
+        invoke('agents:update', id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId),
       delete: (id: string) => invoke('agents:delete', id),
       toggleFavorite: (id: string) => invoke('agents:toggleFavorite', id),
       export: (id: string) => exportFile('agents:exportFile', id),
