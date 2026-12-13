@@ -25,7 +25,7 @@ export async function contarChamadas(responder: (prompt: string) => string = () 
 
 /** Limpa todas as tabelas de Estudos (entre testes). */
 export async function resetStudies(): Promise<void> {
-  const { getDb } = await import('../../database/db')
+  const { conexao: getDb } = await import('../../database/sql')
   const db = await getDb()
   for (const t of [
     'study_attempts',

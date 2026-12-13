@@ -35,7 +35,7 @@ before(async () => {
 after(() => motores.definirMotorDeTeste(null))
 beforeEach(async () => {
   await resetStudies()
-  const { getDb } = await import('../../database/db')
+  const { conexao: getDb } = await import('../../database/sql')
   const db = await getDb()
   for (const t of ['study_lesson_turns', 'study_lessons', 'study_plans', 'study_ai_runs']) db.run(`DELETE FROM ${t}`)
   chamadas = 0

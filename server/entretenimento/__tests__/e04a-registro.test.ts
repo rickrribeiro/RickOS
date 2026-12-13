@@ -12,7 +12,7 @@ let repo: typeof import('../repo')
 let run: (sql: string, p?: (string | number)[]) => Promise<void>
 before(async () => {
   repo = await import('../repo')
-  const { getDb } = await import('../../database/db')
+  const { conexao: getDb } = await import('../../database/sql')
   run = async (sql, p = []) => void (await getDb()).run(sql, p)
 })
 beforeEach(async () => {

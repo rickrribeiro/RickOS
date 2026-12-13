@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { before, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-exp-'))
 
@@ -21,7 +22,7 @@ before(async () => {
 })
 
 const limpar = async (): Promise<void> => {
-  const d = await db.getDb()
+  const d = await camadaSql.conexao()
   for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'link_collection_items', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
 }
 
@@ -46,7 +47,7 @@ describe('exportação JSON', () => {
   })
   it('integral (tudo): ida e volta com recorrência, consumo, fila, coleções, sessões e filtros salvos', async () => {
     await limpar()
-    const d = await db.getDb()
+    const d = await camadaSql.conexao()
     for (const t of ['link_collections', 'link_sessions', 'link_saved_filters']) d.run(`DELETE FROM ${t}`)
     const { criarColecao } = await import('../colecoes')
     const { criarSessao } = await import('../sessoes')
@@ -73,7 +74,7 @@ describe('exportação JSON', () => {
     assert.deepEqual([b2.consumeIntent, b2.consumeState, b2.queuePosition !== null], ['ler', 'in_progress', true])
     assert.deepEqual([b2.resumo?.summary, b2.resumo?.keywords], ['Resumo sintético', ['chave']])
     assert.equal((await repo.listar({ termo: 'resumo sintetico' })).total, 1, 'resumo restaurado entra na busca')
-    assert.equal(d.exec(`SELECT count(*) FROM link_study WHERE linkId = ${b2.id}`)[0].values[0][0], 1, 'vínculo com Estudos restaurado pelo nome')
+    assert.equal(Object.values(d.one(`SELECT count(*) FROM link_study WHERE linkId = ${b2.id}`) ?? {})[0], 1, 'vínculo com Estudos restaurado pelo nome')
     const { listarColecoes, membros } = await import('../colecoes')
     const [c2] = await listarColecoes()
     assert.deepEqual([c2.name, c2.favorite, c2.color], ['Favoritos', true, '#123456'])

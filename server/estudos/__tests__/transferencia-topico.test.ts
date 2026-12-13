@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
 import { isolateDb } from './helpers'
+import * as camadaSql from '../../database/sql'
 
 /**
  * Transferência de um tópico com planejamento por fases (Frente D): exportar só o tópico pedido, importar
@@ -76,7 +77,7 @@ describe('transferência de tópico com planejamento por fases', () => {
     assert.equal(b.tables.study_v2_plans[0].curriculumId, b.tables.study_v2_curricula[0].id)
     assert.equal(b.tables.study_v2_plan_parts.find((p) => p.kind === 'fase')!.runId, b.tables.study_v2_runs[0].id)
     assert.equal(b.tables.study_v2_plan_decisions[0].partId, b.tables.study_v2_plan_parts.find((p) => p.kind === 'fase')!.id)
-    assert.deepEqual((await dbm.getDb()).exec('PRAGMA foreign_key_check')[0]?.values ?? [], [])
+    assert.deepEqual((await camadaSql.conexao()).all('PRAGMA foreign_key_check').map((r) => Object.values(r)), [])
     assert.equal(await bundle.restoreTopic(a), null, 'mesmo uid já existe: pulado, nada sobrescrito')
   })
 
@@ -84,7 +85,7 @@ describe('transferência de tópico com planejamento por fases', () => {
     const t = (await sql.read((db) => sql.one<{ id: number }>(db, "SELECT id FROM study_topics WHERE uid = 'bbbb000000000002'")))!.id
     const a = dadosDe((await bundle.exportAll({ topicos: [t] })).files)
     a.topic.uid = 'dddd000000000004'
-    const db = await dbm.getDb()
+    const db = await camadaSql.conexao()
     db.run('PRAGMA foreign_keys = OFF')
     db.run('DROP TABLE study_v2_plan_decisions')
     db.run('PRAGMA foreign_keys = ON')

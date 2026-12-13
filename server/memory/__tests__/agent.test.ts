@@ -116,8 +116,8 @@ describe('Memory Agent — extração', () => {
       const r = await agent.submitEvidence(uc, 'Eu adoro viajar para o Japão todo ano em abril.')
       assert.equal(r.ok, false, uc)
     }
-    const db = await (await import('../../database/db')).getDb()
-    assert.equal(Number(db.exec('SELECT COUNT(*) FROM memory_events')[0].values[0][0]), 0)
+    const db = await (await import('../../database/sql')).conexao()
+    assert.equal(Number(Object.values(db.one('SELECT COUNT(*) FROM memory_events') ?? {})[0]), 0)
     assert.equal(calls.length, 0)
   })
 
@@ -152,7 +152,7 @@ describe('Migração da Base de Conhecimento', () => {
     await queries.setSetting('knowledge_base', KB)
     await transfer.migrateLegacy({ ai: false })
     for (const s of await sug.listSuggestions(OWNER)) await sug.approve(OWNER, s.id)
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     db.run('DELETE FROM memory_suggestions')
     const r = await transfer.migrateLegacy({ ai: false, force: true })
     assert.equal(r.suggested, 0)
@@ -265,7 +265,7 @@ describe('Importação e exportação', () => {
 describe('Jobs e eventos', () => {
   async function authorizeProducer(): Promise<string> {
     // simula um produtor aprovado sem mexer na política real: usa o caso interno memory.text pela fila
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     const now = new Date().toISOString()
     db.run(`INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, createdAt) VALUES ('me','memory.text','Eu adoro trilhas na montanha todo fim de semana.','k1','${now}')`)
     return 'memory.text'
@@ -280,7 +280,7 @@ describe('Jobs e eventos', () => {
 
   it('processa em lote com uma chamada e marca como feito; falha conta tentativa', async () => {
     await authorizeProducer()
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     db.run(`INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, createdAt) VALUES ('me','memory.text','Também gosto de acampar perto de rios.','k2','${new Date().toISOString()}')`)
     await queries.setSetting('memory_agent_enabled', '1')
     responder = () => json({ suggestions: [{ op: 'CREATE', content: 'Gosto de trilhas na montanha.', category: 'interesses', explicit: true, evidence: 'adoro trilhas na montanha' }] })
@@ -288,12 +288,12 @@ describe('Jobs e eventos', () => {
     assert.equal(r.events, 2)
     assert.equal(r.calls, 1, 'um lote = uma chamada')
     assert.equal(r.proposed, 1)
-    assert.deepEqual(db.exec('SELECT DISTINCT status FROM memory_events')[0].values, [['done']])
+    assert.deepEqual(db.all('SELECT DISTINCT status FROM memory_events').map((r) => Object.values(r)), [['done']])
     db.run(`INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, createdAt) VALUES ('me','memory.text','Outro evento qualquer sobre mim e viagens.','k3','${new Date().toISOString()}')`)
     responder = () => 'não é json'
     const f = await agent.processEventBatch()
     assert.equal(f.failed, 1)
-    assert.equal(String(db.exec("SELECT status FROM memory_events WHERE dedupeKey='k3'")[0].values[0][0]), 'retry')
+    assert.equal(String(Object.values(db.one("SELECT status FROM memory_events WHERE dedupeKey='k3'") ?? {})[0]), 'retry')
   })
 
   it('runJob é idempotente por período e registra falhas para retry', async () => {
@@ -338,7 +338,7 @@ describe('Cognitive', () => {
   it('freshness: objetivo antigo pede revisão; formação concluída não', async () => {
     const g = await repo.createMemory(OWNER, { content: 'Quero trabalhar no exterior.', type: 'GOAL', stability: 'evolving' })
     const f = await repo.createMemory(OWNER, { content: 'Me formei em Computação.', type: 'FACT', stability: 'permanent', occurredAt: '2015-12-01' })
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     db.run(`UPDATE memories SET confirmedAt = '2025-01-01T00:00:00Z', createdAt = '2025-01-01T00:00:00Z' WHERE id IN (${g.id}, ${f.id})`)
     const items = await cog.freshness()
     assert.deepEqual(items.map((i) => i.memory.id), [g.id])

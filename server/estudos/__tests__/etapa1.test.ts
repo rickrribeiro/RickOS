@@ -240,7 +240,7 @@ describe('Continuar: ordem determinística', () => {
     c = await repo.getContinue()
     assert.deepEqual([c.reason, c.nodeTitle], ['manual', 'Módulo 1'])
 
-    const { getDb } = await import('../../database/db')
+    const { conexao: getDb } = await import('../../database/sql')
     const db = await getDb()
     const planNode = await createStudyNode(a.id, null, 'Workshop do plano', null, null)
     db.run(`UPDATE study_nodes SET origin = 'plan' WHERE id = ${planNode.id}`)

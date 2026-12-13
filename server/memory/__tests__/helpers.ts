@@ -28,7 +28,7 @@ const MEMORY_TABLES = [
 
 /** Limpa todas as tabelas da Memória Pessoal e as configurações `memory_*`. */
 export async function resetMemory(): Promise<void> {
-  const { getDb } = await import('../../database/db')
+  const { conexao: getDb } = await import('../../database/sql')
   const repo = await import('../repo')
   const db = await getDb()
   for (const t of MEMORY_TABLES) db.run(`DELETE FROM ${t}`)

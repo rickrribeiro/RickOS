@@ -9,11 +9,11 @@ process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-link
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let repo: typeof import('../repo')
-let getDb: typeof import('../../database/db').getDb
+let getDb: typeof import('../../database/sql').conexao
 
 before(async () => {
   repo = await import('../repo')
-  ;({ getDb } = await import('../../database/db'))
+  ;({ conexao: getDb } = await import('../../database/sql'))
 })
 
 beforeEach(async () => {
@@ -25,11 +25,11 @@ beforeEach(async () => {
 async function projeto(nome: string): Promise<number> {
   const db = await getDb()
   db.run('INSERT INTO projects (name) VALUES (?)', [nome])
-  return Number(db.exec('SELECT last_insert_rowid()')[0].values[0][0])
+  return db.ultimoId
 }
 const tagsJson = async (id: number): Promise<string[]> => {
   const db = await getDb()
-  return JSON.parse(String(db.exec(`SELECT tags FROM links WHERE id = ${id}`)[0].values[0][0]))
+  return JSON.parse(String(Object.values(db.one(`SELECT tags FROM links WHERE id = ${id}`) ?? {})[0]))
 }
 
 describe('cadastro e edição (LK-103)', () => {
@@ -327,8 +327,8 @@ describe('persistência', () => {
       fs.chmodSync(path.dirname(arq), 0o700)
       recarregarDoArquivo() // recuperação explícita (fail-stop)
     }
-    const { getDb } = await import('../../database/db')
-    const n = (await getDb()).exec("SELECT count(*) FROM links WHERE url = 'https://example.com/depois'")[0].values[0][0]
+    const { conexao: getDb } = await import('../../database/sql')
+    const n = Object.values((await getDb()).one("SELECT count(*) FROM links WHERE url = 'https://example.com/depois'") ?? {})[0]
     assert.equal(n, 0, 'a criação que falhou não ficou valendo')
   })
 })

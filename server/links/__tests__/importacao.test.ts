@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { before, beforeEach, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-imp-'))
 
@@ -24,7 +25,7 @@ before(async () => {
   motores.definirMotorDeTeste(() => ({ id: 'codex', async executar() { chamadasIa++; return '{}' } }))
 })
 beforeEach(async () => {
-  const d = await db.getDb()
+  const d = await camadaSql.conexao()
   for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
 })
 
@@ -132,7 +133,7 @@ describe('confirmação', () => {
     }
     assert.deepEqual(fs.readFileSync(arq), antes, 'o arquivo anterior ficou intacto')
     // fail-stop: nada roda até a recuperação explícita, que volta ao último estado gravado
-    await assert.rejects(db.getDb(), /Persistência interrompida/)
+    await assert.rejects(camadaSql.conexao(), /Persistência interrompida/)
     db.recarregarDoArquivo()
     const r = ok(await imp.aplicar(p.id, { reqId: id, destino: 'inbox' }))
     assert.equal(r.criados, 1)
@@ -146,8 +147,8 @@ describe('confirmação', () => {
   it('link_imports guarda só metadados (sem URLs nem títulos)', async () => {
     const p = await imp.previaDeTexto('https://example.com/segredo-sintetico | Título sintético secreto')
     ok(await imp.aplicar(p.id, { reqId: req(), destino: 'inbox' }))
-    const d = await db.getDb()
-    const linha = JSON.stringify(d.exec('SELECT * FROM link_imports')[0].values)
+    const d = await camadaSql.conexao()
+    const linha = JSON.stringify(d.all('SELECT * FROM link_imports').map((r) => Object.values(r)))
     assert.ok(!linha.includes('segredo-sintetico') && !linha.includes('secreto'))
   })
 })
@@ -187,7 +188,7 @@ describe('formatos e grupos', () => {
     ok(await imp.aplicar(p1.id, { reqId: req(), destino: 'inbox' }))
     assert.equal((await repo.listarCategorias()).length, 0, 'sem restaurar: nada criado')
     assert.ok((await repo.listar({ arquivados: 'todos' })).itens.every((l) => l.purpose === 'inbox' && !l.archivedAt))
-    const d = await db.getDb()
+    const d = await camadaSql.conexao()
     for (const t of ['link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
     const p2 = await imp.previaDeTexto(fx('amostra-rickos.json'))
     ok(await imp.aplicar(p2.id, { reqId: req(), destino: 'inbox', restaurarJson: true }))

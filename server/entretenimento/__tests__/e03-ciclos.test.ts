@@ -12,7 +12,7 @@ before(async () => {
   repo = await import('../repo')
 })
 beforeEach(async () => {
-  const { getDb } = await import('../../database/db')
+  const { conexao: getDb } = await import('../../database/sql')
   const db = await getDb()
   for (const t of ['ent_news', 'ent_ai_queries', 'ent_releases', 'ent_events', 'ent_cycles', 'ent_works', 'ent_franchises']) db.run(`DELETE FROM ${t}`)
   repo.definirRelogio(null)
