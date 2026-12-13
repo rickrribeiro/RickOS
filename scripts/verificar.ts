@@ -1,0 +1,102 @@
+/**
+ * Verificação direcionada (Fase 3). Um comando, três escopos:
+ *
+ *   npm run verificar                 mudanças do commit em preparação (staged; sem nada staged, a árvore de trabalho)
+ *   npm run verificar -- --dominio <id>   tudo o que um módulo do mapa possui (testes dele + quem depende dele)
+ *   npm run verificar -- --arquivos a b   só esses arquivos
+ *
+ * Sempre: typecheck dos dois projetos + testes de arquitetura/guardrails. Depois, os testes relacionados: os
+ * arquivos de teste que importam (direta ou transitivamente) algum arquivo alterado, mais os próprios testes
+ * alterados. Não substitui a suíte completa (`npm test`), que segue como validação final.
+ *
+ * `--motor sqljs` roda os relacionados também no sql.js. `--sem-typecheck` pula o tsc (uso interno).
+ */
+import { execFileSync, spawnSync } from 'node:child_process'
+import path from 'node:path'
+import { arquivosDoRepo, construirGrafo } from './arquitetura/grafo'
+import { moduloDe, moduloPorId } from './arquitetura/mapa'
+
+const raiz = path.resolve(import.meta.dirname, '..')
+const args = process.argv.slice(2)
+const tem = (f: string): boolean => args.includes(f)
+const valor = (f: string): string | undefined => (args.indexOf(f) >= 0 ? args[args.indexOf(f) + 1] : undefined)
+
+export const TESTES_DE_ARQUITETURA = [
+  'server/__tests__/arquitetura-banco.test.ts',
+  'server/__tests__/arquitetura-fronteiras.test.ts',
+  'server/__tests__/arquitetura-manifestos.test.ts',
+  'server/__tests__/arquitetura-contratos.test.ts',
+  'server/__tests__/migracoes-lista.test.ts',
+  'server/ia/__tests__/guardrails.test.ts',
+]
+const ehTeste = (f: string): boolean => /\.test\.tsx?$/.test(f) && f.startsWith('server/')
+
+function alterados(): string[] {
+  const git = (...a: string[]): string[] => execFileSync('git', a, { cwd: raiz, encoding: 'utf8' }).split('\n').filter(Boolean)
+  const staged = git('diff', '--cached', '--name-only', '--diff-filter=ACMR')
+  if (staged.length) return staged
+  return [...new Set([...git('diff', '--name-only', '--diff-filter=ACMR', 'HEAD'), ...git('ls-files', '--others', '--exclude-standard')])]
+}
+
+/** Testes que dependem (transitivamente) de algum dos arquivos. */
+export function testesRelacionados(arquivos: string[]): string[] {
+  const todos = arquivosDoRepo(raiz)
+  const reverso = new Map<string, string[]>()
+  for (const a of construirGrafo(raiz, todos)) {
+    if (a.para.startsWith('pkg:')) continue
+    const l = reverso.get(a.para) ?? []
+    l.push(a.de)
+    reverso.set(a.para, l)
+  }
+  const vistos = new Set<string>()
+  const fila = arquivos.filter((f) => todos.includes(f))
+  while (fila.length) {
+    const f = fila.pop()!
+    if (vistos.has(f)) continue
+    vistos.add(f)
+    for (const d of reverso.get(f) ?? []) fila.push(d)
+  }
+  return [...vistos].filter(ehTeste).sort()
+}
+
+function rodar(rotulo: string, cmd: string, a: string[], env: NodeJS.ProcessEnv = {}): void {
+  const t = Date.now()
+  process.stdout.write(`▸ ${rotulo}… `)
+  const r = spawnSync(cmd, a, { cwd: raiz, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 })
+  if (r.status !== 0) {
+    process.stdout.write('FALHOU\n')
+    process.stdout.write((r.stdout ?? '') + (r.stderr ?? ''))
+    process.exit(1)
+  }
+  const resumo = (r.stdout ?? '').match(/ℹ pass (\d+)[\s\S]*?ℹ skipped (\d+)/)
+  process.stdout.write(`ok (${((Date.now() - t) / 1000).toFixed(1)} s${resumo ? `, ${resumo[1]} pass, ${resumo[2]} skip` : ''})\n`)
+}
+
+function main(): void {
+  let alvo: string[]
+  let testes: string[]
+  const dom = valor('--dominio')
+  if (dom) {
+    const m = moduloPorId(dom)
+    if (!m) throw new Error(`módulo desconhecido: ${dom} (ver scripts/arquitetura/mapa.ts)`)
+    alvo = arquivosDoRepo(raiz).filter((f) => moduloDe(f)?.id === dom)
+  } else if (tem('--arquivos')) alvo = args.slice(args.indexOf('--arquivos') + 1).filter((a) => !a.startsWith('--'))
+  else alvo = alterados()
+  testes = testesRelacionados(alvo).filter((t) => !TESTES_DE_ARQUITETURA.includes(t))
+  console.log(`${alvo.length} arquivo(s) no escopo; ${testes.length} teste(s) relacionado(s)`)
+  const tsx = path.join(raiz, 'node_modules/.bin/tsx')
+  const tsc = path.join(raiz, 'node_modules/.bin/tsc')
+  if (!tem('--sem-typecheck')) {
+    rodar('typecheck servidor', tsc, ['-p', 'tsconfig.node.json', '--noEmit'])
+    rodar('typecheck front', tsc, ['-p', 'tsconfig.web.json', '--noEmit'])
+  }
+  const arquitetura = TESTES_DE_ARQUITETURA.filter((f) => arquivosDoRepo(raiz).includes(f))
+  rodar('arquitetura e guardrails', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...arquitetura])
+  if (testes.length) {
+    rodar('testes relacionados (nativo)', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...testes])
+    if (valor('--motor') === 'sqljs') rodar('testes relacionados (sql.js)', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...testes], { RICKOS_MOTOR_BANCO: 'sqljs' })
+  }
+  console.log('verificação ok')
+}
+
+if (process.argv[1]?.endsWith('verificar.ts')) main()
