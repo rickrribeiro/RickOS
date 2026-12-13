@@ -71,8 +71,7 @@ describe('arquitetura · manifestos e registro de módulos', () => {
     const icones = ler('src/icons/packs/default.ts')
     for (const f of noDisco('src/modules')) {
       const src = ler(f)
-      const t = /traducoes: \{ arquivo: '([^']+)', prefixo: '([^']+)' \}/.exec(src)
-      if (t)
+      for (const t of src.matchAll(/\{ arquivo: '([^']+)', prefixo: '([^']+)' \}/g))
         for (const idioma of ['pt-BR', 'en', 'es']) {
           const arq = `src/i18n/locales/${idioma}/${t[1]}.ts`
           assert.ok(fs.existsSync(path.join(ROOT, arq)), `${f}: falta ${arq}`)

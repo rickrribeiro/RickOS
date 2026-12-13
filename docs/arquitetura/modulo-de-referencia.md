@@ -42,7 +42,7 @@ diferencial (nível e registro contra uma referência antiga). Corrigidos antes 
 
 1. Contrato em `shared/<modulo>Contrato.ts` com `definirContrato`; handlers com `registrarContrato`.
 2. Manifestos dos dois lados; uma linha em cada raiz (ordem alfabética).
-3. Página e navegação pelo manifesto; `window.api.<ns>` por `api: { nome, criar }`.
+3. Página e navegação pelo manifesto; `window.api.<ns>` por `apis: [{ nome, criar }]` (um item por namespace).
 4. Trocar imports de hubs por APIs de plataforma (ou pela API pública de outro módulo).
 5. Dono das tabelas em `propriedade.ts`; mudança de schema por `migracoes`.
 6. `CLAUDE.md` do módulo (+ symlink `AGENTS.md`) com receitas e exceções.

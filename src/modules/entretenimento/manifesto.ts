@@ -6,7 +6,7 @@ export const manifesto = definirModuloFront({
   id: 'entretenimento',
   paginas: [{ id: 'entretenimento', carregar: () => import('./pages/EntretenimentoPage').then((m) => m.EntretenimentoPage) }],
   navegacao: [{ grupo: 'Pessoal', pagina: 'entretenimento', labelKey: 'nav.page.entretenimento', icon: 'entertainment' }],
-  traducoes: { arquivo: 'entretenimento', prefixo: 'ent.' },
+  traducoes: [{ arquivo: 'entretenimento', prefixo: 'ent.' }],
   icones: ['entertainment'],
-  api: { nome: 'ent', criar: criarEntApi }
+  apis: [{ nome: 'ent', criar: criarEntApi }]
 })

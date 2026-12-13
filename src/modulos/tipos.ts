@@ -34,12 +34,12 @@ export interface ApiDeModulo<N extends string = string, C = unknown> {
 export interface ManifestoFront<P extends string = string> extends ManifestoBase {
   paginas: readonly PaginaDeModulo<P>[]
   navegacao?: readonly ItemDeNavegacao<P>[]
-  /** Arquivo de traduções em `src/i18n/locales/<idioma>/` e o prefixo de todas as suas chaves. */
-  traducoes?: { arquivo: string; prefixo: string }
+  /** Arquivos de traduções em `src/i18n/locales/<idioma>/` e o prefixo de todas as chaves de cada um. */
+  traducoes?: readonly { arquivo: string; prefixo: string }[]
   /** Ícones do pacote que o módulo usa (o pacote padrão precisa tê-los). */
   icones?: readonly IconKey[]
-  /** Namespace de `window.api` que o módulo expõe e a fábrica do cliente (o tipo de `window.api.<nome>` sai daqui). */
-  api?: ApiDeModulo
+  /** Namespaces de `window.api` que o módulo expõe e a fábrica de cada cliente (o tipo de `window.api.<nome>` sai daqui). */
+  apis?: readonly ApiDeModulo[]
   widgets?: readonly { id: string; componente: ComponentType }[]
 }
 
@@ -47,7 +47,7 @@ export const definirModuloFront = <const P extends string, const M extends Manif
 
 export const identidadesFront = (m: ManifestoFront): Identidades => ({
   pagina: m.paginas.map((p) => p.id),
-  api: m.api ? [m.api.nome] : [],
-  traducoes: m.traducoes ? [m.traducoes.arquivo, `prefixo ${m.traducoes.prefixo}`] : [],
+  api: (m.apis ?? []).map((a) => a.nome),
+  traducoes: (m.traducoes ?? []).flatMap((t) => [t.arquivo, `prefixo ${t.prefixo}`]),
   widget: (m.widgets ?? []).map((w) => w.id)
 })

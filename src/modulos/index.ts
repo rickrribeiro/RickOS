@@ -29,14 +29,14 @@ export const paginasDosModulos = (): Record<PaginaDeModulos, ComponentType> =>
 
 export const navegacaoDosModulos = (): ItemDeNavegacao[] => MODULOS_FRONT.flatMap((m) => m.navegacao ?? [])
 
-type ComApi = Extract<(typeof MANIFESTOS_FRONT)[number], { api: ApiDeModulo }>
+type ApisDeclaradas = Extract<(typeof MANIFESTOS_FRONT)[number], { apis: readonly ApiDeModulo[] }>['apis'][number]
 
 /** Namespaces de `window.api` que vêm dos manifestos (entram em `Window['api']`, src/types/index.ts). */
-export type ApiDosModulos = { [M in ComApi as M['api']['nome']]: ReturnType<M['api']['criar']> }
+export type ApiDosModulos = { [A in ApisDeclaradas as A['nome']]: ReturnType<A['criar']> }
 
 /** Clientes dos módulos, para `createApi` espalhar em `window.api`. */
 export const apisDosModulos = (): ApiDosModulos =>
-  Object.fromEntries(MODULOS_FRONT.flatMap((m) => (m.api ? [[m.api.nome, m.api.criar()]] : []))) as ApiDosModulos
+  Object.fromEntries(MODULOS_FRONT.flatMap((m) => (m.apis ?? []).map((a) => [a.nome, a.criar()]))) as ApiDosModulos
 
 /** Garantia de tipo: cada `window.api.<nome>` dos manifestos é tipado (não `any`/`unknown`). */
 const _apisTipadas: unknown extends ApiDosModulos[keyof ApiDosModulos] ? never : true = true

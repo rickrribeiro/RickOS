@@ -5,7 +5,7 @@ Cada módulo declara o que traz em manifestos estáticos, um por lado:
 | Lado | Arquivo | Declara |
 |---|---|---|
 | servidor | `server/<modulo>/manifesto.ts` (`definirModuloServidor`) | identidade, dependências, contratos públicos, registro dos handlers RPC, jobs do agendador, API pública |
-| front | `src/modules/<modulo>/manifesto.ts(x)` (`definirModuloFront`) | identidade, dependências, páginas (rota `#/<id>`), itens da sidebar, ícones, arquivo/prefixo de traduções, namespace de `window.api`, widgets |
+| front | `src/modules/<modulo>/manifesto.ts(x)` (`definirModuloFront`) | identidade, dependências, páginas (rota `#/<id>`), itens da sidebar, ícones, arquivos/prefixos de traduções, namespaces de `window.api`, widgets |
 
 Migrações por módulo entram no manifesto do servidor na entrega 3.7.
 
