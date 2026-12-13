@@ -1,3 +1,4 @@
+import './exigirRuntimeNoBoot' // primeiro: recusa um Node fora da faixa antes de carregar o resto
 import { startServer } from './index'
 import { getConfig } from './config'
 

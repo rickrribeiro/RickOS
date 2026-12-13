@@ -13,7 +13,8 @@
  * (node dist-server/backup.js), nunca o checkout. Pasta de dados: RICKOS_ENV/RICKOS_DATA_DIR (server/ambiente.ts).
  */
 import { ambiente, dataDir } from '../server/config'
-import { exigirArtefatoDeRelease } from '../server/build'
+import { exigirArtefatoDeRelease, infoBuild } from '../server/build'
+import { exigirRuntime } from '../server/runtime'
 
 const [cmd, ...resto] = process.argv.slice(2)
 const flag = (n: string): boolean => resto.includes(n)
@@ -23,6 +24,7 @@ const valor = (n: string): string | null => {
 }
 
 async function main(): Promise<number> {
+  exigirRuntime(infoBuild())
   if (ambiente() === 'stable') exigirArtefatoDeRelease()
   const servico = await import('../server/backup/servico')
   if (cmd === 'inventario') {

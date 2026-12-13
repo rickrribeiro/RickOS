@@ -20,6 +20,9 @@ executar(() => {
 const o = argumentos()
 if (!o.destino || !path.isAbsolute(o.destino)) sair('uso: preparar.mjs --destino <pasta absoluta de releases> [--rev HEAD]', 2)
 const rev = o.rev || 'HEAD'
+// o build roda com o Node que vai rodar o release: fora de engines.node o npm ci (engine-strict) já recusaria
+const [maj, min] = process.versions.node.split('.').map(Number)
+if (maj !== 24 || min < 15) sair(`preparar.mjs precisa do Node 24 (>=24.15), o mesmo do release; este é ${process.version} (${process.execPath})`)
 const repo = rodar('git', ['rev-parse', '--show-toplevel'], { capturar: true })
 const commit = rodar('git', ['-C', repo, 'rev-parse', '--verify', `${rev}^{commit}`], { capturar: true })
 if (rev === 'HEAD' && rodar('git', ['-C', repo, 'status', '--porcelain', '--untracked-files=no'], { capturar: true }))
@@ -39,7 +42,8 @@ try {
   const npmFlags = ['--ignore-scripts', '--no-audit', '--no-fund', ...(o.offline ? ['--offline'] : [])]
   rodar('npm', ['ci', ...npmFlags], { cwd: src })
   rodar('npm', ['run', 'build:web'], { cwd: src })
-  const versao = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8')).version
+  const pacote = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8'))
+  const versao = pacote.version
   const schema = Number(
     rodar(process.execPath, ['--import', 'tsx', '-e', "import('./server/database/db').then((m) => console.log(m.VERSAO_ALVO))"], {
       cwd: src,
@@ -60,7 +64,8 @@ try {
   fs.copyFileSync(path.join(src, 'scripts', 'stable', 'rickos-stable.sh'), path.join(rel, 'bin', 'rickos-stable'))
   fs.chmodSync(path.join(rel, 'bin', 'rickos-stable'), 0o755)
   rodar('npm', ['ci', '--omit=dev', ...npmFlags], { cwd: rel })
-  const info = { formato: 1, origem: 'release', versao, commit, construidoEm: new Date().toISOString(), schema, node: process.version }
+  // runtime do build: o lançador e o servidor recusam rodar este release com outro ABI (server/runtime.ts)
+  const info = { formato: 1, origem: 'release', versao, commit, construidoEm: new Date().toISOString(), schema, node: process.version, modules: process.versions.modules, sqlite: process.versions.sqlite ?? null, engines: pacote.engines?.node ?? null }
   fs.writeFileSync(path.join(rel, 'build-info.json'), JSON.stringify(info, null, 2) + '\n')
   // 4. checksums de tudo (para conferir depois que nada mudou) e somente leitura
   const linhas = []
