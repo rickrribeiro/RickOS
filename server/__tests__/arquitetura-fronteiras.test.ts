@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { describe, it } from 'node:test'
+import { arquivosDoRepo, construirGrafo } from '../../scripts/arquitetura/grafo'
+import { avaliar, chave, type Regra } from '../../scripts/arquitetura/regras'
+
+/**
+ * GUARDRAIL das fronteiras entre módulos (Fase 3, entrega 3.3; regras em docs/arquitetura/README.md). Violação
+ * nova quebra este teste. O legado está em scripts/arquitetura/baseline-violacoes.json, que só diminui: corrigiu
+ * uma violação, apague a linha (o teste avisa); nunca acrescente (o ratchet de `npm run verificar` e da CI barra).
+ */
+const ROOT = path.resolve(__dirname, '../..')
+const BASELINE = path.join(ROOT, 'scripts/arquitetura/baseline-violacoes.json')
+
+describe('arquitetura · fronteiras entre módulos', () => {
+  const arquivos = arquivosDoRepo(ROOT)
+  const violacoes = avaliar(arquivos, construirGrafo(ROOT, arquivos))
+  const baseline = new Set<string>(JSON.parse(fs.readFileSync(BASELINE, 'utf8')))
+
+  it('nenhuma violação nova (fora da baseline do legado)', () => {
+    const novas = violacoes.filter((v) => !baseline.has(chave(v))).map((v) => `${chave(v)}${v.linha ? ` (linha ${v.linha})` : ''}`)
+    assert.deepEqual(novas, [], `violações novas; ver docs/arquitetura/README.md:\n  ${novas.join('\n  ')}`)
+  })
+
+  it('a baseline não tem entrada morta (corrigiu? apague a linha: o ratchet só desce)', () => {
+    const atuais = new Set(violacoes.map(chave))
+    const mortas = [...baseline].filter((k) => !atuais.has(k))
+    assert.deepEqual(mortas, [], `remova de baseline-violacoes.json:\n  ${mortas.join('\n  ')}`)
+  })
+
+  it('a baseline está ordenada e sem duplicatas (uma linha por violação, diffs pequenos)', () => {
+    const lista: string[] = JSON.parse(fs.readFileSync(BASELINE, 'utf8'))
+    assert.deepEqual(lista, [...new Set(lista)].sort())
+  })
+})
+
+describe('arquitetura · violações plantadas são bloqueadas', () => {
+  // repositório sintético com os mesmos caminhos do mapa: cada arquivo planta UMA violação
+  const plantar = (arquivos: Record<string, string>): Regra[] => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-arq-'))
+    try {
+      for (const [f, src] of Object.entries(arquivos)) {
+        fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true })
+        fs.writeFileSync(path.join(dir, f), src)
+      }
+      const lista = Object.keys(arquivos).sort()
+      return avaliar(lista, construirGrafo(dir, lista)).map((v) => v.regra)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const casos: [string, Record<string, string>, Regra | null][] = [
+    ['domínio importa interno de outro domínio', { 'server/links/x.ts': "import { a } from '../estudos/repo'\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
+    ['domínio importa a API pública de outro domínio (permitido)', { 'server/links/x.ts': "import { a } from '../estudos/publico'\n", 'server/estudos/publico.ts': 'export const a = 1\n' }, null],
+    ['domínio importa shared/ de outro domínio (permitido)', { 'server/links/x.ts': "import { a } from '../../shared/estudos'\n", 'shared/estudos.ts': 'export const a = 1\n' }, null],
+    ['front de um domínio importa componente interno de outro', { 'src/modules/links/A.tsx': "import B from '@/modules/estudos/components/B'\n", 'src/modules/estudos/components/B.tsx': 'export default 1\n' }, 'interno-de-outro-dominio'],
+    ['infraestrutura importa domínio', { 'server/database/x.ts': "import { a } from '../links/publico'\n", 'server/links/publico.ts': 'export const a = 1\n' }, 'plataforma-para-dominio'],
+    ['domínio importa o shell', { 'src/modules/links/A.tsx': "import { NAV } from '@/navigation'\n", 'src/navigation.ts': 'export const NAV = 1\n' }, 'dominio-para-shell-ou-integrador'],
+    ['domínio importa hub legado', { 'server/links/x.ts': "import { a } from '../database/queries'\n", 'server/database/queries.ts': 'export const a = 1\n' }, 'dominio-para-hub'],
+    ['front importa servidor', { 'src/modules/links/A.tsx': "import { a } from '../../../server/links/publico'\n", 'server/links/publico.ts': 'export const a = 1\n' }, 'front-para-servidor'],
+    ['electron fora do shell', { 'server/links/x.ts': "import { app } from 'electron'\n" }, 'electron-fora-do-shell'],
+    ['ciclo de imports de valor entre arquivos', { 'server/links/a.ts': "import { b } from './b'\nexport const a = b\n", 'server/links/b.ts': "import { a } from './a'\nexport const b = a\n" }, 'ciclo-de-arquivos'],
+    ['ciclo só de tipos (permitido)', { 'server/links/a.ts': "import type { B } from './b'\nexport type A = B\n", 'server/links/b.ts': "import type { A } from './a'\nexport type B = A\n" }, null],
+    ['ciclo entre módulos (via APIs públicas)', { 'server/links/publico.ts': "import { b } from '../estudos/publico'\nexport const a = b\n", 'server/estudos/publico.ts': "import { a } from '../links/publico'\nexport const b = a\n" }, 'ciclo-de-modulos'],
+    ['arquivo sem dono no mapa', { 'server/novoDominioSemMapa.ts': 'export const a = 1\n' }, 'sem-dono'],
+    ['teste pode importar qualquer coisa', { 'server/links/__tests__/x.test.ts': "import { a } from '../../estudos/repo'\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, null],
+  ]
+  for (const [nome, arquivos, esperado] of casos) {
+    it(nome, () => {
+      const regras = plantar(arquivos)
+      if (esperado) assert.ok(regras.includes(esperado), `esperava ${esperado}, veio ${JSON.stringify(regras)}`)
+      else assert.deepEqual(regras, [])
+    })
+  }
+})
