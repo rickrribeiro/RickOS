@@ -30,6 +30,8 @@ export const TESTES_DE_ARQUITETURA = [
   'server/__tests__/migracoes-lista.test.ts',
   'server/ia/__tests__/guardrails.test.ts',
 ]
+/** Acima disto, os testes relacionados rodam com vaga de tarefa pesada. */
+const LIMITE_LEVE = 15
 const ehTeste = (f: string): boolean => /\.test\.tsx?$/.test(f) && f.startsWith('server/')
 
 function alterados(): string[] {
@@ -95,8 +97,11 @@ function main(): void {
   const arquitetura = TESTES_DE_ARQUITETURA.filter((f) => arquivosDoRepo(raiz).includes(f))
   rodar('arquitetura e guardrails', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...arquitetura])
   if (testes.length) {
-    rodar('testes relacionados (nativo)', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...testes])
-    if (valor('--motor') === 'sqljs') rodar('testes relacionados (sql.js)', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...testes], { RICKOS_MOTOR_BANCO: 'sqljs' })
+    // muitos testes relacionados (mudança num arquivo central) = tarefa pesada: pede vaga (docs/desenvolvimento.md)
+    const viaVaga = testes.length > LIMITE_LEVE ? ['--import', 'tsx', path.join(raiz, 'scripts/pesado.ts'), '--descricao', 'verificar (relacionados)', '--', tsx] : []
+    const [cmd, ...pre] = viaVaga.length ? [process.execPath, ...viaVaga] : [tsx]
+    rodar('testes relacionados (nativo)', cmd, [...pre, '--test', '--import', './server/__tests__/isolamento.ts', ...testes])
+    if (valor('--motor') === 'sqljs') rodar('testes relacionados (sql.js)', cmd, [...pre, '--test', '--import', './server/__tests__/isolamento.ts', ...testes], { RICKOS_MOTOR_BANCO: 'sqljs' })
   }
   console.log('verificação ok')
 }
