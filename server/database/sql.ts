@@ -1,0 +1,176 @@
+/**
+ * Camada de acesso ao SQLite (Fase 2, entrega 2.7). Os módulos de domínio só veem isto:
+ *
+ *   ler(fn)               leitura (sem transação, sem gravar o arquivo)
+ *   tx(fn)                transação: BEGIN → fn → COMMIT → arquivo gravado ANTES de devolver o resultado;
+ *                         erro em fn → ROLLBACK e o erro sobe; falha ao gravar → persistência interrompida (fail-stop)
+ *   conexao()             conexão para código legado que escreve comando a comando com `gravar`
+ *   gravar(c, sql, p)     um comando + arquivo gravado (fora de transação), como o `run` antigo do queries.ts
+ *   all/one/exec/lastId   atalhos sobre a Conexao
+ *
+ * A Conexao expõe só o que é comum ao sql.js e a um driver nativo: consulta, execução (changes, lastInsertRowid)
+ * e transação (pela camada). Nada de objeto do driver, `export()` ou `saveDb()` nos domínios: a persistência é
+ * responsabilidade daqui (o motor sql.js grava pela rotina protegida da Fase 1: trava, atomicidade, fail-stop).
+ *
+ * Não é ORM nem query builder: SQL continua escrito à mão, com parâmetros posicionais.
+ */
+import type { Database } from 'sql.js'
+import { ambienteDoProcesso } from '../ambiente'
+import { getDb, saveDb } from './db'
+
+export type Valor = string | number | null | Uint8Array
+export type Linha = Record<string, unknown>
+export interface Resultado {
+  /** Linhas alteradas pelo comando (sqlite3_changes). */
+  changes: number
+  /** rowid do último INSERT desta conexão (sqlite3_last_insert_rowid), lido logo após o comando. */
+  lastInsertRowid: number
+}
+
+export interface Conexao {
+  all<T = Linha>(sql: string, params?: readonly Valor[]): T[]
+  one<T = Linha>(sql: string, params?: readonly Valor[]): T | null
+  run(sql: string, params?: readonly Valor[]): Resultado
+  /** rowid do último INSERT feito por esta conexão (não se perde quando o arquivo é gravado). */
+  readonly ultimoId: number
+}
+
+/** Uma implementação de driver: a Conexao dos domínios + o que só a camada usa. */
+export interface Motor {
+  readonly conexao: Conexao
+  /** Comando sem parâmetros e sem resultado (BEGIN, COMMIT, ROLLBACK, SAVEPOINT…). */
+  executar(sql: string): void
+  /** Grava o estado confirmado no arquivo (o sql.js mantém o banco em memória; um driver nativo já gravou). */
+  persistir(): void
+}
+
+const INSERE = /^\s*(INSERT|REPLACE|WITH)\b/i
+
+// ── motor sql.js (o driver ativo) ────────────────────────────────────────────
+
+const motoresSqlJs = new WeakMap<Database, Motor>()
+
+function motorSqlJs(db: Database): Motor {
+  const existente = motoresSqlJs.get(db)
+  if (existente) return existente
+  let ultimoId = 0
+  const all = <T>(sql: string, params: readonly Valor[] = []): T[] => {
+    const st = db.prepare(sql)
+    try {
+      if (params.length) st.bind(params as never)
+      const out: T[] = []
+      while (st.step()) out.push(st.getAsObject() as T)
+      return out
+    } finally {
+      st.free()
+    }
+  }
+  const conexao: Conexao = {
+    all,
+    one: <T>(sql: string, params: readonly Valor[] = []): T | null => all<T>(sql, params)[0] ?? null,
+    run(sql, params = []) {
+      const st = db.prepare(sql)
+      try {
+        st.run(params as never)
+      } finally {
+        st.free()
+      }
+      const changes = db.getRowsModified()
+      // o export() do sql.js (ao gravar) zera o last_insert_rowid: guardamos o valor logo após o INSERT
+      if (INSERE.test(sql)) ultimoId = Number(all<{ id: number }>('SELECT last_insert_rowid() AS id')[0]?.id ?? 0)
+      return { changes, lastInsertRowid: ultimoId }
+    },
+    get ultimoId() {
+      return ultimoId
+    }
+  }
+  const m: Motor = { conexao, executar: (sql) => void db.run(sql), persistir: () => saveDb() }
+  motoresSqlJs.set(db, m)
+  return m
+}
+
+let fabricaDeTeste: (() => Promise<Motor>) | null = null
+
+/**
+ * Só no test runner: troca o motor (prova de conceito de outro driver, entrega 2.9). Em qualquer outro ambiente
+ * lança: a aplicação usa sempre o sql.js até a troca de driver ser aprovada.
+ */
+export function usarMotorDeTeste(fabrica: (() => Promise<Motor>) | null): void {
+  if (ambienteDoProcesso() !== 'test') throw new Error('[rickOS] troca de motor SQLite só é permitida em testes')
+  fabricaDeTeste = fabrica
+}
+
+let ultimoMotor: Motor | null = null
+async function motor(): Promise<Motor> {
+  ultimoMotor = fabricaDeTeste ? await fabricaDeTeste() : motorSqlJs(await getDb())
+  return ultimoMotor
+}
+
+// ── operações ────────────────────────────────────────────────────────────────
+
+let emTx = false
+
+export async function conexao(): Promise<Conexao> {
+  return (await motor()).conexao
+}
+
+export async function ler<T>(fn: (c: Conexao) => T): Promise<T> {
+  return fn((await motor()).conexao)
+}
+
+export async function tx<T>(fn: (c: Conexao) => T): Promise<T> {
+  const m = await motor()
+  if (emTx) throw new Error('[rickOS] transação aninhada: tx() chamado de dentro de outra transação')
+  emTx = true
+  let r: T
+  try {
+    m.executar('BEGIN')
+    try {
+      r = fn(m.conexao)
+      m.executar('COMMIT')
+    } catch (e) {
+      try {
+        m.executar('ROLLBACK')
+      } catch {
+        /* nada a desfazer */
+      }
+      throw e
+    }
+  } finally {
+    emTx = false
+  }
+  m.persistir() // depois do COMMIT: só agora a escrita é confirmada (falha aqui = fail-stop, o erro sobe)
+  return r
+}
+
+/** Um comando e o arquivo gravado (código legado que escreve comando a comando, sem transação). */
+export async function gravar(c: Conexao, sql: string, params: readonly Valor[] = []): Promise<Resultado> {
+  const r = c.run(sql, params)
+  ;(await motor()).persistir()
+  return r
+}
+
+/** Versão síncrona de `gravar` para funções legadas síncronas (o motor já está aberto: veio de `conexao()`). */
+export function gravarAgora(c: Conexao, sql: string, params: readonly Valor[] = []): Resultado {
+  const r = c.run(sql, params)
+  persistirAgora()
+  return r
+}
+
+/**
+ * Grava o estado atual no arquivo, para escritas legadas feitas comando a comando com `c.run`. Prefira `tx`.
+ * Recusa dentro de transação (gravaria só o que já estava confirmado).
+ */
+export function persistirAgora(): void {
+  if (emTx) throw new Error('[rickOS] persistirAgora() dentro de transação: a gravação acontece no fim do tx()')
+  if (ultimoMotor) ultimoMotor.persistir()
+  else saveDb()
+}
+
+// ── atalhos (mesmos nomes dos helpers que existiam em cada módulo) ───────────
+
+export const all = <T = Linha>(c: Conexao, sql: string, params: readonly Valor[] = []): T[] => c.all<T>(sql, params)
+export const one = <T = Linha>(c: Conexao, sql: string, params: readonly Valor[] = []): T | null => c.one<T>(sql, params)
+/** Executa e devolve as linhas alteradas. */
+export const exec = (c: Conexao, sql: string, params: readonly Valor[] = []): number => c.run(sql, params).changes
+export const lastId = (c: Conexao): number => c.ultimoId
