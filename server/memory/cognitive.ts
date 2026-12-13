@@ -296,6 +296,7 @@ async function interviewStep(id: number, answer: string | null): Promise<Intervi
   const iv = interviewSync(db, owner, id)
   if (!iv) throw new MemoryError('Entrevista não encontrada.', 'not_found')
   if (iv.status !== 'open') throw new MemoryError('Esta conversa já foi encerrada.')
+  const turnosLidos = JSON.stringify(iv.turns)
   const last = iv.turns[iv.turns.length - 1]
   const cats = categoriesSync(db, owner, false)
   const cat = cats.find((c) => c.id === iv.categoryId)
@@ -319,23 +320,28 @@ async function interviewStep(id: number, answer: string | null): Promise<Intervi
   }
   const raw = await callAi('entrevista', 'memoria.entrevista', params)
   const parsed = parseJsonObject<{ suggestions?: unknown[]; next_question?: string | null; why?: string }>(raw)
-  let proposed = 0
-  if (answer && last) {
-    proposed = proposeFromItems(db, owner, parsed.suggestions ?? [], produce.rule, { sourceKind: 'interview', sourceRef: `entrevista#${id}`, source: answer, allowedIds: new Set(known.map((k) => k.memory.id)) })
-    last.proposed = proposed
-  }
-  const next = String(parsed.next_question ?? '').trim()
-  if (next) iv.turns.push({ question: next.slice(0, 400), why: String(parsed.why ?? '').slice(0, 200), at: nowIso() })
-  const ended = !next
-  exec(db, 'UPDATE memory_interviews SET turns = ?, status = ?, updatedAt = ?, endedAt = ? WHERE id = ? AND ownerId = ?', [
-    JSON.stringify(iv.turns),
-    ended ? 'ended' : 'open',
-    nowIso(),
-    ended ? nowIso() : null,
-    id,
-    owner
-  ])
-  persistirAgora()
+  // sugestões da resposta + estado da entrevista: uma transação só, depois da IA
+  await tx((c) => {
+    // leitura → IA → gravação: se outra resposta gravou a entrevista durante a chamada, não sobrescreve os turnos dela
+    const atual = interviewSync(c, owner, id)
+    if (!atual || atual.status !== 'open' || JSON.stringify(atual.turns) !== turnosLidos) throw new MemoryError('A entrevista mudou enquanto a resposta era analisada; tente de novo.', 'conflict')
+    let proposed = 0
+    if (answer && last) {
+      proposed = proposeFromItems(c, owner, parsed.suggestions ?? [], produce.rule, { sourceKind: 'interview', sourceRef: `entrevista#${id}`, source: answer, allowedIds: new Set(known.map((k) => k.memory.id)) })
+      last.proposed = proposed
+    }
+    const next = String(parsed.next_question ?? '').trim()
+    if (next) iv.turns.push({ question: next.slice(0, 400), why: String(parsed.why ?? '').slice(0, 200), at: nowIso() })
+    const ended = !next
+    exec(c, 'UPDATE memory_interviews SET turns = ?, status = ?, updatedAt = ?, endedAt = ? WHERE id = ? AND ownerId = ?', [
+      JSON.stringify(iv.turns),
+      ended ? 'ended' : 'open',
+      nowIso(),
+      ended ? nowIso() : null,
+      id,
+      owner
+    ])
+  })
   return interviewSync(db, owner, id)!
 }
 

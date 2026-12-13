@@ -525,6 +525,78 @@ describe('memória · tudo-ou-nada e retomada depois de queda', () => {
     assert.equal(Number((await linhas('SELECT useCount FROM memories WHERE id = ?', [m.id]))[0].useCount), 0)
   })
 
+  it('extração: as sugestões e evidências de uma resposta da IA entram juntas', async () => {
+    responder = () =>
+      json({ suggestions: [
+        { op: 'CREATE', content: 'Gosto de chá verde.', category: 'preferencias', explicit: true, evidence: 'chá verde' },
+        { op: 'CREATE', content: 'Gosto de caminhar cedo.', category: 'preferencias', explicit: true, evidence: 'caminhar cedo' }
+      ] })
+    await comGatilho("BEFORE INSERT ON memory_suggestions WHEN NEW.payload LIKE '%caminhar%'", () =>
+      assert.rejects(agent.extractFromText({ useCase: 'memory.text', text: 'Gosto de chá verde e de caminhar cedo.', sourceKind: 'text', op: 'texto' }), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas('SELECT id FROM memory_suggestions')).length, 0)
+    assert.equal((await linhas('SELECT id FROM memory_evidence')).length, 0)
+  })
+
+  it('consolidação: as sugestões de uma análise entram juntas', async () => {
+    const v = (await repo.listCategories(OWNER)).find((c) => c.slug === 'viagens')!.id
+    const a = await repo.createMemory(OWNER, { content: 'Tive dificuldade em viagens com lugares que não aceitam cartão.', categoryId: v, type: 'EXPERIENCE' })
+    const b = await repo.createMemory(OWNER, { content: 'Em viagens gostei de pagar com cartão e WeChat em todo lugar.', categoryId: v, type: 'EXPERIENCE' })
+    responder = () =>
+      json({ suggestions: [
+        { op: 'MERGE', targetIds: [a.id, b.id], content: 'Valorizo pagamentos digitais em viagens.', category: 'viagens', type: 'LEARNING', explicit: true },
+        { op: 'UPDATE', targetIds: [a.id], content: 'Prefiro lugares que aceitam cartão em viagens.', category: 'viagens', type: 'PREFERENCE', explicit: true }
+      ] })
+    await comGatilho("BEFORE INSERT ON memory_suggestions WHEN NEW.op = 'UPDATE'", () =>
+      assert.rejects(agent.analyzeMemories('memory.consolidation'), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas('SELECT id FROM memory_suggestions')).length, 0)
+  })
+
+  it('entrevista: sugestões da resposta e turnos gravam juntos; resposta concorrente não sobrescreve', async () => {
+    responder = (_op, prompt) =>
+      /Analise a última resposta/.test(prompt)
+        ? json({ suggestions: [{ op: 'CREATE', content: 'Prefiro viagens lentas.', category: 'viagens', type: 'PREFERENCE', explicit: true, evidence: 'viagens lentas' }], next_question: 'E hospedagem?' })
+        : json({ suggestions: [], next_question: 'Você prefere viagens lentas ou intensas?' })
+    const iv = await cog.startInterview('Preferências de viagem', null)
+    await comGatilho('BEFORE UPDATE OF turns ON memory_interviews', () =>
+      assert.rejects(cog.answerInterview(iv.id, 'Gosto de viagens lentas.'), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas('SELECT id FROM memory_suggestions')).length, 0, 'sugestão sem o turno não fica')
+    assert.equal(JSON.parse(String((await linhas('SELECT turns FROM memory_interviews WHERE id = ?', [iv.id]))[0].turns)).length, 1)
+    // outra resposta grava a entrevista enquanto esta espera a IA: esta recusa em vez de apagar o turno da outra
+    let liberar: () => void = () => undefined
+    const antes = responder
+    responder = (op, prompt) => antes(op, prompt)
+    ai.setMemoryAi({
+      id: 'mock-lento',
+      async complete(system, prompt, opts) {
+        await new Promise<void>((ok) => (liberar = ok))
+        return responder(opts.op, prompt)
+      }
+    })
+    try {
+      const lenta = cog.answerInterview(iv.id, 'Gosto de viagens lentas.')
+      await new Promise((r) => setTimeout(r, 20))
+      await repo.tx((c) => c.run("UPDATE memory_interviews SET turns = json_insert(turns, '$[#]', json('{\"question\":\"outra\"}')) WHERE id = ?", [iv.id]))
+      liberar()
+      await assert.rejects(lenta, /mudou enquanto/)
+    } finally {
+      ai.setMemoryAi({ id: 'mock', async complete(system, prompt, opts) { calls.push({ op: opts.op, system, prompt }); return responder(opts.op, prompt) } })
+    }
+    assert.equal(JSON.parse(String((await linhas('SELECT turns FROM memory_interviews WHERE id = ?', [iv.id]))[0].turns)).length, 2)
+  })
+
+  it('expiração: todas as memórias vencidas mudam juntas (status + revisão)', async () => {
+    const a = await repo.createMemory(OWNER, { content: 'Estou morando em Lisboa.', validUntil: '2020-01-01' })
+    const b = await repo.createMemory(OWNER, { content: 'Estou fazendo curso de alemão.', validUntil: '2020-01-01' })
+    await comGatilho(`BEFORE UPDATE OF status ON memories WHEN NEW.id = ${b.id}`, () => assert.rejects(repo.listMemories(OWNER, { status: 'all' }), /interrompido pelo teste/))
+    const st = await linhas(`SELECT id, status FROM memories WHERE id IN (${a.id}, ${b.id}) ORDER BY id`)
+    assert.deepEqual(st.map((r) => r.status), ['active', 'active'])
+    const page = await repo.listMemories(OWNER, { status: 'all' })
+    assert.deepEqual([a.id, b.id].map((id) => page.items.find((x) => x.id === id)?.status), ['expired', 'expired'])
+  })
+
   it('job "running" e lote "processing" deixados por uma queda voltam para retentativa; o que está rodando fica', async () => {
     await repo.tx((c) => {
       const agora = new Date().toISOString()

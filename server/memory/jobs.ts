@@ -147,8 +147,7 @@ export async function memoryTick(now = new Date()): Promise<void> {
       reconciliado = true
     }
     const db = await conexao()
-    if (expireDueSync(db, currentOwner()) > 0) {
-      persistirAgora()
+    if ((await tx((c) => expireDueSync(c, currentOwner()))) > 0) {
       broadcast('memory:updated', { kind: 'expire' })
     }
     await runJob('housekeeping', dayKey(now), async () => ({ traces: await pruneTraces(), events: await pruneEvents() }))

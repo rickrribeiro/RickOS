@@ -340,8 +340,9 @@ function searchTextOf(title: string, content: string, tags: string[]): string {
 
 export async function listMemories(owner: string, f: MemoryFilter = {}): Promise<MemoryPage> {
   await ensureSeeded(owner)
+  // cada expiração muda o status e grava a revisão: todas juntas ou nenhuma
+  await tx((c) => expireDueSync(c, owner))
   const db = await conexao()
-  if (expireDueSync(db, owner) > 0) persistirAgora()
   const where: string[] = ['m.ownerId = ?']
   const params: P = [owner]
   const status = f.status ?? 'live'

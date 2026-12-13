@@ -10,7 +10,7 @@ import { all, categoriesSync, currentOwner, ensureSeeded, exec, nowIso, one, sha
 import { retrieve, sanitizeForPrompt, tokens } from './retrieval'
 import type { NewSuggestion } from './suggestions'
 import { proposeSync } from './suggestions'
-import { conexao, persistirAgora, type Conexao } from '../database/sql'
+import { conexao, persistirAgora, tx, type Conexao } from '../database/sql'
 
 /**
  * Memory Agent: transforma evidências AUTORIZADAS em sugestões revisáveis.
@@ -172,13 +172,16 @@ export async function extractFromText(req: ExtractRequest): Promise<RunStats> {
     stats.calls++
     const raw = await callAi(req.op, chamadaDeExtracao(req.op), params)
     const parsed = parseJsonObject<{ suggestions?: AiItem[] }>(raw)
-    applyItems(db, owner, parsed.suggestions ?? [], produce.rule, stats, {
-      sourceKind: req.sourceKind,
-      sourceRef: `${req.sourceRef ?? req.sourceKind}${chunk.ref !== 'início' ? `#${chunk.ref}` : ''}`,
-      batchId: stats.batchId,
-      source: chunk.text,
-      allowedIds
-    })
+    // as sugestões (e evidências) de uma resposta da IA entram juntas, depois do await
+    await tx((c) =>
+      applyItems(c, owner, parsed.suggestions ?? [], produce.rule, stats, {
+        sourceKind: req.sourceKind,
+        sourceRef: `${req.sourceRef ?? req.sourceKind}${chunk.ref !== 'início' ? `#${chunk.ref}` : ''}`,
+        batchId: stats.batchId,
+        source: chunk.text,
+        allowedIds
+      })
+    )
   }
   persistirAgora()
   return stats
@@ -298,20 +301,21 @@ export async function analyzeMemories(useCase: 'memory.analyze' | 'memory.consol
   const parsed = parseJsonObject<{ suggestions?: AiItem[] }>(raw)
   const allowedIds = new Set(mems.map((m) => m.id))
   const byId = new Map(mems.map((m) => [m.id, m]))
-  for (const item of parsed.suggestions ?? []) {
-    // evidência = conteúdo real das memórias-alvo (nunca texto inventado)
-    const ids = (item.targetIds ?? []).map(Number).filter((id) => allowedIds.has(id))
-    item.evidence = undefined
-    const s = toSuggestion(item, { sourceKind: useCase === 'memory.analyze' ? 'analysis' : 'consolidation', sourceRef: `memoria:${useCase}`, batchId: stats.batchId, source: '', allowedIds })
-    if (!s) continue
-    s.explicit = false
-    s.evidence = ids.map((id) => ({ excerpt: `#${id}: ${byId.get(id)!.content}`, sourceRef: `memoria#${id}` }))
-    if (stats.proposed >= produce.rule.maxSuggestionsPerRun) break
-    const r = proposeSync(db, owner, s, produce.rule)
-    if (r.ok) stats.proposed++
-    else stats.dropped[r.reason] = (stats.dropped[r.reason] ?? 0) + 1
-  }
-  persistirAgora()
+  await tx((c) => {
+    for (const item of parsed.suggestions ?? []) {
+      // evidência = conteúdo real das memórias-alvo (nunca texto inventado)
+      const ids = (item.targetIds ?? []).map(Number).filter((id) => allowedIds.has(id))
+      item.evidence = undefined
+      const s = toSuggestion(item, { sourceKind: useCase === 'memory.analyze' ? 'analysis' : 'consolidation', sourceRef: `memoria:${useCase}`, batchId: stats.batchId, source: '', allowedIds })
+      if (!s) continue
+      s.explicit = false
+      s.evidence = ids.map((id) => ({ excerpt: `#${id}: ${byId.get(id)!.content}`, sourceRef: `memoria#${id}` }))
+      if (stats.proposed >= produce.rule.maxSuggestionsPerRun) break
+      const r = proposeSync(c, owner, s, produce.rule)
+      if (r.ok) stats.proposed++
+      else stats.dropped[r.reason] = (stats.dropped[r.reason] ?? 0) + 1
+    }
+  })
   return stats
 }
 
