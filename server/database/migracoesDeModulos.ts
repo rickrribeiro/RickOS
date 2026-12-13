@@ -41,6 +41,8 @@ export interface MigracaoOrdenada extends MigracaoDeModulo {
   modulo: string
   chave: string
   checksum: string
+  /** Chaves que têm de estar aplicadas antes: a anterior do mesmo módulo e as de `dependeDe`. */
+  deps: string[]
 }
 
 export class ErroDeMigracao extends Error {
@@ -79,7 +81,7 @@ const PROIBIDO = /^(begin|commit|end|rollback|savepoint|release|attach|detach|va
  */
 export function ordenarMigracoes(modulos: readonly MigracoesDoModulo[]): MigracaoOrdenada[] {
   const problemas: string[] = []
-  const todas: (MigracaoOrdenada & { peso: [number, number]; deps: string[] })[] = []
+  const todas: (MigracaoOrdenada & { peso: [number, number] })[] = []
   const vistas = new Set<string>()
   modulos.forEach((mod, im) => {
     mod.migracoes.forEach((m, ip) => {
@@ -111,7 +113,7 @@ export function ordenarMigracoes(modulos: readonly MigracoesDoModulo[]): Migraca
     const m = prontas[0]
     pendentes.delete(m.chave)
     feitas.add(m.chave)
-    const { peso: _p, deps: _d, ...limpa } = m
+    const { peso: _p, ...limpa } = m
     ordem.push(limpa)
   }
   return ordem
@@ -188,6 +190,10 @@ export function pendentes(b: BancoSql, versaoLegada: number, migracoes: readonly
   const alteradas = feitas.filter((f) => porChave.get(f.chave)!.checksum !== f.checksum).map((f) => f.chave)
   if (alteradas.length) throw new ErroDeMigracao(`migração(ões) alterada(s) depois de aplicada(s): ${alteradas.join(', ')}. Migração aplicada não se edita: crie uma nova; nada foi gravado`)
   const feitasSet = new Set(feitas.map((f) => f.chave))
+  // O aplicado não precisa ser prefixo da ordem canônica (módulos evoluem independentes), mas cada aplicada tem de
+  // ter as dependências aplicadas: senão a pendente rodaria DEPOIS de quem depende dela.
+  const semDependencia = feitas.flatMap((f) => porChave.get(f.chave)!.deps.filter((d) => !feitasSet.has(d)).map((d) => `${f.chave} → ${d}`))
+  if (semDependencia.length) throw new ErroDeMigracao(`histórico de migrações incompatível com este build: aplicada(s) sem a dependência aplicada (${semDependencia.join(', ')}); nada foi gravado`)
   return migracoes.filter((m) => !feitasSet.has(m.chave))
 }
 
