@@ -20,6 +20,4 @@ fi
 
 rm -rf /Applications/TimeTracker.app
 cp -R "$APP" /Applications/
-# web build again (app:build wrote the Electron renderer into dist/)
-npm run build:web >/dev/null
 echo "✓ instalado em /Applications/TimeTracker.app"

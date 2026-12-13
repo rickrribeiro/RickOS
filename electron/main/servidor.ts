@@ -4,8 +4,9 @@
  *
  *  - App instalado (empacotado) = cliente do Stable. NUNCA sobe servidor embutido nem abre banco: se o Stable
  *    não responde, ou responde como outro ambiente, é erro explícito.
- *  - `npm run dev` (não empacotado) = Development: conecta a um servidor Development já rodando ou, sem ele,
- *    embute um servidor que passa pela política de server/ambiente.ts (pasta sintética, nunca a real).
+ *  - `npm run dev` (não empacotado) = Development: conecta a um servidor Development (o `npm run dev` sobe
+ *    servidor, Vite e app juntos). O Electron NUNCA embute servidor nem carrega código de banco: o driver
+ *    SQLite roda só no Node do servidor.
  *  - O perfil do Chromium (cookies, cache, localStorage…) nunca fica na pasta de dados.
  */
 import os from 'node:os'
@@ -61,7 +62,8 @@ export interface Saude {
   persistencia?: string
 }
 
-export type Decisao = { tipo: 'conectar'; url: string } | { tipo: 'embutir' } | { tipo: 'erro'; motivo: string }
+/** `ausente`: nada respondeu na URL (em Development o app espera o servidor subir; nos outros casos é erro final). */
+export type Decisao = { tipo: 'conectar'; url: string } | { tipo: 'erro'; motivo: string; ausente?: boolean }
 
 /**
  * O que fazer com o servidor. `sondar` devolve o JSON do /api/health ou null (nada respondendo).
@@ -77,6 +79,6 @@ export async function decidirServidor(modo: ModoDesktop, env: NodeJS.ProcessEnv,
     return { tipo: 'conectar', url }
   }
   if (s) return { tipo: 'erro', motivo: `Algo em ${url} respondeu, mas não é um servidor do rickOS.` }
-  if (modo === 'stable' || env.RICKOS_SERVER_URL) return { tipo: 'erro', motivo: `O servidor ${modo} não está rodando em ${url}. Inicie-o (ver docs/operacao/stable.md); o app nunca abre o banco por conta própria.` }
-  return { tipo: 'embutir' }
+  const comoIniciar = modo === 'stable' ? 'Inicie-o (ver docs/operacao/stable.md)' : 'Use `npm run dev` (sobe servidor, Vite e app) ou `npm run dev:web` antes'
+  return { tipo: 'erro', ausente: true, motivo: `O servidor ${modo} não está rodando em ${url}. ${comoIniciar}; o app nunca abre o banco por conta própria.` }
 }

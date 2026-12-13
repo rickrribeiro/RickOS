@@ -4,9 +4,9 @@
   "description": "RickOS — sistema pessoal local-first (desktop Electron + web/celular)",
   "main": "dist-electron/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "RICKOS_DEV_WEB=1 ELECTRON_RENDERER_URL=http://127.0.0.1:${RICKOS_WEB_PORT:-5320} concurrently -k -n server,web,desktop -c green,cyan,magenta \"tsx watch server/main.ts\" \"vite --config vite.web.config.ts\" \"electron-vite dev\"",
     "dev:web": "RICKOS_DEV_WEB=1 concurrently -k -n server,web -c green,cyan \"tsx watch server/main.ts\" \"vite --config vite.web.config.ts\"",
-    "build": "tsc && electron-vite build",
+    "build": "electron-vite build",
     "build:web": "vite build --config vite.web.config.ts && npm run build:server",
     "build:server": "esbuild server/main.ts --bundle --platform=node --target=node18 --packages=external --format=cjs --outfile=dist-server/main.js && esbuild scripts/backup.ts --bundle --platform=node --target=node18 --packages=external --format=cjs --outfile=dist-server/backup.js && esbuild scripts/ambiente.ts --bundle --platform=node --target=node18 --packages=external --format=cjs --outfile=dist-server/ambiente.js",
     "start": "node dist-server/main.js",
@@ -67,8 +67,8 @@
       "buildResources": "resources"
     },
     "files": [
-      "dist-electron",
-      "dist"
+      "dist-electron/**",
+      "!**/node_modules/**"
     ],
     "mac": {
       "icon": "resources/icon.png",

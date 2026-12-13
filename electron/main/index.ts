@@ -1,16 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, globalShortcut, Notification, safeStorage, session } from 'electron'
 import fs from 'fs'
 import { join } from 'path'
-import { startServer, StartedServer } from '../../server/index'
 import { registrarSafari } from './safari'
 
-import { decidirServidor, modoDesktop, pastaDaChave, pastaDoPerfil, urlDoServidor, type Saude } from './servidor'
+import { decidirServidor, modoDesktop, pastaDaChave, pastaDoPerfil, type Saude } from './servidor'
 
 /**
  * The desktop app is a client of the rickOS server — same as the web version (decisões em ./servidor.ts):
  *  - app instalado = cliente do Stable: conecta ao Stable (RICKOS_SERVER_URL ou 127.0.0.1:4318) que se
  *    identifica como stable; se não houver, mostra o erro e NÃO abre o banco (nunca há servidor embutido).
- *  - `npm run dev` = Development: reusa um servidor Development ou embute um sobre a pasta sintética.
+ *  - `npm run dev` = Development: conecta ao servidor Development que o próprio `npm run dev` sobe (espera
+ *    até ele responder). O Electron nunca embute servidor nem carrega o código do banco.
  * O perfil do Chromium fica fora da pasta de dados (um por ambiente).
  * Only native things stay here: window, global shortcut, notifications, openExternal.
  */
@@ -26,7 +26,6 @@ try {
 let serverUrl = ''
 /** Chave de acesso do servidor: SÓ neste processo (nunca vai ao renderer). */
 let chave = process.env.RICKOS_TOKEN || ''
-let embedded: StartedServer | null = null
 const RENDERER_DEV = process.env['ELECTRON_RENDERER_URL'] || ''
 
 /** Chave local do servidor deste modo (mesmo usuário): só o access.key, nunca dados. */
@@ -51,21 +50,22 @@ async function sondar(url: string): Promise<Saude | null> {
   }
 }
 
+/** Em Development o `npm run dev` sobe servidor e app juntos: o app espera o servidor responder (até 90 s). */
+const ESPERA_DEV_MS = 90_000
+
 async function ensureServer(): Promise<void> {
   if (erroDeInicio) throw new Error(erroDeInicio)
-  const d = await decidirServidor(modo, process.env, sondar)
-  if (d.tipo === 'erro') throw new Error(d.motivo)
-  if (d.tipo === 'conectar') {
-    serverUrl = d.url
-    chave ||= chaveLocal()
-    return
+  const limite = Date.now() + (modo === 'development' ? ESPERA_DEV_MS : 0)
+  for (;;) {
+    const d = await decidirServidor(modo, process.env, sondar)
+    if (d.tipo === 'conectar') {
+      serverUrl = d.url
+      chave ||= chaveLocal()
+      return
+    }
+    if (!d.ausente || Date.now() >= limite) throw new Error(d.motivo)
+    await new Promise((r) => setTimeout(r, 500))
   }
-  // Development sem servidor: embute um (a pasta passa pela política de server/ambiente.ts — sintética).
-  // Em dev, o renderer vem do Vite (proxy de /api): só essa origem a mais é permitida.
-  const porta = Number(new URL(urlDoServidor(modo, process.env)).port)
-  embedded = await startServer({ port: porta, host: '127.0.0.1', token: '', staticDir: join(__dirname, '../../dist') }, { origensExtras: RENDERER_DEV ? [new URL(RENDERER_DEV).origin] : [] })
-  serverUrl = embedded.url
-  chave = embedded.chave
 }
 
 /**
@@ -98,7 +98,7 @@ async function rpc<T>(channel: string, ...args: unknown[]): Promise<T> {
 /**
  * One-time: secrets the old build encrypted with the OS keychain (safeStorage) can
  * only be read here. Decrypt them and save through the server, which re-encrypts
- * with its own key — works for the embedded server and for one already running.
+ * with its own key.
  */
 async function migrateLegacySecrets(): Promise<void> {
   if (!safeStorage.isEncryptionAvailable()) return
@@ -199,30 +199,6 @@ app.on('will-quit', () => {
 })
 
 app.on('window-all-closed', () => {
-  // On macOS the app stays alive (Dock). Elsewhere quitting goes through before-quit, which waits for the server.
+  // On macOS the app stays alive (Dock). O app não tem servidor próprio: fechar nunca afeta o banco.
   if (process.platform !== 'darwin') app.quit()
-})
-
-// N3: com servidor embutido (só Development), o app só termina depois que o servidor fecha e grava o banco.
-// Se o fechamento falha ou passa de 10 s, sai com código 1 (o banco fica no último estado gravado).
-let encerrando = false
-app.on('before-quit', (e) => {
-  if (!embedded || encerrando) return
-  e.preventDefault()
-  encerrando = true
-  const limite = setTimeout(() => {
-    console.error('[rickOS] o servidor embutido não fechou em 10 s; saindo sem confirmar a última gravação.')
-    app.exit(1)
-  }, 10_000)
-  embedded.close().then(
-    () => {
-      clearTimeout(limite)
-      app.exit(0)
-    },
-    (err: unknown) => {
-      clearTimeout(limite)
-      console.error('[rickOS] falha ao fechar o servidor embutido:', err instanceof Error ? err.message : err)
-      app.exit(1)
-    }
-  )
 })

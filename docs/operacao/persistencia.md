@@ -55,13 +55,12 @@ Mitigações sem trocar de driver, se o banco crescer antes da Fase 2:
 | Backup online | export manual | API de backup do SQLite | `.backup()` |
 | Dependência nativa | não (WASM) | não (embutido no Node ≥ 22.5; ainda marcado como experimental em parte das versões) | sim (precisa compilar para o Node **e** para o ABI do Electron) |
 | Servidor (Node do sistema) | ok | ok com Node recente | ok |
-| Electron 29 (Node 18 embutido) | ok | **indisponível** | precisa de rebuild para o Electron |
+| Electron | não abre o banco (só cliente; sem servidor embutido desde a Fase 2) | — | — |
 
 Pontos para decidir na Fase 2:
 
-* O servidor Stable roda no Node do sistema, e o Electron empacotado não abre mais o banco (é só cliente). A
-  restrição do Electron 29 só pesa no modo embutido do desenvolvimento, que a atualização do Electron (#14) também
-  resolve.
+* O driver roda só no Node do servidor: o Electron (empacotado ou em `npm run dev`) é só cliente e não carrega
+  código de banco, então o Node do Electron não pesa na escolha do driver.
 * Ao trocar de driver, quase tudo da Fase 1 continua valendo:
   * trava de escritor;
   * checagem de schema e `quick_check`;

@@ -58,10 +58,37 @@ describe('qual servidor usar', () => {
     assert.match((d as { motivo: string }).motivo, /nunca abre o banco/)
   })
 
-  it('Development: reusa um Development, recusa o Stable, embute só sem nada rodando e sem URL explícita', async () => {
+  it('Development: reusa um Development, recusa o Stable e, sem servidor, nunca embute (erro "ausente")', async () => {
     assert.equal((await decidirServidor('development', {}, resposta(saudavel('development')))).tipo, 'conectar')
-    assert.equal((await decidirServidor('development', {}, resposta(saudavel('stable')))).tipo, 'erro')
-    assert.deepEqual(await decidirServidor('development', {}, resposta(null)), { tipo: 'embutir' })
-    assert.equal((await decidirServidor('development', { RICKOS_SERVER_URL: 'http://127.0.0.1:4399' }, resposta(null))).tipo, 'erro')
+    const outro = await decidirServidor('development', {}, resposta(saudavel('stable')))
+    assert.equal(outro.tipo, 'erro')
+    assert.equal((outro as { ausente?: boolean }).ausente, undefined, 'servidor de outro ambiente não é "ausente": não se espera por ele')
+    for (const env of [{}, { RICKOS_SERVER_URL: 'http://127.0.0.1:4399' }]) {
+      const d = await decidirServidor('development', env, resposta(null))
+      assert.equal(d.tipo, 'erro')
+      assert.equal((d as { ausente?: boolean }).ausente, true)
+      assert.match((d as { motivo: string }).motivo, /nunca abre o banco/)
+    }
+  })
+
+  it('o processo principal do Electron não importa o servidor nem o driver SQLite', () => {
+    const dir = path.resolve(__dirname, '../../electron')
+    const arquivos: string[] = []
+    const andar = (d: string): void => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name)
+        if (e.isDirectory()) andar(p)
+        else if (/\.tsx?$/.test(e.name)) arquivos.push(p)
+      }
+    }
+    andar(dir)
+    for (const f of arquivos) {
+      const src = fs.readFileSync(f, 'utf8')
+      const imports = [...src.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1])
+      for (const i of imports) {
+        assert.ok(!/server\/(index|database|rpc)|sql\.js|node:sqlite|better-sqlite3/.test(i), `${path.relative(dir, f)} importa ${i}`)
+        if (i.includes('/server/')) assert.match(i, /server\/ambiente$/, `${path.relative(dir, f)} só pode usar server/ambiente (puro): ${i}`)
+      }
+    }
   })
 })
