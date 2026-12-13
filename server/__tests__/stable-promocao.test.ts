@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { after, before, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 
 const SCRIPTS = path.resolve(__dirname, '..', '..', 'scripts', 'stable')
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-promocao-')))
@@ -35,12 +35,13 @@ process.on('SIGTERM', () => s.close(() => process.exit(0)))
 
 function release(nome: string, schema: number, comportamento: Record<string, boolean> = {}): string {
   const r = path.join(inst, 'releases', nome)
-  for (const d of ['dist-server', 'dist', 'node_modules/sql.js']) fs.mkdirSync(path.join(r, d), { recursive: true })
+  for (const d of ['dist-server', 'dist', 'bin']) fs.mkdirSync(path.join(r, d), { recursive: true })
+  fs.copyFileSync(path.join(SCRIPTS, 'rickos-stable.sh'), path.join(r, 'bin', 'rickos-stable'))
+  fs.chmodSync(path.join(r, 'bin', 'rickos-stable'), 0o755)
   fs.writeFileSync(path.join(r, 'dist-server', 'main.js'), STUB)
   fs.writeFileSync(path.join(r, 'dist-server', 'backup.js'), 'process.exit(0)')
   fs.writeFileSync(path.join(r, 'dist', 'index.html'), '')
-  fs.writeFileSync(path.join(r, 'node_modules', 'sql.js', 'package.json'), '{}')
-  fs.writeFileSync(path.join(r, 'build-info.json'), JSON.stringify({ formato: 1, origem: 'release', versao: nome, commit: null, schema, comportamento }))
+  fs.writeFileSync(path.join(r, 'build-info.json'), JSON.stringify({ formato: 1, origem: 'release', versao: nome, commit: null, schema, comportamento, node: process.version, modules: process.versions.modules }, null, 2))
   return r
 }
 const banco = (schema: number): void => {
@@ -50,6 +51,13 @@ const banco = (schema: number): void => {
   fs.writeFileSync(path.join(dados, 'timetracker.db'), b, { mode: 0o600 })
 }
 const schemaAtual = (): number => fs.readFileSync(path.join(dados, 'timetracker.db')).readUInt32BE(60)
+/** "Node" de mentira (script sh) que informa a versão e o ABI pedidos ao `node -p` do lançador. */
+function nodeFalso(versao: string, abi: string, nome = `node-${versao}-${abi}`): string {
+  const f = path.join(base, 'falsos', nome)
+  fs.mkdirSync(path.dirname(f), { recursive: true })
+  fs.writeFileSync(f, `#!/bin/sh\necho "${versao} ${abi}"\n`, { mode: 0o755 })
+  return f
+}
 const alvo = (l: string): string | null => (fs.existsSync(path.join(inst, l)) ? path.basename(fs.readlinkSync(path.join(inst, l))) : null)
 function rodar(script: string, ...args: string[]): { codigo: number | null; saida: string } {
   const r = spawnSync(process.execPath, [path.join(SCRIPTS, script), '--instalacao', inst, ...args], { encoding: 'utf8', timeout: 90_000 })
@@ -67,9 +75,16 @@ after(() => fs.rmSync(base, { recursive: true, force: true }))
 it('primeira instalação exige confirmação; depois promove e verifica', () => {
   release('a', 10)
   assert.match(rodar('promover.mjs', '--release', path.join(inst, 'releases', 'a')).saida, /primeira-instalacao/)
-  const r = rodar('promover.mjs', '--release', path.join(inst, 'releases', 'a'), '--primeira-instalacao')
+  // sem Node fixado (<inst>/node) nem --node: recusa sem trocar nada
+  assert.match(rodar('promover.mjs', '--release', path.join(inst, 'releases', 'a'), '--primeira-instalacao').saida, /node ausente: fixe o Node/)
+  assert.equal(alvo('atual'), null)
+  // --node incompatível é recusado antes de qualquer troca
+  assert.match(rodar('promover.mjs', '--release', path.join(inst, 'releases', 'a'), '--primeira-instalacao', '--node', nodeFalso('22.12.0', '127')).saida, /fora da faixa/)
+  assert.equal(alvo('node'), null)
+  const r = rodar('promover.mjs', '--release', path.join(inst, 'releases', 'a'), '--primeira-instalacao', '--node', process.execPath)
   assert.equal(r.codigo, 0, r.saida)
   assert.equal(alvo('atual'), 'a')
+  assert.equal(fs.readlinkSync(path.join(inst, 'node')), process.execPath)
 })
 
 it('recusa release fora de <inst>/releases, release incompleto e downgrade de schema', () => {
@@ -128,4 +143,76 @@ it('recusa promover ou voltar com o Stable rodando (trava viva)', () => {
   } finally {
     fs.rmSync(path.join(dados, 'timetracker.db.lock'))
   }
+})
+
+describe('lançador: seleção do Node (determinística, compatível com launchd)', () => {
+  const lancador = (): string => path.join(inst, 'atual', 'bin', 'rickos-stable')
+  // PATH mínimo, como o do launchd (sem o nvm do terminal)
+  const qual = (env: Record<string, string> = {}): { codigo: number | null; saida: string; erro: string } => {
+    const r = spawnSync(lancador(), ['--qual-node'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', ...env } })
+    return { codigo: r.status, saida: r.stdout.trim(), erro: r.stderr }
+  }
+  const ABI = process.versions.modules
+
+  it('usa o <inst>/node fixado, mesmo com o PATH do launchd', () => {
+    assert.deepEqual([qual().codigo, qual().saida], [0, path.join(inst, 'node')])
+  })
+
+  it('RICKOS_NODE explícito vence; incompatível é recusado (não cai para outro)', () => {
+    const bom = nodeFalso('24.17.0', ABI)
+    assert.equal(qual({ RICKOS_NODE: bom }).saida, bom)
+    const r = qual({ RICKOS_NODE: nodeFalso('22.12.0', '127') })
+    assert.equal(r.codigo, 1)
+    assert.match(r.erro, /RICKOS_NODE incompatível: .*fora da faixa/)
+  })
+
+  it('link fixado incompatível (versão ou ABI) é recusado com instrução', () => {
+    const antes = fs.readlinkSync(path.join(inst, 'node'))
+    try {
+      fs.rmSync(path.join(inst, 'node'))
+      fs.symlinkSync(nodeFalso('24.16.0', '999'), path.join(inst, 'node'))
+      const r = qual()
+      assert.equal(r.codigo, 1)
+      assert.match(r.erro, /ABI 999, o release foi construído com ABI/)
+      assert.match(r.erro, /runtime\.mjs --instalacao/)
+    } finally {
+      fs.rmSync(path.join(inst, 'node'))
+      fs.symlinkSync(antes, path.join(inst, 'node'))
+    }
+  })
+
+  it('link quebrado (Node removido) ou ausente: usa um Node compatível do sistema com AVISO; nenhum → erro explícito', () => {
+    const antes = fs.readlinkSync(path.join(inst, 'node'))
+    const bin = path.join(base, 'bin-sistema')
+    fs.mkdirSync(bin, { recursive: true })
+    try {
+      fs.rmSync(path.join(inst, 'node'))
+      fs.symlinkSync(path.join(base, 'nvm-removido', 'node'), path.join(inst, 'node')) // link quebrado
+      // nenhum node no PATH (só versões incompatíveis): erro explícito, sem iniciar
+      fs.copyFileSync(nodeFalso('20.11.0', '115'), path.join(bin, 'node'))
+      const sem = qual({ PATH: `${bin}:/usr/bin:/bin` })
+      if (!fs.existsSync('/opt/homebrew/bin/node') && !fs.existsSync('/usr/local/bin/node')) {
+        assert.equal(sem.codigo, 1)
+        assert.match(sem.erro, /nenhum Node compatível/)
+      }
+      // node compatível no PATH: usado, com aviso
+      fs.rmSync(path.join(bin, 'node'))
+      fs.symlinkSync(process.execPath, path.join(bin, 'node'))
+      const com = qual({ PATH: `${bin}:/usr/bin:/bin` })
+      assert.equal(com.codigo, 0)
+      assert.equal(com.saida, path.join(bin, 'node'))
+      assert.match(com.erro, /AVISO: .*ausente ou quebrado/)
+    } finally {
+      fs.rmSync(path.join(inst, 'node'))
+      fs.symlinkSync(antes, path.join(inst, 'node'))
+    }
+  })
+
+  it('runtime.mjs mostra, recusa incompatível e fixa um Node novo', () => {
+    assert.match(rodar('runtime.mjs').saida, /compatível com o release atual/)
+    assert.match(rodar('runtime.mjs', '--node', nodeFalso('25.1.0', '141')).saida, /fora da faixa/)
+    assert.equal(fs.readlinkSync(path.join(inst, 'node')), process.execPath)
+    const r = rodar('runtime.mjs', '--node', process.execPath)
+    assert.equal(r.codigo, 0, r.saida)
+  })
 })

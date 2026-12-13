@@ -4,7 +4,10 @@
  * automática ao release anterior se a verificação falhar.
  *
  *   node scripts/stable/promover.mjs --instalacao <inst> --release <inst>/releases/<id>
- *        [--autorizar-migracao v<de>-v<para>] [--primeira-instalacao] [--sem-backup-confirmo-risco]
+ *        [--autorizar-migracao v<de>-v<para>] [--primeira-instalacao] [--sem-backup-confirmo-risco] [--node <caminho>]
+ *
+ * Node: o release roda com <inst>/node (link). --node valida o executável contra o release (Node 24 >= 24.15, mesmo
+ * ABI do build) e fixa o link; sem --node, o link existente precisa ser compatível. Nunca cai para o PATH.
  *
  * Instalação: <inst>/stable.json ({ dataDir, port, host?, tokenArquivo? }), <inst>/releases/<id>/,
  * <inst>/atual → release em uso, <inst>/anterior → o de antes, <inst>/historico.log.
@@ -15,7 +18,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { alvoDe, ambienteStable, apontar, argumentos, executar, infoDoRelease, lerInstalacao, registrar, sair, schemaDoBanco, servidorAtivo, verificarSubindo } from './comum.mjs'
+import { alvoDe, ambienteStable, apontar, argumentos, executar, fixarNode, infoDoRelease, lerInstalacao, nodeDaInstalacao, problemaDoNode, registrar, sair, schemaDoBanco, servidorAtivo, verificarSubindo } from './comum.mjs'
 import { spawnSync } from 'node:child_process'
 
 executar(async () => {
@@ -45,10 +48,15 @@ executar(async () => {
   const atual = alvoDe(path.join(inst, 'atual'))
   if (!atual && !o['primeira-instalacao']) sair('não há release atual; para a primeira instalação use --primeira-instalacao')
   if (atual && fs.realpathSync(path.join(inst, 'atual')) === rel) sair('este release já é o atual')
+  // runtime: o Node escolhido tem que rodar o release NOVO (validado antes de qualquer backup ou troca)
+  const nodeNovo = o.node ? path.resolve(o.node) : nodeDaInstalacao(inst, info)
+  const pNode = problemaDoNode(nodeNovo, info)
+  if (pNode) sair(`Node incompatível com o release: ${pNode}`)
 
   // 2. backup pré-atualização com o release ATUAL (o código que conhece o banco como está)
   if (atual) {
-    const r = spawnSync(process.execPath, ['dist-server/backup.js', 'executar', '--motivo', 'pre-atualizacao'], { cwd: path.join(inst, 'atual'), env: ambienteStable(c), stdio: 'inherit' })
+    const nodeAtual = process.env.RICKOS_NODE || (fs.existsSync(path.join(inst, 'node')) ? path.join(inst, 'node') : nodeNovo)
+    const r = spawnSync(nodeAtual, ['dist-server/backup.js', 'executar', '--motivo', 'pre-atualizacao'], { cwd: path.join(inst, 'atual'), env: ambienteStable(c), stdio: 'inherit' })
     if (r.status !== 0) {
       if (!o['sem-backup-confirmo-risco']) sair('o backup pré-atualização falhou; corrija-o (npm run backup -- estado) ou, por sua conta, use --sem-backup-confirmo-risco')
       console.warn('[release] AVISO: promovendo SEM backup pré-atualização (confirmado pelo usuário)')
@@ -56,11 +64,13 @@ executar(async () => {
   }
 
   // 3. troca atômica dos links e verificação subindo o release novo
+  const nodeAntes = alvoDe(path.join(inst, 'node'))
+  if (o.node) fixarNode(inst, nodeNovo, info)
   const anteriorAntes = alvoDe(path.join(inst, 'anterior'))
   if (atual) apontar(path.join(inst, 'anterior'), atual)
   apontar(path.join(inst, 'atual'), path.relative(inst, rel))
   registrar(inst, `promover ${path.basename(rel)} (de ${atual ? path.basename(atual) : 'nenhum'}${migracao ? `, migração ${migracao}` : ''})`)
-  const v = await verificarSubindo(rel, c, info.schema, migracao ? { RICKOS_AUTORIZAR_MIGRACAO: migracao } : {})
+  const v = await verificarSubindo(rel, c, info.schema, migracao ? { RICKOS_AUTORIZAR_MIGRACAO: migracao } : {}, 60_000, nodeNovo)
   if (v.ok) {
     registrar(inst, `verificado ${path.basename(rel)}`)
     console.log(`\npromovido: ${path.basename(rel)} (schema ${info.schema}). Suba o Stable: ${path.join(inst, 'atual', 'bin', 'rickos-stable')}`)
@@ -72,6 +82,7 @@ executar(async () => {
   else fs.rmSync(path.join(inst, 'atual'), { force: true })
   if (anteriorAntes) apontar(path.join(inst, 'anterior'), anteriorAntes)
   else if (atual) fs.rmSync(path.join(inst, 'anterior'), { force: true })
+  if (o.node) nodeAntes ? apontar(path.join(inst, 'node'), nodeAntes) : fs.rmSync(path.join(inst, 'node'), { force: true })
   registrar(inst, `FALHOU ${path.basename(rel)}: ${v.motivo}; links restaurados`)
   const agora = schemaDoBanco(c.dataDir)
   let dica = ''

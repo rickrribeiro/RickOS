@@ -59,7 +59,7 @@ export function infoDoRelease(dir) {
     sair(`${dir} não é um release (build-info.json ausente ou inválido)`)
   }
   if (b.formato !== 1 || b.origem !== 'release' || typeof b.schema !== 'number') sair(`${dir}: build-info.json com formato inesperado`)
-  for (const f of ['dist-server/main.js', 'dist-server/backup.js', 'dist/index.html', 'node_modules/sql.js/package.json']) if (!fs.existsSync(path.join(dir, f))) sair(`${dir}: release incompleto (falta ${f})`)
+  for (const f of ['dist-server/main.js', 'dist-server/backup.js', 'dist/index.html']) if (!fs.existsSync(path.join(dir, f))) sair(`${dir}: release incompleto (falta ${f})`)
   return b
 }
 
@@ -97,6 +97,48 @@ export function lerInstalacao(inst) {
   if (!c.dataDir || !path.isAbsolute(c.dataDir)) sair('stable.json: dataDir absoluto é obrigatório')
   if (!c.port) sair('stable.json: port é obrigatório')
   return c
+}
+
+// ── Runtime Node do Stable (mesma regra do bin/rickos-stable) ──────────────────
+
+/** Versão e ABI de um executável Node, ou null se não executa. */
+export function versaoDoNode(exe) {
+  const r = spawnSync(exe, ['-p', 'process.versions.node + " " + process.versions.modules'], { encoding: 'utf8' })
+  if (r.status !== 0 || !r.stdout) return null
+  const [versao, modules] = r.stdout.trim().split(' ')
+  return { versao, modules }
+}
+
+/** Motivo pelo qual `exe` não pode rodar o release `info` (build-info.json), ou null se pode. */
+export function problemaDoNode(exe, info) {
+  if (!exe || !fs.existsSync(exe)) return `${exe || '(vazio)'}: não existe`
+  const v = versaoDoNode(exe)
+  if (!v) return `${exe}: não executou`
+  const [maj, min] = v.versao.split('.').map(Number)
+  if (maj !== 24 || min < 15) return `${exe}: Node ${v.versao} fora da faixa >=24.15.0 <25`
+  if (info?.modules && v.modules !== info.modules) return `${exe}: ABI ${v.modules}, o release foi construído com ABI ${info.modules}`
+  return null
+}
+
+/**
+ * Node que a instalação usa (sem adivinhar): RICKOS_NODE ou o link <inst>/node, compatível com o release.
+ * Promoção e rollback não caem para o PATH: o Node do Stable é sempre uma escolha explícita.
+ */
+export function nodeDaInstalacao(inst, info) {
+  const exe = process.env.RICKOS_NODE || path.join(inst, 'node')
+  if (!process.env.RICKOS_NODE && !fs.existsSync(exe)) sair(`${exe} ausente: fixe o Node do Stable com --node <caminho> (ver docs/operacao/stable.md, "Runtime Node")`)
+  const p = problemaDoNode(exe, info)
+  if (p) sair(`Node do Stable incompatível com o release: ${p}. Fixe outro com --node <caminho>`)
+  return exe
+}
+
+/** Valida `exe` contra o release e aponta <inst>/node para ele (troca atômica do link). */
+export function fixarNode(inst, exe, info) {
+  const abs = path.resolve(exe)
+  const p = problemaDoNode(abs, info)
+  if (p) sair(`--node recusado: ${p}`)
+  apontar(path.join(inst, 'node'), abs)
+  return abs
 }
 
 /** Ambiente do processo do Stable: só o necessário. */
@@ -148,8 +190,8 @@ function saude(porta) {
  * Sobe o release (como o lançador faria), espera o /api/health e confere ambiente, persistência e schema;
  * depois encerra pelo PID que ele mesmo subiu. Devolve { ok, motivo, codigoSaida }.
  */
-export async function verificarSubindo(releaseDir, c, schemaEsperado, extraEnv = {}, limiteMs = 60_000) {
-  const filho = spawn(process.execPath, ['dist-server/main.js'], { cwd: releaseDir, env: ambienteStable(c, extraEnv), stdio: ['ignore', 'inherit', 'inherit'] })
+export async function verificarSubindo(releaseDir, c, schemaEsperado, extraEnv = {}, limiteMs = 60_000, node = process.execPath) {
+  const filho = spawn(node, ['dist-server/main.js'], { cwd: releaseDir, env: ambienteStable(c, extraEnv), stdio: ['ignore', 'inherit', 'inherit'] })
   let saiu = null
   filho.on('exit', (code) => (saiu = code ?? 1))
   const fim = Date.now() + limiteMs

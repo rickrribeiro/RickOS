@@ -12,7 +12,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { alvoDe, apontar, argumentos, executar, infoDoRelease, lerInstalacao, registrar, sair, schemaDoBanco, servidorAtivo, verificarSubindo } from './comum.mjs'
+import { alvoDe, apontar, argumentos, executar, infoDoRelease, lerInstalacao, nodeDaInstalacao, registrar, sair, schemaDoBanco, servidorAtivo, verificarSubindo } from './comum.mjs'
 
 function schemaDoArquivo(arq) {
   const b = Buffer.alloc(100)
@@ -57,6 +57,7 @@ executar(async () => {
   if (!destino) sair(`não há release ${alvoLink} para voltar`)
   const relDestino = fs.realpathSync(path.join(inst, alvoLink))
   const info = infoDoRelease(relDestino)
+  const node = nodeDaInstalacao(inst, info) // o release de destino roda com o Node fixado (validado antes de mexer)
   const schemaBanco = schemaDoBanco(c.dataDir)
   let restaurado = null
   if (schemaBanco !== null && schemaBanco > info.schema) {
@@ -71,7 +72,7 @@ executar(async () => {
     if (atual) apontar(path.join(inst, 'anterior'), atual)
     registrar(inst, `rollback para ${path.basename(relDestino)} (de ${atual ? path.basename(atual) : 'nenhum'})`)
   }
-  const v = await verificarSubindo(relDestino, c, info.schema)
+  const v = await verificarSubindo(relDestino, c, info.schema, {}, 60_000, node)
   if (!v.ok) sair(`o release ${path.basename(relDestino)} não passou na verificação: ${v.motivo}`)
   console.log(`\nrollback concluído: ${path.basename(relDestino)} (schema ${info.schema})${restaurado ? `\nbanco restaurado; o que existia antes ficou em ${restaurado.guardado}` : ''}`)
   return 0

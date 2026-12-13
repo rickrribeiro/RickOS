@@ -43,6 +43,7 @@ Outras garantias, valem nos dois ambientes:
   releases/<versão>-<commit>-<data>/   somente leitura; node_modules próprio
   atual    -> releases/…        o que roda
   anterior -> releases/…        para o rollback
+  node     -> <executável Node>  o runtime do Stable (fixado por promover/runtime.mjs)
   historico.log                 promoções, verificações e rollbacks
 ```
 
@@ -54,7 +55,7 @@ Outras garantias, valem nos dois ambientes:
    pasta temporária. O release recebe `node_modules` só de produção, `build-info.json` e `SHA256SUMS`.
 2. **Promover:**
    ```bash
-   node scripts/stable/promover.mjs --instalacao <inst> --release <inst>/releases/<id> [--autorizar-migracao v52-v53]
+   node scripts/stable/promover.mjs --instalacao <inst> --release <inst>/releases/<id> [--autorizar-migracao v52-v53] [--node <caminho>]
    ```
    O script:
    1. recusa se o Stable estiver rodando;
@@ -68,6 +69,37 @@ Outras garantias, valem nos dois ambientes:
 4. **Rollback:** `node scripts/stable/rollback.mjs --instalacao <inst>`. Se o banco já foi migrado, informe a
    cópia: `--restaurar-banco <dados>/pre-migracao-v<de>-v<para>-*.db`. O banco migrado é guardado como
    `timetracker.db.pos-rollback-*`, nunca apagado. O que foi gravado depois da migração fica só nessa cópia.
+
+## Runtime Node
+
+O servidor usa o SQLite embutido no Node (`node:sqlite`), então a versão do Node é parte do contrato do release.
+
+* **Faixa suportada:** Node 24, a partir de 24.15 (`engines.node` = `>=24.15.0 <25`; `.nvmrc` = a versão de
+  desenvolvimento). Fora dela, `npm ci` recusa (`engine-strict`) e o servidor sai com erro explícito no boot
+  (`server/runtime.ts`), antes de abrir qualquer arquivo.
+* **Build:** `preparar.mjs` só roda com Node 24 e grava no `build-info.json` o Node (`node`), o ABI
+  (`modules`) e a versão do SQLite do build. Um release recusa rodar com outro ABI.
+* **Escolha no Stable** (`bin/rickos-stable`): `RICKOS_NODE` (se definido) → link `<inst>/node` → só se o link não
+  existe ou está quebrado, o primeiro Node compatível do PATH, `/opt/homebrew/bin/node` ou `/usr/local/bin/node`,
+  com aviso no log. Escolha explícita incompatível nunca cai para outra. O LaunchAgent não herda o PATH do nvm do
+  terminal: o link `<inst>/node` é o que torna o início determinístico. Veja o que seria usado:
+  `<inst>/atual/bin/rickos-stable --qual-node`.
+* **Fixar ou trocar o Node** (Node novo instalado, versão antiga removida pelo nvm, mudança para um Node do
+  sistema): `node scripts/stable/runtime.mjs --instalacao <inst> --node <caminho>`. Ele valida faixa e ABI contra
+  o release atual e troca o link de forma atômica. O `promover.mjs --node <caminho>` faz o mesmo junto da
+  promoção; promoção e rollback sempre verificam o release com esse Node.
+
+Instalação limpa de um Node estável fora do nvm (recomendada para o LaunchAgent; qualquer uma serve):
+
+```bash
+# opção 1: Homebrew            brew install node@24  → /opt/homebrew/opt/node@24/bin/node
+# opção 2: instalador oficial  nodejs.org (24.x LTS) → /usr/local/bin/node
+# opção 3: nvm (o caminho muda a cada versão: refixe depois de atualizar)  nvm install 24 && nvm which 24
+node scripts/stable/runtime.mjs --instalacao <inst> --node <caminho escolhido>
+```
+
+Linux: o mesmo lançador (sh POSIX) e os mesmos scripts. Windows: não há lançador; rode
+`<node 24> dist-server/main.js` na pasta do release com `RICKOS_ENV=stable`, `RICKOS_DATA_DIR` e `RICKOS_PORT`.
 
 ## Transição da instância diária atual (passo humano)
 
