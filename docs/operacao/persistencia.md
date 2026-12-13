@@ -1,4 +1,4 @@
-# Persistência com sql.js: semântica, custo e a decisão sobre SQLite nativo
+# Persistência: sql.js, camada de acesso e a decisão sobre SQLite nativo
 
 Esta é uma análise preliminar da Fase 1. A decisão em si é da Fase 2 (roadmap #18). Os números de cada máquina
 saem do benchmark (`npm run bench:persistencia -- --tamanhos 2,20,100 --repeticoes 15 --json <arquivo fora do repo>`),
@@ -46,36 +46,81 @@ Mitigações sem trocar de driver, se o banco crescer antes da Fase 2:
 * agrupar escritas em transação;
 * mover anexos e blobs para arquivos (já é o padrão).
 
-## SQLite nativo: opções para a Fase 2
+## Camada de acesso (Fase 2)
+
+Todo acesso ao banco passa por `server/database/sql.ts`:
+
+* `ler(fn)` lê, `tx(fn)` escreve em transação e `conexao()` + `gravar`/`gravarAgora` cobrem o código legado que escreve
+  comando a comando. A `Conexao` só expõe o que é comum ao sql.js e a um driver nativo: `all`, `one`, `run`
+  (`changes`, `lastInsertRowid`) e `ultimoId`.
+* A gravação do arquivo é interna à camada. Quando `tx()` resolve, a escrita **já está no arquivo**; se a gravação
+  falhar, o erro sobe e vale o fail-stop da Fase 1.
+* Domínios nunca importam o driver nem chamam `getDb`/`saveDb`/`export`. O guardrail
+  `server/__tests__/arquitetura-banco.test.ts` quebra se isso acontecer. As exceções de infraestrutura ficam listadas
+  nele, cada uma com o motivo.
+* `server/__tests__/persistencia-diferencial.test.ts` roda uma sequência roteirizada com relógio e IDs fixos e
+  compara o dump do arquivo com a referência gerada antes da consolidação.
+
+## Drivers: avaliação (Fase 2)
 
 | | sql.js (atual) | `node:sqlite` | `better-sqlite3` |
 |---|---|---|---|
-| Escrita | imagem inteira | incremental (páginas) | incremental (páginas) |
+| Escrita | imagem inteira do banco a cada gravação | incremental (páginas) | incremental (páginas) |
+| Memória | banco inteiro no heap WASM; pico ≈ 2× no export | só o cache de páginas | só o cache de páginas |
 | WAL / leitores concorrentes | não | sim | sim |
-| Backup online | export manual | API de backup do SQLite | `.backup()` |
-| Dependência nativa | não (WASM) | não (embutido no Node ≥ 22.5; ainda marcado como experimental em parte das versões) | sim (precisa compilar para o Node **e** para o ABI do Electron) |
-| Servidor (Node do sistema) | ok | ok com Node recente | ok |
-| Electron | não abre o banco (só cliente; sem servidor embutido desde a Fase 2) | — | — |
+| Backup online | `export()` | `backup()` / `VACUUM INTO` | `.backup()` / `VACUUM INTO` |
+| Dependência | pacote npm puro (WASM) | nenhuma: embutido no Node | addon nativo (prebuild por ABI do Node; o instalador de prebuilds está descontinuado) |
+| Node exigido | qualquer Node suportado | ≥ 22.13 sem flag; **≥ 24.15 com a API em "release candidate"** | o mesmo ABI (`process.versions.modules`) usado no `npm ci` |
+| Electron | não abre o banco (só cliente desde a Fase 2) | — | — |
 
-Pontos para decidir na Fase 2:
+**Prova de conceito.** `server/database/motorNodeSqlite.ts` é um segundo motor da mesma camada, selecionável **só
+no test runner** com `npm run test:node-sqlite`. A abertura (schema, migrações) continua no `db.ts`; depois o
+node:sqlite vira o único escritor. A suíte passa, menos a infraestrutura ainda acoplada ao sql.js:
 
-* O driver roda só no Node do servidor: o Electron (empacotado ou em `npm run dev`) é só cliente e não carrega
-  código de banco, então o Node do Electron não pesa na escolha do driver.
-* Ao trocar de driver, quase tudo da Fase 1 continua valendo:
-  * trava de escritor;
-  * checagem de schema e `quick_check`;
-  * substituição segura;
-  * o manifesto, o inventário e a integração restic do backup (a captura do banco passa a usar a API de backup
-    online em vez do `export()`);
-  * o fluxo Stable/Development.
+* a captura do backup pelo `export()`;
+* a injeção de falha na gravação atômica;
+* a gravação final no encerramento;
+* dois testes que sabotam o driver de propósito.
 
-  O que muda: `escreverAtomico` deixa de ser o caminho do banco (o journal/WAL do SQLite assume a atomicidade), e
-  o fail-stop passa a reagir a erros de I/O do driver.
-* A mudança semântica mais relevante é que, com WAL, a cópia do arquivo deixa de ser consistente sozinha (ela
-  precisa do `-wal`). Snapshots, cópias `pre-*` e a substituição passariam a usar a API de backup.
+O diferencial dá o mesmo dump nos dois motores.
 
-**Recomendação preliminar:** manter o sql.js protegido na Fase 1, porque o custo atual é aceitável para o
-tamanho típico de um banco pessoal. Na Fase 2, avaliar `node:sqlite` primeiro, pois evita dependência nativa e o
-consumidor do banco é só o servidor. A troca de driver deve vir **depois** da atualização do Electron, nunca
-junto. Decidir com o benchmark rodado sobre bancos sintéticos do tamanho do real (o tamanho, e só ele, pode ser
-informado pelo usuário).
+As diferenças de semântica tratadas no motor são:
+
+* `undefined` vira NULL e booleano vira 0/1 (o sql.js aceita os dois; o node:sqlite recusa);
+* as linhas, que vêm com protótipo nulo, são copiadas;
+* a função `ulower()` é registrada na conexão;
+* o `PRAGMA foreign_keys` segue a política da integridade referencial.
+
+Uma escrita sem permissão também chega ao chamador como erro (nada é dado como salvo); só muda a mensagem.
+
+**Benchmark** (`npx tsx scripts/bench/drivers.ts`, só sintético; better-sqlite3 apenas se
+`RICKOS_BENCH_BETTER_SQLITE3` apontar para uma pasta isolada fora do repositório). Os números de máquina não são
+versionados. Ordens de grandeza observadas:
+
+* **sql.js:** escrita, transação, bloqueio do servidor e abertura crescem com o tamanho do banco (dezenas a ~100 ms
+  perto de 140 MB). A memória cresce com o banco.
+* **Nativos:** abaixo de 1 ms e **independentes do tamanho** (WAL < DELETE), com memória praticamente constante.
+* **node:sqlite × better-sqlite3:** equivalentes dentro do ruído.
+* **`VACUUM INTO` (cópia consistente com o banco aberto):** linear no tamanho. É o substituto do `export()` para
+  snapshots e backup.
+
+A comparação vale com a mesma política de durabilidade: commit com `synchronous=FULL` e `fsync` sem `F_FULLFSYNC`
+nos dois lados.
+
+**Recomendação:**
+
+* Migrar para `node:sqlite` (journal WAL), sem dependência nativa nova, quando aprovado. O better-sqlite3 só
+  acrescentaria o risco do addon nativo, sem ganho medido.
+* Antes da troca:
+  1. fixar o Node do Stable (abaixo);
+  2. mover a captura de backup, os snapshots e a substituição para `backup()`/`VACUUM INTO`, porque com WAL a cópia
+     do arquivo precisa do `-wal`;
+  3. adaptar os testes de falha de gravação ao modelo do SQLite (o erro aparece no COMMIT, sem gravação final).
+
+**Node no Stable.** `rickos-stable` executa o `node` do `PATH`. Um LaunchAgent não herda o PATH do nvm, e nada
+confere a versão contra o `build-info.json`. Proposta:
+
+* `preparar.mjs` registra `process.execPath` e `process.versions.modules`;
+* o lançador usa esse binário;
+* o servidor recusa subir (mensagem clara) se a versão maior ou o ABI divergirem do release;
+* `engines.node` e `.nvmrc` ficam no repositório para o desenvolvimento.
