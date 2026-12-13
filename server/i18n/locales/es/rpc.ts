@@ -17,5 +17,7 @@ export const rpc = {
   'rpc.substituicaoComAvisos': 'Base de datos reemplazada. Copia de la anterior: {copia}. Avisos: {avisos}',
   'rpc.operacaoSoLocal': 'Por seguridad, esta operación solo puede hacerse en el ordenador donde se ejecuta el servidor de rickOS (no por acceso remoto ni por proxy).',
   'rpc.exportacaoDriveSuspensa': 'El envío de la base de datos a Google Drive está suspendido: enviaba tus datos personales sin cifrar. Usa la copia de seguridad cifrada (Ajustes → Datos o docs/operacao/backup.md). Los archivos ya enviados a Drive no se borraron.',
+  'rpc.backupFalhouTitulo': '💾 La copia de seguridad falló',
+  'rpc.backupFalhouCorpo': 'La copia de seguridad no se completó: {erro}. rickOS sigue funcionando; mira Ajustes → Datos.',
   'rpc.notFound': 'no encontrado'
 }

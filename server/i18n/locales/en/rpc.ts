@@ -17,5 +17,7 @@ export const rpc = {
   'rpc.substituicaoComAvisos': 'Database replaced. Copy of the previous one: {copia}. Warnings: {avisos}',
   'rpc.operacaoSoLocal': 'For safety, this operation can only be done on the computer that runs the rickOS server (not remotely or through a proxy).',
   'rpc.exportacaoDriveSuspensa': 'Sending the database to Google Drive is suspended: it uploaded your personal data unencrypted. Use the encrypted backup (Settings → Data or docs/operacao/backup.md). Files already sent to Drive were not deleted.',
+  'rpc.backupFalhouTitulo': '💾 Backup failed',
+  'rpc.backupFalhouCorpo': 'The backup did not complete: {erro}. rickOS keeps working; see Settings → Data.',
   'rpc.notFound': 'not found'
 }

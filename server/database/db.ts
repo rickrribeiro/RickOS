@@ -1027,6 +1027,18 @@ export function saveDb(): void {
 }
 
 /**
+ * Captura do banco para backup: grava o estado em memória (protegido) e devolve os bytes do arquivo, no mesmo
+ * tick síncrono — nenhuma outra operação do servidor intercala (sql.js é single-thread). Persistência
+ * interrompida = recusa (o estado em memória não é confiável).
+ */
+export function capturarBancoSincrono(): Uint8Array {
+  if (falhaPersistencia) throw erroDePersistencia()
+  if (!db || !dbPath) throw new Error('[rickOS] banco não está aberto: nada a capturar.')
+  salvarProtegido(db, dbPath)
+  return fs.readFileSync(dbPath)
+}
+
+/**
  * Grava o estado atual e fecha o banco em memória SEM liberar a trava (a substituição continua dona do arquivo).
  * Lança se a gravação falhar (aí nada deve ser substituído).
  */

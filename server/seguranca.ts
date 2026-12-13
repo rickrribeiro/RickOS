@@ -301,7 +301,7 @@ export const autenticado = (req: FastifyRequest): boolean => credencialDe(req) !
  * Operações destrutivas (substituem ou apagam dados em bloco): só pedidas do PRÓPRIO computador do servidor.
  * A guarda é no servidor (esconder o botão no front não basta) e vale mesmo com cliente autenticado.
  */
-export const CANAIS_SO_LOCAIS: ReadonlySet<string> = new Set(['app:importDbData', 'app:restoreSnapshot', 'finance:resetImportedData'])
+export const CANAIS_SO_LOCAIS: ReadonlySet<string> = new Set(['app:importDbData', 'app:restoreSnapshot', 'finance:resetImportedData', 'backup:executar'])
 
 /** Cabeçalhos que um proxy reverso acrescenta: presentes = a origem real não é este computador (ou é desconhecida). */
 const CABECALHOS_DE_PROXY = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via', 'cf-connecting-ip', 'true-client-ip']

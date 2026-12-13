@@ -5,6 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import { getDb, saveDb, dbFilePath, listSnapshots, arquivoDoSnapshot, backupDbFile } from './database/db'
 import { substituirBanco } from './database/substituicao'
+import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
 import {
   getAllTags,
   getAllTasks,
@@ -451,6 +452,10 @@ export function startScheduler(): void {
   repetir(() => void flightsTick().catch(() => undefined), 5 * 60 * 1000)
   // Central de Mensagens: sincronização (tempo real + polling) e lembretes.
   startChatsEngine()
+  // Backup: confere a cada 15 min se o backup agendado (backup/config.json) está devido; falha vira notificação.
+  definirAvisoDeFalha((t) => void notify({ title: tt('rpc.backupFalhouTitulo'), body: tt('rpc.backupFalhouCorpo', { erro: t.erro ?? '' }) }))
+  agendar(() => void backupAgendadoSeDevido().catch(() => undefined), 120_000)
+  repetir(() => void backupAgendadoSeDevido().catch(() => undefined), 15 * 60 * 1000)
   // Memória Pessoal: expiração, retenção e (só se ligados) Memory Agent e consolidação.
   agendar(() => void memoryTick().catch(() => undefined), 90000)
   repetir(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
@@ -1625,6 +1630,13 @@ ipcMain.handle('app:importDbData', async (_, base64: string) => {
   broadcast('db:replaced', {})
   return { ok: true, copiaAnterior: path.basename(r.copiaAnterior), avisos: r.relatorio.avisos }
 })
+
+// Backup (server/backup/): estado sem caminhos nem segredos; execução manual só local (CANAIS_SO_LOCAIS).
+ipcMain.handle('backup:estado', () => {
+  const c = lerConfigBackup()
+  return { configurado: !!c, ativo: !!c?.ativo, intervaloHoras: c?.intervaloHoras ?? 0, ...lerEstadoBackup() }
+})
+ipcMain.handle('backup:executar', async () => (await executarBackup('manual')).tentativa)
 
 ipcMain.handle('app:snapshots', () => listSnapshots())
 ipcMain.handle('app:restoreSnapshot', async (_, snapPath: string) => {
