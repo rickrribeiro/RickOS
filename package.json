@@ -33,7 +33,7 @@
   "dependencies": {
     "@fastify/static": "^7.0.4",
     "@google/genai": "^3.6.1",
-    "dompurify": "3.4.18",
+    "dompurify": "3.5.1",
     "fastify": "^4.29.1",
     "mermaid": "12.3.0",
     "react": "^18.2.0",
