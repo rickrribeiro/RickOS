@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { DatabaseSync } from 'node:sqlite'
 import initSqlJs from 'sql.js'
 import * as dbm from '../database/db'
 import { injetarFalhaDeSubstituicao, substituirBanco } from '../database/substituicao'
@@ -24,11 +25,30 @@ async function marcar(valor: string): Promise<void> {
 async function marcaAtual(): Promise<unknown> {
   return (await dbm.getDb()).exec("SELECT value FROM settings WHERE key = 'marca_teste'")[0]?.values[0][0]
 }
+/** Bytes do banco atual por cópia consistente (o arquivo principal sozinho não basta no motor nativo, em WAL). */
+async function bytesAtuais(): Promise<Buffer> {
+  await dbm.getDb()
+  const t = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-subst-copia-')), 'c.db')
+  dbm.capturarBancoPara(t)
+  const b = fs.readFileSync(t)
+  fs.rmSync(path.dirname(t), { recursive: true, force: true })
+  return b
+}
+/** Conteúdo lógico (todas as linhas de todas as tabelas) de um arquivo de banco, lido por conexão própria. */
+function estadoDe(arquivo: string): string {
+  const d = new DatabaseSync(arquivo, { readOnly: true })
+  try {
+    const t = d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => String(r.name))
+    return sha(Buffer.from(JSON.stringify(t.map((n) => [n, d.prepare(`SELECT * FROM "${n}" ORDER BY rowid`).all()]))))
+  } finally {
+    d.close()
+  }
+}
 /** Banco candidato: cópia do atual com outra marca (mesma versão de schema). */
 async function candidato(valor: string): Promise<Buffer> {
   await marcar('temporario')
   const SQL = await initSqlJs()
-  const d = new SQL.Database(fs.readFileSync(arq))
+  const d = new SQL.Database(await bytesAtuais())
   d.run("UPDATE settings SET value = ? WHERE key = 'marca_teste'", [valor])
   const b = Buffer.from(d.export())
   d.close()
@@ -53,12 +73,12 @@ describe('substituição segura', () => {
   it('candidato válido: troca, cópia pré-operação conferida (600), trava mantida, área temporária limpa', async () => {
     const novo = await candidato('novo')
     await marcar('antigo')
-    const antes = fs.readFileSync(arq)
+    const antes = estadoDe(arq)
     const r = await substituirBanco(novo, 'importacao')
     assert.equal(r.ok, true, JSON.stringify(r))
     if (!r.ok) return
     assert.equal(await marcaAtual(), 'novo')
-    assert.equal(sha(fs.readFileSync(r.copiaAnterior)), sha(antes), 'a cópia é exatamente o estado anterior')
+    assert.equal(estadoDe(r.copiaAnterior), antes, 'a cópia é exatamente o estado anterior')
     assert.equal(fs.statSync(r.copiaAnterior).mode & 0o777, 0o600)
     assert.equal(estadoDaTrava(arq).situacao, 'propria')
     assert.deepEqual(fs.readdirSync(path.join(dir, 'substituicao')), [])
@@ -91,14 +111,14 @@ describe('substituição segura', () => {
     it(`recusa ${nome} sem tocar no banco atual`, async () => {
       const c = await gerar()
       await marcar('intacto')
-      const antes = sha(fs.readFileSync(arq))
+      const antes = estadoDe(arq)
       const n = copiasPre().length
       const r = await substituirBanco(c, 'importacao')
       assert.equal(r.ok, false)
       if (r.ok) return
       assert.equal(r.etapa, 'validacao')
       assert.match(r.erro, motivo)
-      assert.equal(sha(fs.readFileSync(arq)), antes)
+      assert.equal(estadoDe(arq), antes)
       assert.equal(copiasPre().length, n, 'recusa na validação não cria cópia')
       assert.equal(await marcaAtual(), 'intacto')
     })
@@ -124,13 +144,13 @@ describe('substituição segura', () => {
     it(`falha na etapa "${etapa}": nada é substituído e o banco atual continua utilizável`, async () => {
       const c = await candidato('nao-deve-entrar')
       await marcar('atual')
-      const antes = sha(fs.readFileSync(arq))
+      const antes = estadoDe(arq)
       injetarFalhaDeSubstituicao(etapa)
       const r = await substituirBanco(c, 'importacao')
       assert.equal(r.ok, false)
       if (r.ok) return
       assert.equal(r.etapa, etapa)
-      assert.equal(sha(fs.readFileSync(arq)), antes)
+      assert.equal(estadoDe(arq), antes)
       assert.equal(await marcaAtual(), 'atual')
       assert.deepEqual(fs.readdirSync(path.join(dir, 'substituicao')), [])
     })

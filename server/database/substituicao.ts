@@ -20,10 +20,11 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import initSqlJs from 'sql.js'
+import os from 'node:os'
 import { ambiente, dataDir } from '../config'
 import { decodeSecret } from '../services/secrets'
 import { avaliarCabecalho, bloquearBanco, dbFilePath, escreverAtomico, fecharMantendoTrava, getDb, recarregarDoArquivo, VERSAO_ALVO } from './db'
+import * as nativo from './nativo'
 import { arquivoCanonico } from './trava'
 
 /** Limite de tamanho do candidato (o servidor já limita o corpo da requisição a 200 MB). */
@@ -46,13 +47,24 @@ export type ResultadoSubstituicao =
 const sha = (b: Uint8Array): string => crypto.createHash('sha256').update(b).digest('hex')
 const carimbo = (): string => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
 
-async function sqlJs(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
-  const wasm = path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm')
-  return initSqlJs({ locateFile: () => wasm })
+/** Validação do candidato (bytes), sem efeito colateral: trabalha numa cópia temporária. `erro` presente = recusado. */
+export async function validarCandidato(bytes: Uint8Array): Promise<{ relatorio: RelatorioCandidato; erro: string | null }> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-candidato-'))
+  try {
+    const arq = path.join(dir, 'candidato.db')
+    fs.writeFileSync(arq, bytes, { mode: 0o600 })
+    return validarArquivoCandidato(arq, bytes)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 }
 
-/** Validação do candidato, sem efeito colateral. `erro` presente = recusado. */
-export async function validarCandidato(bytes: Uint8Array): Promise<{ relatorio: RelatorioCandidato; erro: string | null }> {
+/**
+ * Validação de um candidato já gravado na área isolada (pasta exclusiva desta operação). Abre a CÓPIA com o SQLite
+ * nativo (nunca o banco em uso) e, se aprovada, a deixa em journal DELETE: um arquivo autossuficiente, sem -wal, que
+ * pode substituir o banco por rename.
+ */
+function validarArquivoCandidato(arq: string, bytes: Uint8Array): { relatorio: RelatorioCandidato; erro: string | null } {
   const rel: RelatorioCandidato = { tamanho: bytes.length, versao: null, integridade: 'não verificada', orfaos: {}, credenciaisIlegiveis: 0, avisos: [] }
   if (bytes.length === 0) return { relatorio: rel, erro: 'arquivo vazio' }
   if (bytes.length > TAMANHO_MAXIMO) return { relatorio: rel, erro: 'arquivo grande demais' }
@@ -61,28 +73,30 @@ export async function validarCandidato(bytes: Uint8Array): Promise<{ relatorio: 
   rel.versao = cab.versao
   if (cab.versao! > VERSAO_ALVO) return { relatorio: rel, erro: `schema v${cab.versao}, mais novo que o deste build (v${VERSAO_ALVO})` }
   if (ambiente() === 'stable' && cab.versao! < VERSAO_ALVO) return { relatorio: rel, erro: `schema v${cab.versao}: no Stable só se importa um banco já na versão v${VERSAO_ALVO} (migração é pelo fluxo de promoção)` }
-  const SQL = await sqlJs()
-  let d: InstanceType<typeof SQL.Database> | null = null
+  let d: nativo.DatabaseSync | null = null
   try {
-    d = new SQL.Database(bytes)
     try {
-      rel.integridade = (d.exec('PRAGMA integrity_check')[0]?.values ?? []).map((v) => String(v[0])).join('; ').slice(0, 300)
+      d = nativo.abrir(arq, { fk: false })
+      rel.integridade = nativo.todas<{ integrity_check: string }>(d.prepare('PRAGMA integrity_check')).map((r) => String(Object.values(r)[0])).join('; ').slice(0, 300)
     } catch (e) {
       rel.integridade = e instanceof Error ? e.message : String(e)
     }
-    if (rel.integridade !== 'ok') return { relatorio: rel, erro: `integrity_check falhou: ${rel.integridade}` }
-    for (const [tabela, , pai] of d.exec('PRAGMA foreign_key_check')[0]?.values ?? []) {
-      const k = `${String(tabela)}→${String(pai)}`
+    if (rel.integridade !== 'ok' || !d) return { relatorio: rel, erro: `integrity_check falhou: ${rel.integridade}` }
+    for (const r of nativo.todas<Record<string, unknown>>(d.prepare('PRAGMA foreign_key_check'))) {
+      const k = `${String(r.table)}→${String(r.parent)}`
       rel.orfaos[k] = (rel.orfaos[k] ?? 0) + 1
     }
     try {
-      for (const [v] of d.exec("SELECT value FROM settings WHERE value LIKE 'aes:%'")[0]?.values ?? []) if (decodeSecret(String(v)) === '') rel.credenciaisIlegiveis++
+      for (const r of nativo.todas<{ value: string }>(d.prepare("SELECT value FROM settings WHERE value LIKE 'aes:%'"))) if (decodeSecret(String(r.value)) === '') rel.credenciaisIlegiveis++
     } catch {
       /* banco sem settings */
     }
+    // candidato exportado em WAL (ou com journal pendente): vira um arquivo único em journal DELETE
+    d.exec('PRAGMA journal_mode = DELETE')
   } finally {
     d?.close()
   }
+  if (fs.existsSync(`${arq}-wal`)) return { relatorio: rel, erro: 'o candidato não pôde ser normalizado (WAL pendente)' }
   const totalOrfaos = Object.values(rel.orfaos).reduce((a, b) => a + b, 0)
   if (totalOrfaos) rel.avisos.push(`${totalOrfaos} referência(s) órfã(s) (banco legado; nada é reparado automaticamente)`)
   if (rel.credenciaisIlegiveis) rel.avisos.push(`${rel.credenciaisIlegiveis} credencial(is) cifrada(s) com outra secret.key: precisarão ser recadastradas`)
@@ -117,7 +131,9 @@ export async function substituirBanco(candidato: Uint8Array, motivo: 'importacao
     const lido = fs.readFileSync(arqCandidato)
     if (sha(lido) !== sha(candidato)) return { ok: false, etapa: 'area-temporaria', erro: 'o candidato gravado na área temporária não confere' }
     // 2–7. validação
-    const { relatorio, erro } = await validarCandidato(lido)
+    // cede a vez antes de validar (síncrono): escritas já em andamento terminam ANTES do bloqueio e entram na cópia
+    await new Promise((r) => setImmediate(r))
+    const { relatorio, erro } = validarArquivoCandidato(arqCandidato, lido)
     if (erro) return { ok: false, etapa: 'validacao', erro, relatorio }
 
     await getDb() // banco atual aberto (e trava deste processo) antes de começar
@@ -161,6 +177,8 @@ export async function substituirBanco(candidato: Uint8Array, motivo: 'importacao
       const erro = (e as Error).message
       try {
         recarregarDoArquivo()
+        // um WAL deixado pela reabertura que falhou seria aplicado à cópia restaurada: não restaura por cima dele
+        if ((fs.statSync(`${atual}-wal`, { throwIfNoEntry: false })?.size ?? 0) > 0) throw new Error('há um WAL pendente do banco que falhou ao abrir; restauração automática recusada')
         escreverAtomico(atual, fs.readFileSync(copiaAnterior))
         await getDb()
         return { ok: false, etapa: 'reabertura', erro: `${erro}; o estado anterior foi restaurado`, relatorio, copiaAnterior, estadoAnteriorRestaurado: true }

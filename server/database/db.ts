@@ -981,7 +981,7 @@ function abrirNativoComTrava(): BancoSql {
     marcarPlanejamento(lerMarca(b, MARCA_PLANEJAMENTO))
 
     if (existia && String(valorPragma(d, 'PRAGMA journal_mode')).toLowerCase() !== 'wal') {
-      const copia = path.join(path.dirname(dbPath), `pre-conversao-nativo-${carimboLocal()}.db`)
+      const copia = path.join(path.dirname(dbPath), `pre-conversao-nativo-${carimboLocal()}-${crypto.randomBytes(3).toString('hex')}.db`)
       nativo.copiaConsistente(d, copia)
       console.log(`[rickOS] primeira abertura pelo motor nativo: cópia do banco anterior em ${copia}`)
     }
@@ -1188,7 +1188,12 @@ function emTransacao(database: Database): boolean {
 }
 
 export function saveDb(): void {
-  if (nativa) return void exigirSemFalha() // nativo: cada COMMIT já está no arquivo (WAL, synchronous do perfil)
+  if (nativa) {
+    // nativo: cada COMMIT já está no arquivo (WAL, synchronous do perfil); aqui só as recusas
+    exigirSemFalha()
+    if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: gravação recusada durante a operação.`)
+    return
+  }
   if (!db || !dbPath) return
   if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: gravação recusada durante a operação.`)
   salvarProtegido(db, dbPath)

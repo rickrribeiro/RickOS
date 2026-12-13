@@ -3,8 +3,8 @@ import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
 import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { encerrarPersistencia, dbFilePath, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
-import { conexao, sincronizarArquivo } from './database/sql'
+import { arquivoParaExportar, encerrarPersistencia, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { conexao } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
@@ -194,13 +194,19 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   })
 
   app.get('/api/export/db', async (_req, reply) => {
-    await sincronizarArquivo()
+    await conexao() // banco aberto
+    // cópia consistente (no motor nativo, o arquivo principal sozinho pode não ter o que está no WAL)
+    const { arquivo, descartar } = arquivoParaExportar()
     const now = new Date()
     const pad = (n: number): string => String(n).padStart(2, '0')
     const name = `timetracker_snapshot_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.sqlite`
     reply.header('Content-Type', 'application/x-sqlite3')
     reply.header('Content-Disposition', `attachment; filename="${name}"`)
-    return reply.send(fs.readFileSync(dbFilePath()))
+    try {
+      return reply.send(fs.readFileSync(arquivo))
+    } finally {
+      descartar()
+    }
   })
 
   app.get('/api/google/callback', async (req, reply) => {

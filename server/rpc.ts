@@ -3,7 +3,7 @@ import os from 'os'
 import { join } from 'path'
 import fs from 'fs'
 import path from 'path'
-import { dbFilePath, listSnapshots, arquivoDoSnapshot, backupDbFile } from './database/db'
+import { listSnapshots, arquivoDoSnapshot, backupDbFile, tamanhoDoBanco } from './database/db'
 import { sincronizarArquivo } from './database/sql'
 import { substituirBanco } from './database/substituicao'
 import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
@@ -1611,10 +1611,10 @@ ipcMain.handle('ai:cancel', (_, runId: string) => {
 // ── IPC: App ──────────────────────────────────────────────────────────────────
 
 // Download of the DB file itself is served by GET /api/export/db (see server/index.ts).
-/** Tamanho atual do arquivo do banco (bytes), após persistir o que está em memória. */
+/** Tamanho atual do banco em disco (bytes): sql.js após persistir; nativo, arquivo principal + WAL. */
 ipcMain.handle('app:dbSize', async () => {
   await sincronizarArquivo()
-  return fs.statSync(dbFilePath()).size
+  return tamanhoDoBanco()
 })
 
 // S4: enviar o banco ao Drive mandava dados pessoais em claro. Suspenso (sem fallback): o caminho seguro é o backup
