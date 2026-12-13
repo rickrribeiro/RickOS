@@ -30,6 +30,7 @@
     "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
     "test:nativo": "RICKOS_MOTOR_BANCO=nativo npm test",
     "verificar": "tsx scripts/verificar.ts",
+    "escopo": "tsx scripts/arquitetura/escopo.ts",
     "arquitetura:demonstracao": "node --import tsx scripts/pesado.ts --descricao 'demonstração do módulo de referência' -- tsx scripts/arquitetura/demonstracao-modulo.ts",
     "verificar:intervalo": "tsx scripts/verificar-intervalo.ts",
     "tarefas": "node --import tsx scripts/pesado.ts --estado",

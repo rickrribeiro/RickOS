@@ -10,10 +10,12 @@
  * alterados. Não substitui a suíte completa (`npm test`), que segue como validação final.
  *
  * `--motor sqljs` roda os relacionados também no sql.js. `--sem-typecheck` pula o tsc (uso interno).
+ * `--escopo <modulo> [--autorizar <caminho>]...` falha antes de tudo se a mudança sair do módulo (scripts/arquitetura/escopo.ts).
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { arquivosDoRepo, construirGrafo } from './arquitetura/grafo'
+import { foraDoEscopo } from './arquitetura/escopo'
 import { moduloDe, moduloPorId } from './arquitetura/mapa'
 
 const raiz = path.resolve(import.meta.dirname, '..')
@@ -28,7 +30,7 @@ export const TESTES_DE_ARQUITETURA = [
   'server/__tests__/arquitetura-dados.test.ts',
   'server/__tests__/arquitetura-contratos.test.ts',
   'server/__tests__/arquitetura-manifestos.test.ts',
-  'server/__tests__/arquitetura-contratos.test.ts',
+  'server/__tests__/arquitetura-escopo.test.ts',
   'server/__tests__/migracoes-lista.test.ts',
   'server/ia/__tests__/guardrails.test.ts',
 ]
@@ -87,6 +89,17 @@ function main(): void {
     alvo = arquivosDoRepo(raiz).filter((f) => moduloDe(f)?.id === dom)
   } else if (tem('--arquivos')) alvo = args.slice(args.indexOf('--arquivos') + 1).filter((a) => !a.startsWith('--'))
   else alvo = alterados()
+  // tarefa de um módulo (docs/arquitetura/harness-de-agentes.md): nada fora dele, salvo --autorizar
+  const escopo = valor('--escopo')
+  if (escopo) {
+    const autorizados = args.flatMap((a, i) => (args[i - 1] === '--autorizar' ? [a] : []))
+    const fora = foraDoEscopo(escopo, alterados(), autorizados)
+    if (fora.length) {
+      console.log(`FORA DO ESCOPO do módulo ${escopo}:\n${fora.map((f) => `  ${f.arquivo}  (${f.categoria}: ${f.dono})`).join('\n')}`)
+      process.exit(1)
+    }
+    console.log(`escopo ok (${escopo})`)
+  }
   testes = testesRelacionados(alvo).filter((t) => !TESTES_DE_ARQUITETURA.includes(t))
   console.log(`${alvo.length} arquivo(s) no escopo; ${testes.length} teste(s) relacionado(s)`)
   const tsx = path.join(raiz, 'node_modules/.bin/tsx')
