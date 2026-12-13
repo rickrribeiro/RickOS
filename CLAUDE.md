@@ -153,6 +153,16 @@ App pessoal de um usuário só: o processo tem que ser proporcional. Priorize en
 * Rode só os testes do que mudou (`npx tsx --test --import ./server/__tests__/isolamento.ts <arquivo>`); suíte completa (`npm test`) só antes de commit que mexe em código compartilhado/IA, não a cada passo. Não repita teste que já passou sem mudança no código.
 * Sem ADR para decisão trivial, sem relatórios longos, sem atualizar vários docs com a mesma informação, sem refatorar o que funciona sem motivo concreto. Decisões técnicas simples: decida e siga.
 
+## Tarefa num módulo (agentes)
+
+* Antes de editar um módulo, leia o contexto dele se existir (`server/<modulo>/CLAUDE.md`, mesmo arquivo que
+  `AGENTS.md` e que a cópia em `src/modules/<modulo>/`). O Claude Code o carrega ao ler arquivos da pasta; o Codex
+  só quando a sessão começa dentro dela. Hoje: `server/entretenimento/CLAUDE.md` (módulo de referência).
+* Fique no módulo: `npm run escopo -- <modulo>` (ou `npm run verificar -- --escopo <modulo>`) falha se a mudança
+  tocar outro domínio, hub, shell ou plataforma. Precisa mesmo sair? Peça autorização ao usuário e use
+  `--autorizar <caminho>`. Detalhes: `docs/arquitetura/harness-de-agentes.md`.
+* Validar só o módulo: `npm run verificar -- --dominio <modulo>`.
+
 ## Antes de concluir
 
 1. Os dois `tsc --noEmit` passam e os testes afetados também (o guardrail do catálogo de IA, se mexeu em IA).
