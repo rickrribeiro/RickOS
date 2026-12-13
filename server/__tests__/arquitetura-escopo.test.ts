@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { foraDoEscopo } from '../../scripts/arquitetura/escopo'
+import path from 'node:path'
+import { foraDoEscopo, traducoesDoModulo } from '../../scripts/arquitetura/escopo'
 
 /** Guardrail de escopo (Fase 3, entrega 3.8): tarefa de um módulo só muda arquivos dele. */
 describe('arquitetura · escopo de uma tarefa de módulo', () => {
@@ -53,5 +54,12 @@ describe('arquitetura · escopo de uma tarefa de módulo', () => {
 
   it('módulo desconhecido é erro (não "tudo fora")', () => {
     assert.throws(() => foraDoEscopo('nao-existe', ['x']), /módulo desconhecido/)
+  })
+
+  it('traduções do módulo: as que o manifesto do front declara (não só <id>.ts)', () => {
+    const raiz = path.resolve(__dirname, '..', '..')
+    assert.deepEqual(traducoesDoModulo(raiz, 'entretenimento'), ['entretenimento'])
+    const fora = foraDoEscopo('habitos', ['src/i18n/locales/en/habits.ts', 'src/i18n/locales/en/todo.ts'], [], ['habits', 'goals']).map((f) => f.arquivo)
+    assert.deepEqual(fora, ['src/i18n/locales/en/todo.ts'])
   })
 })

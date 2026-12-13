@@ -15,7 +15,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { arquivosDoRepo, construirGrafo } from './arquitetura/grafo'
-import { foraDoEscopo } from './arquitetura/escopo'
+import { foraDoEscopo, traducoesDoModulo } from './arquitetura/escopo'
 import { moduloDe, moduloPorId } from './arquitetura/mapa'
 
 const raiz = path.resolve(import.meta.dirname, '..')
@@ -94,7 +94,7 @@ function main(): void {
   const escopo = valor('--escopo')
   if (escopo) {
     const autorizados = args.flatMap((a, i) => (args[i - 1] === '--autorizar' ? [a] : []))
-    const fora = foraDoEscopo(escopo, alterados(), autorizados)
+    const fora = foraDoEscopo(escopo, alterados(), autorizados, traducoesDoModulo(raiz, escopo))
     if (fora.length) {
       console.log(`FORA DO ESCOPO do módulo ${escopo}:\n${fora.map((f) => `  ${f.arquivo}  (${f.categoria}: ${f.dono})`).join('\n')}`)
       process.exit(1)
