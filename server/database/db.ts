@@ -760,6 +760,7 @@ function seedFinanceCategories(database: Database): void {
 let opening: Promise<Database> | null = null
 
 export async function getDb(): Promise<Database> {
+  if (encerrado) throw new Error('[rickOS] O servidor está encerrando: o banco já foi fechado e não reabre neste processo.')
   if (falhaPersistencia) throw erroDePersistencia()
   if (db) return db
   if (!opening) {
@@ -1164,6 +1165,23 @@ export function escreverAtomico(arquivo: string, data: Uint8Array): void {
     if (['EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'EISDIR'].includes(codigoDe(e))) return
     throw new Error(`o arquivo novo já substituiu o anterior, mas a sincronização da pasta falhou (${codigoDe(e)}): durabilidade indeterminada`)
   }
+}
+
+let encerrado = false
+/**
+ * Encerramento definitivo do processo: grava, fecha e libera a trava; depois disso getDb() recusa (nenhum job
+ * atrasado reabre o banco). Se a persistência estava interrompida ou a gravação final falha, LANÇA — o
+ * processo deve sair com erro, sabendo que o arquivo tem o último estado gravado (nada foi sobrescrito).
+ */
+export function encerrarPersistencia(): void {
+  encerrado = true
+  if (falhaPersistencia) {
+    const erro = erroDePersistencia()
+    recarregarDoArquivo()
+    if (dbPath) liberarTrava(dbPath)
+    throw erro
+  }
+  closeDb()
 }
 
 export function closeDb(): void {

@@ -233,7 +233,7 @@ import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
 import { memoryTick } from './memory/jobs'
 import { recoverConversations, registerAiConvRpc } from './aiconv/rpc'
-import { startChatsEngine } from './chats/sync'
+import { startChatsEngine, stopChatsEngine } from './chats/sync'
 import { schedulerTick as flightsTick, bootFlights } from './flights/runner'
 import { encodeSecret, decodeSecret, legacySecrets, SERVER_ONLY_KEYS } from './services/secrets'
 import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, setNewsCategories } from './services/news'
@@ -405,43 +405,53 @@ async function maybeMonthlyReservedReminder(): Promise<void> {
 }
 
 let schedulerStarted = false
+/** Timers do agendador, para o encerramento parar tudo antes de fechar o banco. */
+const timersDoAgendador: NodeJS.Timeout[] = []
+const agendar = (fn: () => void, ms: number): void => void timersDoAgendador.push(setTimeout(fn, ms))
+const repetir = (fn: () => void, ms: number): void => void timersDoAgendador.push(setInterval(fn, ms))
+/** Para os motores de fundo (regras, agentes, sincronizações, mensagens). Chamado pelo encerramento do servidor. */
+export function stopScheduler(): void {
+  for (const t of timersDoAgendador.splice(0)) clearTimeout(t)
+  stopChatsEngine()
+  schedulerStarted = false
+}
 /** Background engines (rules, scheduled agents, Google sync) — run while the server is up. */
 export function startScheduler(): void {
   if (schedulerStarted) return
   schedulerStarted = true
   // Rules engine: evaluate every minute.
-  setTimeout(() => void evaluateRules(), 15000)
-  setInterval(() => void evaluateRules(), 60 * 1000)
+  agendar(() => void evaluateRules(), 15000)
+  repetir(() => void evaluateRules(), 60 * 1000)
   // Scheduled agents: check every 5 minutes (+ shortly after boot).
-  setTimeout(() => void runScheduledJobs(), 20000)
-  setInterval(() => void runScheduledJobs(), 5 * 60 * 1000)
+  agendar(() => void runScheduledJobs(), 20000)
+  repetir(() => void runScheduledJobs(), 5 * 60 * 1000)
   // Google Calendar: sync diário às 7h (checa a cada 5 min).
-  setTimeout(() => void maybeDailyGoogleSync(), 10000)
-  setInterval(() => void maybeDailyGoogleSync(), 5 * 60 * 1000)
+  agendar(() => void maybeDailyGoogleSync(), 10000)
+  repetir(() => void maybeDailyGoogleSync(), 5 * 60 * 1000)
   // Radar de projetos: notificações 1x/dia (pausa vencida, foco sem próxima ação, ciclos…).
-  setTimeout(() => void checkProjectRadar().catch(() => undefined), 60000)
+  agendar(() => void checkProjectRadar().catch(() => undefined), 60000)
   void recoverDelegations().catch(() => undefined)
   void recoverConversations().catch((e) => console.error('[prompt-runner] recuperação', e))
   // Finanças: investimentos do Open Finance no 1º dia útil do mês (checa de hora em hora).
-  setTimeout(() => void maybeMonthlyInvestmentSync(), 90_000)
-  setInterval(() => void maybeMonthlyInvestmentSync(), 60 * 60 * 1000)
+  agendar(() => void maybeMonthlyInvestmentSync(), 90_000)
+  repetir(() => void maybeMonthlyInvestmentSync(), 60 * 60 * 1000)
   // Finanças: lembrete de revisar o saldo separado no começo do mês (checa de hora em hora).
-  setTimeout(() => void maybeMonthlyReservedReminder(), 100_000)
-  setInterval(() => void maybeMonthlyReservedReminder(), 60 * 60 * 1000)
+  agendar(() => void maybeMonthlyReservedReminder(), 100_000)
+  repetir(() => void maybeMonthlyReservedReminder(), 60 * 60 * 1000)
   // Finanças: pareia estornos pendentes no boot (cobre dados já importados).
-  setTimeout(() => void reconcileRefunds().catch((e) => console.error('[estornos]', e)), 4000)
+  agendar(() => void reconcileRefunds().catch((e) => console.error('[estornos]', e)), 4000)
   // Finanças: recorrência é derivada das transações — recalcula no boot (cobre a migração e regras novas).
-  setTimeout(() => void recomputeRecurring().catch((e) => console.error('[recorrência]', e)), 5000)
-  setInterval(() => void checkProjectRadar().catch(() => undefined), 60 * 60 * 1000)
+  agendar(() => void recomputeRecurring().catch((e) => console.error('[recorrência]', e)), 5000)
+  repetir(() => void checkProjectRadar().catch(() => undefined), 60 * 60 * 1000)
   // Passagens: retoma execuções interrompidas, migra registros antigos e dispara monitores vencidos.
   void bootFlights().catch((e) => console.error('[flights] boot', e))
-  setTimeout(() => void flightsTick().catch(() => undefined), 45000)
-  setInterval(() => void flightsTick().catch(() => undefined), 5 * 60 * 1000)
+  agendar(() => void flightsTick().catch(() => undefined), 45000)
+  repetir(() => void flightsTick().catch(() => undefined), 5 * 60 * 1000)
   // Central de Mensagens: sincronização (tempo real + polling) e lembretes.
   startChatsEngine()
   // Memória Pessoal: expiração, retenção e (só se ligados) Memory Agent e consolidação.
-  setTimeout(() => void memoryTick().catch(() => undefined), 90000)
-  setInterval(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
+  agendar(() => void memoryTick().catch(() => undefined), 90000)
+  repetir(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
 }
 
 // ── IPC: Tags ─────────────────────────────────────────────────────────────────

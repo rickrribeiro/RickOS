@@ -65,13 +65,23 @@ function setState(state: ProviderState, message: string | null = null): void {
   broadcast('chats:status', getStatus())
 }
 
+let timersLembretes: NodeJS.Timeout[] = []
 export function startChatsEngine(): void {
   if (started) return
   started = true
   void reconfigure()
   // lembretes vencidos: checa a cada minuto
-  setInterval(() => void checkReminders().catch(() => undefined), 60_000)
-  setTimeout(() => void checkReminders().catch(() => undefined), 30_000)
+  timersLembretes = [setInterval(() => void checkReminders().catch(() => undefined), 60_000), setTimeout(() => void checkReminders().catch(() => undefined), 30_000)]
+}
+
+/** Para sincronização, tempo real e lembretes (encerramento do servidor). */
+export function stopChatsEngine(): void {
+  for (const t of timersLembretes) clearTimeout(t)
+  timersLembretes = []
+  stopRealtime()
+  if (timer) clearTimeout(timer)
+  timer = null
+  started = false
 }
 
 /** Reaplica a configuração (chamado ao salvar Configurações → Mensagens). */

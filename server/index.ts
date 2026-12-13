@@ -3,11 +3,11 @@ import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
 import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { getDb, saveDb, closeDb, dbFilePath, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { getDb, saveDb, encerrarPersistencia, dbFilePath, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
-import { callRpc, handlers, startScheduler } from './rpc'
+import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
 import { recuperarEstudosNoBoot } from './estudos/rpc'
 import { subscribe } from './events'
 import { finishGoogleConnect } from './services/google'
@@ -211,13 +211,17 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       // A conexão SSE do navegador nunca termina sozinha: sem fechá-la, o app.close() espera
       // para sempre e o processo fica vivo SEM a porta, gravando no mesmo banco que o próximo
       // servidor (dois escritores do sql.js = um apaga o que o outro gravou).
+      // 1. nada novo começa: agendador e motores de fundo param
+      stopScheduler()
       stopAssisted()
       // Prompt Runner: mata os processos do Claude e grava os turnos como interrompidos
       await stopAllRuns().catch(() => undefined)
+      // 2. requisições em andamento terminam (até 3 s) e a porta fecha
       const closing = app.close()
       app.server.closeAllConnections?.()
       await Promise.race([closing, new Promise((r) => setTimeout(r, 3000))])
-      closeDb()
+      // 3. gravação final + trava liberada; falha aqui rejeita close() (o processo sai com erro)
+      encerrarPersistencia()
     }
   }
 }
