@@ -19,7 +19,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: process.env.RICKOS_WEB_HOST || '127.0.0.1',
-    port: Number(process.env.RICKOS_WEB_PORT || 5317),
+    port: Number(process.env.RICKOS_WEB_PORT || 5320),
     strictPort: true,
     proxy: {
       '/api': { target: SERVER, changeOrigin: true }

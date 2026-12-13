@@ -8,7 +8,7 @@ Stack: Electron + React 18 + TypeScript + Vite (`electron-vite`) · servidor **F
 
 ```bash
 npm run dev        # desktop em Development (Electron + servidor embutido em :4320 se nenhum responder)
-npm run dev:web    # Development: servidor (tsx watch) em :4320 + Vite em http://127.0.0.1:5317, dados em .rickos-dev/dados
+npm run dev:web    # Development: servidor (tsx watch) em :4320 + Vite em http://127.0.0.1:5320, dados em .rickos-dev/dados
 npx tsc -p tsconfig.node.json --noEmit   # typecheck servidor + electron
 npx tsc -p tsconfig.web.json  --noEmit   # typecheck front
 npm run build:web && npm start           # produção web (dist/ + dist-server/)

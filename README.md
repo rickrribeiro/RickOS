@@ -36,7 +36,7 @@ Pré-requisitos: **Node.js 18+** e npm. Para os recursos de IA, o **Claude Code 
 ```bash
 npm install
 npm run dev        # desenvolvimento: desktop (Electron); servidor embutido em :4320
-npm run dev:web    # desenvolvimento: servidor em :4320 + Vite em http://127.0.0.1:5317
+npm run dev:web    # desenvolvimento: servidor em :4320 + Vite em http://127.0.0.1:5320
 ```
 
 > **Dados reais só no Stable.** Do checkout, tudo roda em **Development**: dados sintéticos em `.rickos-dev/dados`

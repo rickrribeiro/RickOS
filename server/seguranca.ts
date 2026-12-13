@@ -117,7 +117,7 @@ export function montarPolitica(): Politica {
   for (const o of [...lista(process.env.RICKOS_ALLOWED_ORIGINS), ...origensExtrasDeProcesso]) origens.add(normOrigem(o))
   // `npm run dev:web`: o Vite (porta da web) faz proxy de /api — só essas duas origens, explícitas
   if (process.env.RICKOS_DEV_WEB === '1') {
-    const p = Number(process.env.RICKOS_WEB_PORT || 5317)
+    const p = Number(process.env.RICKOS_WEB_PORT || 5320)
     if (!Number.isInteger(p) || p <= 0) throw new Error('[rickOS] RICKOS_WEB_PORT inválido')
     origens.add(`http://127.0.0.1:${p}`)
     origens.add(`http://localhost:${p}`)
