@@ -199,13 +199,30 @@ app.on('will-quit', () => {
 })
 
 app.on('window-all-closed', () => {
-  // On macOS the app (and the embedded server, so the phone keeps working) stays alive.
-  if (process.platform !== 'darwin') {
-    void embedded?.close()
-    app.quit()
-  }
+  // On macOS the app stays alive (Dock). Elsewhere quitting goes through before-quit, which waits for the server.
+  if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', () => {
-  void embedded?.close()
+// N3: com servidor embutido (só Development), o app só termina depois que o servidor fecha e grava o banco.
+// Se o fechamento falha ou passa de 10 s, sai com código 1 (o banco fica no último estado gravado).
+let encerrando = false
+app.on('before-quit', (e) => {
+  if (!embedded || encerrando) return
+  e.preventDefault()
+  encerrando = true
+  const limite = setTimeout(() => {
+    console.error('[rickOS] o servidor embutido não fechou em 10 s; saindo sem confirmar a última gravação.')
+    app.exit(1)
+  }, 10_000)
+  embedded.close().then(
+    () => {
+      clearTimeout(limite)
+      app.exit(0)
+    },
+    (err: unknown) => {
+      clearTimeout(limite)
+      console.error('[rickOS] falha ao fechar o servidor embutido:', err instanceof Error ? err.message : err)
+      app.exit(1)
+    }
+  )
 })
