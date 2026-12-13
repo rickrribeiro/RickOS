@@ -3,7 +3,9 @@ import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBa
 import type { BackupEstado, BackupTentativa, NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
-import { ENT_METHODS, type EntWindowApi } from '../modules/entretenimento/api'
+import type { EntWindowApi } from '../modules/entretenimento/api'
+import { contratoEnt, type EntAtualizado } from '../../shared/entretenimentoContrato'
+import { clienteDe } from './contratos'
 import { LINKS_METHODS, type LinksWindowApi } from '../modules/links/api'
 import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
@@ -50,10 +52,7 @@ function memoryApi(): MemoryWindowApi {
 
 /** `window.api.ent`: canais `ent:<método>` + evento `ent:updated` (Entretenimento). */
 function entApi(): EntWindowApi {
-  const out: Record<string, unknown> = {}
-  for (const m of ENT_METHODS) out[m] = (...args: unknown[]) => invoke(`ent:${m}`, ...args)
-  out.onUpdated = (cb: (p: { kind: string; obraId: number | null }) => void) => subscribe('ent:updated', (p) => cb(p as { kind: string; obraId: number | null }))
-  return out as unknown as EntWindowApi
+  return { ...clienteDe(contratoEnt), onUpdated: (cb) => subscribe('ent:updated', (p) => cb(p as EntAtualizado)) }
 }
 
 /** `window.api.links`: canais `links:<método>` + evento `links:changed` (Links V2). */
