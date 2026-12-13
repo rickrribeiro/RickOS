@@ -38,7 +38,7 @@ before(async () => {
   dbm = await import('../../database/db')
   sql = await import('../sql')
   // 1) banco completo atual → 2) rebaixado para o v47 (sem as tabelas e colunas da migração 48) com dados v1
-  const db = await dbm.getDb()
+  const db = await dbm.getDbSqlJs()
   // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
   db.run('PRAGMA foreign_keys = OFF')
   for (const t of db.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'study_v2_%'")[0]?.values ?? []) db.run(`DROP TABLE ${t[0]}`)

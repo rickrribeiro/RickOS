@@ -15,8 +15,7 @@ import { describe, it } from 'node:test'
 const ROOT = path.resolve(__dirname, '../..')
 
 const INFRA: Record<string, string> = {
-  'server/backup/captura.ts': 'abre a CÓPIA do backup para conferir integridade, nunca o banco em uso',
-  'server/links/migracao.ts': 'migração 50, executada por database/db.ts durante a abertura do banco (antes da camada)'
+  'server/backup/captura.ts': 'abre a CÓPIA do backup para conferir integridade, nunca o banco em uso'
 }
 
 const DRIVER = /(from\s+|import\(\s*)['"](sql\.js|node:sqlite|better-sqlite3)['"]/

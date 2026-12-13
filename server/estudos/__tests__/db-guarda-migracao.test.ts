@@ -19,7 +19,7 @@ let dbm: typeof import('../../database/db')
 before(async () => {
   dbm = await import('../../database/db')
   // banco novo (arquivo inexistente); depois é rebaixado para v47 com dados
-  const db = await dbm.getDb()
+  const db = await dbm.getDbSqlJs()
   // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
   db.run('PRAGMA foreign_keys = OFF')
   for (const t of db.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'study_v2_%'")[0]?.values ?? []) db.run(`DROP TABLE ${t[0]}`)
@@ -35,7 +35,7 @@ before(async () => {
 describe('migração de banco existente', () => {
   it('migra sem pedir autorização, faz cópia pré-migração e preserva os dados', async () => {
     const antes = sha()
-    const db = await dbm.getDb()
+    const db = await dbm.getDbSqlJs()
     assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
     assert.equal(db.exec("SELECT name FROM study_topics")[0].values[0][0], 'legado')
     const copia = fs.readdirSync(fs.realpathSync(dir)).find((f) => new RegExp(`^pre-migracao-v47-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f))

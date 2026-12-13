@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, it, mock } from 'node:test'
-import initSqlJs from 'sql.js'
+import { DatabaseSync } from 'node:sqlite'
 
 const REFERENCIA = path.join(__dirname, 'fixtures', 'persistencia-diferencial.json')
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-diferencial-'))
@@ -85,20 +85,27 @@ async function roteiro(): Promise<void> {
 
 /** Dump canônico do arquivo gravado: por tabela, nº de linhas e sha256 das linhas em ordem de rowid. */
 async function dumpDoArquivo(arquivo: string): Promise<Record<string, { linhas: number; sha256: string }>> {
-  const SQL = await initSqlJs({ locateFile: () => path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm') })
-  const db = new SQL.Database(fs.readFileSync(arquivo))
+  // leitor independente do motor da aplicação: uma conexão SQLite nova, somente leitura, que vê o que está no disco
+  // (arquivo principal + WAL, se houver) — como o sqlite3 ou outra ferramenta veria
+  const db = new DatabaseSync(arquivo, { readOnly: true })
+  const val = (sql: string): unknown => Object.values(db.prepare(sql).get() as object)[0]
   try {
-    // carimbos do relógio do SQLite (DEFAULT CURRENT_TIMESTAMP etc.) não são fixáveis: viram um marcador
-    const hojeSqlite = String(db.exec("SELECT date('now')")[0].values[0][0])
-    const normal = (v: unknown): unknown => (typeof v === 'string' && v.startsWith(hojeSqlite) ? '<agora-sqlite>' : v instanceof Uint8Array ? `blob:${Buffer.from(v).toString('base64')}` : v)
-    const tabelas = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")[0].values.map((r) => String(r[0]))
+    // carimbos do relógio do SQLite (DEFAULT CURRENT_TIMESTAMP etc.) não são fixáveis: viram um marcador. O dia é o
+    // do relógio SIMULADO (o sql.js, em WASM, lê o Date do JS; o SQLite nativo lê o relógio do sistema) e também o
+    // do relógio real (carimbos gravados pelo motor nativo)
+    const dias = [new Date().toISOString().slice(0, 10), String(val("SELECT date('now')"))]
+    const normal = (v: unknown): unknown => (typeof v === 'string' && dias.some((d) => v.startsWith(d)) ? '<agora-sqlite>' : v instanceof Uint8Array ? `blob:${Buffer.from(v).toString('base64')}` : v)
+    const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => String(r.name))
     const out: Record<string, { linhas: number; sha256: string }> = {}
-    out['__user_version'] = { linhas: Number(db.exec('PRAGMA user_version')[0].values[0][0]), sha256: '' }
+    out['__user_version'] = { linhas: Number(val('PRAGMA user_version')), sha256: '' }
     for (const t of tabelas) {
-      const r = db.exec(`SELECT * FROM "${t}" ORDER BY rowid`)[0]
+      const st = db.prepare(`SELECT * FROM "${t}" ORDER BY rowid`)
+      const colunas = st.columns().map((c) => c.name)
+      st.setReturnArrays(true)
+      const valores = st.all() as unknown as unknown[][]
       // study_topics.uid vem de randomblob() do próprio SQLite (não fixável): só a presença é comparada
       const valor = (c: string, v: unknown): unknown => (t === 'study_topics' && c === 'uid' ? (v ? '<uid>' : v) : normal(v))
-      const linhas = r ? r.values.map((v) => JSON.stringify(Object.fromEntries(r.columns.map((c, i) => [c, valor(c, v[i])])))) : []
+      const linhas = valores.map((v) => JSON.stringify(Object.fromEntries(colunas.map((c, i) => [c, valor(c, v[i])]))))
       out[t] = { linhas: linhas.length, sha256: crypto.createHash('sha256').update(linhas.join('\n')).digest('hex') }
     }
     return out

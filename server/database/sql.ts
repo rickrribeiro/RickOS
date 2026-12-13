@@ -15,8 +15,9 @@
  * Não é ORM nem query builder: SQL continua escrito à mão, com parâmetros posicionais.
  */
 import type { Database } from 'sql.js'
-import { ambienteDoProcesso } from '../ambiente'
-import { getDb, saveDb } from './db'
+import { abrirNativa, exigirGravavel, falhaNativa, getDbSqlJs, motorDoBanco, saveDb, type MomentoNativo } from './db'
+import * as nativo from './nativo'
+import type { DatabaseSync } from './nativo'
 
 export type Valor = string | number | null | Uint8Array
 export type Linha = Record<string, unknown>
@@ -46,7 +47,7 @@ export interface Motor {
 
 const INSERE = /^\s*(INSERT|REPLACE|WITH)\b/i
 
-// ── motor sql.js (o driver ativo) ────────────────────────────────────────────
+// ── motor sql.js (janela de transição; o nativo é o outro) ───────────────────
 
 const motoresSqlJs = new WeakMap<Database, Motor>()
 
@@ -89,30 +90,63 @@ function motorSqlJs(db: Database): Motor {
   return m
 }
 
-let fabricaDeTeste: (() => Promise<Motor>) | null = null
+// ── motor nativo (node:sqlite, WAL) ───────────────────────────────────────────
+
+const motoresNativos = new WeakMap<DatabaseSync, Motor>()
 
 /**
- * Só no test runner: troca o motor (prova de conceito de outro driver, entrega 2.9). Em qualquer outro ambiente
- * lança: a aplicação usa sempre o sql.js até a troca de driver ser aprovada.
+ * Motor sobre a conexão nativa aberta pelo db.ts. Cada COMMIT (ou comando fora de transação) já está no arquivo:
+ * `persistir()` só confere que não houve fail-stop. Erros do driver passam por `falhaNativa` (grave = fail-stop;
+ * ocupado/constraint/SQL = erro normal da operação). Toda escrita confere antes trava e identidade do arquivo.
  */
-export function usarMotorDeTeste(fabrica: (() => Promise<Motor>) | null): void {
-  if (ambienteDoProcesso() !== 'test') throw new Error('[rickOS] troca de motor SQLite só é permitida em testes')
-  fabricaDeTeste = fabrica
-}
-
-/**
- * RICKOS_TESTE_MOTOR=node-sqlite (só no test runner) roda a camada sobre o node:sqlite (prova de conceito, 2.9).
- * Import dinâmico: fora dos testes o módulo nem é avaliado.
- */
-async function motorPorVariavel(): Promise<(() => Promise<Motor>) | null> {
-  if (process.env.RICKOS_TESTE_MOTOR !== 'node-sqlite' || ambienteDoProcesso() !== 'test') return null
-  return (await import('./motorNodeSqlite')).motorNodeSqlite
+function motorNativo(d: DatabaseSync): Motor {
+  const existente = motoresNativos.get(d)
+  if (existente) return existente
+  const comandoDe = nativo.cacheDeComandos(d)
+  let ultimoId = 0
+  const guardar = <T>(momento: MomentoNativo, f: () => T): T => {
+    try {
+      return f()
+    } catch (e) {
+      throw falhaNativa(e, momento)
+    }
+  }
+  const conexao: Conexao = {
+    all: <T>(sql: string, params: readonly Valor[] = []): T[] => {
+      saveDb() // só confere o fail-stop (no-op no nativo)
+      return guardar('leitura', () => nativo.todas<T>(comandoDe(sql), params))
+    },
+    one: <T>(sql: string, params: readonly Valor[] = []): T | null => {
+      saveDb()
+      return guardar('leitura', () => nativo.uma<T>(comandoDe(sql), params))
+    },
+    run(sql, params = []) {
+      if (!emTx) exigirGravavel()
+      else saveDb()
+      const r = guardar(emTx ? 'transacao' : 'comando', () => nativo.executarComando(comandoDe(sql), params))
+      if (INSERE.test(sql)) ultimoId = r.lastInsertRowid
+      return { changes: r.changes, lastInsertRowid: ultimoId }
+    },
+    get ultimoId() {
+      return ultimoId
+    }
+  }
+  const m: Motor = {
+    conexao,
+    executar(sql) {
+      const cmd = sql.trim().split(/\s+/)[0].toUpperCase()
+      if (cmd === 'BEGIN') exigirGravavel()
+      guardar(cmd === 'BEGIN' ? 'inicio' : cmd === 'COMMIT' ? 'commit' : cmd === 'ROLLBACK' ? 'rollback' : 'transacao', () => d.exec(sql))
+    },
+    persistir: () => saveDb()
+  }
+  motoresNativos.set(d, m)
+  return m
 }
 
 let ultimoMotor: Motor | null = null
 async function motor(): Promise<Motor> {
-  const fabrica = fabricaDeTeste ?? (await motorPorVariavel())
-  ultimoMotor = fabrica ? await fabrica() : motorSqlJs(await getDb())
+  ultimoMotor = motorDoBanco() === 'nativo' ? motorNativo(await abrirNativa()) : motorSqlJs(await getDbSqlJs())
   return ultimoMotor
 }
 
@@ -134,7 +168,7 @@ export async function tx<T>(fn: (c: Conexao) => T): Promise<T> {
   emTx = true
   let r: T
   try {
-    m.executar('BEGIN')
+    m.executar('BEGIN IMMEDIATE') // pega a trava de escrita já no início (sem upgrade no meio da transação)
     try {
       r = fn(m.conexao)
       m.executar('COMMIT')

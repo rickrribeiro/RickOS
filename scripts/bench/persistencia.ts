@@ -77,7 +77,7 @@ async function main(): Promise<void> {
     setConfig({ dataDir: dir })
     dbm.closeDb()
     dbm.recarregarDoArquivo()
-    const db = await dbm.getDb()
+    const db = await dbm.getDbSqlJs()
     // enchimento sintético: textos de tamanhos variados (notas curtas a documentos), com índice
     db.run('CREATE TABLE IF NOT EXISTS bench_dados (id INTEGER PRIMARY KEY, grupo INTEGER, titulo TEXT, corpo TEXT, criadoEm TEXT)')
     db.run('CREATE INDEX IF NOT EXISTS bench_dados_grupo ON bench_dados(grupo)')
@@ -117,7 +117,7 @@ async function main(): Promise<void> {
     // memória num processo limpo (o heap do WASM não encolhe; medir aqui acumularia os tamanhos anteriores)
     r.memoriaMb = memoriaEmProcessoLimpo(arq)
     dbm.recarregarDoArquivo()
-    const d = await dbm.getDb()
+    const d = await dbm.getDbSqlJs()
     {
       const ic = new SQL.Database(fs.readFileSync(arq))
       r.integrityCheckMs = estat([ms(() => ic.exec('PRAGMA integrity_check'))])

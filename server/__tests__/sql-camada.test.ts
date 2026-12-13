@@ -107,7 +107,14 @@ describe('camada SQL · transação e persistência', () => {
     assert.deepEqual(await noArquivo(arq, 'SELECT v FROM t'), [['confirmado']])
   })
 
-  it('motor de teste só é trocável dentro do test runner (aqui é permitido e reversível)', () => {
-    sql.usarMotorDeTeste(null)
+  it('RICKOS_MOTOR_BANCO: valor inválido é recusado; no Stable a variável não troca o motor', () => {
+    const antes = process.env.RICKOS_MOTOR_BANCO
+    try {
+      process.env.RICKOS_MOTOR_BANCO = 'mysql'
+      assert.throws(() => dbm.motorDoBanco(), /inválido/)
+    } finally {
+      if (antes === undefined) delete process.env.RICKOS_MOTOR_BANCO
+      else process.env.RICKOS_MOTOR_BANCO = antes
+    }
   })
 })

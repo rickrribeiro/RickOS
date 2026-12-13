@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import initSqlJs, { type Database } from 'sql.js'
+import type { BancoSql } from '../../database/bancoSql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-mig-'))
 
@@ -46,7 +47,7 @@ async function bancoLegado(linhas: LinhaLegada[], extra = ''): Promise<Uint8Arra
   return bytes
 }
 
-function todas<T>(db: Database, sql: string, p: unknown[] = []): T[] {
+function todas<T>(db: Database | BancoSql, sql: string, p: unknown[] = []): T[] {
   const st = db.prepare(sql)
   st.bind(p as never)
   const out: T[] = []
@@ -55,7 +56,7 @@ function todas<T>(db: Database, sql: string, p: unknown[] = []): T[] {
   return out
 }
 
-async function abrirEm(bytes: Uint8Array | null): Promise<{ db: Database; dir: string }> {
+async function abrirEm(bytes: Uint8Array | null): Promise<{ db: BancoSql; dir: string }> {
   const { closeDb, getDb } = await import('../../database/db')
   const { setConfig } = await import('../../config')
   closeDb()
@@ -72,7 +73,7 @@ after(async () => {
 
 describe('migrações 50 a 52 — banco legado (2.000 links sintéticos)', () => {
   const origem = sinteticos(2000)
-  let db: Database
+  let db: BancoSql
   let dir: string
 
   it('abre, migra até a versão-alvo e grava cópia pré-migração', async () => {
