@@ -219,7 +219,7 @@ import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
 import type { DbTransaction, DbSkill, DbAgent, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
 import { syncGithubIssues, createIssueViaClaude } from './services/github'
-import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar, uploadFileToDrive } from './services/google'
+import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar } from './services/google'
 import { syncPluggy, syncPluggyInvestments, pluggyConfigured, createConnectToken, reclassifyInvestmentFlags } from './services/pluggy'
 import { categorizeNew, previewFinanceRules } from './services/financeRules'
 import { approveRuleSuggestion, isAnalyzingRules, listRuleSuggestions, rejectRuleSuggestion, suggestFinanceRules } from './services/financeRuleSuggestions'
@@ -1613,20 +1613,9 @@ ipcMain.handle('app:dbSize', async () => {
   return fs.statSync(dbFilePath()).size
 })
 
-ipcMain.handle('app:exportDbToDrive', async (_, email?: string) => {
-  try {
-    await getDb()
-    saveDb()
-    const now = new Date()
-    const pad = (n: number): string => String(n).padStart(2, '0')
-    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`
-    const fileName = `timetracker_snapshot_${stamp}.sqlite`
-    const r = await uploadFileToDrive(dbFilePath(), fileName, email)
-    return { ok: true, target: 'drive', message: tt('rpc.enviadoAoGoogleDrive', { account: r.account, name: r.name }), link: r.link }
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) }
-  }
-})
+// S4: enviar o banco ao Drive mandava dados pessoais em claro. Suspenso (sem fallback): o caminho seguro é o backup
+// criptografado (server/backup/). Arquivos que já estão no Drive não são tocados.
+ipcMain.handle('app:exportDbToDrive', async () => ({ ok: false, error: tt('rpc.exportacaoDriveSuspensa') }))
 
 /** Substitui o banco inteiro por um arquivo SQLite enviado (base64), pelo fluxo seguro (server/database/substituicao.ts). */
 ipcMain.handle('app:importDbData', async (_, base64: string) => {
