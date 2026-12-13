@@ -911,8 +911,11 @@ export async function updateHabit(
 }
 
 export async function deleteHabit(id: number): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM habits WHERE id = ?', [id])
+  return tx((db) => {
+    // o ON DELETE CASCADE só age com foreign_keys ligado (banco sem a integridade referencial deixaria órfãs)
+    run(db, 'DELETE FROM habit_entries WHERE habitId = ?', [id])
+    run(db, 'DELETE FROM habits WHERE id = ?', [id])
+  })
 }
 
 export async function getHabitEntries(date: string): Promise<DbHabitEntry[]> {

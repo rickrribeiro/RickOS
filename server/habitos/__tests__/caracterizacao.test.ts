@@ -60,10 +60,12 @@ describe('hábitos e metas · caracterização pelos canais', () => {
     assert.deepEqual(Object.keys(r[0]).sort(), ['completedAt', 'habitId', 'name'])
   })
 
-  it('excluir hábito some da lista', async () => {
+  it('excluir hábito some da lista e apaga as marcações dele, com ou sem a integridade referencial', async () => {
     const h = await rpc('habits:create', 'Excluir', 'daily', 1)
+    await rpc('habits:toggleEntry', h.id, '2026-05-01', 1)
     await rpc('habits:delete', h.id)
     assert.equal((await rpc('habits:getAll')).some((x: { id: number }) => x.id === h.id), false)
+    assert.equal((await rpc('habits:getEntries', '2026-05-01')).some((x: { habitId: number }) => x.habitId === h.id), false)
   })
 
   it('metas: criar (current 0, done 0, createdAt), listar do mês em ordem (pendentes primeiro, depois id), editar, excluir', async () => {
