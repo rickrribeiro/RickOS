@@ -2,7 +2,7 @@
 
 "Sistema operacional pessoal" local-first de um usuário só: time tracker, TODO/Inbox, hábitos, estudos (flashcards SM-2), finanças, viagens, CRM, projetos/GitHub e uma camada de IA que roda o **Claude Code CLI local**. UI e commits em **pt-BR**.
 
-Stack: Electron + React 18 + TypeScript + Vite (`electron-vite`) · servidor **Fastify** · **sql.js** (SQLite em WASM) · **Zustand**. Sem libs pesadas de UI: gráficos, markdown e drag-and-drop são feitos à mão.
+Stack: Electron + React 18 + TypeScript + Vite (`electron-vite`) · servidor **Fastify** · **node:sqlite** (SQLite nativo do Node 24, WAL; Node fixado em `.nvmrc`/`engines`) · **Zustand**. Sem libs pesadas de UI: gráficos, markdown e drag-and-drop são feitos à mão.
 
 ## Comandos
 
@@ -35,7 +35,7 @@ Desktop e web/celular (PWA) são **dois clientes do mesmo servidor e do mesmo ba
 UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
          → POST /api/rpc/<ns>:<ação>                   src/api/transport.ts (fetch + SSE)
          → ipcMain.handle('<ns>:<ação>')               server/rpc.ts (shim, não é Electron)
-         → funções em server/database/queries.ts       sql.js, só o servidor toca no banco
+         → funções em server/database/queries.ts       node:sqlite, só o servidor toca no banco
 ```
 
 | Caminho | O que é |
@@ -91,7 +91,8 @@ Molde simples para copiar: `todos` / `habits`.
 * Arquivos: download/upload via `src/api/files.ts`, nunca diálogos nativos.
 * Efeitos colaterais (CLI, rede, arquivos) ficam em `server/`, que não importa nada de Electron.
 * Servidor → clientes: `broadcast()` no servidor + `subscribe()` de `src/api/transport.ts`. Os canais estão listados em `server/events.ts`.
-* Banco só pela camada `server/database/sql.ts` (`ler`/`tx`/`conexao`): nada de importar `sql.js`, chamar `getDb`/`saveDb`/`export` fora de `server/database/` (o guardrail `arquitetura-banco.test.ts` quebra). Escrita em grupo = `tx(fn)` com `fn` síncrona.
+* Banco só pela camada `server/database/sql.ts` (`ler`/`tx`/`conexao`): nada de importar `node:sqlite`/`sql.js`, chamar `getDb`/`saveDb`/`export` fora de `server/database/` (o guardrail `arquitetura-banco.test.ts` quebra). Escrita em grupo = `tx(fn)` com `fn` síncrona.
+* Motor nativo em **WAL**: o estado atual é `timetracker.db` + `timetracker.db-wal`. Nunca apague `-wal`/`-shm` nem copie só o arquivo principal de um banco aberto (cópia = `capturarBancoPara`/`copiaConsistente`). O motor sql.js segue só para testes (`npm run test:sqljs`) até os critérios de remoção em `docs/operacao/persistencia.md`.
 * 🚨 **REGRA ABSOLUTA — toda chamada de IA está no catálogo.** Criou, mudou ou removeu qualquer lugar que chama IA (Claude Code, Codex, Gemini, `window.api.ai.*`, `runJson`/`runText`, CLI direto): atualize **no mesmo commit** a entrada em `shared/prompts/catalogo.ts` (motor, modelo, effort, prompt de exemplo; nome em `settings.iaChamada.<id>` nos 3 idiomas) e o `MANIFESTO` de `server/ia/__tests__/guardrails.test.ts`. Sem exceção: é o que aparece em Configurações → IA → "Onde a IA é usada". O guardrail (`npm test`) quebra se houver chamada fora do catálogo; **nunca** contorne o teste (nada de adicionar o arquivo em `TRANSPORTE` para silenciá-lo).
 * **Prompt de IA nunca fica cru no código** e **nunca se chama IA direto** (`runClaude`, CLI, SDK): defina a chamada em `shared/prompts/<módulo>/<nome>.ts` com a factory `definirChamada` (template com `{{variáveis}}` + `preparar(dados)` + padrões de motor/modelo/effort) e execute pelo gateway: `executarChamada(id, dados)` no servidor; `window.api.ai.start({ chamada, params })` / `runJson` / `runText` / `iaChamadas.montar` no front. Assim o usuário pode sobrescrever o prompt em Configurações → IA. Checklist em `shared/prompts/README.md`.
 * **Versões de prompts:** Produção mantém **uma versão vigente por finalidade**; candidatas são desenvolvidas e avaliadas no laboratório; aprovada, a nova versão substitui a anterior em produção (sem seletor novo na interface); a aposentada fica no laboratório só se tiver uso experimental concreto e, de resto, no histórico Git, com os metadados de proveniência preservados em `shared/prompts/estudos/v2/fontes/PROVENIENCIA.json`. Mais de uma versão simultânea em produção só com finalidade funcional ou necessidade de compatibilidade justificada. Detalhes em `shared/prompts/README.md` ("Versões de prompts").

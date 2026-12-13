@@ -1,8 +1,116 @@
-# Persistência: sql.js, camada de acesso e a decisão sobre SQLite nativo
+# Persistência: motor nativo (node:sqlite), sql.js, camada de acesso
 
 Esta é uma análise preliminar da Fase 1. A decisão em si é da Fase 2 (roadmap #18). Os números de cada máquina
 saem do benchmark (`npm run bench:persistencia -- --tamanhos 2,20,100 --repeticoes 15 --json <arquivo fora do repo>`),
 que usa só bancos sintéticos. Eles não são versionados.
+
+## Motor nativo (node:sqlite, WAL) — padrão desde a Fase 2 complementar
+
+Driver: `node:sqlite` do Node 24 (runtime fixado: `docs/operacao/stable.md`, "Runtime Node"). Código em
+`server/database/nativo.ts` (driver) e `server/database/db.ts` (abertura, fail-stop, cópias); os domínios continuam
+usando `server/database/sql.ts` e `queries.ts`, sem ver o driver.
+
+### Configuração aplicada em toda abertura
+
+| PRAGMA | Valor | Por quê |
+|---|---|---|
+| `journal_mode` | `WAL` (conferido; outro valor = erro) | commit grava só o WAL; leitores não bloqueiam o escritor |
+| `synchronous` | `FULL` | o WAL recebe fsync a cada commit |
+| `fullfsync` | `ON` | no macOS, `F_FULLFSYNC` (descarrega o cache do próprio disco); sem efeito em Linux/Windows |
+| `checkpoint_fullfsync` | `ON` | idem para o checkpoint (o padrão do SQLite é OFF mesmo com `fullfsync=ON`) |
+| `busy_timeout` | 5000 ms | espera por trava de outro processo antes de `SQLITE_BUSY` |
+| `wal_autocheckpoint` | 1000 páginas (≈ 4 MB) | checkpoint automático passivo |
+| `journal_size_limit` | 64 MiB | o WAL é truncado para no máximo isso depois de um checkpoint |
+| `foreign_keys` | pela política do rickOS (marca no banco / `RICKOS_INTEGRIDADE_REFERENCIAL`) | nunca o padrão do driver (ON) |
+
+Perfil de durabilidade (`RICKOS_SQLITE_DURABILIDADE`, padrão `full-fullfsync`; os PRAGMAs efetivos saem em
+`pragmasDoBanco()` e no meta do benchmark):
+
+| Perfil | PRAGMAs | Queda de energia / kernel panic |
+|---|---|---|
+| `full-fullfsync` (padrão) | FULL + fullfsync ON + checkpoint_fullfsync ON | nada confirmado se perde (o commit só retorna depois do flush do cache do disco) |
+| `full` | FULL + fullfsync OFF + checkpoint_fullfsync ON | no macOS, commits dos últimos instantes podem se perder (estavam no cache do disco); o banco continua íntegro. Linux/Windows: igual ao padrão |
+| `normal` | NORMAL + checkpoint_fullfsync ON | commits desde o último checkpoint podem se perder (o WAL não recebe fsync a cada commit); o banco continua íntegro |
+
+Um travamento só do processo (kill -9, crash do Node) não perde nada confirmado em nenhum perfil. A escolha do
+perfil é do usuário; o padrão não enfraquece a garantia que o sql.js já dava (`fs.fsync` do Node = `F_FULLFSYNC`).
+
+### Abertura, checkpoints e crescimento do WAL
+
+* Abertura: sistema de arquivos local (recusa NFS, SMB/CIFS, AFP, WebDAV, sshfs/FUSE, 9p: o WAL exige memória
+  compartilhada no mesmo host); cabeçalho e `user_version` (schema futuro recusado antes de qualquer mudança);
+  `quick_check`; ensaio das migrações numa transação desfeita; cópia `pre-migracao-*` se o schema muda; cópia
+  `pre-conversao-nativo-*` se o banco ainda não está em WAL; WAL + durabilidade; schema, migrações, seeds e marcas numa
+  única transação; `foreign_keys` pela política; 600 em banco, `-wal` e `-shm`.
+* Checkpoint: automático (passivo) a cada ~1000 páginas; completo (`TRUNCATE`) no encerramento limpo. Leitor
+  externo com transação longa impede o checkpoint: o WAL cresce até ele terminar (nada se perde; teste
+  `concorrencia-nativa`). Checkpoint incompleto no encerramento só gera aviso: os dados confirmados ficam no WAL e
+  entram no arquivo principal na próxima abertura.
+* Encerramento abrupto: transações confirmadas estão no WAL; a próxima abertura as recupera sozinha. Transação
+  não confirmada some inteira. **Nunca apague `-wal` ou `-shm` à mão** (é perder commits ou corromper).
+* Event loop: o `node:sqlite` é síncrono. Cada commit bloqueia o event loop pelo tempo do fsync (≈ 3–4 ms por commit
+  com `fullfsync` no macOS, medido; muito menos sem ele), contra dezenas a ~100 ms por gravação do sql.js em bancos
+  grandes. Cópias (`VACUUM INTO`) também bloqueiam, proporcionalmente ao tamanho.
+* Conexões: o processo do rickOS tem UMA conexão de escrita. A trava de escritor único (`<banco>.lock`, Fase 1) continua
+  valendo: a concorrência do SQLite não autoriza duas instâncias do rickOS no mesmo banco. Leitores externos
+  (`sqlite3 -readonly`, verificação de backup) são seguros; um escritor externo é coordenado pelo SQLite (o rickOS
+  recebe `SQLITE_BUSY` como erro normal) mas não é suportado.
+
+### Falhas e fail-stop
+
+| Classe | Códigos (primários) | Efeito |
+|---|---|---|
+| grave | READONLY 8, IOERR 10, CORRUPT 11, FULL 13, CANTOPEN 14, PROTOCOL 15, NOTADB 26 | **fail-stop**: escritas recusadas até reiniciar; encerra sem checkpoint |
+| ocupado | BUSY 5, LOCKED 6 | erro da operação; o app segue |
+| comum | constraint, sintaxe, validação | erro da operação; o app segue |
+
+A mensagem do fail-stop diz o momento: antes/durante a transação = "desfeita; nada gravado"; no `COMMIT` ou num
+comando avulso = "resultado INDETERMINADO" (a próxima abertura mostra um estado consistente, com ou sem a escrita,
+nunca pela metade). Sucesso só é respondido depois do `COMMIT` retornar. Troca/remoção do arquivo por fora (inode)
+também é fail-stop. Testes: `sql-camada` (SQLITE_FULL e READONLY reais; IOERR no COMMIT injetado na fronteira do
+driver, documentado como simulação), `persistencia-atomica`, `encerramento` (SIGKILL logo após escrita confirmada).
+
+### Cópias
+
+Snapshot diário, cópias antes de operações destrutivas, exportação, backup e restauração usam cópia consistente
+(`VACUUM INTO` numa conexão do próprio processo → temporário 600 → `integrity_check` → fsync → link para o nome final,
+nunca sobrescreve → fsync da pasta). A cópia sai em journal clássico, autocontida, legível por qualquer `sqlite3`.
+Nunca se copia só o arquivo principal de um banco WAL ativo. Scripts offline (`reparar-orfaos`, `rollback.mjs
+--restaurar-banco`) recusam enquanto houver escritas confirmadas só no `-wal`.
+
+### APIs legadas da camada (`conexao`, `gravar`, `gravarAgora`, `persistirAgora`) no motor nativo
+
+Fora de `server/database`: `sql.gravar` 0 chamadas, `gravarAgora` 0, `conexao()` 50 (15 arquivos), `persistirAgora()`
+34 (8 arquivos: memória, aiconv, links/importação, capas). No nativo, cada `c.run` fora de `tx()` é um commit próprio
+e durável quando retorna; `gravar`/`gravarAgora`/`persistirAgora` não gravam arquivo: só conferem o fail-stop (o
+dado já foi confirmado). Diferença: uma sequência de `c.run` síncronos sem `tx()` deixa de ser tudo-ou-nada no disco.
+O único caso com mais de um comando síncrono seguido (`aiconv.deleteConversation`) passou para `tx()`; os demais têm
+uma escrita ou `await` entre as escritas (já não eram atômicos). Código novo: use `tx()`.
+
+### Linux e Windows
+
+* `fullfsync`/`checkpoint_fullfsync` não têm efeito fora do macOS; `synchronous=FULL` usa `fsync` (Linux) ou
+  `FlushFileBuffers` (Windows). fsync da pasta não existe no Windows (tratado como não suportado).
+* Permissões 600 são POSIX; no Windows a proteção é a ACL do perfil do usuário.
+* Detecção de sistema de arquivos remoto: macOS (`mount`), Linux (`/proc/mounts`), Windows só caminhos UNC
+  (`\\servidor\...`); unidade de rede mapeada com letra não é detectada — não use.
+* O lançador do Stable (`rickos-stable.sh`) é POSIX; no Windows rode `node dist-server/main.js` com o Node fixado.
+
+### Motor sql.js: situação
+
+Mantido **temporariamente**, só em Development/testes (`RICKOS_MOTOR_BANCO=sqljs`, recusado no Stable; `sql.js` é
+dependência de desenvolvimento e não vai para o release). Finalidade: testes diferenciais entre motores, produção de
+bancos "do sql.js" para os testes de conversão e verificação independente na reversão. Nunca há fallback automático
+para ele. **Critérios de remoção:** release nativo no Stable há 30 dias sem rollback de motor e sem defeito de
+persistência aberto → remover o ramo sql.js de `db.ts`/`sql.ts`, os testes marcados "só no sql.js", `test:sqljs` e,
+se os testes de conversão passarem a usar fixtures sintéticas geradas uma vez, a dependência.
+
+### Conversão e rollback de motor
+
+`scripts/motor-banco.ts` (`converter`, `reverter --schema-maximo N`, `verificar`); lógica e passos em
+`server/database/conversao.ts`; testes com falha em cada passo em `conversao-motor`. A abertura normal do release
+nativo já converte (com cópia `pre-conversao-nativo-*`); a CLI acrescenta a verificação passo a passo. Ativação:
+`docs/operacao/ativacao-motor-nativo.md`.
 
 ## Como o sql.js persiste
 
