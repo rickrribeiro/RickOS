@@ -813,7 +813,6 @@ export type PaginaLegada =
   | 'automations'
   // Pessoal
   | 'memory'
-  | 'entretenimento'
   // Social
   | 'crm'
   | 'chats'

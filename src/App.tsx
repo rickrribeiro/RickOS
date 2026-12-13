@@ -31,7 +31,6 @@ import { IssuesPage } from './modules/projects/pages/IssuesPage'
 import { WorktreesPage } from './modules/projects/pages/WorktreesPage'
 import { HabitsPage } from './modules/habits/pages/HabitsPage'
 import { MemoryPage } from './modules/memory/pages/MemoryPage'
-import { EntretenimentoPage } from './modules/entretenimento/pages/EntretenimentoPage'
 import { paginasDosModulos } from './modulos'
 import { QuickCapture } from './modules/inbox/components/QuickCapture'
 import {
@@ -83,7 +82,6 @@ const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   worktrees: WorktreesPage,
   habits: HabitsPage,
   memory: MemoryPage,
-  entretenimento: EntretenimentoPage,
   'finance-dashboard': FinanceDashboardPage,
   transactions: TransactionsPage,
   budget: BudgetPage,

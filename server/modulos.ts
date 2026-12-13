@@ -1,5 +1,6 @@
 import { identidadesServidor, type ManifestoServidor } from './manifesto'
 import { montarRegistro } from '../shared/modulos/registro'
+import { manifesto as entretenimento } from './entretenimento/manifesto'
 
 /**
  * Raiz de composição dos módulos do servidor (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -7,6 +8,7 @@ import { montarRegistro } from '../shared/modulos/registro'
  * `arquitetura-manifestos` falha se um `server/<modulo>/manifesto.ts` existir e não estiver aqui.
  */
 export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
+  entretenimento,
 ]
 
 let registro: ManifestoServidor[] | null = null

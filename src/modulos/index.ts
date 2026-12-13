@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { montarRegistro } from '../../shared/modulos/registro'
 import { identidadesFront, type ItemDeNavegacao, type ManifestoFront } from './tipos'
+import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
 
 /**
  * Raiz de composição dos módulos do front (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -8,6 +9,7 @@ import { identidadesFront, type ItemDeNavegacao, type ManifestoFront } from './t
  * estiver aqui.
  */
 export const MANIFESTOS_FRONT = [
+  entretenimento,
 ] as const
 
 /** Páginas que vêm de módulos com manifesto (entram no union `Page`). */

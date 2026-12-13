@@ -232,7 +232,6 @@ import { countsInTotals, firstBusinessDay, type TransactionKind } from '../share
 import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
-import { registerEntretenimentoRpc } from './entretenimento/rpc'
 import { modulosDoServidor } from './modulos'
 import { registerLinksRpc } from './links/rpc'
 import { registerEstudosRpc } from './estudos/rpc'
@@ -1173,8 +1172,6 @@ registerChatRpc((channel, fn) => ipcMain.handle(channel, fn))
 
 // Memória Pessoal: canais `memory:*` (server/memory/rpc.ts).
 registerMemoryRpc((channel, fn) => ipcMain.handle(channel, fn))
-// Entretenimento: canais `ent:*` (server/entretenimento/rpc.ts).
-registerEntretenimentoRpc((channel, fn) => ipcMain.handle(channel, fn))
 // Módulos com manifesto (server/modulos.ts): contratos e handlers de cada um.
 for (const m of modulosDoServidor()) m.registrarRpc?.((channel, fn) => ipcMain.handle(channel, fn))
 registerEstudosRpc((channel, fn) => ipcMain.handle(channel, fn))

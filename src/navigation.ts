@@ -52,8 +52,7 @@ const GRUPOS_BASE: NavGroup[] = [
     labelKey: 'nav.group.personal',
     groupIcon: 'personal',
     items: [
-      { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' },
-      { id: 'entretenimento', labelKey: 'nav.page.entretenimento', icon: 'entertainment' }
+      { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' }
     ]
   },
   {
