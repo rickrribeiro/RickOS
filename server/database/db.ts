@@ -1239,7 +1239,7 @@ const SNAP_KEEP = 3
 
 function snapshotsDir(): string {
   const dir = path.join(dataDir(), 'snapshots')
-  fs.mkdirSync(dir, { recursive: true })
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   return dir
 }
 
