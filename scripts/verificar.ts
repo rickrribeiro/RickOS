@@ -5,7 +5,7 @@
  *   npm run verificar -- --dominio <id>   tudo o que um módulo do mapa possui (testes dele + quem depende dele)
  *   npm run verificar -- --arquivos a b   só esses arquivos
  *
- * Sempre: typecheck dos dois projetos + testes de arquitetura/guardrails. Depois, os testes relacionados: os
+ * Sempre: typecheck dos dois projetos + testes de arquitetura/guardrails + ratchet das baselines (só diminuem). Depois, os testes relacionados: os
  * arquivos de teste que importam (direta ou transitivamente) algum arquivo alterado, mais os próprios testes
  * alterados. Não substitui a suíte completa (`npm test`), que segue como validação final.
  *
@@ -23,6 +23,7 @@ const valor = (f: string): string | undefined => (args.indexOf(f) >= 0 ? args[ar
 
 export const TESTES_DE_ARQUITETURA = [
   'server/__tests__/arquitetura-banco.test.ts',
+  'server/__tests__/autocommit.test.ts',
   'server/__tests__/arquitetura-fronteiras.test.ts',
   'server/__tests__/arquitetura-manifestos.test.ts',
   'server/__tests__/arquitetura-contratos.test.ts',
@@ -90,6 +91,7 @@ function main(): void {
     rodar('typecheck servidor', tsc, ['-p', 'tsconfig.node.json', '--noEmit'])
     rodar('typecheck front', tsc, ['-p', 'tsconfig.web.json', '--noEmit'])
   }
+  rodar('ratchet das baselines (contra HEAD)', tsx, ['scripts/arquitetura/ratchet.ts', 'HEAD'])
   const arquitetura = TESTES_DE_ARQUITETURA.filter((f) => arquivosDoRepo(raiz).includes(f))
   rodar('arquitetura e guardrails', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...arquitetura])
   if (testes.length) {

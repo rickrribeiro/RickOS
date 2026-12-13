@@ -24,7 +24,8 @@ domínio com papel transversal por desenho (só se integra por política, `docs/
 
 ## Regras de dependência
 
-`→` = pode importar.
+`→` = pode importar. Verificadas na suíte padrão por `server/__tests__/arquitetura-fronteiras.test.ts`
+(regras em `scripts/arquitetura/regras.ts`); o legado fica na baseline (ver Ratchet).
 
 | De \ Para | shell | domínio (mesmo) | outro domínio | integrador | plataforma | hub legado |
 |---|---|---|---|---|---|---|
@@ -68,6 +69,28 @@ Portas e adaptadores existem onde há troca real de implementação ou efeito ex
 `ChatProvider` (Beeper/demonstração), provedores de Passagens, motores do gateway de IA, executor do restic.
 Para o resto (CRUD de domínio), função + `tx()` basta: nada de interface + service + repository + adapter por
 função.
+
+## Onde cada verificação roda
+
+| Verificação | Suíte (`npm test`) | `npm run verificar` (antes do commit) | `verificar:intervalo` (antes do push) | CI na PR |
+|---|---|---|---|---|
+| fronteiras entre módulos, ciclos, dono de cada arquivo | ✓ | ✓ | — | ✓ |
+| driver e persistência só na camada; sem `tx(async`; unidades de trabalho | ✓ (`arquitetura-banco`) | ✓ | — | ✓ |
+| escritas em autocommit (detector, modo erro) | ✓ (toda a suíte) | ✓ (testes relacionados) | — | — |
+| catálogo de IA | ✓ (`guardrails`) | ✓ | — | ✓ |
+| ratchet das baselines | — | contra HEAD | contra a base | contra a base da PR |
+| typecheck | — | ✓ | cada commit | ✓ |
+| privacidade | — | — | `check:privacy --range` | ✓ |
+
+CI (`.github/workflows/arquitetura.yml`): só o que é barato e não precisa de segredo nem de macOS; a suíte
+completa continua local. Sem hooks de git instalados automaticamente.
+
+## Ratchet
+
+Violação existente quando a regra nasceu fica em `scripts/arquitetura/baseline-violacoes.json` (uma por linha,
+`regra | de -> para`, sem número de linha). O teste falha com violação nova **e** com entrada morta (corrigiu,
+apague a linha), então a baseline só desce. `scripts/arquitetura/ratchet.ts` compara com a revisão de referência
+e barra entrada nova; aumento deliberado só com `RICKOS_BASELINE_AUMENTO="<motivo>"` local, nunca na CI.
 
 ## Medir
 

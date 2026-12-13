@@ -1,6 +1,7 @@
 /**
  * Typecheck de CADA commit de um intervalo, em cópias descartáveis (git archive), sem trocar a branch da
- * worktree. Para rodar antes do push: garante que nenhum commit intermediário quebra o bisect.
+ * worktree, e o ratchet das baselines contra a base do intervalo. Para rodar antes do push: garante que nenhum
+ * commit intermediário quebra o bisect e que nenhuma baseline de arquitetura cresceu.
  *
  *   npx tsx scripts/verificar-intervalo.ts [<base>..<topo>]   (padrão: @{upstream}..HEAD; sem upstream, origin/<branch>..HEAD)
  *
@@ -49,5 +50,8 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true })
 }
-console.log(falhas ? `${falhas} commit(s) com typecheck quebrado em ${intervalo}` : `${commits.length} commit(s) ok em ${intervalo}`)
+const ratchet = spawnSync(path.join(raiz, 'node_modules/.bin/tsx'), ['scripts/arquitetura/ratchet.ts', intervalo.split('..')[0]], { cwd: raiz, encoding: 'utf8' })
+process.stdout.write(ratchet.stdout + ratchet.stderr)
+if (ratchet.status !== 0) falhas++
+console.log(falhas ? `${falhas} falha(s) em ${intervalo}` : `${commits.length} commit(s) ok em ${intervalo}`)
 process.exit(falhas ? 1 : 0)
