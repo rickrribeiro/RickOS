@@ -29,6 +29,7 @@
     "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
     "test:nativo": "RICKOS_MOTOR_BANCO=nativo npm test",
     "verificar": "tsx scripts/verificar.ts",
+    "verificar:intervalo": "tsx scripts/verificar-intervalo.ts",
     "arquitetura:baseline": "tsx scripts/arquitetura/baseline.ts",
     "test:disco-cheio": "RICKOS_TESTE_DISCO_CHEIO=1 tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/disco-cheio-real.test.ts",
     "check:privacy": "node scripts/checar-privacidade.mjs",
