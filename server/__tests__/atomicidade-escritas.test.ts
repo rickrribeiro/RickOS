@@ -319,3 +319,90 @@ rodarCasos('atomicidade · finanças', [
     }
   }
 ])
+
+const topico = (): Promise<q.DbStudyTopic> => q.createStudyTopic(`t-${Math.random()}`, null, 'studying', null, 0, '#333333')
+
+rodarCasos('atomicidade · estudos', [
+  {
+    nome: 'deleteStudyTopic',
+    gatilho: 'BEFORE DELETE ON study_topics',
+    preparar: async () => {
+      const t = await topico()
+      await inserir('INSERT INTO study_v2_topic_state (topicId, updatedAt) VALUES (?, ?)', [t.id, '2026-01-01T00:00:00.000Z'])
+      await q.createStudyNode(t.id, null, 'nó', null, null)
+      return () => q.deleteStudyTopic(t.id)
+    }
+  },
+  {
+    nome: 'deleteStudyNode (subárvore)',
+    gatilho: "BEFORE DELETE ON study_nodes WHEN OLD.title = 'neto'",
+    preparar: async () => {
+      const t = await topico()
+      const raiz = await q.createStudyNode(t.id, null, 'raiz', null, null)
+      const filho = await q.createStudyNode(t.id, raiz.id, 'filho', null, null)
+      await q.createStudyNode(t.id, filho.id, 'neto', null, null)
+      return () => q.deleteStudyNode(raiz.id)
+    }
+  },
+  {
+    nome: 'reorderStudyNode',
+    gatilho: "BEFORE UPDATE OF orderIndex ON study_nodes WHEN NEW.title = 'c'",
+    preparar: async () => {
+      const t = await topico()
+      const a = await q.createStudyNode(t.id, null, 'a', null, null)
+      await q.createStudyNode(t.id, null, 'b', null, null)
+      await q.createStudyNode(t.id, null, 'c', null, null)
+      return () => q.reorderStudyNode(a.id, null, 1)
+    }
+  },
+  {
+    nome: 'moveStudyNode',
+    gatilho: "BEFORE UPDATE OF orderIndex ON study_nodes WHEN NEW.title = 'primeiro'",
+    preparar: async () => {
+      const t = await topico()
+      await q.createStudyNode(t.id, null, 'primeiro', null, null)
+      const segundo = await q.createStudyNode(t.id, null, 'segundo', null, null)
+      return () => q.moveStudyNode(segundo.id, 'up')
+    }
+  },
+  {
+    nome: 'createStudyFlashcard',
+    gatilho: 'BEFORE INSERT ON study_card_states',
+    preparar: async () => {
+      const t = await topico()
+      return () => q.createStudyFlashcard(t.id, null, 'frente', 'verso')
+    }
+  },
+  {
+    nome: 'reviewStudyFlashcard',
+    gatilho: 'BEFORE INSERT ON study_review_log',
+    preparar: async () => {
+      const t = await topico()
+      const c = await q.createStudyFlashcard(t.id, null, 'frente', 'verso')
+      return () => q.reviewStudyFlashcard(c.id, 2.6, 1, 1, '2026-01-02', '2026-01-01', 'good')
+    }
+  },
+  {
+    nome: 'importStudyBundle',
+    gatilho: 'BEFORE INSERT ON study_card_states',
+    preparar: async () => {
+      const t = await topico()
+      const n = await q.createStudyNode(t.id, null, 'nó', null, null)
+      await q.saveStudyNote(t.id, n.id, 'nota')
+      await q.createStudyFlashcard(t.id, n.id, 'frente', 'verso')
+      const bundle = (await q.getStudyBundle(t.id))!
+      return () => q.importStudyBundle(bundle)
+    }
+  }
+])
+
+describe('atomicidade · ler e gravar na mesma transação', () => {
+  it('saveStudyNote: dois salvamentos simultâneos do mesmo nó deixam uma nota só', async () => {
+    const t = await topico()
+    const n = await q.createStudyNode(t.id, null, 'nó', null, null)
+    await Promise.all([q.saveStudyNote(t.id, n.id, 'versão 1'), q.saveStudyNote(t.id, n.id, 'versão 2')])
+    const notas = await sql.ler((c) => c.all<{ content: string }>('SELECT content FROM study_notes WHERE nodeId = ?', [n.id]))
+    assert.equal(notas.length, 1)
+    assert.equal(notas[0].content, 'versão 2', 'o último salvamento vence')
+  })
+})
