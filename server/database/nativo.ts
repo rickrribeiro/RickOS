@@ -331,7 +331,8 @@ export function copiaConsistente(d: DatabaseSync, destino: string, opts: { verif
     fs.linkSync(tmp, destino)
     sincronizarPasta(path.dirname(destino))
   } finally {
-    fs.rmSync(tmp, { force: true })
+    // o VACUUM INTO que falha no meio (ex.: disco cheio) deixa também o journal do temporário
+    for (const f of [tmp, `${tmp}-journal`, `${tmp}-wal`, `${tmp}-shm`]) fs.rmSync(f, { force: true })
   }
 }
 

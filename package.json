@@ -28,6 +28,7 @@
     "test": "tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/*.test.ts server/flights/__tests__/*.test.ts server/chats/__tests__/*.test.ts server/aiconv/__tests__/*.test.ts server/memory/__tests__/*.test.ts server/ia/__tests__/*.test.ts server/estudos/__tests__/*.test.ts server/entretenimento/__tests__/*.test.ts server/links/__tests__/*.test.ts",
     "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
     "test:nativo": "RICKOS_MOTOR_BANCO=nativo npm test",
+    "test:disco-cheio": "RICKOS_TESTE_DISCO_CHEIO=1 tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/disco-cheio-real.test.ts",
     "check:privacy": "node scripts/checar-privacidade.mjs",
     "memory:evals": "tsx server/memory/evals/run.ts",
     "estudos:evals": "tsx server/estudos/evals/run.ts",
