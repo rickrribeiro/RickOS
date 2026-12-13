@@ -19,6 +19,7 @@ getDb()
           db.run('INSERT INTO fixture_trava (v) VALUES (?)', [`linha ${i++} ${'x'.repeat(200)}`])
           saveDb()
         }
+        process.stdout.write(`OK ${i + 1}\n`) // linhas confirmadas até aqui (a inicial + as do laço)
         setImmediate(passo)
       }
       passo()
