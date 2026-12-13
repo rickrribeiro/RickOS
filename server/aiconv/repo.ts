@@ -398,9 +398,7 @@ export async function saveTurn(t: AiTurn): Promise<void> {
 
 /** Substitui todos os turnos (re-sincronização a partir do transcript do terminal). */
 export async function replaceTurns(conversationId: string, turns: Omit<AiTurn, 'id' | 'conversationId'>[]): Promise<void> {
-  const db = await conexao()
-  db.run('BEGIN')
-  try {
+  await tx((db) => {
     exec(db, 'DELETE FROM ai_conv_turns WHERE conversationId = ?', [conversationId])
     for (const t of turns) {
       exec(
@@ -423,16 +421,7 @@ export async function replaceTurns(conversationId: string, turns: Omit<AiTurn, '
         ]
       )
     }
-    db.run('COMMIT')
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      // nada a desfazer
-    }
-    throw e
-  }
-  persistirAgora()
+  })
 }
 
 /** Turnos que ficaram "running" quando o servidor caiu/reiniciou. */

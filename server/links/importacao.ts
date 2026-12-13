@@ -27,7 +27,7 @@ import { chaveParecida, classificarRisco, diferencasEntre, dominio, nomeKey, nor
 import { agora, all, emBlocos, espelharTags, exec, garantirTag, lastId, one, ph, validarCategoria } from './repo'
 import { ehData, validarRegra } from '../../shared/links/recorrencia'
 import { ESTADOS_CONSUMO, INTENCOES } from '../../shared/links/tipos'
-import { conexao, persistirAgora, type Conexao } from '../database/sql'
+import { conexao, persistirAgora, tx, type Conexao } from '../database/sql'
 
 const TTL_MS = 30 * 60_000
 const MAX_PREVIAS = 5
@@ -249,7 +249,7 @@ function resultadoGravado(db: Conexao, reqId: string): ResultadoImportacao | nul
 }
 
 /**
- * Confirma a importação. Transação única + persistirAgora(): sucesso só depois de gravado no arquivo. Mesmo `reqId` →
+ * Confirma a importação. Transação única (tx): sucesso só depois do COMMIT durável. Mesmo `reqId` →
  * mesmo resultado (sem criar nada). Banco diferente da prévia → `{ previaMudou, previa }` e nada gravado.
  */
 export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<ResultadoImportacao | PreviaMudou> {
@@ -291,9 +291,9 @@ export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<
   const t = agora()
   const formato = p.previa.formato
   const origem = (['colar', 'onetab', 'html', 'json', 'safari'] as const).includes(formato as never) ? formato : 'colar'
-  const resultado = await (async () => {
-    db.run('BEGIN')
-    try {
+  // tudo-ou-nada: lote, tags, categorias, extras e o registro da importação numa transação síncrona
+  const resultado = await tx((db) => {
+    {
       const categoriaLote = validarCategoria(db, d.categoriaId ?? null)
       const tagsLote = [...new Set((d.tags ?? []).map((n) => garantirTag(db, String(n))))]
       const gruposTag = new Map<string, number>()
@@ -413,18 +413,9 @@ export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<
       exec(db, 'UPDATE link_imports SET criados = ?, reutilizados = ?, ignorados = ?, invalidos = ?, resultado = ? WHERE id = ?', [
         criados, reutilizados + completados, ignorados, invalidos, JSON.stringify(porItem.map((x) => [x.i, x.resultado, x.linkId])), importId
       ])
-      db.run('COMMIT')
       return { importId, repetida: false, criados, reutilizados, completados, ignorados, invalidos, porItem } satisfies ResultadoImportacao
-    } catch (e) {
-      try {
-        db.run('ROLLBACK')
-      } catch {
-        /* nada a desfazer */
-      }
-      throw e
     }
-  })()
-  persistirAgora() // depois do COMMIT: só agora o resultado é definitivo (falha aqui chega ao cliente como erro)
+  })
   previas.delete(previaId)
   broadcast('links:changed', {})
   return resultado
