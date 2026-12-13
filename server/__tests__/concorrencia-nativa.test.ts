@@ -16,7 +16,7 @@ import * as dbm from '../database/db'
 import * as nativo from '../database/nativo'
 import * as sql from '../database/sql'
 
-const ativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+const ativo = dbm.motorDoBanco() === 'nativo'
 const filhos: ChildProcess[] = []
 after(() => {
   for (const f of filhos) if (f.exitCode === null && f.signalCode === null) f.kill('SIGKILL')

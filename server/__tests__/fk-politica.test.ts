@@ -52,7 +52,7 @@ async function abrir(env?: '0' | '1'): Promise<{ fk: number; marca: boolean; orf
 
 const insereOrfao = async (): Promise<void> => void (await dbm.getDb()).run("INSERT INTO study_nodes (topicId, title, orderIndex, createdAt) VALUES (777, 'novo órfão', 0, 'x')")
 
-describe(`política de FK na abertura (motor ${process.env.RICKOS_MOTOR_BANCO ?? 'padrão'})`, () => {
+describe(`política de FK na abertura (motor ${dbm.motorDoBanco()})`, () => {
   it('sem marca e sem variável: FKs DESLIGADAS (não herda o padrão ON do node:sqlite); órfão preservado', async () => {
     await preparar({ marca: false, orfao: true })
     assert.deepEqual(await abrir(), { fk: 0, marca: false, orfaos: 1, nos: 2 })

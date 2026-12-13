@@ -123,7 +123,7 @@ describe('confirmação', () => {
     const p = await imp.previaDeTexto('https://example.com/f1')
     const id = req()
     const arq = db.dbFilePath()
-    const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+    const nativo = db.motorDoBanco() === 'nativo'
     const antes = fs.readFileSync(arq)
     // falha real: sql.js — pasta sem escrita (o temporário da gravação atômica falha, EACCES); nativo — banco somente
     // leitura (SQLITE_READONLY; a transação é desfeita)

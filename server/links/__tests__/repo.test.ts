@@ -320,7 +320,7 @@ describe('persistência', () => {
     const { dbFilePath, getDb: bancoAberto, recarregarDoArquivo } = await import('../../database/db')
     await repo.criar({ url: 'https://example.com/antes' })
     const arq = dbFilePath()
-    const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+    const nativo = (await import('../../database/db')).motorDoBanco() === 'nativo'
     // falha REAL de gravação: sql.js — pasta sem escrita (o temporário da gravação atômica falha); nativo — banco
     // somente leitura (o WAL já aberto continuaria gravável numa pasta sem escrita)
     if (nativo) (await bancoAberto()).run('PRAGMA query_only = 1')

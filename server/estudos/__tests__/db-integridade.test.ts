@@ -16,7 +16,9 @@ process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let dbm: typeof import('../../database/db')
 let sql: typeof import('../sql')
-const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+// carregado DEPOIS do isolateDb (a ordem de carga importa para a pasta de dados)
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const nativo = (require('../../database/db') as typeof import('../../database/db')).motorDoBanco() === 'nativo'
 /** Mecanismos que só existem no sql.js (export que reabre a conexão; marca de arquivo por mtime/tamanho). */
 const soSqlJs = { skip: nativo && 'só no sql.js: no nativo não há export nem gravação do arquivo inteiro (equivalentes em persistencia-atomica e sql-camada)' }
 const fk = async (): Promise<number> => (await dbm.getDb()).exec('PRAGMA foreign_keys')[0].values[0][0] as number

@@ -15,7 +15,7 @@ import * as sqlCamada from '../database/sql'
 import * as dbm from '../database/db'
 import { setConfig } from '../config'
 
-const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+const nativo = dbm.motorDoBanco() === 'nativo'
 const soSqlJs = { skip: nativo && 'só no motor sql.js (gravação do arquivo inteiro pelo saveDb)' }
 const soNativo = { skip: !nativo && 'só no motor nativo' }
 const sha = (f: string): string => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')

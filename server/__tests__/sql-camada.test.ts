@@ -30,7 +30,7 @@ async function noArquivo(arq: string, consulta: string): Promise<unknown[][]> {
     d.close()
   }
 }
-const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+const nativo = dbm.motorDoBanco() === 'nativo'
 
 after(() => {
   dbm.injetarFalhaDeGravacao(null)

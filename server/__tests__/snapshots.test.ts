@@ -41,7 +41,7 @@ function lerSemRickos(arq: string): { integridade: string; valor: string } {
   }
 }
 
-describe(`snapshots e cópias pré-operação (motor ${process.env.RICKOS_MOTOR_BANCO ?? 'padrão'})`, () => {
+describe(`snapshots e cópias pré-operação (motor ${dbm.motorDoBanco()})`, () => {
   it('snapshot diário: completo (inclui o WAL), íntegro, legível sem o rickOS, 600, sem -wal próprio; não sobrescreve no mesmo dia', async () => {
     const dir = await bancoNovo()
     dbm.snapshotDailyIfNeeded()

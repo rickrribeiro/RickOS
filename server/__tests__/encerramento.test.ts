@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
+import { motorDoBanco } from '../database/db'
 import { caminhoDaTrava } from '../database/trava'
 
 const MAIN = path.join(import.meta.dirname, '..', 'main.ts')
@@ -69,7 +70,7 @@ describe('encerramento do servidor', { timeout: 120_000 }, () => {
     })
   }
 
-  const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+  const nativo = motorDoBanco() === 'nativo'
 
   it('gravação final falha (pasta sem escrita): sai com 1 e o arquivo fica no último estado gravado (sql.js)', { skip: nativo && 'nativo: não há gravação final (ver o teste seguinte)' }, async () => {
     const s = await subir()
