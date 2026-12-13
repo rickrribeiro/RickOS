@@ -50,8 +50,9 @@ async function roteiro(): Promise<void> {
   await q.updateTodo(todo.id, 'Comprar pão e café', 'integral', 'doing', 2, '2026-01-17', null)
   const lixo = await q.createTodo('Apagar depois', null, 'todo', 'manual')
   await q.deleteTodo(lixo.id)
-  const habito = await q.createHabit('Ler 20 páginas', 'daily', 1)
-  await q.toggleHabitEntry(habito.id, '2026-01-15', 1)
+  const habitos = await import('../habitos/repo')
+  const habito = await habitos.createHabit('Ler 20 páginas', 'daily', 1)
+  await habitos.toggleHabitEntry(habito.id, '2026-01-15', 1)
   await q.setSetting('teste.diferencial', 'sim')
   await q.createProject('Projeto Exemplo', 'Projeto sintético', null, '#123456')
 

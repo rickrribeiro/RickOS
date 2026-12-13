@@ -66,14 +66,6 @@ import {
   getUnlinkedTagHours,
   getDelegations,
   getProjectCycle,
-  getHabits,
-  createHabit,
-  updateHabit,
-  deleteHabit,
-  getHabitEntries,
-  getHabitEntriesForRange,
-  getHabitCompletionsForDate,
-  toggleHabitEntry,
   getSetting,
   setSetting,
   getAllSettings,
@@ -175,10 +167,6 @@ import {
   createStudyQuizAttempt,
   getStudyBundle,
   importStudyBundle,
-  getGoals,
-  createGoal,
-  updateGoal,
-  deleteGoal,
   getStayFavorites,
   addStayFavorite,
   removeStayFavorite,
@@ -218,6 +206,7 @@ import {
   setAiChamadaMotor,
   setAiChamadaPrompt
 } from './database/queries'
+import { createGoal, createHabit, deleteGoal, deleteHabit, getGoals, getHabitCompletionsForDate, getHabitEntries, getHabitEntriesForRange, getHabits, toggleHabitEntry, updateGoal, updateHabit } from './habitos/repo'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
 import type { DbTransaction, DbSkill, DbAgent, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
