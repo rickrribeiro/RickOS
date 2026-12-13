@@ -480,3 +480,70 @@ describe('Integrações aprovadas (canais dedicados)', () => {
     await assert.rejects(call('memory:produceBraindump', 'curto'), /Escreva um pouco mais/)
   })
 })
+
+describe('memória · tudo-ou-nada e retomada depois de queda', () => {
+  const comGatilho = async (gatilho: string, fn: () => Promise<unknown>): Promise<void> => {
+    await repo.tx((c) => c.run(`CREATE TRIGGER teste_interromper ${gatilho} BEGIN SELECT RAISE(ABORT, 'interrompido pelo teste'); END`))
+    try {
+      await fn()
+    } finally {
+      await repo.tx((c) => c.run('DROP TRIGGER IF EXISTS teste_interromper'))
+    }
+  }
+  const linhas = (sqlTexto: string, params: (string | number)[] = []): Promise<Record<string, unknown>[]> => repo.read((c) => repo.all(c, sqlTexto, params))
+
+  it('runJob: reivindicação interrompida não deixa job registrado nem "running"', async () => {
+    await comGatilho("BEFORE UPDATE OF status ON memory_jobs WHEN NEW.status = 'running'", () =>
+      assert.rejects(jobs.runJob('teste', 'p1', async () => ({})), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas("SELECT id FROM memory_jobs WHERE dedupeKey = 'teste:p1'")).length, 0)
+    const r = await jobs.runJob('teste', 'p1', async () => ({ ok: 1 }))
+    assert.equal(r.ran, true, 'sem o gatilho a mesma reivindicação conclui')
+  })
+
+  it('lacunas: interrompida na segunda inserção, nenhuma lacuna da chamada fica', async () => {
+    responder = () =>
+      json({
+        gaps: [
+          { topic: 'Lacuna A', category: 'viagens', priority: 2, sensitivity: 'NORMAL', question: 'Pergunta A?' },
+          { topic: 'Lacuna B', category: 'viagens', priority: 2, sensitivity: 'NORMAL', question: 'Pergunta B?' }
+        ]
+      })
+    await comGatilho("BEFORE INSERT ON memory_gaps WHEN NEW.topic = 'Lacuna B'", () => assert.rejects(cog.detectGaps(), /interrompido pelo teste/))
+    assert.equal((await linhas('SELECT id FROM memory_gaps')).length, 0)
+    assert.equal((await cog.detectGaps()).created, 2)
+  })
+
+  it('contexto: uso das memórias e trace do Inspector gravam juntos', async () => {
+    const ctx = await import('../context')
+    const v = (await repo.listCategories(OWNER)).find((c) => c.slug === 'viagens')!.id
+    const m = await repo.createMemory(OWNER, { content: 'Gosto de viajar de trem.', categoryId: v, type: 'PREFERENCE' })
+    ctx.clearContextCache()
+    await comGatilho('BEFORE INSERT ON memory_usage', () =>
+      assert.rejects(ctx.getMemoryContext({ useCase: 'memory.interview', query: 'viajar de trem', required: true }), /interrompido pelo teste/)
+    )
+    assert.equal(Number((await linhas('SELECT useCount FROM memories WHERE id = ?', [m.id]))[0].useCount), 0)
+  })
+
+  it('job "running" e lote "processing" deixados por uma queda voltam para retentativa; o que está rodando fica', async () => {
+    await repo.tx((c) => {
+      const agora = new Date().toISOString()
+      repo.exec(c, "INSERT INTO memory_jobs (ownerId, kind, dedupeKey, params, status, attempts, runAfter, createdAt) VALUES (?, 'teste', 'teste:queda', '{}', 'running', 1, ?, ?)", [OWNER, agora, agora])
+      repo.exec(c, "INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, status, attempts, createdAt) VALUES (?, 'teste', 'x', 'evento-queda', 'processing', 1, ?)", [OWNER, agora])
+    })
+    let liberar: () => void = () => undefined
+    const rodando = jobs.runJob('teste', 'vivo', () => new Promise<object>((ok) => (liberar = () => ok({}))))
+    await new Promise((r) => setTimeout(r, 20))
+    const r = await jobs.reconciliarInterrompidos()
+    assert.deepEqual(r, { jobs: 1, eventos: 1 })
+    const [job] = await linhas("SELECT status, error FROM memory_jobs WHERE dedupeKey = 'teste:queda'")
+    assert.equal(job.status, 'failed')
+    assert.match(String(job.error), /interrompido/)
+    assert.equal((await linhas("SELECT status FROM memory_events WHERE dedupeKey = 'evento-queda'"))[0].status, 'retry')
+    assert.equal((await linhas("SELECT status FROM memory_jobs WHERE dedupeKey = 'teste:vivo'"))[0].status, 'running', 'o job deste processo não é tocado')
+    liberar()
+    await rodando
+    const retomado = await jobs.runJob('teste', 'queda', async () => ({}))
+    assert.equal(retomado.ran, true, 'a retentativa roda')
+  })
+})

@@ -5,7 +5,7 @@ import { AiBudgetError } from './ai'
 import { analyzeMemories, processEventBatch, pruneEvents } from './agent'
 import { pruneTraces } from './context'
 import { all, currentOwner, exec, expireDueSync, jparse, nowIso, one } from './repo'
-import { conexao, persistirAgora } from '../database/sql'
+import { conexao, persistirAgora, tx } from '../database/sql'
 
 /**
  * Jobs da Memória Pessoal sobre a tabela `memory_jobs`:
@@ -36,13 +36,18 @@ export async function runJob<T extends object>(kind: string, periodKey: string, 
   const db = await conexao()
   const key = `${kind}:${periodKey}`
   if (running.has(key)) return { ran: false, id: 0 }
-  exec(db, 'INSERT OR IGNORE INTO memory_jobs (ownerId, kind, dedupeKey, params, runAfter, createdAt) VALUES (?,?,?,?,?,?)', [owner, kind, key, JSON.stringify(params), nowIso(), nowIso()])
-  const job = one<{ id: number; status: string; attempts: number; maxAttempts: number; runAfter: string }>(db, 'SELECT id, status, attempts, maxAttempts, runAfter FROM memory_jobs WHERE ownerId = ? AND dedupeKey = ?', [owner, key])!
-  const retryable = job.status === 'failed' && job.attempts < job.maxAttempts && job.runAfter <= nowIso()
-  if (job.status !== 'queued' && !retryable) return { ran: false, id: job.id }
+  // reivindicação: registrar o job, ler o estado e marcá-lo como em execução numa transação só
+  const claim = await tx((c) => {
+    exec(c, 'INSERT OR IGNORE INTO memory_jobs (ownerId, kind, dedupeKey, params, runAfter, createdAt) VALUES (?,?,?,?,?,?)', [owner, kind, key, JSON.stringify(params), nowIso(), nowIso()])
+    const job = one<{ id: number; status: string; attempts: number; maxAttempts: number; runAfter: string }>(c, 'SELECT id, status, attempts, maxAttempts, runAfter FROM memory_jobs WHERE ownerId = ? AND dedupeKey = ?', [owner, key])!
+    const retryable = job.status === 'failed' && job.attempts < job.maxAttempts && job.runAfter <= nowIso()
+    if ((job.status !== 'queued' && !retryable) || running.has(key)) return { job, ran: false }
+    exec(c, "UPDATE memory_jobs SET status='running', attempts=attempts+1, startedAt=?, error=NULL WHERE id=?", [nowIso(), job.id])
+    return { job, ran: true }
+  })
+  const { job } = claim
+  if (!claim.ran) return { ran: false, id: job.id }
   running.add(key)
-  exec(db, "UPDATE memory_jobs SET status='running', attempts=attempts+1, startedAt=?, error=NULL WHERE id=?", [nowIso(), job.id])
-  persistirAgora()
   broadcast('memory:job', { id: job.id, kind, status: 'running' })
   try {
     const result = await fn()
@@ -112,12 +117,35 @@ async function maybeNotify(title: string, body: string): Promise<void> {
   await notify({ title, body, source: 'memoria', page: 'memory' })
 }
 
+/**
+ * Depois de uma queda (kill, falta de energia, fail-stop) um job fica em 'running' e um lote de eventos em
+ * 'processing' para sempre: a reivindicação foi confirmada, o desfecho não. Volta para retentativa o que ESTE
+ * processo não está executando (o conjunto `running` é só deste processo; a trava garante um processo por banco).
+ */
+export async function reconciliarInterrompidos(): Promise<{ jobs: number; eventos: number }> {
+  const emExecucao = [...running]
+  const loteRodando = emExecucao.some((k) => k.startsWith('agent_batch:'))
+  return tx((c) => ({
+    jobs: exec(
+      c,
+      `UPDATE memory_jobs SET status='failed', error=?, finishedAt=?, runAfter=? WHERE status='running' AND dedupeKey NOT IN (${emExecucao.map(() => '?').join(',') || "''"})`,
+      ['interrompido: o servidor parou durante a execução', nowIso(), nowIso(), ...emExecucao]
+    ),
+    eventos: loteRodando ? 0 : exec(c, "UPDATE memory_events SET status=CASE WHEN attempts >= 3 THEN 'failed' ELSE 'retry' END WHERE status='processing'")
+  }))
+}
+
 let ticking = false
+let reconciliado = false
 /** Chamado pelo agendador do servidor (a cada 5 min). Falhas aqui nunca afetam outros módulos. */
 export async function memoryTick(now = new Date()): Promise<void> {
   if (ticking) return
   ticking = true
   try {
+    if (!reconciliado) {
+      await reconciliarInterrompidos()
+      reconciliado = true
+    }
     const db = await conexao()
     if (expireDueSync(db, currentOwner()) > 0) {
       persistirAgora()

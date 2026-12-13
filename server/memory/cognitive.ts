@@ -204,37 +204,40 @@ export async function detectGaps(): Promise<{ created: number; calls: number }> 
   }
   const raw = await callAi('lacunas', 'memoria.lacunas', params)
   const parsed = parseJsonObject<{ gaps?: { topic?: string; category?: string; why?: string; beneficiaries?: string[]; priority?: number; sensitivity?: string; question?: string }[] }>(raw)
-  let created = 0
-  const cats = categoriesSync(db, owner)
-  for (const g of (parsed.gaps ?? []).slice(0, produce.rule.maxSuggestionsPerRun)) {
-    const topic = String(g.topic ?? '').trim().slice(0, 120)
-    const question = String(g.question ?? '').trim().slice(0, 300)
-    if (!topic || !question) continue
-    // lacunas restritas nunca viram pergunta
-    if (g.sensitivity === 'RESTRICTED') continue
-    const cat = cats.find((c) => c.slug === g.category)
-    if (cat && !categoryAllowed(produce.rule, cat.slug)) continue
-    const given: Sensitivity = g.sensitivity === 'PRIVATE' ? 'PRIVATE' : 'NORMAL'
-    const sens: Sensitivity = cat && SENS_RANK[cat.defaultSensitivity] > SENS_RANK[given] ? cat.defaultSensitivity : given
-    if (SENS_RANK[sens] > SENS_RANK[produce.rule.maxSensitivity] || sens === 'RESTRICTED') continue
-    created += exec(
-      db,
-      'INSERT OR IGNORE INTO memory_gaps (ownerId, topic, categoryId, why, beneficiaries, priority, sensitivity, question, normKey, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      [
-        owner,
-        topic,
-        cat?.id ?? null,
-        String(g.why ?? '').slice(0, 300),
-        JSON.stringify((Array.isArray(g.beneficiaries) ? g.beneficiaries : []).map(String).slice(0, 5)),
-        Math.min(3, Math.max(1, Math.round(Number(g.priority) || 2))),
-        sens,
-        question,
-        normText(topic),
-        nowIso()
-      ]
-    )
-  }
-  persistirAgora()
+  // as lacunas sugeridas por uma chamada entram juntas (tudo-ou-nada), depois que a IA respondeu
+  const created = await tx((c) => {
+    let created = 0
+    const cats = categoriesSync(c, owner)
+    for (const g of (parsed.gaps ?? []).slice(0, produce.rule.maxSuggestionsPerRun)) {
+      const topic = String(g.topic ?? '').trim().slice(0, 120)
+      const question = String(g.question ?? '').trim().slice(0, 300)
+      if (!topic || !question) continue
+      // lacunas restritas nunca viram pergunta
+      if (g.sensitivity === 'RESTRICTED') continue
+      const cat = cats.find((c) => c.slug === g.category)
+      if (cat && !categoryAllowed(produce.rule, cat.slug)) continue
+      const given: Sensitivity = g.sensitivity === 'PRIVATE' ? 'PRIVATE' : 'NORMAL'
+      const sens: Sensitivity = cat && SENS_RANK[cat.defaultSensitivity] > SENS_RANK[given] ? cat.defaultSensitivity : given
+      if (SENS_RANK[sens] > SENS_RANK[produce.rule.maxSensitivity] || sens === 'RESTRICTED') continue
+      created += exec(
+        c,
+        'INSERT OR IGNORE INTO memory_gaps (ownerId, topic, categoryId, why, beneficiaries, priority, sensitivity, question, normKey, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [
+          owner,
+          topic,
+          cat?.id ?? null,
+          String(g.why ?? '').slice(0, 300),
+          JSON.stringify((Array.isArray(g.beneficiaries) ? g.beneficiaries : []).map(String).slice(0, 5)),
+          Math.min(3, Math.max(1, Math.round(Number(g.priority) || 2))),
+          sens,
+          question,
+          normText(topic),
+          nowIso()
+        ]
+      )
+    }
+    return created
+  })
   return { created, calls: 1 }
 }
 

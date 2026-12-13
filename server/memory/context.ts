@@ -6,7 +6,7 @@ import { currentOwner, exec, nowIso, one, touchUsageSync } from './repo'
 import type { RetrievalLayer, RetrievalResult, Scored } from './retrieval'
 import { LAYER_TITLE, retrieve } from './retrieval'
 import { blocoFatosMemoria, blocoPreferenciasMemoria, CABECALHO_MEMORIA } from '../../shared/prompts/memoria/blocoContexto'
-import { conexao, persistirAgora, type Conexao } from '../database/sql'
+import { conexao, persistirAgora, tx, type Conexao } from '../database/sql'
 
 /**
  * MemoryContextService — ÚNICA porta de saída de memória pessoal para IA.
@@ -165,17 +165,19 @@ export async function getMemoryContext(req: ContextRequest): Promise<MemoryConte
       tokens: s.tokens
     }))
     const durationMs = Date.now() - started
-    if (!req.simulate && items.length) touchUsageSync(db, owner, items.map((i) => i.id))
-    const traceId = trace(db, owner, req, {
-      items,
-      tokens: result.tokens,
-      budget: rule.maxTokens,
-      durationMs,
-      vector: result.vector,
-      discarded: result.discarded,
-      policyFiltered: result.policyFiltered
+    // uso das memórias e o trace do Inspector contam a mesma consulta: gravam juntos ou nada
+    const traceId = await tx((c) => {
+      if (!req.simulate && items.length) touchUsageSync(c, owner, items.map((i) => i.id))
+      return trace(c, owner, req, {
+        items,
+        tokens: result.tokens,
+        budget: rule.maxTokens,
+        durationMs,
+        vector: result.vector,
+        discarded: result.discarded,
+        policyFiltered: result.policyFiltered
+      })
     })
-    persistirAgora()
     return { allowed: true, blockedReason: null, degraded: false, text, instructions, items, tokens: result.tokens, budget: rule.maxTokens, durationMs, vector: result.vector, traceId }
   } catch (e) {
     if (req.required) throw e
@@ -205,9 +207,10 @@ export async function getMemoryCandidates(
   const rule = { ...access.rule, maxItems: Math.min(access.rule.maxItems, limites.maxItems ?? Infinity), maxTokens: Math.min(access.rule.maxTokens, limites.maxTokens ?? Infinity) }
   const result = retrieve(db, owner, { rule, query: req.query ?? '', minRelevance: limites.minRelevance })
   const items: ContextItem[] = result.selected.map((x) => ({ id: x.memory.id, title: x.memory.title, layer: x.layer, score: Math.round(x.score * 1000) / 1000, reason: `${LAYER_TITLE[x.layer]}: ${x.reason}`, category: x.categoryName, tokens: x.tokens }))
-  if (!req.simulate && items.length) touchUsageSync(db, owner, items.map((i) => i.id))
-  trace(db, owner, req, { items, tokens: result.tokens, budget: rule.maxTokens, durationMs: Date.now() - started, vector: result.vector, discarded: result.discarded, policyFiltered: result.policyFiltered })
-  persistirAgora()
+  await tx((c) => {
+    if (!req.simulate && items.length) touchUsageSync(c, owner, items.map((i) => i.id))
+    trace(c, owner, req, { items, tokens: result.tokens, budget: rule.maxTokens, durationMs: Date.now() - started, vector: result.vector, discarded: result.discarded, policyFiltered: result.policyFiltered })
+  })
   return { allowed: true, blockedReason: null, selected: result.selected, candidates: result.candidates }
 }
 
