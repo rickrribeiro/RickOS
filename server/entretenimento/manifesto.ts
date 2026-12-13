@@ -8,5 +8,8 @@ export const manifesto = definirModuloServidor({
   id: 'entretenimento',
   contratos: [contratoEnt],
   registrarRpc: registerEntretenimentoRpc,
-  rotas: rotasEntretenimento
+  rotas: rotasEntretenimento,
+  // Mudança de schema das tabelas ent_* entra aqui (docs/operacao/migracoes-por-modulo.md); as tabelas existentes
+  // continuam em server/database/schema.ts. Lista vazia não ativa nada (nem registro, nem nível).
+  migracoes: []
 })
