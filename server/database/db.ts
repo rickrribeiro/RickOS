@@ -952,10 +952,10 @@ const valorPragma = (d: nativo.DatabaseSync, sql: string): unknown => Object.val
  *  2. cabeçalho (vazio, não-SQLite, schema futuro; Stable sem autorização) ANTES de abrir;
  *  3. com o arquivo aberto: user_version autoritativo (um WAL pendente pode ter versão mais nova que o cabeçalho)
  *     e quick_check — recusa sem gravar nada;
- *  4. banco que ainda não está em WAL (vindo do sql.js): cópia `pre-conversao-nativo-*.db` antes de ativar o WAL;
- *  5. WAL + durabilidade do perfil (nativo.configurarDurabilidade);
- *  6. ensaio do schema/migrações numa transação desfeita (ROLLBACK) para saber se o schema muda; se muda, cópia
- *     pré-migração consistente ANTES de qualquer alteração;
+ *  4. ensaio do schema/migrações numa transação desfeita (ROLLBACK), ainda no journal mode original, para saber
+ *     se o schema muda (uma migração que falha aqui deixa o arquivo intacto); se muda, cópia pré-migração consistente;
+ *  5. banco que ainda não está em WAL (vindo do sql.js): cópia `pre-conversao-nativo-*.db` antes de ativar o WAL;
+ *  6. WAL + durabilidade do perfil (nativo.configurarDurabilidade);
  *  7. schema, migrações, seeds e marcas numa ÚNICA transação (queda no meio = nada aplicado);
  *  8. PRAGMA foreign_keys conforme a política (integridadeReferencial()), nunca o padrão do driver.
  */
@@ -980,13 +980,8 @@ function abrirNativoComTrava(): BancoSql {
     integridadeMarcada = lerMarca(b, MARCA_INTEGRIDADE)
     marcarPlanejamento(lerMarca(b, MARCA_PLANEJAMENTO))
 
-    if (existia && String(valorPragma(d, 'PRAGMA journal_mode')).toLowerCase() !== 'wal') {
-      const copia = path.join(path.dirname(dbPath), `pre-conversao-nativo-${carimboLocal()}-${crypto.randomBytes(3).toString('hex')}.db`)
-      nativo.copiaConsistente(d, copia)
-      console.log(`[rickOS] primeira abertura pelo motor nativo: cópia do banco anterior em ${copia}`)
-    }
-    nativo.configurarDurabilidade(d)
-
+    // ensaio ANTES de qualquer mudança no arquivo (inclusive a do journal mode): uma migração que falha aqui
+    // deixa o arquivo byte a byte como estava
     const antes = { versao: getUserVersion(b), objetos: objetosDoSchema(b) }
     let mudanca: MudancaDeSchema | null = null
     d.exec('BEGIN IMMEDIATE')
@@ -1000,6 +995,12 @@ function abrirNativoComTrava(): BancoSql {
       const copia = backupAntesDaMigracao(dbPath, mudanca, d)
       console.log(`[rickOS] schema ${mudanca.de}->${mudanca.para}${mudanca.objetosNovos.length ? ` (+${mudanca.objetosNovos.length} objeto(s))` : ''}; cópia anterior em ${copia}`)
     }
+    if (existia && String(valorPragma(d, 'PRAGMA journal_mode')).toLowerCase() !== 'wal') {
+      const copia = path.join(path.dirname(dbPath), `pre-conversao-nativo-${carimboLocal()}-${crypto.randomBytes(3).toString('hex')}.db`)
+      nativo.copiaConsistente(d, copia)
+      console.log(`[rickOS] primeira abertura pelo motor nativo: cópia do banco anterior em ${copia}`)
+    }
+    nativo.configurarDurabilidade(d)
 
     d.exec('BEGIN IMMEDIATE')
     try {
