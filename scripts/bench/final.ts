@@ -9,8 +9,10 @@
  *
  * Micro (processo limpo por cenário e tamanho): abertura, escrita unitária (tx), transação de 100, leitura, espera
  * de outra tarefa durante escritas (event loop), memória (RSS), backup (cópia consistente), restauração
- * (substituição segura), crescimento do WAL. Ponta a ponta: servidor real (server/main.ts) e escritas por HTTP.
- * O meta registra os PRAGMAs efetivos de cada cenário.
+ * (substituição segura), crescimento do WAL; no nativo, 100 escritas em autocommit contra as mesmas 100 numa tx()
+ * com o atraso do event loop. Amostras: escrita unitária n ≥ 200, cópia/restauração n = 7; p90 só com n ≥ 10 e p99
+ * só com n ≥ 100 (abaixo disso o número honesto é o máximo, "máx."). Ponta a ponta: servidor real (server/main.ts)
+ * e escritas por HTTP. O meta registra os PRAGMAs efetivos de cada cenário.
  *
  *   npx tsx scripts/bench/final.ts [--tamanhos 2,20,100] [--repeticoes 15] [--json <arquivo fora do repo>]
  */
@@ -27,21 +29,27 @@ const arg = (n: string, padrao: string): string => {
 }
 const CENARIOS = ['sqljs', 'full-fullfsync', 'full', 'normal'] as const
 type Cenario = (typeof CENARIOS)[number]
-const envDoCenario = (c: Cenario): Record<string, string> => (c === 'sqljs' ? { RICKOS_MOTOR_BANCO: 'sqljs' } : { RICKOS_MOTOR_BANCO: 'nativo', RICKOS_SQLITE_DURABILIDADE: c })
+const envDoCenario = (c: Cenario): Record<string, string> => ({
+  RICKOS_DETECTOR_AUTOCOMMIT: 'desligado', // o benchmark mede autocommit de propósito
+  ...(c === 'sqljs' ? { RICKOS_MOTOR_BANCO: 'sqljs' } : { RICKOS_MOTOR_BANCO: 'nativo', RICKOS_SQLITE_DURABILIDADE: c })
+})
 
+/** Percentis só com amostra que os sustenta: p90 com n ≥ 10, p99 com n ≥ 100; abaixo disso vale o máximo. */
 interface Estat {
   n: number
   mediana: number
-  p90: number
-  p99: number
+  p90?: number
+  p99?: number
   max: number
 }
 const estat = (xs: number[]): Estat => {
   const s = [...xs].sort((a, b) => a - b)
   const q = (p: number): number => s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]
   const r = (x: number): number => Math.round(x * 1000) / 1000
-  return { n: s.length, mediana: r(q(0.5)), p90: r(q(0.9)), p99: r(q(0.99)), max: r(s[s.length - 1]) }
+  return { n: s.length, mediana: r(q(0.5)), ...(s.length >= 10 ? { p90: r(q(0.9)) } : {}), ...(s.length >= 100 ? { p99: r(q(0.99)) } : {}), max: r(s[s.length - 1]) }
 }
+const N_UNITARIA = 200
+const N_COPIA = 7
 const mb = (b: number): number => Math.round((b / 1048576) * 10) / 10
 const INS = 'INSERT INTO bench_dados (grupo, titulo, corpo, criadoEm) VALUES (?, ?, ?, ?)'
 
@@ -74,8 +82,9 @@ async function filho(dir: string, repeticoes: number): Promise<void> {
     return performance.now() - t
   }
   const unit: number[] = []
-  for (let k = 0; k < repeticoes; k++) unit.push(await medir(() => sql.tx((c) => c.run(INS, [k, 'unitária', 'x', 'agora']))))
+  for (let k = 0; k < Math.max(N_UNITARIA, repeticoes); k++) unit.push(await medir(() => sql.tx((c) => c.run(INS, [k, 'unitária', 'x', 'agora']))))
   r.escritaUnitariaMs = estat(unit)
+  if (dbm.motorDoBanco() === 'nativo') r.autocommitContraTx = await autocommitContraTx(sql)
   const lote: number[] = []
   for (let k = 0; k < Math.max(5, Math.floor(repeticoes / 2)); k++)
     lote.push(
@@ -108,12 +117,19 @@ async function filho(dir: string, repeticoes: number): Promise<void> {
   r.walMbDepoisDasEscritas = mb(wal())
   r.rssMb = { base: mb(base), aberto: mb(rssAberto), depoisDeEscrever: mb(process.memoryUsage().rss) }
   // backup = cópia consistente (o que o snapshot/restic usam)
-  const destino = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-bench-copia-')), 'c.db')
-  r.backupMs = estat([await medir(async () => dbm.capturarBancoPara(destino))])
-  const bytes = fs.readFileSync(destino)
+  const pastaCopias = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-bench-copia-'))
+  const bk: number[] = []
+  for (let k = 0; k < N_COPIA; k++) bk.push(await medir(async () => dbm.capturarBancoPara(path.join(pastaCopias, `c${k}.db`))))
+  r.backupMs = estat(bk)
+  const bytes = fs.readFileSync(path.join(pastaCopias, 'c0.db'))
   // restauração = substituição segura (valida, cópia anterior, troca, reabre)
-  r.restauracaoMs = estat([await medir(async () => sub.substituirBanco(bytes, 'importacao'))])
-  fs.rmSync(path.dirname(destino), { recursive: true, force: true })
+  const rs: number[] = []
+  for (let k = 0; k < N_COPIA; k++) {
+    rs.push(await medir(async () => sub.substituirBanco(bytes, 'importacao')))
+    for (const f of fs.readdirSync(dir)) if (/^pre-/.test(f)) fs.rmSync(path.join(dir, f), { force: true }) // cópias de segurança da própria medição
+  }
+  r.restauracaoMs = estat(rs)
+  fs.rmSync(pastaCopias, { recursive: true, force: true })
   // crescimento do WAL sob escrita contínua e efeito do fechamento (checkpoint TRUNCATE)
   await dbm.getDb()
   for (let k = 0; k < 2000; k++) await sql.tx((c) => c.run(INS, [k, 'wal', 'w'.repeat(500), 'agora']))
@@ -123,6 +139,53 @@ async function filho(dir: string, repeticoes: number): Promise<void> {
   r.fecharComCheckpointMs = Math.round((performance.now() - tf) * 1000) / 1000
   r.walMbDepoisDeFechar = mb(wal())
   process.stdout.write(`RESULTADO ${JSON.stringify(r)}\n`)
+}
+
+/**
+ * 100 escritas em autocommit (cada c.run fora de tx() é um commit durável) contra as mesmas 100 numa tx(), e o
+ * efeito no event loop: (a) laço síncrono de autocommits (o padrão legado), (b) autocommits com await entre eles,
+ * (c) uma tx. Atraso do event loop medido com monitorEventLoopDelay (máximo e mediana) durante cada execução.
+ */
+async function autocommitContraTx(sql: typeof import('../../server/database/sql')): Promise<Record<string, unknown>> {
+  const { monitorEventLoopDelay } = await import('node:perf_hooks')
+  const c = await sql.conexao()
+  const rodar = async (f: () => Promise<void> | void): Promise<{ ms: number; atrasoMaxMs: number }> => {
+    const h = monitorEventLoopDelay({ resolution: 1 })
+    h.enable()
+    const t = performance.now()
+    await f()
+    await new Promise((res) => setImmediate(res))
+    const ms = performance.now() - t
+    h.disable()
+    return { ms, atrasoMaxMs: h.max / 1e6 }
+  }
+  const casos = {
+    autocommitSincrono: () => {
+      for (let j = 0; j < 100; j++) c.run(INS, [j, 'autocommit', 'a', 'agora'])
+    },
+    autocommitComAwait: async () => {
+      for (let j = 0; j < 100; j++) {
+        c.run(INS, [j, 'autocommit-await', 'a', 'agora'])
+        await new Promise((res) => setImmediate(res))
+      }
+    },
+    umaTx: () =>
+      sql.tx((cx) => {
+        for (let j = 0; j < 100; j++) cx.run(INS, [j, 'tx', 'a', 'agora'])
+      }) as unknown as Promise<void>
+  }
+  const out: Record<string, unknown> = {}
+  for (const [nome, f] of Object.entries(casos)) {
+    const ms: number[] = []
+    const atraso: number[] = []
+    for (let k = 0; k < N_COPIA; k++) {
+      const m = await rodar(f)
+      ms.push(m.ms)
+      atraso.push(m.atrasoMaxMs)
+    }
+    out[nome] = { totalMs: estat(ms), atrasoMaxDoEventLoopMs: estat(atraso) }
+  }
+  return out
 }
 
 // ── ponta a ponta: servidor real, escritas por HTTP ───────────────────────────────────────────────────────────
