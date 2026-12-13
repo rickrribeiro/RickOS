@@ -1462,7 +1462,10 @@ const codigoDe = (e: unknown): string => (e as NodeJS.ErrnoException)?.code ?? '
  * deixa o arquivo novo no lugar, mas com durabilidade indeterminada (pode não sobreviver a uma queda de
  * energia) — a mensagem diz qual dos dois casos ocorreu. Nunca há fallback para gravação não atômica.
  *
- * Limite conhecido: no macOS o fsync() não força o cache do disco (F_FULLFSYNC não é exposto pelo Node).
+ * Durabilidade: `fs.fsyncSync` do Node (libuv) usa F_FULLFSYNC no macOS (descarrega o cache do próprio disco;
+ * se o sistema de arquivos não suportar, cai para F_BARRIERFSYNC e depois fsync). Em Linux é fsync(2); no Windows,
+ * FlushFileBuffers. O sincronismo da PASTA (rename durável) não existe no Windows (abrir a pasta dá EISDIR → tratado como
+ * não suportado).
  */
 export function escreverAtomico(arquivo: string, data: Uint8Array): void {
   // temporário exclusivo desta operação, na MESMA pasta (mesmo sistema de arquivos → rename atômico), 600 desde a criação

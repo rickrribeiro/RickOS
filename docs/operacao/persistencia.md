@@ -23,7 +23,7 @@ Desde a Fase 1, toda gravação passa por `salvarProtegido` (`server/database/db
 | Aspecto | Comportamento |
 |---|---|
 | Atomicidade | Por gravação: `rename` atômico. Transações explícitas só são gravadas depois do `COMMIT`. |
-| Durabilidade | O que foi gravado está no disco quando `run()` retorna. Ressalva: no macOS, `fsync` não força o cache do próprio disco (`F_FULLFSYNC`); a perda é possível numa queda de energia. |
+| Durabilidade | O que foi gravado está no disco quando `run()` retorna. No macOS o `fs.fsync` do Node (libuv) usa `F_FULLFSYNC`, que descarrega também o cache do próprio disco: a gravação sobrevive a queda de energia. |
 | Janela de perda | Um `db.run` direto sem `saveDb` (fora dos helpers) fica só na memória até a próxima gravação. Os helpers `run`/transação sempre gravam. |
 | Recuperação de crash | Sem journal: o arquivo é sempre uma imagem completa e íntegra (antiga ou nova). Temporários `*.tmp-<pid>-*` órfãos são inofensivos e ficam fora do backup. |
 | Concorrência | Um processo escritor por arquivo (trava). Dentro dele, uma thread: cada gravação **bloqueia o event loop** pelo tempo de exportar, escrever e fazer `fsync`. Requisições concorrentes esperam. |
@@ -104,8 +104,13 @@ versionados. Ordens de grandeza observadas:
 * **`VACUUM INTO` (cópia consistente com o banco aberto):** linear no tamanho. É o substituto do `export()` para
   snapshots e backup.
 
-A comparação vale com a mesma política de durabilidade: commit com `synchronous=FULL` e `fsync` sem `F_FULLFSYNC`
-nos dois lados.
+**Correção (Fase 2 complementar):** esta comparação **não** usou a mesma garantia nos dois lados. O sql.js grava pelo
+`fs.fsyncSync` do Node, que no macOS chama `F_FULLFSYNC` (flush real do cache do disco); os nativos usaram
+`synchronous=FULL` com `fullfsync=OFF` (o padrão do SQLite), que chama `fsync` simples. Medido nesta máquina:
+`fs.fsyncSync` ≈ 3,1 ms; commit SQLite com `fullfsync=ON` ≈ 3,7 ms; com `fullfsync=OFF` ≈ 0,05 ms. Os números
+abaixo de 1 ms dos nativos eram, portanto, de uma garantia mais fraca. O motor nativo do rickOS usa por padrão
+`synchronous=FULL` + `fullfsync=ON` + `checkpoint_fullfsync=ON` (ver "Motor nativo") e o benchmark final mede os três
+perfis lado a lado.
 
 **Recomendação:**
 
