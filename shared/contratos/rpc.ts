@@ -33,6 +33,13 @@ export const v = {
     descricao: `texto(≤${max})`,
     validar: (x) => (typeof x === 'string' && x.length <= max ? ok(x) : falha(typeof x === 'string' ? 'texto longo demais' : 'texto esperado'))
   }),
+  /** Número finito (inteiro ou não). */
+  numero: (): Validador<number> => ({ descricao: 'numero', validar: (x) => (typeof x === 'number' && Number.isFinite(x) ? ok(x) : falha('número esperado')) }),
+  /** Inteiro seguro, opcionalmente dentro de [min, max] (flags 0/1 do legado: `v.inteiro(0, 1)`). */
+  inteiro: (min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER): Validador<number> => ({
+    descricao: `inteiro[${min === Number.MIN_SAFE_INTEGER ? '' : min}..${max === Number.MAX_SAFE_INTEGER ? '' : max}]`,
+    validar: (x) => (Number.isSafeInteger(x) && (x as number) >= min && (x as number) <= max ? ok(x as number) : falha('inteiro fora da faixa'))
+  }),
   booleano: (): Validador<boolean> => ({ descricao: 'booleano', validar: (x) => (typeof x === 'boolean' ? ok(x) : falha('booleano esperado')) }),
   /** Um dos valores literais. */
   um: <const L extends readonly string[]>(valores: L): Validador<L[number]> => ({
@@ -72,6 +79,15 @@ export const v = {
     descricao: `${base.descricao}?`,
     opcional: true,
     validar: (x) => (x === undefined || x === null ? ok(undefined) : base.validar(x))
+  }),
+  /**
+   * Aceita `null` (e `undefined`, que o transporte troca por null) e devolve `null`; o resto passa pelo `base`. Ao
+   * contrário de `opcional`, a posição continua obrigatória: serve para o `null` explícito no meio dos argumentos
+   * (ex.: `refId` de uma meta livre) e entrega `null` ao domínio, que o grava como NULL.
+   */
+  anulavel: <T>(base: Validador<T>): Validador<T | null> => ({
+    descricao: `${base.descricao}|null`,
+    validar: (x) => (x === undefined || x === null ? ok(null) : base.validar(x))
   }),
   /** Id de pedido para idempotência (`umaVez`): opcional; formato inválido é ignorado pelo domínio, não recusado. */
   reqId: (): Validador<string | undefined> => ({ descricao: 'reqId?', opcional: true, validar: (x) => (typeof x === 'string' || x === undefined || x === null ? ok((x ?? undefined) as string | undefined) : falha('reqId inválido')) })

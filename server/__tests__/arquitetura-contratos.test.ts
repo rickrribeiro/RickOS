@@ -75,6 +75,18 @@ describe('arquitetura · contratos públicos', () => {
     assert.equal(typeof soTipos, 'function')
   })
 
+  it('validadores numero, inteiro e anulavel', () => {
+    assert.equal(v.numero().validar(2.5).ok, true)
+    for (const x of [Number.NaN, Infinity, '1', null]) assert.equal(v.numero().validar(x).ok, false)
+    assert.equal(v.inteiro(0, 1).validar(1).ok, true)
+    for (const x of [2, -1, 0.5, '1', true]) assert.equal(v.inteiro(0, 1).validar(x).ok, false)
+    assert.deepEqual(v.anulavel(v.id()).validar(null), { ok: true, valor: null })
+    assert.deepEqual(v.anulavel(v.id()).validar(undefined), { ok: true, valor: null })
+    assert.equal(v.anulavel(v.id()).validar(0).ok, false)
+    // anulável no meio não é "opcional antes de obrigatório"
+    assert.doesNotThrow(() => definirContrato('teste', { x: canal({ tipo: 'consulta', args: [v.anulavel(v.id()), v.id()], retorno: retorno(), agente: { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 1, conteudo: 'proprio' }, descricao: '' }) }))
+  })
+
   it('definirContrato recusa definições incoerentes (violações plantadas)', () => {
     const leitura = { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 1, conteudo: 'proprio' } as const
     const escrita = { sensibilidade: 'pessoal', efeitos: ['banco'], aprovacaoHumana: false, duracaoTipicaMs: 1, conteudo: 'proprio' } as const
