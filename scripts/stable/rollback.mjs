@@ -32,11 +32,6 @@ function restaurarBanco(c, arq, schemaMax) {
   const s = schemaDoArquivo(real)
   if (s > schemaMax) sair(`a cópia está no schema ${s}, mais novo que o release (${schemaMax})`)
   const banco = path.join(dados, 'timetracker.db')
-  // WAL: um -wal com conteúdo seria aplicado por cima do arquivo restaurado (o SQLite não confere a que banco o WAL
-  // pertence). Com o Stable encerrado normalmente ele não existe ou está vazio; se tiver conteúdo, recusa sem tocar
-  // em nada (nunca apaga -wal/-shm à mão).
-  const wal = `${banco}-wal`
-  if (fs.existsSync(wal) && fs.statSync(wal).size > 0) sair(`${path.basename(wal)} tem escritas que ainda não foram para o arquivo principal (encerramento sem checkpoint). Abra e encerre o release atual normalmente e repita; nada foi alterado`)
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '')
   const guardado = path.join(dados, `timetracker.db.pos-rollback-${stamp}-${crypto.randomBytes(2).toString('hex')}.db`)
   const tmp = path.join(dados, `timetracker.db.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`)
@@ -57,6 +52,11 @@ executar(async () => {
   const c = lerInstalacao(inst)
   const pid = servidorAtivo(c.dataDir)
   if (pid) sair(`o Stable está rodando (pid ${pid}); encerre-o antes do rollback`)
+  // WAL (motor nativo): escritas confirmadas só no -wal seriam ignoradas por um release sql.js e, numa restauração,
+  // aplicadas por cima do arquivo restaurado (o SQLite não confere a que banco o WAL pertence). Recusa sem tocar em
+  // nada; nunca apaga -wal/-shm à mão. Voltar do motor nativo para o sql.js: scripts/motor-banco.ts reverter antes.
+  const wal = path.join(fs.realpathSync(c.dataDir), 'timetracker.db-wal')
+  if (fs.existsSync(wal) && fs.statSync(wal).size > 0) sair(`${path.basename(wal)} tem escritas que ainda não foram para o arquivo principal (encerramento sem checkpoint). Abra e encerre o release atual normalmente (ou rode scripts/motor-banco.ts reverter) e repita; nada foi alterado`)
   const alvoLink = o['somente-banco'] ? 'atual' : 'anterior'
   const destino = alvoDe(path.join(inst, alvoLink))
   if (!destino) sair(`não há release ${alvoLink} para voltar`)
