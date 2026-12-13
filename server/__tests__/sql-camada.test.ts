@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { after, describe, it } from 'node:test'
-import initSqlJs from 'sql.js'
+import { DatabaseSync } from 'node:sqlite'
 import { setConfig } from '../config'
 import * as dbm from '../database/db'
 import * as sql from '../database/sql'
@@ -19,19 +19,22 @@ async function bancoNovo(): Promise<string> {
   return dbm.dbFilePath()
 }
 
-/** Lê o ARQUIVO gravado (não a memória do processo). */
+/** Lê o que está no DISCO (arquivo e, no motor nativo, o WAL) por uma conexão própria — não a do processo. */
 async function noArquivo(arq: string, consulta: string): Promise<unknown[][]> {
-  const SQL = await initSqlJs({ locateFile: () => path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm') })
-  const d = new SQL.Database(fs.readFileSync(arq))
+  const d = new DatabaseSync(arq, { readOnly: true })
   try {
-    return d.exec(consulta)[0]?.values ?? []
+    const st = d.prepare(consulta)
+    st.setReturnArrays(true)
+    return st.all() as unknown as unknown[][]
   } finally {
     d.close()
   }
 }
+const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
 
 after(() => {
   dbm.injetarFalhaDeGravacao(null)
+  dbm.injetarFalhaNativa(null)
   dbm.closeDb()
 })
 
@@ -95,7 +98,7 @@ describe('camada SQL · transação e persistência', () => {
     assert.equal((await noArquivo(arq, 'SELECT count(*) FROM t'))[0][0], 2)
   })
 
-  it('falha ao gravar depois do COMMIT: tx rejeita, a persistência para (fail-stop) e nada novo chega ao arquivo', async () => {
+  it('falha ao gravar depois do COMMIT: tx rejeita, a persistência para (fail-stop) e nada novo chega ao arquivo (sql.js)', { skip: nativo && 'só no sql.js (gravação do arquivo inteiro)' }, async () => {
     const arq = await bancoNovo()
     await sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('confirmado')"))
     dbm.injetarFalhaDeGravacao({ etapa: 'rename', codigo: 'EIO' })
@@ -105,6 +108,49 @@ describe('camada SQL · transação e persistência', () => {
     await assert.rejects(sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('depois')")), /Persistência interrompida/)
     dbm.injetarFalhaDeGravacao(null)
     assert.deepEqual(await noArquivo(arq, 'SELECT v FROM t'), [['confirmado']])
+  })
+
+  for (const [momento, gravou] of [['commit-antes', false], ['commit-depois', true]] as const) {
+    it(`falha de E/S no COMMIT (${momento}, nativo): fail-stop com resultado INDETERMINADO; reaberto, o banco é consistente`, { skip: !nativo && 'só no motor nativo' }, async () => {
+      const arq = await bancoNovo()
+      await sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('confirmado')"))
+      dbm.injetarFalhaNativa({ momento, errcode: 778 })
+      await assert.rejects(sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('incerto')")), /Persistência interrompida: SQLITE_IOERR \(778\).*INDETERMINADO/)
+      await assert.rejects(sql.ler((c) => c.all('SELECT 1')), /Persistência interrompida/, 'nenhuma operação depois da falha')
+      dbm.recarregarDoArquivo()
+      // de fora: o confirmado está lá; o incerto pode estar (commit-depois) ou não (commit-antes) — nunca pela metade
+      assert.deepEqual(await noArquivo(arq, 'SELECT v FROM t ORDER BY id'), gravou ? [['confirmado'], ['incerto']] : [['confirmado']])
+      assert.deepEqual(await noArquivo(arq, 'PRAGMA integrity_check'), [['ok']])
+    })
+  }
+
+  it('falha antes do commit (disco cheio REAL dentro da transação, nativo): desfeita, nada gravado, fail-stop', { skip: !nativo && 'só no motor nativo' }, async () => {
+    const arq = await bancoNovo()
+    await sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('confirmado')"))
+    const db = await dbm.getDb()
+    db.run(`PRAGMA max_page_count = ${Number(db.exec('PRAGMA page_count')[0].values[0][0])}`) // limite = tamanho atual
+    await assert.rejects(
+      sql.tx((c) => {
+        c.run("INSERT INTO t (v) VALUES ('cabe')")
+        c.run('INSERT INTO t (v) SELECT hex(randomblob(60000))') // não cabe: SQLITE_FULL real
+      }),
+      /Persistência interrompida: SQLITE_FULL \(13\).*transação foi desfeita; nada desta operação foi gravado/
+    )
+    assert.equal(dbm.estadoPersistencia().ok, false)
+    dbm.recarregarDoArquivo()
+    assert.deepEqual(await noArquivo(arq, 'SELECT v FROM t'), [['confirmado']])
+  })
+
+  it('somente leitura REAL (query_only, nativo): escrita recusada com fail-stop; constraint não para o app', { skip: !nativo && 'só no motor nativo' }, async () => {
+    await bancoNovo()
+    await sql.tx((c) => c.run("INSERT INTO t (id, v) VALUES (1, 'um')"))
+    // constraint: erro normal da operação, o app segue
+    await assert.rejects(sql.tx((c) => c.run("INSERT INTO t (id, v) VALUES (1, 'dup')")), /constraint/i)
+    assert.equal(dbm.estadoPersistencia().ok, true)
+    ;(await dbm.getDb()).run('PRAGMA query_only = 1')
+    await assert.rejects(sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('x')")), /SQLITE_READONLY/)
+    assert.equal(dbm.estadoPersistencia().ok, false)
+    dbm.recarregarDoArquivo()
   })
 
   it('RICKOS_MOTOR_BANCO: valor inválido é recusado; no Stable a variável não troca o motor', () => {

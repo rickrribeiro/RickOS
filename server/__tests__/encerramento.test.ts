@@ -7,7 +7,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { after, describe, it } from 'node:test'
-import initSqlJs from 'sql.js'
+import { DatabaseSync } from 'node:sqlite'
 import { caminhoDaTrava } from '../database/trava'
 
 const MAIN = path.join(import.meta.dirname, '..', 'main.ts')
@@ -45,12 +45,14 @@ async function gravarNota(porta: number, dir: string, valor: string): Promise<vo
   assert.equal(r.status, 200, await r.text())
 }
 
+/** Lê o que está no DISCO (arquivo + WAL, se houver) por uma conexão própria, somente leitura. */
 async function lerNota(dir: string): Promise<unknown> {
-  const SQL = await initSqlJs()
-  const d = new SQL.Database(fs.readFileSync(path.join(dir, 'timetracker.db')))
-  const v = d.exec("SELECT value FROM settings WHERE key = 'teste_encerramento'")[0]?.values[0][0]
-  d.close()
-  return v
+  const d = new DatabaseSync(path.join(dir, 'timetracker.db'), { readOnly: true })
+  try {
+    return (d.prepare("SELECT value FROM settings WHERE key = 'teste_encerramento'").get() as { value?: unknown } | undefined)?.value
+  } finally {
+    d.close()
+  }
 }
 
 describe('encerramento do servidor', { timeout: 120_000 }, () => {
@@ -67,7 +69,9 @@ describe('encerramento do servidor', { timeout: 120_000 }, () => {
     })
   }
 
-  it('gravação final falha (pasta sem escrita): sai com 1 e o arquivo fica no último estado gravado', async () => {
+  const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+
+  it('gravação final falha (pasta sem escrita): sai com 1 e o arquivo fica no último estado gravado (sql.js)', { skip: nativo && 'nativo: não há gravação final (ver o teste seguinte)' }, async () => {
     const s = await subir()
     await gravarNota(s.porta, s.dir, 'gravado')
     const arq = path.join(s.dir, 'timetracker.db')
@@ -82,5 +86,26 @@ describe('encerramento do servidor', { timeout: 120_000 }, () => {
     assert.match(s.saida(), /encerramento com falha de persistência/)
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(arq)).digest('hex'), antes)
     assert.equal(await lerNota(s.dir), 'gravado')
+  })
+
+  it('pasta sem escrita no encerramento (nativo): o confirmado já está no disco; checkpoint no arquivo, sai com 0, nada se perde', { skip: !nativo && 'só no motor nativo' }, async () => {
+    const s = await subir()
+    await gravarNota(s.porta, s.dir, 'gravado')
+    fs.chmodSync(s.dir, 0o500)
+    try {
+      s.filho.kill('SIGTERM')
+      assert.equal(await s.fim, 0, s.saida())
+    } finally {
+      fs.chmodSync(s.dir, 0o700)
+    }
+    assert.equal(await lerNota(s.dir), 'gravado')
+  })
+
+  it('SIGKILL logo depois de uma escrita confirmada: a escrita está no disco (sem depender de encerramento)', async () => {
+    const s = await subir()
+    await gravarNota(s.porta, s.dir, 'confirmado-antes-do-kill')
+    s.filho.kill('SIGKILL')
+    await s.fim
+    assert.equal(await lerNota(s.dir), 'confirmado-antes-do-kill')
   })
 })

@@ -15,7 +15,7 @@
  * Não é ORM nem query builder: SQL continua escrito à mão, com parâmetros posicionais.
  */
 import type { Database } from 'sql.js'
-import { abrirNativa, exigirGravavel, falhaNativa, getDbSqlJs, motorDoBanco, saveDb, type MomentoNativo } from './db'
+import { abrirNativa, exigirGravavel, falhaInjetadaPara, falhaNativa, getDbSqlJs, motorDoBanco, saveDb, type MomentoNativo } from './db'
 import * as nativo from './nativo'
 import type { DatabaseSync } from './nativo'
 
@@ -123,7 +123,11 @@ function motorNativo(d: DatabaseSync): Motor {
     run(sql, params = []) {
       if (!emTx) exigirGravavel()
       else saveDb()
-      const r = guardar(emTx ? 'transacao' : 'comando', () => nativo.executarComando(comandoDe(sql), params))
+      const r = guardar(emTx ? 'transacao' : 'comando', () => {
+        const inj = emTx ? null : falhaInjetadaPara('comando')
+        if (inj) throw inj
+        return nativo.executarComando(comandoDe(sql), params)
+      })
       if (INSERE.test(sql)) ultimoId = r.lastInsertRowid
       return { changes: r.changes, lastInsertRowid: ultimoId }
     },
@@ -136,7 +140,13 @@ function motorNativo(d: DatabaseSync): Motor {
     executar(sql) {
       const cmd = sql.trim().split(/\s+/)[0].toUpperCase()
       if (cmd === 'BEGIN') exigirGravavel()
-      guardar(cmd === 'BEGIN' ? 'inicio' : cmd === 'COMMIT' ? 'commit' : cmd === 'ROLLBACK' ? 'rollback' : 'transacao', () => d.exec(sql))
+      guardar(cmd === 'BEGIN' ? 'inicio' : cmd === 'COMMIT' ? 'commit' : cmd === 'ROLLBACK' ? 'rollback' : 'transacao', () => {
+        const antes = cmd === 'BEGIN' ? falhaInjetadaPara('inicio') : cmd === 'COMMIT' ? falhaInjetadaPara('commit-antes') : null
+        if (antes) throw antes
+        d.exec(sql)
+        const depois = cmd === 'COMMIT' ? falhaInjetadaPara('commit-depois') : null
+        if (depois) throw depois
+      })
     },
     persistir: () => saveDb()
   }

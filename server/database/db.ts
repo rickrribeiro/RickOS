@@ -1274,6 +1274,24 @@ export function falhaNativa(e: unknown, momento: MomentoNativo): unknown {
   return erroDePersistencia()
 }
 
+/**
+ * Só testes: a próxima operação nativa no momento indicado falha com o código SQLite dado (ex.: 778 =
+ * SQLITE_IOERR_WRITE). `commit-depois` executa o COMMIT e então falha (o dado FOI gravado, mas o chamador recebe
+ * erro: é o caso "indeterminado" visto de fora). Disco cheio e somente leitura reais são testados sem injeção.
+ */
+export type FalhaNativaInjetada = { momento: 'inicio' | 'comando' | 'commit-antes' | 'commit-depois'; errcode: number }
+let falhaNativaInjetada: FalhaNativaInjetada | null = null
+export function injetarFalhaNativa(f: FalhaNativaInjetada | null): void {
+  falhaNativaInjetada = f
+}
+/** Consome a falha injetada para este momento (se houver), devolvendo o erro no formato do node:sqlite. */
+export function falhaInjetadaPara(momento: FalhaNativaInjetada['momento']): Error | null {
+  if (falhaNativaInjetada?.momento !== momento) return null
+  const { errcode } = falhaNativaInjetada
+  falhaNativaInjetada = null
+  return Object.assign(new Error('disk I/O error (injetado)'), { code: 'ERR_SQLITE_ERROR', errcode, errstr: 'disk I/O error' })
+}
+
 function exigirSemFalha(): void {
   if (falhaPersistencia) throw erroDePersistencia()
 }
