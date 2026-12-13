@@ -49,7 +49,7 @@ domínio com papel transversal por desenho (só se integra por política, `docs/
 ## Dados
 
 - Banco principal único (escritor único, WAL, fail-stop: `docs/operacao/persistencia.md`). Sem banco por domínio.
-- Cada tabela tem **um** domínio dono, que é o único escritor. Outro
+- Cada tabela tem **um** domínio dono, que é o único escritor (`propriedade-dados.md`). Outro
   domínio lê ou escreve por contrato público do dono, não por SQL. Exceções legadas ficam listadas e só diminuem.
 - Chaves estrangeiras entre domínios são mantidas quando protegem integridade: fronteira de código não é motivo
   para remover FK.
@@ -75,6 +75,7 @@ função.
 | Verificação | Suíte (`npm test`) | `npm run verificar` (antes do commit) | `verificar:intervalo` (antes do push) | CI na PR |
 |---|---|---|---|---|
 | fronteiras entre módulos, ciclos, dono de cada arquivo | ✓ | ✓ | — | ✓ |
+| dono de cada tabela e chave de settings; escrita em tabela alheia; operação multidomínio fora de `tx()` | ✓ (`arquitetura-dados`) | ✓ | — | ✓ |
 | driver e persistência só na camada; sem `tx(async`; unidades de trabalho | ✓ (`arquitetura-banco`) | ✓ | — | ✓ |
 | escritas em autocommit (detector, modo erro) | ✓ (toda a suíte) | ✓ (testes relacionados) | — | — |
 | catálogo de IA | ✓ (`guardrails`) | ✓ | — | ✓ |
@@ -87,7 +88,8 @@ completa continua local. Sem hooks de git instalados automaticamente.
 
 ## Ratchet
 
-Violação existente quando a regra nasceu fica em `scripts/arquitetura/baseline-violacoes.json` (uma por linha,
+Violação existente quando a regra nasceu fica em `scripts/arquitetura/baseline-violacoes.json` e
+`baseline-dados.json` (uma por linha,
 `regra | de -> para`, sem número de linha). O teste falha com violação nova **e** com entrada morta (corrigiu,
 apague a linha), então a baseline só desce. `scripts/arquitetura/ratchet.ts` compara com a revisão de referência
 e barra entrada nova; aumento deliberado só com `RICKOS_BASELINE_AUMENTO="<motivo>"` local, nunca na CI.

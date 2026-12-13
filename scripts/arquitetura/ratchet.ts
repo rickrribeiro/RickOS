@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const raiz = path.resolve(import.meta.dirname, '../..')
-export const BASELINES = ['scripts/arquitetura/baseline-violacoes.json']
+export const BASELINES = ['scripts/arquitetura/baseline-violacoes.json', 'scripts/arquitetura/baseline-dados.json']
 
 export function aumentos(ref: string): { arquivo: string; novas: string[] }[] {
   const out: { arquivo: string; novas: string[] }[] = []
