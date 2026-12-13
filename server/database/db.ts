@@ -1056,20 +1056,38 @@ const carimboLocal = (): string => {
 export const pragmasDoBanco = (): Record<string, unknown> | null => (nativa ? nativo.pragmasEfetivos(nativa) : null)
 
 /**
- * O que abrir este arquivo mudaria no schema, sem gravar nada (carrega uma cópia em memória e aplica o mesmo
- * SCHEMA/migrações/DDL). Serve para ver o conjunto exato antes de abrir.
+ * O que abrir este arquivo mudaria no schema, sem gravar nada no arquivo: tira uma cópia consistente (VACUUM INTO,
+ * inclui o que está no WAL) numa pasta temporária, aplica nela o mesmo SCHEMA/migrações/DDL numa transação
+ * desfeita e apaga a cópia. Serve para ver o conjunto exato antes de abrir. Vale para banco do sql.js e do nativo.
  */
 export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSchema | null> {
-  const SQL = await carregarSql()
-  const d = new SQL.Database(fs.readFileSync(arquivo))
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-previsao-'))
   try {
-    const antes = { versao: getUserVersion(d), objetos: objetosDoSchema(d) }
-    // a integridade deste ARQUIVO: variável ou a marca gravada nele (como a abertura faria)
-    const env = process.env.RICKOS_INTEGRIDADE_REFERENCIAL
-    aplicarSchema(d, env === '0' ? false : env === '1' || lerMarca(d, MARCA_INTEGRIDADE))
-    return mudancaDeSchema(antes, { versao: getUserVersion(d), objetos: objetosDoSchema(d) })
+    const copia = path.join(pasta, 'previsao.db')
+    const origem = nativo.abrir(arquivo, { fk: false, somenteLeitura: true })
+    try {
+      origem.prepare('VACUUM INTO ?').run(copia)
+    } finally {
+      origem.close()
+    }
+    const d = nativo.abrir(copia, { fk: true })
+    try {
+      const b = nativo.bancoSql(d)
+      const antes = { versao: getUserVersion(b), objetos: objetosDoSchema(b) }
+      // a integridade deste ARQUIVO: variável ou a marca gravada nele (como a abertura faria)
+      const env = process.env.RICKOS_INTEGRIDADE_REFERENCIAL
+      d.exec('BEGIN')
+      try {
+        aplicarSchema(b, env === '0' ? false : env === '1' || lerMarca(b, MARCA_INTEGRIDADE))
+        return mudancaDeSchema(antes, { versao: getUserVersion(b), objetos: objetosDoSchema(b) })
+      } finally {
+        d.exec('ROLLBACK')
+      }
+    } finally {
+      d.close()
+    }
   } finally {
-    d.close()
+    fs.rmSync(pasta, { recursive: true, force: true })
   }
 }
 
