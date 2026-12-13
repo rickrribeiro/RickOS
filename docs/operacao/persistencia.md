@@ -84,8 +84,33 @@ Fora de `server/database`: `sql.gravar` 0 chamadas, `gravarAgora` 0, `conexao()`
 34 (8 arquivos: memória, aiconv, links/importação, capas). No nativo, cada `c.run` fora de `tx()` é um commit próprio
 e durável quando retorna; `gravar`/`gravarAgora`/`persistirAgora` não gravam arquivo: só conferem o fail-stop (o
 dado já foi confirmado). Diferença: uma sequência de `c.run` síncronos sem `tx()` deixa de ser tudo-ou-nada no disco.
-O único caso com mais de um comando síncrono seguido (`aiconv.deleteConversation`) passou para `tx()`; os demais têm
-uma escrita ou `await` entre as escritas (já não eram atômicos). Código novo: use `tx()`.
+Auditoria do fechamento da Fase 2b: todo grupo que precisa ser tudo-ou-nada (invariante de negócio: um projeto e
+seus repositórios, uma transação e suas parcelas, um tópico e seus nós, o "pegar" de um job) passou para um único
+`tx()` síncrono, colocado **depois** dos `await` de rede/IA. Sequências que dependem de E/S entre as escritas
+ficaram separadas de propósito e a consistência vem de outra coisa (claim do job + reconciliação de
+interrompidos na memória; podas idempotentes). Código novo: use `tx()`.
+
+### `tx()` recusa callback assíncrono
+
+`tx()` executa o callback de forma síncrona entre `BEGIN` e `COMMIT`. Proteções em tempo de execução: função
+`async` é recusada antes do `BEGIN`; retorno thenable (Promise) desfaz a transação e lança; a conexão recebida no
+callback deixa de funcionar quando o `tx()` termina; `BEGIN`/`COMMIT`/`ROLLBACK`/`SAVEPOINT` via `run` são recusados
+(o controle é da camada). Nunca há transação aberta atravessando um `await`.
+
+### Detector de autocommit (`server/database/autocommit.ts`)
+
+Mais de uma escrita em autocommit na mesma unidade de trabalho (um pedido RPC, uma tarefa do agendador, um job da
+memória; via `AsyncLocalStorage`, não contador global) é sinal de grupo que deveria ser `tx()`. O detector age
+**antes** de executar a segunda escrita:
+
+* testes: erro (`ErroDeAutocommit`), então a suíte inteira roda com ele ligado;
+* Development: aviso no log (uma vez por par de comandos);
+* Stable: desligado. `RICKOS_DETECTOR_AUTOCOMMIT=erro|aviso|desligado` força um modo (fora do Stable).
+
+Exceções explícitas: `escritasIndependentes(motivo, fn)`, com motivo obrigatório, cada uma contada no guardrail
+`server/__tests__/arquitetura-banco.test.ts` (que também proíbe `tx(async` e controle de transação fora da camada).
+Hoje: as podas idempotentes de notificações e do histórico de buscas de hospedagem, e os desfechos dos jobs/lotes
+da memória (gravados depois de E/S de IA; a retomada vem da reconciliação de interrompidos).
 
 ### Linux e Windows
 

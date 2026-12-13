@@ -74,6 +74,12 @@ Outras garantias, valem nos dois ambientes:
 
 O servidor usa o SQLite embutido no Node (`node:sqlite`), então a versão do Node é parte do contrato do release.
 
+* **Estabilidade do `node:sqlite`:** índice **1.2 — Release candidate** desde o Node 24.15.0 (antes: 1.1, experimental,
+  sem flag desde 22.13/23.4). Release candidate quer dizer API completa, só mudanças incompatíveis por motivo
+  grave; ainda não é 2 (Stable). No 24.16.0, `import 'node:sqlite'` (ESM e CommonJS) **não** emite
+  `ExperimentalWarning` (conferido: stderr vazio). Por isso a faixa começa em 24.15 e a camada `server/database/sql.ts`
+  isola o driver: uma mudança de API afeta só `nativo.ts`.
+
 * **Faixa suportada:** Node 24, a partir de 24.15 (`engines.node` = `>=24.15.0 <25`; `.nvmrc` = a versão de
   desenvolvimento). Fora dela, `npm ci` recusa (`engine-strict`) e o servidor sai com erro explícito no boot
   (`server/runtime.ts`), antes de abrir qualquer arquivo.

@@ -91,6 +91,52 @@ saem desse checkout e funcionam para as duas revisões.
 Trocar só o código não é rollback: o banco precisa passar pelo `reverter`, que faz o checkpoint completo, deixa o
 journal clássico e roda a verificação independente.
 
+## Três tipos de volta (não confunda)
+
+| Volta | O que muda | Quando serve | O que se perde |
+|---|---|---|---|
+| **Rollback de código** (`rollback.mjs`) | só o release | o release novo tem defeito e o banco ainda é aberto pelo anterior | nada, se o schema e o motor são compatíveis |
+| **Rollback de motor** (`motor-banco.ts reverter` + `rollback.mjs`) | WAL → journal clássico, release 341ee46 (sql.js) | problema do motor nativo | nada: o `reverter` faz checkpoint completo e verifica |
+| **Recuperação por cópia** (`pre-conversao-nativo-*.db`, snapshot, restic) | o próprio arquivo | banco corrompido ou dados errados | tudo o que foi gravado depois da cópia |
+
+Trocar só o código com o banco em WAL não é rollback de motor: o sql.js não lê o `-wal` (o confirmado que está lá
+some para ele).
+
+### Janela do rollback de motor: schema ≤ 53
+
+O 341ee46 (sql.js) abre bancos até o **schema 53** e recusa os mais novos. O `reverter --schema-maximo 53` confere
+isso antes de mexer em qualquer coisa. Logo, **a primeira migração nova (54+) que chegar ao Stable fecha a janela**:
+a partir daí a volta de motor exige um release sql.js que conheça esse schema ou a recuperação por cópia. Enquanto o
+degrau 2 estiver em observação, não promova migrações novas.
+
+Schema compatível é necessário, não suficiente. Antes de reverter, confira também:
+
+1. **recursos do SQLite:** o banco não pode depender de algo que o sql.js do 341ee46 não tem (ex.: coluna gerada,
+   `STRICT`, função nova em índice ou trigger). O `reverter` roda `integrity_check` e `foreign_key_check` pelo sql.js
+   depois de converter; se ele recusar, a volta é por cópia;
+2. **dados produzidos:** valores que o código antigo não entende (enum novo, JSON com campo novo) — consulte o
+   changelog entre 341ee46 e o release nativo; até aqui não há nenhum;
+3. **transações confirmadas:** compare a contagem dos registros que você conhece antes (nativo, com o servidor
+   parado e `walPendente: 0`) e depois (sql.js). Nenhuma confirmada pode faltar.
+
+## Critério de saída do degrau 1 (e de permanência do degrau 2)
+
+A contagem começa **na ativação real do motor nativo no Stable** (o degrau 2), não em ensaios. Para declarar o
+motor nativo estável no uso diário (e liberar migrações novas, o que fecha a janela acima), todos:
+
+1. ≥ 7 dias de uso diário efetivo;
+2. nenhuma falha de persistência sem explicação;
+3. nenhum fail-stop inesperado ("Persistência interrompida" que não seja causado por você, como disco cheio);
+4. nenhuma perda ou inconsistência de dados (`integrity_check` ok em `motor-banco.ts verificar` com o Stable parado);
+5. backups agendados com sucesso em todo o período (`npm run backup -- estado`);
+6. pelo menos um ensaio de restauração de um backup **produzido pelo motor nativo** (`restic restore` numa pasta
+   temporária + `verificar-restauracao`);
+7. encerramentos e reinícios sem aviso de checkpoint incompleto repetido e com `walPendente: 0` depois de parar;
+8. as funções principais do dia a dia validadas (tempo, TODO/Inbox, hábitos, Estudos, finanças, Links).
+
+Esse período **não substitui** o critério de 30 dias para remover o sql.js do código: o sql.js segue como volta
+de motor até lá.
+
 ## Linux e Windows
 
 * O lançador `rickos-stable.sh` é POSIX: no Windows, rode `node <release>/dist-server/main.js` com o Node fixado.
