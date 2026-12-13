@@ -20,3 +20,28 @@ Formato curto: contexto → decisão → alternativa descartada → consequênci
 - Descartado: `index.ts` como barril (import de diretório expõe tudo sem querer, e `index.ts` já tem outro sentido
   em `src/types` e `server/i18n`); event bus genérico (indireção sem necessidade concreta, esconde dependências do grafo).
 - Consequência: uma dependência entre domínios aparece no grafo de imports e é verificável.
+
+## ADR-A03 — Contrato público tipado como fonte única dos canais RPC de um módulo
+
+- Contexto: um canal era definido três vezes (handler em `rpc.ts`, interface + lista `*_METHODS` no front,
+  tipo em `src/types/index.ts`), sem validação dos argumentos na fronteira da rede.
+- Decisão: `definirContrato(ns, { canal: canal({ tipo, args: [validadores], retorno, visibilidade, agente }) })` em
+  `shared/`; servidor (`registrarContrato`) e cliente (`clienteDe`) derivam dele. Validadores mínimos próprios
+  (`shared/contratos/rpc.ts`): forma na fronteira; regras de negócio ficam no domínio. Piloto: Entretenimento.
+- Descartado: zod/valibot (dependência nova para checar meia dúzia de formas; o projeto não tem biblioteca de
+  validação e a validação fina já está nos repositórios); gerar código a partir de um esquema (mais um passo de
+  build e uma fonte a mais); converter todos os 52 namespaces agora (fora do escopo; ficam na baseline).
+- Consequência: namespace novo nasce com contrato (o ratchet de contratos recusa o contrário); os legados migram por
+  módulo na Fase 4.
+
+## ADR-A04 — Consulta × comando: tipo declarado, sem fronteira de transação automática
+
+- Contexto: avaliar o tipo do canal como fronteira de transação (consulta em `ler()`, comando num `tx()` único).
+- Decisão: o tipo é declarado e verificado (consulta não declara efeitos; teste prova que as consultas do
+  Entretenimento não alteram o banco), mas o adaptador NÃO abre transação.
+- Descartado: comando = um `tx()` em volta do handler. Mudaria comportamento: `tx()` exige função síncrona (o handler
+  é assíncrono), `verificar` chama o Gemini (segurar a trava de escrita durante a rede), `importar` faz o backup
+  antes da transação, e capas gravam arquivo fora do banco. Consulta em `ler()` não muda nada (`ler` só entrega a
+  conexão) e não acrescenta garantia.
+- Proposta (Fase 4): comandos só de banco expõem uma função síncrona `(c, ...args)` e o adaptador a roda num `tx()`;
+  os demais declaram `transacao: 'propria'` e continuam como estão.

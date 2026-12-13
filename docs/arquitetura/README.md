@@ -46,6 +46,10 @@ domínio com papel transversal por desenho (só se integra por política, `docs/
    `types/index.ts`, `createApi.ts`; usa os contratos e o manifesto do módulo.
 7. **Testes** (`__tests__/`, `*.test.ts`) podem importar o que precisarem.
 
+## Contratos
+
+Canais RPC de módulo: contrato público tipado em `shared/` (`contratos.md`, ADR-A03/A04).
+
 ## Dados
 
 - Banco principal único (escritor único, WAL, fail-stop: `docs/operacao/persistencia.md`). Sem banco por domínio.

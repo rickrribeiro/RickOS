@@ -26,6 +26,7 @@ export const TESTES_DE_ARQUITETURA = [
   'server/__tests__/autocommit.test.ts',
   'server/__tests__/arquitetura-fronteiras.test.ts',
   'server/__tests__/arquitetura-dados.test.ts',
+  'server/__tests__/arquitetura-contratos.test.ts',
   'server/__tests__/arquitetura-manifestos.test.ts',
   'server/__tests__/arquitetura-contratos.test.ts',
   'server/__tests__/migracoes-lista.test.ts',
