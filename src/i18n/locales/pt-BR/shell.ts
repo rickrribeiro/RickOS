@@ -1,4 +1,8 @@
 export const shell = {
+  'shell.pagina.carregando': 'Carregando…',
+  'shell.pagina.erroCarregar': 'Não foi possível carregar esta tela. O app pode ter sido atualizado.',
+  'shell.pagina.erroRender': 'Esta tela encontrou um erro.',
+  'shell.pagina.recarregar': 'Recarregar',
   'shell.openMenu': 'Abrir menu',
   'shell.expandAll': 'Expandir tudo',
   'shell.collapseAll': 'Colapsar tudo',

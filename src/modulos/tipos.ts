@@ -11,7 +11,8 @@ import type { Identidades, ManifestoBase } from '../../shared/modulos/registro'
 export interface PaginaDeModulo<P extends string = string> {
   /** Id da página = rota `#/<id>`; entra no union `Page`. */
   id: P
-  componente: ComponentType
+  /** Import dinâmico da página: vira um chunk próprio, baixado na primeira visita (sem import estático do componente). */
+  carregar: () => Promise<ComponentType>
 }
 
 export interface ItemDeNavegacao<P extends string = string> {

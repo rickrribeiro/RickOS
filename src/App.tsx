@@ -3,53 +3,11 @@ import { useUIStore } from './store/uiStore'
 import { useTaskStore } from './modules/timetracker/store/taskStore'
 import { useTagStore } from './modules/timetracker/store/tagStore'
 import { ActiveTask } from './modules/timetracker/components/ActiveTask/ActiveTask'
-import { TimelinePage } from './modules/timetracker/pages/TimelinePage'
-import { CalendarPage } from './modules/timetracker/pages/CalendarPage'
-import { TagsPage } from './modules/timetracker/pages/TagsPage'
-import { DashboardPage } from './modules/timetracker/pages/DashboardPage'
-import { TasksListPage } from './modules/timetracker/pages/TasksListPage'
-import { HomePage } from './modules/home/pages/HomePage'
-import { InboxPage } from './modules/inbox/pages/InboxPage'
-import { TodoPage } from './modules/todo/pages/TodoPage'
-import { BrainDumpPage } from './modules/braindump/pages/BrainDumpPage'
-import { GoalsPage } from './modules/goals/pages/GoalsPage'
-import { AutomationsPage } from './modules/automations/pages/AutomationsPage'
-import { CrmPage } from './modules/crm/pages/CrmPage'
-import { ChatsPage } from './modules/chats/pages/ChatsPage'
-import { StayFinderPage } from './modules/travel-stays/pages/StayFinderPage'
-import { EstudosDashboardPage } from './modules/estudos/pages/EstudosDashboardPage'
-import { TopicWorkspacePage } from './modules/estudos/pages/TopicWorkspacePage'
-import { RevisoesPage } from './modules/estudos/pages/RevisoesPage'
-import { TestarPage } from './modules/estudos/pages/TestarPage'
-import { ProjectsPage } from './modules/projects/pages/ProjectsPage'
-import { ProjectDetailPage } from './modules/projects/pages/ProjectDetailPage'
-import { FlightsDashboardPage } from './modules/flights/pages/FlightsDashboardPage'
-import { FlightMonitorPage } from './modules/flights/pages/FlightMonitorPage'
 import { useFlightStore } from './modules/flights/store/flightStore'
 import { SaveContextModal } from './modules/projects/components/SaveContextModal'
-import { IssuesPage } from './modules/projects/pages/IssuesPage'
-import { WorktreesPage } from './modules/projects/pages/WorktreesPage'
-import { HabitsPage } from './modules/habits/pages/HabitsPage'
-import { MemoryPage } from './modules/memory/pages/MemoryPage'
 import { paginasDosModulos } from './modulos'
 import { QuickCapture } from './modules/inbox/components/QuickCapture'
-import {
-  FinanceDashboardPage,
-  TransactionsPage,
-  BudgetPage,
-  FinanceRulesPage,
-  InvestmentsPage,
-  ReportsPage
-} from './modules/finance/pages'
-import { DestinationsPage, ItineraryPage } from './modules/travel/pages'
-import { SettingsPage } from './modules/settings/pages/SettingsPage'
-import { LinksPage } from './modules/links/pages/LinksPage'
-import { SkillsPage } from './modules/ai/pages/SkillsPage'
-import { AgentsPage } from './modules/ai/pages/AgentsPage'
-import { PromptRunnerPage } from './modules/ai/pages/PromptRunnerPage'
 import { RunnerNavBadge, RunnerWatcher } from './modules/ai/components/runner/RunnerAttention'
-import { HistoryPage } from './modules/ai/pages/HistoryPage'
-import { JarvisPage } from './modules/jarvis/pages/JarvisPage'
 import type { Page, PaginaLegada } from './types'
 import { NotificationBell, UnreadDot } from './components/NotificationBell'
 import { QUICK_NAV_KEYS, groupLabel, itemLabel, lastTab, quickNavTarget, rememberTab, tabGroupOf, visibleNavGroups } from './navigation'
@@ -57,6 +15,50 @@ import { t } from './i18n'
 import { useModuleStore } from './store/moduleStore'
 import { useNavStyleStore } from './store/navStyleStore'
 import { Icon } from './icons/Icon'
+import { MolduraDaPagina, paginaPreguicosa } from './components/PaginaPreguicosa'
+
+/** Páginas sob demanda: cada uma é um chunk baixado na primeira visita (docs/arquitetura/carregamento.md). */
+const TimelinePage = paginaPreguicosa(() => import('./modules/timetracker/pages/TimelinePage').then((m) => m.TimelinePage))
+const CalendarPage = paginaPreguicosa(() => import('./modules/timetracker/pages/CalendarPage').then((m) => m.CalendarPage))
+const TagsPage = paginaPreguicosa(() => import('./modules/timetracker/pages/TagsPage').then((m) => m.TagsPage))
+const DashboardPage = paginaPreguicosa(() => import('./modules/timetracker/pages/DashboardPage').then((m) => m.DashboardPage))
+const TasksListPage = paginaPreguicosa(() => import('./modules/timetracker/pages/TasksListPage').then((m) => m.TasksListPage))
+const HomePage = paginaPreguicosa(() => import('./modules/home/pages/HomePage').then((m) => m.HomePage))
+const InboxPage = paginaPreguicosa(() => import('./modules/inbox/pages/InboxPage').then((m) => m.InboxPage))
+const TodoPage = paginaPreguicosa(() => import('./modules/todo/pages/TodoPage').then((m) => m.TodoPage))
+const BrainDumpPage = paginaPreguicosa(() => import('./modules/braindump/pages/BrainDumpPage').then((m) => m.BrainDumpPage))
+const GoalsPage = paginaPreguicosa(() => import('./modules/goals/pages/GoalsPage').then((m) => m.GoalsPage))
+const AutomationsPage = paginaPreguicosa(() => import('./modules/automations/pages/AutomationsPage').then((m) => m.AutomationsPage))
+const CrmPage = paginaPreguicosa(() => import('./modules/crm/pages/CrmPage').then((m) => m.CrmPage))
+const ChatsPage = paginaPreguicosa(() => import('./modules/chats/pages/ChatsPage').then((m) => m.ChatsPage))
+const StayFinderPage = paginaPreguicosa(() => import('./modules/travel-stays/pages/StayFinderPage').then((m) => m.StayFinderPage))
+const EstudosDashboardPage = paginaPreguicosa(() => import('./modules/estudos/pages/EstudosDashboardPage').then((m) => m.EstudosDashboardPage))
+const TopicWorkspacePage = paginaPreguicosa(() => import('./modules/estudos/pages/TopicWorkspacePage').then((m) => m.TopicWorkspacePage))
+const RevisoesPage = paginaPreguicosa(() => import('./modules/estudos/pages/RevisoesPage').then((m) => m.RevisoesPage))
+const TestarPage = paginaPreguicosa(() => import('./modules/estudos/pages/TestarPage').then((m) => m.TestarPage))
+const ProjectsPage = paginaPreguicosa(() => import('./modules/projects/pages/ProjectsPage').then((m) => m.ProjectsPage))
+const ProjectDetailPage = paginaPreguicosa(() => import('./modules/projects/pages/ProjectDetailPage').then((m) => m.ProjectDetailPage))
+const FlightsDashboardPage = paginaPreguicosa(() => import('./modules/flights/pages/FlightsDashboardPage').then((m) => m.FlightsDashboardPage))
+const FlightMonitorPage = paginaPreguicosa(() => import('./modules/flights/pages/FlightMonitorPage').then((m) => m.FlightMonitorPage))
+const IssuesPage = paginaPreguicosa(() => import('./modules/projects/pages/IssuesPage').then((m) => m.IssuesPage))
+const WorktreesPage = paginaPreguicosa(() => import('./modules/projects/pages/WorktreesPage').then((m) => m.WorktreesPage))
+const HabitsPage = paginaPreguicosa(() => import('./modules/habits/pages/HabitsPage').then((m) => m.HabitsPage))
+const MemoryPage = paginaPreguicosa(() => import('./modules/memory/pages/MemoryPage').then((m) => m.MemoryPage))
+const SettingsPage = paginaPreguicosa(() => import('./modules/settings/pages/SettingsPage').then((m) => m.SettingsPage))
+const LinksPage = paginaPreguicosa(() => import('./modules/links/pages/LinksPage').then((m) => m.LinksPage))
+const SkillsPage = paginaPreguicosa(() => import('./modules/ai/pages/SkillsPage').then((m) => m.SkillsPage))
+const AgentsPage = paginaPreguicosa(() => import('./modules/ai/pages/AgentsPage').then((m) => m.AgentsPage))
+const PromptRunnerPage = paginaPreguicosa(() => import('./modules/ai/pages/PromptRunnerPage').then((m) => m.PromptRunnerPage))
+const HistoryPage = paginaPreguicosa(() => import('./modules/ai/pages/HistoryPage').then((m) => m.HistoryPage))
+const JarvisPage = paginaPreguicosa(() => import('./modules/jarvis/pages/JarvisPage').then((m) => m.JarvisPage))
+const FinanceDashboardPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.FinanceDashboardPage))
+const TransactionsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.TransactionsPage))
+const BudgetPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.BudgetPage))
+const FinanceRulesPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.FinanceRulesPage))
+const InvestmentsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.InvestmentsPage))
+const ReportsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.ReportsPage))
+const DestinationsPage = paginaPreguicosa(() => import('./modules/travel/pages').then((m) => m.DestinationsPage))
+const ItineraryPage = paginaPreguicosa(() => import('./modules/travel/pages').then((m) => m.ItineraryPage))
 
 const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   timeline: TimelinePage,
@@ -422,7 +424,9 @@ export default function App(): React.ReactElement {
               ))}
             </div>
           )}
-          <PageComponent />
+          <MolduraDaPagina chave={currentPage}>
+            <PageComponent />
+          </MolduraDaPagina>
         </div>
       </main>
 

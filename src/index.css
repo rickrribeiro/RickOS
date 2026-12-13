@@ -3599,3 +3599,20 @@ details.plan-module[open] > summary::before { content: '▾'; }
 .cgpt-meta { font-size: 12px; border-collapse: collapse; width: 100%; }
 .cgpt-meta th { text-align: left; color: var(--text-muted); font-weight: 500; padding: 3px 8px 3px 0; white-space: nowrap; vertical-align: top; }
 .cgpt-meta td { padding: 3px 0; overflow-wrap: anywhere; }
+
+/* páginas sob demanda (src/components/PaginaPreguicosa.tsx): carregando / erro ao carregar */
+.pagina-estado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 40vh;
+  padding: 24px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+.pagina-erro p {
+  margin: 0;
+  color: var(--text-primary);
+}
