@@ -100,9 +100,19 @@ export function usarMotorDeTeste(fabrica: (() => Promise<Motor>) | null): void {
   fabricaDeTeste = fabrica
 }
 
+/**
+ * RICKOS_TESTE_MOTOR=node-sqlite (só no test runner) roda a camada sobre o node:sqlite (prova de conceito, 2.9).
+ * Import dinâmico: fora dos testes o módulo nem é avaliado.
+ */
+async function motorPorVariavel(): Promise<(() => Promise<Motor>) | null> {
+  if (process.env.RICKOS_TESTE_MOTOR !== 'node-sqlite' || ambienteDoProcesso() !== 'test') return null
+  return (await import('./motorNodeSqlite')).motorNodeSqlite
+}
+
 let ultimoMotor: Motor | null = null
 async function motor(): Promise<Motor> {
-  ultimoMotor = fabricaDeTeste ? await fabricaDeTeste() : motorSqlJs(await getDb())
+  const fabrica = fabricaDeTeste ?? (await motorPorVariavel())
+  ultimoMotor = fabrica ? await fabrica() : motorSqlJs(await getDb())
   return ultimoMotor
 }
 
