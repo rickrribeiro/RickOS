@@ -31,6 +31,7 @@ export const TESTES_DE_ARQUITETURA = [
   'server/__tests__/arquitetura-contratos.test.ts',
   'server/__tests__/arquitetura-manifestos.test.ts',
   'server/__tests__/arquitetura-escopo.test.ts',
+  'server/__tests__/arquitetura-hubs.test.ts',
   'server/__tests__/migracoes-lista.test.ts',
   'server/ia/__tests__/guardrails.test.ts',
 ]

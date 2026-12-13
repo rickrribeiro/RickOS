@@ -110,6 +110,14 @@ Violação existente quando a regra nasceu fica em `scripts/arquitetura/baseline
 apague a linha), então a baseline só desce. `scripts/arquitetura/ratchet.ts` compara com a revisão de referência
 e barra entrada nova; aumento deliberado só com `RICKOS_BASELINE_AUMENTO="<motivo>"` local, nunca na CI.
 
+**Hubs legados** (`scripts/arquitetura/hubs.ts`, `baseline-hubs.json`, teste `arquitetura-hubs`): mede o que passa
+por eles **por nome**, não por linhas (contar linhas premiaria compactar código): `canal` registrado em `rpc.ts` ou
+chamado em `createApi.ts`, `export` de `rpc.ts`, `queries.ts` e `src/types/`, `tabela` citada no SQL de
+`rpc.ts`/`queries.ts` ou criada em `schema.ts` (responsabilidade de dados nova). Entrada nova falha; mover código
+dentro do hub não muda nada; renomear conta como nova (aumento só com motivo, como acima). O catálogo de IA fica de
+fora: cresce por regra. Limite: crescimento DENTRO de um handler ou função existente não é medido; isso fica para
+a revisão.
+
 ## Medir
 
 `npm run arquitetura:baseline -- --json <arquivo fora do repo>` (só lê código e histórico): tamanho por módulo,
