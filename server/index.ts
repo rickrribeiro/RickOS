@@ -2,8 +2,9 @@ import Fastify, { FastifyInstance } from 'fastify'
 import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
-import { getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { getDb, saveDb, closeDb, dbFilePath, snapshotDailyIfNeeded } from './database/db'
+import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
+import { getDb, saveDb, closeDb, dbFilePath, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
 import { callRpc, handlers, startScheduler } from './rpc'
@@ -38,6 +39,8 @@ export interface StartedServer {
 export async function startServer(overrides: Partial<ServerConfig> = {}, opts: { origensExtras?: string[]; /** só testes: não liga os timers do agendador */ semAgendador?: boolean } = {}): Promise<StartedServer> {
   setConfig(overrides)
   const cfg = getConfig()
+  // Stable: só artefato de release (nada de tsx/watch/checkout), antes de tocar em qualquer dado
+  if (ambiente() === 'stable') exigirArtefatoDeRelease()
   // fail-closed: política e chave válidas antes de abrir a porta
   definirOrigensExtras(opts.origensExtras ?? [])
   montarPolitica()
@@ -78,7 +81,22 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
     return { ok: true }
   })
 
-  app.get('/api/health', async () => ({ ok: true, auth: true, channels: handlers.size, busy: !!assistedBusy() }))
+  // Identidade: o Electron e os scripts conferem ambiente e schema antes de usar o servidor (nunca aceitam
+  // qualquer servidor só porque responde). Versão e commit só para clientes autenticados.
+  app.get('/api/health', async (req) => {
+    const b = infoBuild()
+    const p = estadoPersistencia()
+    return {
+      ok: true,
+      auth: true,
+      channels: handlers.size,
+      busy: !!assistedBusy(),
+      ambiente: ambiente(),
+      schema: VERSAO_ALVO,
+      persistencia: p.ok ? 'ok' : 'interrompida',
+      ...(autenticado(req) ? { build: { origem: b.origem, versao: b.versao, commit: b.commit } } : {})
+    }
+  })
 
   app.post<{ Params: { channel: string }; Body: { args?: unknown[]; undef?: number[] } }>(
     '/api/rpc/:channel',

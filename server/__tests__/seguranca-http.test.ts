@@ -77,6 +77,14 @@ describe('segurança HTTP · chave e sessão', () => {
     const h = await req({ path: '/api/health' })
     assert.equal(h.status, 200)
     assert.ok(!h.body.includes(srv.chave))
+    // identidade para clientes (Electron confere ambiente e schema); versão/commit só autenticado
+    const j = JSON.parse(h.body) as Record<string, unknown>
+    assert.equal(j.ambiente, 'test')
+    assert.equal(typeof j.schema, 'number')
+    assert.equal(j.persistencia, 'ok')
+    assert.ok(!('build' in j), 'sem autenticação, nada de versão/commit')
+    const ha = JSON.parse((await req({ path: '/api/health', headers: { authorization: `Bearer ${srv.chave}` } })).body) as { build?: { origem: string } }
+    assert.equal(ha.build?.origem, 'checkout')
   })
 
   it('login: chave errada 401; certa vira cookie HttpOnly + SameSite=Strict (por porta); a chave não volta na resposta', async () => {
