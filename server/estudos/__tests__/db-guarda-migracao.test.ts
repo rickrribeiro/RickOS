@@ -29,6 +29,9 @@ let dbm: typeof import('../../database/db')
 
 before(async () => {
   dbm = await import('../../database/db')
+  const { usarMigracoesDeModulos } = await import('../../database/migracoesDeModulos')
+  // um v47 real nunca teve migração de módulo: a fixture nasce sem elas (registro e objetos), e o teste abre com as reais
+  usarMigracoesDeModulos([])
   // banco novo (arquivo inexistente); depois é rebaixado para v47 com dados
   const db = await dbm.getDb()
   // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
@@ -39,6 +42,8 @@ before(async () => {
   db.run("INSERT INTO study_topics (name, status, createdAt) VALUES ('legado', 'studying', 'x')")
   db.run('PRAGMA user_version = 47')
   dbm.closeDb() // grava e fecha (sql.js: arquivo inteiro; nativo: checkpoint); o arquivo fica como banco legado
+  usarMigracoesDeModulos(null)
+  await dbm.prepararMigracoesDeModulos()
 })
 
 describe('migração de banco existente', () => {

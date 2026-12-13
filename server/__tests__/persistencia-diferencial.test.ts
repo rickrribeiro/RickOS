@@ -95,9 +95,13 @@ async function dumpDoArquivo(arquivo: string): Promise<Record<string, { linhas: 
     // do relógio real (carimbos gravados pelo motor nativo)
     const dias = [new Date().toISOString().slice(0, 10), String(val("SELECT date('now')"))]
     const normal = (v: unknown): unknown => (typeof v === 'string' && dias.some((d) => v.startsWith(d)) ? '<agora-sqlite>' : v instanceof Uint8Array ? `blob:${Buffer.from(v).toString('base64')}` : v)
-    const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => String(r.name))
+    // migrações por módulo (docs/operacao/migracoes-por-modulo.md) sobem o nível e enchem o registro: são do
+    // schema, não das operações; o diferencial compara o nível legado e deixa o registro de fora
+    const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'rickos_migracoes' ORDER BY name").all().map((r) => String(r.name))
+    const temRegistro = !!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'rickos_migracoes'").get()
+    const deModulo = temRegistro ? Number(val('SELECT COUNT(*) FROM rickos_migracoes')) : 0
     const out: Record<string, { linhas: number; sha256: string }> = {}
-    out['__user_version'] = { linhas: Number(val('PRAGMA user_version')), sha256: '' }
+    out['__user_version'] = { linhas: Number(val('PRAGMA user_version')) - deModulo, sha256: '' }
     for (const t of tabelas) {
       const st = db.prepare(`SELECT * FROM "${t}" ORDER BY rowid`)
       const colunas = st.columns().map((c) => c.name)
@@ -122,6 +126,8 @@ it('mesma sequência de operações → mesmo dump do arquivo gravado (referênc
     return
   }
   const ref = JSON.parse(fs.readFileSync(REFERENCIA, 'utf8')) as typeof atual
-  const diferentes = Object.keys({ ...ref, ...atual }).filter((t) => JSON.stringify(ref[t]) !== JSON.stringify(atual[t]))
+  // tabela nova e vazia (criada por migração de módulo, sem operação do roteiro que a use) não é mudança de comportamento
+  const novaVazia = (t: string): boolean => !(t in ref) && atual[t]?.linhas === 0
+  const diferentes = Object.keys({ ...ref, ...atual }).filter((t) => !novaVazia(t) && JSON.stringify(ref[t]) !== JSON.stringify(atual[t]))
   assert.deepEqual(diferentes, [], `tabelas com conteúdo diferente da referência: ${diferentes.join(', ')}`)
 })

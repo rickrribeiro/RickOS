@@ -10,6 +10,7 @@ import { after, afterEach, describe, it } from 'node:test'
 import initSqlJs from 'sql.js'
 import { setConfig } from '../config'
 import * as conv from '../database/conversao'
+import { usarMigracoesDeModulos } from '../database/migracoesDeModulos'
 import * as dbm from '../database/db'
 import { caminhoDaTrava } from '../database/trava'
 
@@ -34,6 +35,8 @@ async function bancoDoSqlJs(o: { legado?: boolean } = {}): Promise<string> {
   dbm.recarregarDoArquivo()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-conversao-'))
   setConfig({ dataDir: dir })
+  // um v47 real nunca teve migração de módulo: o banco legado nasce sem elas (registro e objetos)
+  if (o.legado) usarMigracoesDeModulos([])
   const db = await dbm.getDb()
   db.run("INSERT INTO settings (key, value) VALUES ('tema', 'escuro'), ('acentuação', 'çãõé ✓ 漢字')")
   db.run("INSERT INTO study_topics (id, name, status, createdAt, uid) VALUES (1, 'Redes', 'studying', '2026-01-01T00:00:00Z', 'aaaaaaaaaaaaaaaa')")
@@ -50,6 +53,10 @@ async function bancoDoSqlJs(o: { legado?: boolean } = {}): Promise<string> {
   }
   dbm.saveDb()
   dbm.closeDb()
+  if (o.legado) {
+    usarMigracoesDeModulos(null)
+    await dbm.prepararMigracoesDeModulos()
+  }
   const arq = path.join(dir, 'timetracker.db')
   assert.deepEqual(cabecalho(arq), [1, 1], 'banco do sql.js: journal clássico')
   return dir

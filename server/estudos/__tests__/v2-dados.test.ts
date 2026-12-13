@@ -37,6 +37,9 @@ const perfil = (): import('../v2/recortes').PerfilV2 => ({
 before(async () => {
   dbm = await import('../../database/db')
   sql = await import('../sql')
+  const { usarMigracoesDeModulos } = await import('../../database/migracoesDeModulos')
+  // um v47 real nunca teve migração de módulo: a fixture nasce sem elas (registro e objetos), e o teste abre com as reais
+  usarMigracoesDeModulos([])
   // 1) banco completo atual → 2) rebaixado para o v47 (sem as tabelas e colunas da migração 48) com dados v1
   const db = await dbm.getDb()
   // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
@@ -49,6 +52,8 @@ before(async () => {
   db.run("INSERT INTO study_notes (topicId, nodeId, content, updatedAt) VALUES (1, 1, 'nota v1', '2026-01-01T00:00:00Z')")
   db.run('PRAGMA user_version = 47')
   dbm.closeDb() // grava e fecha (sql.js: arquivo inteiro; nativo: checkpoint); o arquivo fica como banco legado
+  usarMigracoesDeModulos(null)
+  await dbm.prepararMigracoesDeModulos()
   repo = await import('../v2/repo')
   id = await import('../v2/identidade')
   bundle = await import('../bundle')
