@@ -221,6 +221,9 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
     await app.register(fastifyStatic, { root: staticDir, prefix: '/' })
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ ok: false, error: tt('rpc.notFound') })
+      // asset que não existe (build trocado com a página aberta): 404 de verdade, não o index.html como se fosse
+      // JavaScript; o front reconhece a falha do chunk e recarrega uma vez (src/components/PaginaPreguicosa.tsx)
+      if (req.url.startsWith('/assets/')) return reply.code(404).header('Cache-Control', 'no-store').send({ ok: false, error: tt('rpc.notFound') })
       return reply.sendFile('index.html')
     })
   }
