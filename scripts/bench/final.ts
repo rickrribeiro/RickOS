@@ -143,47 +143,51 @@ async function filho(dir: string, repeticoes: number): Promise<void> {
 
 /**
  * 100 escritas em autocommit (cada c.run fora de tx() é um commit durável) contra as mesmas 100 numa tx(), e o
- * efeito no event loop: (a) laço síncrono de autocommits (o padrão legado), (b) autocommits com await entre eles,
- * (c) uma tx. Atraso do event loop medido com monitorEventLoopDelay (máximo e mediana) durante cada execução.
+ * bloqueio do event loop: (a) laço síncrono de autocommits (o padrão legado), (b) autocommits com await entre eles,
+ * (c) uma tx. "maiorTrechoSincronoMs" é o maior intervalo em que nenhuma outra tarefa (pedido HTTP, timer) pode
+ * rodar: medido direto em volta de cada trecho síncrono (monitorEventLoopDelay não amostra um bloqueio único).
  */
 async function autocommitContraTx(sql: typeof import('../../server/database/sql')): Promise<Record<string, unknown>> {
-  const { monitorEventLoopDelay } = await import('node:perf_hooks')
   const c = await sql.conexao()
-  const rodar = async (f: () => Promise<void> | void): Promise<{ ms: number; atrasoMaxMs: number }> => {
-    const h = monitorEventLoopDelay({ resolution: 1 })
-    h.enable()
-    const t = performance.now()
-    await f()
-    await new Promise((res) => setImmediate(res))
-    const ms = performance.now() - t
-    h.disable()
-    return { ms, atrasoMaxMs: h.max / 1e6 }
-  }
-  const casos = {
-    autocommitSincrono: () => {
+  const casos: Record<string, () => Promise<number>> = {
+    autocommitSincrono: async () => {
+      const t = performance.now()
       for (let j = 0; j < 100; j++) c.run(INS, [j, 'autocommit', 'a', 'agora'])
+      return performance.now() - t
     },
     autocommitComAwait: async () => {
+      let maior = 0
       for (let j = 0; j < 100; j++) {
+        const t = performance.now()
         c.run(INS, [j, 'autocommit-await', 'a', 'agora'])
+        maior = Math.max(maior, performance.now() - t)
         await new Promise((res) => setImmediate(res))
       }
+      return maior
     },
-    umaTx: () =>
-      sql.tx((cx) => {
+    umaTx: async () => {
+      let dentro = 0
+      await sql.tx((cx) => {
+        const t = performance.now()
         for (let j = 0; j < 100; j++) cx.run(INS, [j, 'tx', 'a', 'agora'])
-      }) as unknown as Promise<void>
+        dentro = performance.now() - t // o COMMIT (com o fsync) vem depois e também é síncrono: entra no total
+      })
+      return dentro
+    }
   }
   const out: Record<string, unknown> = {}
   for (const [nome, f] of Object.entries(casos)) {
-    const ms: number[] = []
-    const atraso: number[] = []
+    const total: number[] = []
+    const trecho: number[] = []
     for (let k = 0; k < N_COPIA; k++) {
-      const m = await rodar(f)
-      ms.push(m.ms)
-      atraso.push(m.atrasoMaxMs)
+      const t = performance.now()
+      const maior = await f()
+      const ms = performance.now() - t
+      total.push(ms)
+      // tx(): BEGIN + 100 INSERTs + COMMIT rodam num só trecho síncrono, então o bloqueio é o total
+      trecho.push(nome === 'umaTx' ? ms : maior)
     }
-    out[nome] = { totalMs: estat(ms), atrasoMaxDoEventLoopMs: estat(atraso) }
+    out[nome] = { totalMs: estat(total), maiorTrechoSincronoMs: estat(trecho) }
   }
   return out
 }
