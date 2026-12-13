@@ -7,7 +7,7 @@
  * - Simulação: deriva o plano do banco ATUAL, grava o arquivo de recuperação (0600, pasta 0700) e o
  *   relatório, executa tudo numa transação e faz ROLLBACK. O arquivo do banco não é tocado.
  * - Aplicar: exige `--plano <sha>` igual ao da simulação aprovada (o sha cobre o conjunto, as ações e o
- *   CONTEÚDO dos registros afetados); recusa se algum processo vivo detém `<banco>.lock` ou se há servidor/app
+ *   CONTEÚDO dos registros afetados); adquire a trava de escritor `<banco>.lock` (recusa se outro processo vivo a detém) ou se há servidor/app
  *   do rickOS vivo apontando para este diretório de dados; copia o banco para `<banco>.pre-orfaos-<data>.db`;
  *   grava o novo conteúdo num temporário (fsync) e o verifica ANTES de substituir; confere a origem logo antes
  *   da troca (alteração concorrente → recusa); troca por rename; verifica de novo e, se falhar, volta a cópia.
@@ -21,6 +21,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import initSqlJs from 'sql.js'
+import { adquirirTrava } from '../server/database/trava'
 import { executar, grupos, montarRecuperacao, planejar, verificarRecuperacao, violacoes, type Recuperacao } from '../server/database/reparo/orfaos'
 
 const arg = (n: string): string | null => {
@@ -42,17 +43,14 @@ const banco = fs.realpathSync(bancoArg)
 const padrao = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'time-tracker', 'timetracker.db') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'time-tracker', 'timetracker.db')
 const real = fs.existsSync(padrao) && fs.realpathSync(padrao) === banco
 if (aplicar && real && arg('--autorizo-banco-real') !== banco) falhar(`banco real: aplicar exige --autorizo-banco-real "${banco}"`)
-const trava = `${banco}.lock`
-if (aplicar && fs.existsSync(trava)) {
-  const pid = Number((JSON.parse(fs.readFileSync(trava, 'utf8')) as { pid?: unknown }).pid)
-  let vivo = false
+// Mesma trava de escritor do servidor (server/database/trava.ts): adquirida ANTES de ler o banco e mantida até o
+// fim (liberada na saída). Outro processo vivo com a trava → recusa; trava órfã é retomada com segurança.
+if (aplicar) {
   try {
-    process.kill(pid, 0)
-    vivo = true
+    adquirirTrava(banco)
   } catch (e) {
-    vivo = (e as NodeJS.ErrnoException).code === 'EPERM'
+    falhar(`${(e as Error).message.replace(/^\[rickOS\] /, '')} Pare o app antes de aplicar.`)
   }
-  if (vivo) falhar(`o processo ${pid} detém ${path.basename(trava)}: pare o app antes de aplicar`)
 }
 
 /**

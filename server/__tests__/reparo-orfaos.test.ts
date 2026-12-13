@@ -146,7 +146,7 @@ describe('reparação de órfãos · CLI (scripts/reparar-orfaos.ts)', () => {
     assert.equal(fs.statSync(path.join(dir, 'saida')).mode & 0o777, 0o700)
     assert.ok(fs.readdirSync(path.join(dir, 'saida')).some((f) => /^recuperacao-[a-f0-9]{12}\.json$/.test(f)))
     fs.writeFileSync(`${arq}.lock`, JSON.stringify({ pid: process.pid }))
-    assert.match(cli('--aplicar', '--plano', plano).stderr, /detém .*pare o app/)
+    assert.match(cli('--aplicar', '--plano', plano).stderr, /Outro processo \(pid \d+\).*Pare o app/)
     fs.rmSync(`${arq}.lock`)
     assert.match(cli('--aplicar', '--plano', 'x').stderr, /--plano não confere/)
     assert.equal(sha(), antes)

@@ -7,6 +7,7 @@ import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../links/migracao'
+import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
 
 let db: Database | null = null
 let dbPath: string
@@ -801,17 +802,30 @@ const lerMarca = (database: Database, chave: string): boolean => {
 const gravarMarca = (database: Database, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
 
 async function openDb(): Promise<Database> {
-  dbPath = dbFilePath()
+  // caminho canônico: um link simbólico para a pasta ou para o arquivo dá a mesma trava e o mesmo destino
+  dbPath = arquivoCanonico(dbFilePath())
   const SQL = await carregarSql()
   falhaPersistencia = null
 
-  // um único processo escritor por arquivo (com a integridade ligada): recusa antes de ler/gravar
-  if (integridadeReferencial()) adquirirEscritor(dbPath)
+  // um único processo escritor por arquivo, sempre (independe da integridade referencial): recusa antes de ler
+  const jaDetinha = detemTrava(dbPath)
+  adquirirTrava(dbPath)
+  ultimaMarca = null
+  try {
+    return abrirComTrava(SQL)
+  } catch (e) {
+    // falha de inicialização não deixa trava presa (nem banco meio aberto)
+    db = null
+    if (!jaDetinha) liberarTrava(dbPath)
+    throw e
+  }
+}
+
+function abrirComTrava(SQL: Awaited<ReturnType<typeof initSqlJs>>): Database {
   const existia = fs.existsSync(dbPath)
   const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
   integridadeMarcada = lerMarca(fresh, MARCA_INTEGRIDADE)
   marcarPlanejamento(lerMarca(fresh, MARCA_PLANEJAMENTO))
-  if (integridadeReferencial()) adquirirEscritor(dbPath) // marcado no banco (idempotente se já detém)
 
   configurarConexao(fresh, true)
   const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }
@@ -1010,7 +1024,7 @@ function salvarProtegido(database: Database, arquivo: string): void {
   // export fecha a conexão: uma transação aberta seria descartada em silêncio (e o arquivo gravado sem ela)
   if (emTransacao(database)) throw new Error('[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.')
   try {
-    exigirEscritor(arquivo)
+    exigirTrava(arquivo)
     if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
       throw new Error('o arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual); nada foi sobrescrito')
     let data: Uint8Array
@@ -1052,59 +1066,13 @@ function escreverAtomico(arquivo: string, data: Uint8Array): void {
   }
 }
 
-const arquivoTrava = (arquivo: string): string => `${arquivo}.lock`
-const vivo = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-const donoDaTrava = (arquivo: string): number | null => {
-  try {
-    const pid = Number((JSON.parse(fs.readFileSync(arquivoTrava(arquivo), 'utf8')) as { pid?: unknown }).pid)
-    return Number.isInteger(pid) && pid > 0 ? pid : null
-  } catch {
-    return null
-  }
-}
-
-/** Trava de escritor único: recusa se outro processo VIVO a detém; trava de processo morto é retomada. */
-function adquirirEscritor(arquivo: string): void {
-  const dono = donoDaTrava(arquivo)
-  if (dono === process.pid) return
-  if (dono && vivo(dono)) throw new Error(`[rickOS] Outro processo (pid ${dono}) já escreve neste banco (${arquivo}). Pare-o antes de abrir; nada foi lido nem gravado.`)
-  fs.writeFileSync(arquivoTrava(arquivo), JSON.stringify({ pid: process.pid, desde: new Date().toISOString() }), { mode: 0o600 })
-  ultimaMarca = null
-  if (!liberarNaSaida) {
-    liberarNaSaida = true
-    process.once('exit', () => {
-      try {
-        if (dbPath) liberarEscritor(dbPath)
-      } catch {
-        /* saída do processo: melhor esforço (trava de processo morto é retomada na próxima abertura) */
-      }
-    })
-  }
-}
-let liberarNaSaida = false
-function exigirEscritor(arquivo: string): void {
-  const dono = donoDaTrava(arquivo)
-  if (dono !== process.pid) throw new Error(`este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : 'trava ausente'}); nada foi gravado`)
-}
-function liberarEscritor(arquivo: string): void {
-  if (donoDaTrava(arquivo) === process.pid) fs.rmSync(arquivoTrava(arquivo), { force: true })
-  ultimaMarca = null
-}
-
 export function closeDb(): void {
   if (falhaPersistencia) return recarregarDoArquivo() // nada a salvar com segurança: o arquivo tem o último estado bom
   if (db) {
     saveDb()
     db.close()
     db = null
-    if (integridadeReferencial() && dbPath) liberarEscritor(dbPath)
+    if (dbPath) liberarTrava(dbPath)
   }
 }
 
