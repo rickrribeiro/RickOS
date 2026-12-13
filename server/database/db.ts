@@ -870,6 +870,8 @@ export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSche
 // também exigia RICKOS_AUTORIZAR_MIGRACAO (guarda fail-closed); a exigência foi removida a pedido.
 
 export const VERSAO_ALVO = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
+/** Versões declaradas em MIGRATIONS, na ordem do array (o teste de invariantes confere que são 1..N, sem lacunas). */
+export const VERSOES_MIGRACOES: readonly number[] = MIGRATIONS.map((m) => m.version)
 
 export interface MudancaDeSchema {
   de: number

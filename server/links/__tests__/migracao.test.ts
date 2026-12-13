@@ -75,10 +75,16 @@ describe('migrações 50 a 52 — banco legado (2.000 links sintéticos)', () =>
   let db: Database
   let dir: string
 
-  it('abre, migra e grava cópia pré-migração', async () => {
+  it('abre, migra até a versão-alvo e grava cópia pré-migração', async () => {
+    // Atualização de um banco v49: tem de chegar à versão-alvo do build (não a um número fixo, que envelhece a
+    // cada migração nova) passando pelas migrações 50–52, cujas colunas são conferidas abaixo.
+    const { VERSAO_ALVO } = await import('../../database/db')
+    assert.ok(VERSAO_ALVO >= 52, 'o build inclui as migrações de Links V2')
     ;({ db, dir } = await abrirEm(await bancoLegado(origem)))
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 52)
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('pre-migracao-v49-v52')), 'cópia pré-migração')
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], VERSAO_ALVO)
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v49-v${VERSAO_ALVO}-`)), 'cópia pré-migração')
+    const cols = todas<{ name: string }>(db, 'PRAGMA table_info(links)').map((c) => c.name)
+    for (const c of ['purpose', 'urlKey', 'importId', 'originGroup', 'recurrence', 'consumeState', 'queuePosition']) assert.ok(cols.includes(c), `coluna das migrações 50–52: ${c}`)
   })
 
   it('preserva url, título, checked, tags JSON, datas e ids', () => {
@@ -134,8 +140,9 @@ describe('migrações 50 a 52 — banco legado (2.000 links sintéticos)', () =>
 
 describe('migração v50 — outros cenários', () => {
   it('banco novo nasce na versão atual com as colunas', async () => {
+    const { VERSAO_ALVO } = await import('../../database/db')
     const { db } = await abrirEm(null)
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 52)
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], VERSAO_ALVO)
     const cols = todas<{ name: string }>(db, 'PRAGMA table_info(links)').map((c) => c.name)
     for (const c of ['purpose', 'archivedAt', 'urlKey', 'searchText', 'openCount', 'categoryId', 'importId', 'originGroup', 'recurrence', 'consumeState', 'queuePosition']) assert.ok(cols.includes(c), c)
   })
