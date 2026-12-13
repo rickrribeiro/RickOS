@@ -29,8 +29,8 @@ export const manifesto = definirModuloServidor({
    `/api/health` e no `build-info.json` do release). Banco num nível maior é recusado pelo cabeçalho, sem ler mais.
 2. Com o banco aberto, antes de gravar: o registro `rickos_migracoes` é conferido. Recusa (nada gravado) se o banco
    tem migração que este build não conhece (veio de um build mais novo ou de outra linha de desenvolvimento no mesmo
-   nível), se alguma aplicada mudou (checksum do SQL normalizado: espaços, comentários e maiúsculas não contam) ou se
-   nível e registro não batem.
+   nível), se alguma aplicada mudou (checksum do SQL normalizado: espaços, comentários e maiúsculas não contam), se
+   alguma aplicada não tem as dependências aplicadas ou se nível e registro não batem.
 3. Pendentes são aplicadas em ordem, num `SAVEPOINT` dentro da transação de abertura (nativo) ou em memória antes
    da primeira gravação (sql.js): falha no meio = nada aplicado. Uma migração não pode aumentar as violações de
    chave estrangeira.
@@ -80,7 +80,13 @@ release de destino.
 
 ## Limites conhecidos
 
-- Dois builds com conjuntos diferentes de migrações e o mesmo número delas têm o mesmo nível; o registro recusa o
-  banco do outro na abertura (antes de gravar), mas o `rollback.mjs`, que só lê o cabeçalho, não percebe: a recusa
-  aparece na verificação do release depois da troca. No fluxo linear do Stable isso não acontece.
+- Migrações de módulos diferentes evoluem independentes: o aplicado **não** precisa ser prefixo da ordem canônica.
+  Dois bancos no mesmo nível por migrações diferentes são atualizados por um build que contém as duas (cada um
+  aplica a que falta; o registro guarda a ordem em que aconteceu). O que se exige é o conjunto: toda aplicada
+  conhecida, com o mesmo checksum e com as dependências (`dependeDe` e a anterior do mesmo módulo) aplicadas.
+  Mesmo nível com outro conjunto é recusado (`migracoes-independentes.test.ts`).
+- O `build-info.json` do release traz `versaoLegada` e `migracoes` (chave, checksum, dependências). `promover.mjs`
+  e `rollback.mjs` leem o registro do banco em somente leitura e conferem o conjunto **antes** de trocar qualquer
+  link; no rollback, conjunto incompatível exige `--restaurar-banco`, e a cópia também é conferida. Release antigo
+  sem a lista só é aceito se o banco não tiver migração por módulo.
 - Migração por módulo é só SQL. Transformação de dados que precise de código fica para quando houver um caso real.

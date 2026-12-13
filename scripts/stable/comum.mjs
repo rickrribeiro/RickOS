@@ -77,6 +77,54 @@ export function schemaDoBanco(dataDir) {
   }
 }
 
+/** Nível em que a lista central de migrações foi congelada; releases anteriores a esta conferência não o gravam. */
+export const VERSAO_LEGADA_PADRAO = 53
+
+/**
+ * Migrações por módulo registradas no banco (`rickos_migracoes`), lidas em modo somente leitura. Abaixo do nível
+ * legado não há registro por definição (nível = legado + aplicadas), e o arquivo nem é aberto.
+ */
+export function migracoesDoBanco(arq, versaoLegada = VERSAO_LEGADA_PADRAO) {
+  if (!fs.existsSync(arq)) return []
+  const b = Buffer.alloc(100)
+  const fd = fs.openSync(arq, 'r')
+  try {
+    fs.readSync(fd, b, 0, 100, 0)
+  } finally {
+    fs.closeSync(fd)
+  }
+  if (b.readUInt32BE(60) <= versaoLegada) return []
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+  const db = new DatabaseSync(arq, { readOnly: true })
+  try {
+    const tem = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rickos_migracoes'").get()
+    return tem ? db.prepare('SELECT chave, checksum FROM rickos_migracoes ORDER BY ordem').all().map((r) => ({ chave: String(r.chave), checksum: String(r.checksum) })) : []
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * O release abre este conjunto de migrações aplicadas? Confere o CONJUNTO, não só o nível (dois builds com
+ * migrações diferentes podem ter o mesmo nível): toda aplicada é conhecida pelo release, com o mesmo checksum, e
+ * tem as dependências aplicadas. O aplicado não precisa ser prefixo da ordem do release (módulos evoluem
+ * independentes). Devolve a lista de problemas (vazia = compatível).
+ */
+export function problemasDoConjunto(aplicadas, info) {
+  if (!aplicadas.length) return []
+  if (!Array.isArray(info.migracoes)) return [`o release não traz a lista de migrações por módulo (build anterior à conferência) e o banco tem ${aplicadas.length}: não dá para conferir`]
+  const doRelease = new Map(info.migracoes.map((m) => [m.chave, m]))
+  const feitas = new Set(aplicadas.map((a) => a.chave))
+  const problemas = []
+  for (const a of aplicadas) {
+    const m = doRelease.get(a.chave)
+    if (!m) problemas.push(`${a.chave}: aplicada no banco e desconhecida do release`)
+    else if (m.checksum !== a.checksum) problemas.push(`${a.chave}: alterada (checksum do banco difere do release)`)
+    else for (const d of m.deps ?? []) if (!feitas.has(d)) problemas.push(`${a.chave}: aplicada sem a dependência ${d}`)
+  }
+  return problemas
+}
+
 /** Há um processo vivo segurando a trava do banco do Stable? */
 export function servidorAtivo(dataDir) {
   const trava = path.join(fs.realpathSync(dataDir), 'timetracker.db.lock')
