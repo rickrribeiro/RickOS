@@ -16,12 +16,13 @@ import * as nativo from './nativo'
 
 /** sql.js (em memória, arquivo inteiro a cada gravação) ou node:sqlite (nativo, WAL). Ver motorDoBanco(). */
 export type MotorBanco = 'sqljs' | 'nativo'
-const MOTOR_PADRAO: MotorBanco = 'sqljs'
+const MOTOR_PADRAO: MotorBanco = 'nativo'
 
 /**
- * Motor do banco deste processo. Janela de transição: RICKOS_MOTOR_BANCO escolhe explicitamente (nunca há troca
- * automática de um motor para o outro depois de uma falha). No Stable a variável é recusada: o Stable usa o
- * padrão do release que está rodando.
+ * Motor do banco deste processo: o nativo. `RICKOS_MOTOR_BANCO=sqljs` existe só em Development/testes, enquanto o
+ * motor sql.js é mantido temporariamente (testes diferenciais e produção de bancos "do sql.js" para os testes de
+ * conversão; critérios de remoção em docs/operacao/persistencia.md). Nunca há troca automática de um motor para o
+ * outro depois de uma falha. No Stable a variável é recusada (o motor é o do release; o sql.js nem está instalado).
  */
 export function motorDoBanco(): MotorBanco {
   const v = process.env.RICKOS_MOTOR_BANCO
