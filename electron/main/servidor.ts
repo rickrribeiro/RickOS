@@ -82,3 +82,33 @@ export async function decidirServidor(modo: ModoDesktop, env: NodeJS.ProcessEnv,
   const comoIniciar = modo === 'stable' ? 'Inicie-o (ver docs/operacao/stable.md)' : 'Use `npm run dev` (sobe servidor, Vite e app) ou `npm run dev:web` antes'
   return { tipo: 'erro', ausente: true, motivo: `O servidor ${modo} não está rodando em ${url}. ${comoIniciar}; o app nunca abre o banco por conta própria.` }
 }
+
+// ── Políticas da janela (puras, testáveis) ────────────────────────────────────
+
+/** Permissões do Chromium que a interface usa. Todo o resto (câmera, microfone, geolocalização, MIDI…) é negado. */
+const PERMISSOES_DA_INTERFACE = new Set(['clipboard-sanitized-write', 'fullscreen'])
+
+/** `url` é da mesma origem que a interface? (URL inválida = não) */
+export function mesmaOrigem(url: string | undefined, uiUrl: string): boolean {
+  try {
+    return !!url && new URL(url).origin === new URL(uiUrl).origin
+  } catch {
+    return false
+  }
+}
+
+/** Uma permissão pedida por `origem` pode ser concedida? Só as da lista e só para a própria interface. */
+export function permissaoPermitida(permissao: string, origem: string | undefined, uiUrl: string): boolean {
+  return PERMISSOES_DA_INTERFACE.has(permissao) && mesmaOrigem(origem, uiUrl)
+}
+
+/** Links que podem ir para o navegador/app do sistema: só http(s) e mailto (nada de file:, smb:, javascript:, esquemas de apps). */
+export function urlExternaPermitida(url: unknown): url is string {
+  if (typeof url !== 'string' || url.length > 8192) return false
+  try {
+    const u = new URL(url)
+    return u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'mailto:'
+  } catch {
+    return false
+  }
+}

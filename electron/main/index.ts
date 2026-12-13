@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, shell, globalShortcut, Notification, safeStorage, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, globalShortcut, Notification, safeStorage, session, type IpcMainEvent } from 'electron'
 import fs from 'fs'
 import { join } from 'path'
 import { registrarSafari } from './safari'
 
-import { decidirServidor, modoDesktop, pastaDaChave, pastaDoPerfil, type Saude } from './servidor'
+import { decidirServidor, mesmaOrigem, modoDesktop, pastaDaChave, pastaDoPerfil, permissaoPermitida, urlExternaPermitida, type Saude } from './servidor'
 
 /**
  * The desktop app is a client of the rickOS server — same as the web version (decisões em ./servidor.ts):
@@ -112,24 +112,40 @@ async function migrateLegacySecrets(): Promise<void> {
   }
 }
 
+/** A interface vem do próprio servidor (mesma origem da API): nada de file:// nem Origin "null". */
+const uiUrl = (): string => RENDERER_DEV || `${serverUrl}/`
+
+/** Todo IPC só aceita mensagens da própria interface (nunca de iframes ou páginas de outra origem). */
+const daInterface = (e: IpcMainEvent): boolean => mesmaOrigem(e.senderFrame?.url, uiUrl())
+const abrirFora = (url: unknown): void => {
+  if (urlExternaPermitida(url)) void shell.openExternal(url)
+}
+
 // Sync IPC used by the preload to learn where the server is (before the page runs).
 ipcMain.on('desktop:serverUrl', (e) => {
-  e.returnValue = serverUrl
+  e.returnValue = daInterface(e) ? serverUrl : ''
 })
-ipcMain.on('desktop:notify', (_e, title: string, body: string) => {
+ipcMain.on('desktop:notify', (e, title: unknown, body: unknown) => {
+  if (!daInterface(e) || typeof title !== 'string' || typeof body !== 'string') return
   try {
     // silent: o renderer toca o som do rickOS (com liga/desliga no sino)
-    if (Notification.isSupported()) new Notification({ title, body, silent: true }).show()
+    if (Notification.isSupported()) new Notification({ title: title.slice(0, 256), body: body.slice(0, 2048), silent: true }).show()
   } catch {
     // ignore
   }
 })
-ipcMain.on('desktop:openExternal', (_e, url: string) => {
-  if (/^https?:\/\//i.test(url) || url.startsWith('mailto:')) void shell.openExternal(url)
+ipcMain.on('desktop:openExternal', (e, url: unknown) => {
+  if (daInterface(e)) abrirFora(url)
 })
 
-/** A interface vem do próprio servidor (mesma origem da API): nada de file:// nem Origin "null". */
-const uiUrl = (): string => RENDERER_DEV || `${serverUrl}/`
+// Qualquer conteúdo web do app: sem <webview>, sem janelas novas (links vão para o navegador do sistema).
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-attach-webview', (ev) => ev.preventDefault())
+  contents.setWindowOpenHandler(({ url }) => {
+    abrirFora(url)
+    return { action: 'deny' }
+  })
+})
 
 // Captura de abas do Safari (LK-308): só macOS, só pela própria interface do rickOS.
 registrarSafari(uiUrl)
@@ -143,28 +159,29 @@ function createWindow(): void {
     backgroundColor: '#18181b',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      sandbox: true,
       nodeIntegration: false,
       contextIsolation: true
     }
   })
 
   win.on('ready-to-show', () => win.show())
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
   // a janela só navega dentro da própria origem; o resto abre no navegador do sistema
   win.webContents.on('will-navigate', (e, url) => {
-    if (new URL(url).origin !== new URL(uiUrl()).origin) {
+    if (!mesmaOrigem(url, uiUrl())) {
       e.preventDefault()
-      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+      abrirFora(url)
     }
   })
   void win.loadURL(uiUrl())
 }
 
 app.whenReady().then(async () => {
+  // Permissões do Chromium: só as que a interface usa, só para a origem dela; o resto é negado.
+  session.defaultSession.setPermissionRequestHandler((wc, permissao, responder, detalhes) =>
+    responder(permissaoPermitida(permissao, detalhes.requestingUrl || wc?.getURL(), uiUrl()))
+  )
+  session.defaultSession.setPermissionCheckHandler((_wc, permissao, origem) => permissaoPermitida(permissao, origem, uiUrl()))
   try {
     await ensureServer()
     await abrirSessao(uiUrl())

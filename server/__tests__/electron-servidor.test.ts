@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
-import { decidirServidor, modoDesktop, pastaDoPerfil, urlDoServidor, type Saude } from '../../electron/main/servidor'
+import { decidirServidor, mesmaOrigem, modoDesktop, pastaDoPerfil, permissaoPermitida, urlDoServidor, urlExternaPermitida, type Saude } from '../../electron/main/servidor'
 import { pastaLegadaPadrao } from '../ambiente'
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-home-')))
@@ -90,5 +90,29 @@ describe('qual servidor usar', () => {
         if (i.includes('/server/')) assert.match(i, /server\/ambiente$/, `${path.relative(dir, f)} só pode usar server/ambiente (puro): ${i}`)
       }
     }
+  })
+})
+
+describe('políticas da janela do desktop', () => {
+  const ui = 'http://127.0.0.1:4318/'
+  it('mesma origem: só esquema+host+porta iguais; URL inválida não passa', () => {
+    assert.equal(mesmaOrigem('http://127.0.0.1:4318/#/todo', ui), true)
+    assert.equal(mesmaOrigem('http://127.0.0.1:4319/', ui), false)
+    assert.equal(mesmaOrigem('http://localhost:4318/', ui), false)
+    assert.equal(mesmaOrigem('about:srcdoc', ui), false)
+    assert.equal(mesmaOrigem(undefined, ui), false)
+    assert.equal(mesmaOrigem('não é url', ui), false)
+  })
+  it('permissões: só as usadas pela interface e só para a origem dela', () => {
+    assert.equal(permissaoPermitida('clipboard-sanitized-write', 'http://127.0.0.1:4318', ui), true)
+    for (const p of ['media', 'geolocation', 'midi', 'notifications', 'clipboard-read', 'openExternal', 'hid', 'serial'])
+      assert.equal(permissaoPermitida(p, 'http://127.0.0.1:4318', ui), false, p)
+    assert.equal(permissaoPermitida('clipboard-sanitized-write', 'https://example.com', ui), false)
+    assert.equal(permissaoPermitida('clipboard-sanitized-write', undefined, ui), false)
+  })
+  it('links externos: só http(s) e mailto', () => {
+    for (const u of ['https://example.com/a?b=1', 'http://example.com', 'mailto:alguem@example.com']) assert.equal(urlExternaPermitida(u), true, u)
+    for (const u of ['file:///etc/passwd', 'javascript:alert(1)', 'smb://example.com/x', 'vscode://file/x', 'ms-msdt:x', '', 'x'.repeat(9000), 42, null])
+      assert.equal(urlExternaPermitida(u), false, String(u).slice(0, 30))
   })
 })
