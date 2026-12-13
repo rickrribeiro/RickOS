@@ -1,11 +1,11 @@
 import type { CampoBriefing, ClasseBriefing, OrigemBriefing, PedidoBriefing, ResultadoBriefing, SugestaoBriefing } from '../../shared/briefingEstudo'
 import { CAMPOS_BRIEFING } from '../../shared/briefingEstudo'
-import { getDb } from '../database/db'
 import { callAi, parseJsonObject } from './ai'
 import { getMemoryCandidates } from './context'
 import { all, currentOwner } from './repo'
 import type { Scored } from './retrieval'
 import { tokens } from './retrieval'
+import { conexao } from '../database/sql'
 
 /**
  * Briefing de um estudo guiado a partir da Memória Pessoal (política `estudos.briefing`).
@@ -80,7 +80,7 @@ async function sinaisDeConfirmacao(sel: Scored[], agora = Date.now()): Promise<M
   if (!sel.length) return out
   const ids = sel.map((s) => s.memory.id)
   const titulo = new Map(sel.map((s) => [s.memory.id, s.memory.title]))
-  const db = await getDb()
+  const db = await conexao()
   const ph = ids.map(() => '?').join(',')
   const rel = all<{ fromId: number; toId: number }>(db, `SELECT fromId, toId FROM memory_relations WHERE ownerId = ? AND kind = 'CONTRADICTS' AND (fromId IN (${ph}) OR toId IN (${ph}))`, [currentOwner(), ...ids, ...ids])
   for (const r of rel) {

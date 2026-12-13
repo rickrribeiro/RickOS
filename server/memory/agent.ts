@@ -1,8 +1,6 @@
 import { randomUUID } from 'crypto'
-import type { Database } from 'sql.js'
 import type { ProposedMemory, SuggestionOp } from '../../shared/memory'
 import { SENS_RANK, normText } from '../../shared/memory'
-import { getDb, saveDb } from '../database/db'
 import { getSetting } from '../database/queries'
 import type { MemoryAiOp } from './ai'
 import { callAi, chamadaDeExtracao, parseJsonObject } from './ai'
@@ -12,6 +10,7 @@ import { all, categoriesSync, currentOwner, ensureSeeded, exec, nowIso, one, sha
 import { retrieve, sanitizeForPrompt, tokens } from './retrieval'
 import type { NewSuggestion } from './suggestions'
 import { proposeSync } from './suggestions'
+import { conexao, persistirAgora, type Conexao } from '../database/sql'
 
 /**
  * Memory Agent: transforma evidências AUTORIZADAS em sugestões revisáveis.
@@ -73,14 +72,14 @@ export function chunkText(text: string, max = MAX_CHUNK): { ref: string; text: s
   return chunks
 }
 
-function categoriesBlock(db: Database, owner: string, rule: ProduceRule): string {
+function categoriesBlock(db: Conexao, owner: string, rule: ProduceRule): string {
   return categoriesSync(db, owner, false)
     .filter((c) => categoryAllowed(rule, c.slug) && SENS_RANK[c.defaultSensitivity] <= SENS_RANK[rule.maxSensitivity])
     .map((c) => `- ${c.slug}: ${c.name}${c.defaultSensitivity !== 'NORMAL' ? ' (sensível)' : ''}`)
     .join('\n')
 }
 
-function rejectedHints(db: Database, owner: string): string {
+function rejectedHints(db: Conexao, owner: string): string {
   const rows = all<{ normKey: string; verdict: string }>(
     db,
     `SELECT normKey, verdict FROM memory_feedback WHERE ownerId = ? AND verdict IN ('rejected','irrelevant','incorrect','too_personal') AND normKey IS NOT NULL ORDER BY id DESC LIMIT 15`,
@@ -155,7 +154,7 @@ export async function extractFromText(req: ExtractRequest): Promise<RunStats> {
   const text = String(req.text ?? '').trim()
   const stats: RunStats = { calls: 0, proposed: 0, dropped: {}, batchId: randomUUID() }
   if (!text) return stats
-  const db = await getDb()
+  const db = await conexao()
   for (const chunk of chunkText(text)) {
     if (stats.proposed >= produce.rule.maxSuggestionsPerRun) break
     // memórias parecidas (dedupe/atualização) — só o que a política de consumo do caso permite
@@ -181,12 +180,12 @@ export async function extractFromText(req: ExtractRequest): Promise<RunStats> {
       allowedIds
     })
   }
-  saveDb()
+  persistirAgora()
   return stats
 }
 
 function applyItems(
-  db: Database,
+  db: Conexao,
   owner: string,
   items: AiItem[],
   rule: ProduceRule,
@@ -211,7 +210,7 @@ function applyItems(
 
 /** Aplica itens devolvidos pela IA (entrevista etc.) e devolve quantas sugestões entraram. */
 export function proposeFromItems(
-  db: Database,
+  db: Conexao,
   owner: string,
   items: unknown[],
   rule: ProduceRule,
@@ -223,7 +222,7 @@ export function proposeFromItems(
 }
 
 /** Memórias permitidas por uma regra, sem consulta (para análise/consolidação), no orçamento. */
-export function allowedMemories(db: Database, owner: string, rule: ConsumeRule): ReturnType<typeof toMemory>[] {
+export function allowedMemories(db: Conexao, owner: string, rule: ConsumeRule): ReturnType<typeof toMemory>[] {
   const rows = all<Parameters<typeof toMemory>[0] & { catSlug: string | null }>(
     db,
     `${MEM_SELECT.replace('FROM memories m', ', c.slug AS catSlug FROM memories m')} WHERE m.ownerId = ? AND m.status IN ('active','unconfirmed','outdated') ORDER BY m.importance DESC, m.updatedAt DESC`,
@@ -272,7 +271,7 @@ export async function analyzeMemories(useCase: 'memory.analyze' | 'memory.consol
   const produce = await resolveProduce(useCase)
   const stats: RunStats & { skipped?: string } = { calls: 0, proposed: 0, dropped: {}, batchId: randomUUID() }
   if (!consume.ok || !produce.ok) throw new MemoryError(`Bloqueado pela política: ${!consume.ok ? consume.reason : !produce.ok ? produce.reason : ''}`, 'forbidden')
-  const db = await getDb()
+  const db = await conexao()
   let mems = allowedMemories(db, owner, consume.rule)
   if (useCase === 'memory.consolidation') {
     // consolidação econômica: só manda grupos parecidos; sem grupos → zero chamadas
@@ -312,7 +311,7 @@ export async function analyzeMemories(useCase: 'memory.analyze' | 'memory.consol
     if (r.ok) stats.proposed++
     else stats.dropped[r.reason] = (stats.dropped[r.reason] ?? 0) + 1
   }
-  saveDb()
+  persistirAgora()
   return stats
 }
 
@@ -329,7 +328,7 @@ export async function submitEvidence(useCase: string, payload: string, sourceRef
   const text = String(payload ?? '').trim().slice(0, 8000)
   if (text.length < 20) return { ok: false, reason: 'evidência curta demais' }
   const owner = currentOwner()
-  const db = await getDb()
+  const db = await conexao()
   const key = sha(`${useCase}|${normText(text)}`)
   const n = exec(db, 'INSERT OR IGNORE INTO memory_events (ownerId, producer, payload, sourceRef, dedupeKey, createdAt) VALUES (?,?,?,?,?,?)', [
     owner,
@@ -339,7 +338,7 @@ export async function submitEvidence(useCase: string, payload: string, sourceRef
     key,
     nowIso()
   ])
-  saveDb()
+  persistirAgora()
   if (!n) return { ok: false, reason: 'evento duplicado' }
   return { ok: true, eventId: Number(one<{ id: number }>(db, 'SELECT id FROM memory_events WHERE ownerId = ? AND dedupeKey = ?', [owner, key])?.id) }
 }
@@ -350,7 +349,7 @@ export async function processEventBatch(): Promise<{ events: number; calls: numb
   if ((await getSetting('memory_agent_enabled')) !== '1') return out
   const owner = currentOwner()
   const size = Math.min(50, Math.max(1, Number((await getSetting('memory_batch_size')) || 10)))
-  const db = await getDb()
+  const db = await conexao()
   const events = all<{ id: number; producer: string; payload: string; sourceRef: string | null; attempts: number }>(
     db,
     "SELECT id, producer, payload, sourceRef, attempts FROM memory_events WHERE ownerId = ? AND status IN ('pending','retry') AND attempts < 3 ORDER BY id LIMIT ?",
@@ -360,7 +359,7 @@ export async function processEventBatch(): Promise<{ events: number; calls: numb
   const ids = events.map((e) => e.id)
   // claim: marca como processando antes de chamar a IA (outro tick não pega o mesmo lote)
   exec(db, `UPDATE memory_events SET status='processing', attempts=attempts+1 WHERE id IN (${ids.map(() => '?').join(',')})`, ids)
-  saveDb()
+  persistirAgora()
   const byProducer = new Map<string, typeof events>()
   for (const e of events) byProducer.set(e.producer, [...(byProducer.get(e.producer) ?? []), e])
   for (const [producer, evs] of byProducer) {
@@ -383,17 +382,17 @@ export async function processEventBatch(): Promise<{ events: number; calls: numb
     }
     out.events += evs.length
   }
-  saveDb()
+  persistirAgora()
   return out
 }
 
 /** Retenção do conteúdo bruto dos eventos já processados. */
 export async function pruneEvents(): Promise<number> {
   const days = Math.max(1, Number((await getSetting('memory_event_retention_days')) || 14))
-  const db = await getDb()
+  const db = await conexao()
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString()
   const n = exec(db, "DELETE FROM memory_events WHERE status IN ('done','failed') AND createdAt < ?", [cutoff])
-  if (n) saveDb()
+  if (n) persistirAgora()
   return n
 }
 

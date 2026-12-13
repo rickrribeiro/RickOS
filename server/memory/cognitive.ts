@@ -1,12 +1,11 @@
-import type { Database } from 'sql.js'
 import type { PersonalMemory, Sensitivity } from '../../shared/memory'
 import { SENS_RANK, normText } from '../../shared/memory'
-import { getDb, saveDb } from '../database/db'
 import { callAi, parseJsonObject } from './ai'
 import { extractFromText, proposeFromItems, type RunStats } from './agent'
 import { MEMORY_POLICIES, categoryAllowed, resolveConsume, resolveProduce, sensitivityAllowed } from './policy'
 import { MEM_SELECT, MemoryError, all, categoriesSync, currentOwner, ensureSeeded, exec, jparse, lastId, nowIso, one, read, toMemory, tx } from './repo'
 import { retrieve, sanitizeForPrompt } from './retrieval'
+import { conexao, persistirAgora, type Conexao } from '../database/sql'
 
 // ── Freshness (determinístico, sem IA) ───────────────────────────────────────
 
@@ -46,7 +45,7 @@ export function freshnessOf(m: PersonalMemory, now = Date.now()): FreshnessItem 
   }
 }
 
-function liveMemories(db: Database, owner: string): (PersonalMemory & { catSlug: string | null })[] {
+function liveMemories(db: Conexao, owner: string): (PersonalMemory & { catSlug: string | null })[] {
   return all<Parameters<typeof toMemory>[0] & { catSlug: string | null }>(
     db,
     `${MEM_SELECT.replace('FROM memories m', ', c.slug AS catSlug FROM memories m')} WHERE m.ownerId = ? AND m.status IN ('active','unconfirmed','outdated')`,
@@ -184,7 +183,7 @@ export async function detectGaps(): Promise<{ created: number; calls: number }> 
   const consume = await resolveConsume('memory.gaps')
   const produce = await resolveProduce('memory.gaps')
   if (!consume.ok || !produce.ok) throw new MemoryError('Lacunas bloqueadas pela política.', 'forbidden')
-  const db = await getDb()
+  const db = await conexao()
   const cov = await coverage()
   const mems = liveMemories(db, owner).filter((m) => m.status === 'active' && categoryAllowed(consume.rule, m.catSlug) && sensitivityAllowed(consume.rule, m.effectiveSensitivity))
   const dismissed = all<{ topic: string; status: string }>(db, "SELECT topic, status FROM memory_gaps WHERE ownerId = ? AND status != 'open' ORDER BY id DESC LIMIT 40", [owner])
@@ -235,7 +234,7 @@ export async function detectGaps(): Promise<{ created: number; calls: number }> 
       ]
     )
   }
-  saveDb()
+  persistirAgora()
   return { created, calls: 1 }
 }
 
@@ -246,12 +245,12 @@ export async function setGapStatus(id: number, status: 'dismissed' | 'irrelevant
 /** Responder uma lacuna: a resposta vira sugestões (nunca memória direta). */
 export async function answerGap(id: number, answer: string): Promise<RunStats> {
   const owner = currentOwner()
-  const db = await getDb()
+  const db = await conexao()
   const g = one<{ question: string; topic: string }>(db, 'SELECT question, topic FROM memory_gaps WHERE id = ? AND ownerId = ?', [id, owner])
   if (!g) throw new MemoryError('Lacuna não encontrada.', 'not_found')
   const st = await extractFromText({ useCase: 'memory.interview', text: answer, sourceKind: 'interview', sourceRef: `lacuna#${id}`, op: 'entrevista', hint: `Resposta à pergunta: "${g.question}"` })
   exec(db, "UPDATE memory_gaps SET status = 'answered', resolvedAt = ? WHERE id = ? AND ownerId = ?", [nowIso(), id, owner])
-  saveDb()
+  persistirAgora()
   return st
 }
 
@@ -275,7 +274,7 @@ export interface Interview {
   endedAt: string | null
 }
 
-function interviewSync(db: Database, owner: string, id: number): Interview | null {
+function interviewSync(db: Conexao, owner: string, id: number): Interview | null {
   const r = one<Interview & { turns: string }>(db, 'SELECT * FROM memory_interviews WHERE id = ? AND ownerId = ?', [id, owner])
   return r ? { ...r, id: Number(r.id), turns: jparse<InterviewTurn[]>(r.turns, []) } : null
 }
@@ -290,7 +289,7 @@ async function interviewStep(id: number, answer: string | null): Promise<Intervi
   const consume = await resolveConsume('memory.interview')
   const produce = await resolveProduce('memory.interview')
   if (!consume.ok || !produce.ok) throw new MemoryError('Entrevista bloqueada pela política.', 'forbidden')
-  const db = await getDb()
+  const db = await conexao()
   const iv = interviewSync(db, owner, id)
   if (!iv) throw new MemoryError('Entrevista não encontrada.', 'not_found')
   if (iv.status !== 'open') throw new MemoryError('Esta conversa já foi encerrada.')
@@ -333,7 +332,7 @@ async function interviewStep(id: number, answer: string | null): Promise<Intervi
     id,
     owner
   ])
-  saveDb()
+  persistirAgora()
   return interviewSync(db, owner, id)!
 }
 

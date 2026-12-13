@@ -128,7 +128,7 @@ describe('MemoryContextService', () => {
     const blocked = await ctx.getMemoryContext({ useCase: 'memory.interview', query: 'responda direta' })
     assert.equal(blocked.instructions, '')
     const base = policy.getPolicy('assistant.week_plan')!.consume as import('../policy').ConsumeRule
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     const r = retrieval.retrieve(db, OWNER, { rule: base, query: 'planejar semana' })
     const rendered = ctx.renderContext(r.selected, 'teste')
     assert.match(rendered.instructions, /preferencias_do_usuario/)

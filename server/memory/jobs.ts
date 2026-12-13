@@ -1,4 +1,3 @@
-import { getDb, saveDb } from '../database/db'
 import { getSetting, setSetting } from '../database/queries'
 import { broadcast } from '../events'
 import { notify } from '../services/notifications'
@@ -6,6 +5,7 @@ import { AiBudgetError } from './ai'
 import { analyzeMemories, processEventBatch, pruneEvents } from './agent'
 import { pruneTraces } from './context'
 import { all, currentOwner, exec, expireDueSync, jparse, nowIso, one } from './repo'
+import { conexao, persistirAgora } from '../database/sql'
 
 /**
  * Jobs da Memória Pessoal sobre a tabela `memory_jobs`:
@@ -33,7 +33,7 @@ const running = new Set<string>()
 /** Executa (ou retoma após falha) o job `kind` do período `periodKey`. */
 export async function runJob<T extends object>(kind: string, periodKey: string, fn: () => Promise<T>, params: object = {}): Promise<{ ran: boolean; id: number; result?: T; error?: string }> {
   const owner = currentOwner()
-  const db = await getDb()
+  const db = await conexao()
   const key = `${kind}:${periodKey}`
   if (running.has(key)) return { ran: false, id: 0 }
   exec(db, 'INSERT OR IGNORE INTO memory_jobs (ownerId, kind, dedupeKey, params, runAfter, createdAt) VALUES (?,?,?,?,?,?)', [owner, kind, key, JSON.stringify(params), nowIso(), nowIso()])
@@ -42,12 +42,12 @@ export async function runJob<T extends object>(kind: string, periodKey: string, 
   if (job.status !== 'queued' && !retryable) return { ran: false, id: job.id }
   running.add(key)
   exec(db, "UPDATE memory_jobs SET status='running', attempts=attempts+1, startedAt=?, error=NULL WHERE id=?", [nowIso(), job.id])
-  saveDb()
+  persistirAgora()
   broadcast('memory:job', { id: job.id, kind, status: 'running' })
   try {
     const result = await fn()
     exec(db, "UPDATE memory_jobs SET status='done', finishedAt=?, stats=? WHERE id=?", [nowIso(), JSON.stringify(result ?? {}), job.id])
-    saveDb()
+    persistirAgora()
     broadcast('memory:job', { id: job.id, kind, status: 'done', stats: result })
     broadcast('memory:updated', { kind })
     return { ran: true, id: job.id, result }
@@ -65,7 +65,7 @@ export async function runJob<T extends object>(kind: string, periodKey: string, 
       terminal ? attempts : job.maxAttempts,
       job.id
     ])
-    saveDb()
+    persistirAgora()
     broadcast('memory:job', { id: job.id, kind, status: 'failed', error: msg })
     return { ran: true, id: job.id, error: msg }
   } finally {
@@ -78,7 +78,7 @@ export async function startManualJob<T extends object>(kind: string, fn: () => P
   const period = `manual-${Date.now()}`
   const p = runJob(kind, period, fn, params)
   // o id já existe depois do INSERT; espera só até o job aparecer
-  const db = await getDb()
+  const db = await conexao()
   for (let i = 0; i < 20; i++) {
     const row = one<{ id: number }>(db, 'SELECT id FROM memory_jobs WHERE ownerId = ? AND dedupeKey = ?', [currentOwner(), `${kind}:${period}`])
     if (row) {
@@ -92,7 +92,7 @@ export async function startManualJob<T extends object>(kind: string, fn: () => P
 }
 
 export async function listJobs(limit = 30): Promise<JobView[]> {
-  const db = await getDb()
+  const db = await conexao()
   return all<JobView & { stats: string }>(db, 'SELECT id, kind, status, attempts, error, stats, createdAt, startedAt, finishedAt FROM memory_jobs WHERE ownerId = ? ORDER BY id DESC LIMIT ?', [
     currentOwner(),
     Math.min(200, limit)
@@ -118,9 +118,9 @@ export async function memoryTick(now = new Date()): Promise<void> {
   if (ticking) return
   ticking = true
   try {
-    const db = await getDb()
+    const db = await conexao()
     if (expireDueSync(db, currentOwner()) > 0) {
-      saveDb()
+      persistirAgora()
       broadcast('memory:updated', { kind: 'expire' })
     }
     await runJob('housekeeping', dayKey(now), async () => ({ traces: await pruneTraces(), events: await pruneEvents() }))

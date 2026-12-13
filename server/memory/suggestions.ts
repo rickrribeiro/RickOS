@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import type {
   FeedbackVerdict,
   MemoryOrigin,
@@ -38,6 +37,7 @@ import {
   tx,
   updateMemorySync
 } from './repo'
+import { type Conexao } from '../database/sql'
 
 /**
  * Memory Inbox: sugestões da IA (ou de importações) que só viram memória com aprovação.
@@ -73,7 +73,7 @@ const clamp01 = (v: unknown): number | null => {
 }
 
 /** Valida/normaliza a proposta. Categoria inexistente cai em null (o usuário escolhe). */
-export function normalizeProposed(db: Database, owner: string, p: Partial<ProposedMemory>): ProposedMemory {
+export function normalizeProposed(db: Conexao, owner: string, p: Partial<ProposedMemory>): ProposedMemory {
   const content = String(p.content ?? '').trim().slice(0, 2000)
   if (!content) throw new MemoryError('Proposta sem conteúdo.')
   const type = MEMORY_TYPES.includes(p.type as never) ? (p.type as ProposedMemory['type']) : 'FACT'
@@ -94,7 +94,7 @@ export function normalizeProposed(db: Database, owner: string, p: Partial<Propos
   }
 }
 
-function wasRejected(db: Database, owner: string, normKey: string): boolean {
+function wasRejected(db: Conexao, owner: string, normKey: string): boolean {
   const rows = all<{ verdict: string }>(db, 'SELECT verdict FROM memory_feedback WHERE ownerId = ? AND normKey = ? ORDER BY id DESC LIMIT 1', [owner, normKey])
   return rows.length > 0 && REJECTED.includes(rows[0].verdict as FeedbackVerdict)
 }
@@ -103,7 +103,7 @@ function wasRejected(db: Database, owner: string, normKey: string): boolean {
  * Cria uma sugestão aplicando a regra de produção (categoria/sensibilidade), deduplicação
  * contra memórias, sugestões existentes e feedback de rejeição.
  */
-export function proposeSync(db: Database, owner: string, s: NewSuggestion, rule: ProduceRule): ProposeOutcome {
+export function proposeSync(db: Conexao, owner: string, s: NewSuggestion, rule: ProduceRule): ProposeOutcome {
   if (!SUGGESTION_OPS.includes(s.op)) return { ok: false, reason: 'operação inválida' }
   const targetIds = [...new Set((s.targetIds ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0))]
   const targets = targetIds.map((id) => memorySync(db, owner, id))
@@ -213,7 +213,7 @@ interface SugRow {
   resolvedAt: string | null
 }
 
-function toSuggestion(db: Database, owner: string, r: SugRow, withTargets = true): MemorySuggestion {
+function toSuggestion(db: Conexao, owner: string, r: SugRow, withTargets = true): MemorySuggestion {
   const targetIds = jparse<number[]>(r.targetIds, [])
   return {
     id: Number(r.id),
@@ -240,7 +240,7 @@ function toSuggestion(db: Database, owner: string, r: SugRow, withTargets = true
   }
 }
 
-function getSync(db: Database, owner: string, id: number): SugRow | null {
+function getSync(db: Conexao, owner: string, id: number): SugRow | null {
   return one<SugRow>(db, 'SELECT * FROM memory_suggestions WHERE ownerId = ? AND id = ?', [owner, id])
 }
 
@@ -276,7 +276,7 @@ export async function listSuggestions(owner: string, f: SuggestionFilter = {}): 
   })
 }
 
-function feedbackSync(db: Database, owner: string, sug: SugRow, verdict: FeedbackVerdict, note: string | null): void {
+function feedbackSync(db: Conexao, owner: string, sug: SugRow, verdict: FeedbackVerdict, note: string | null): void {
   const p = jparse<ProposedMemory | null>(sug.payload, null)
   const normKey = sug.op === 'ASK' ? `ask:${normText(sug.question ?? '')}` : p ? normText(p.content) : `${sug.op.toLowerCase()}:${jparse<number[]>(sug.targetIds, []).sort().join(',')}`
   exec(db, 'INSERT INTO memory_feedback (ownerId, suggestionId, verdict, note, normKey, op, createdAt) VALUES (?,?,?,?,?,?,?)', [
@@ -313,7 +313,7 @@ export interface ApproveOptions {
 }
 
 /** Aplica a sugestão. Idempotente: se já não está aberta, devolve o estado atual sem mudar nada. */
-export function approveSync(db: Database, owner: string, id: number, opts: ApproveOptions = {}): MemorySuggestion {
+export function approveSync(db: Conexao, owner: string, id: number, opts: ApproveOptions = {}): MemorySuggestion {
   const sug = getSync(db, owner, id)
   if (!sug) throw new MemoryError('Sugestão não encontrada.', 'not_found')
   if (!OPEN.includes(sug.status as SuggestionStatus)) return toSuggestion(db, owner, sug)

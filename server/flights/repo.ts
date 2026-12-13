@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import type {
   AlertEvent,
   FlightMonitor,
@@ -9,11 +8,12 @@ import type {
   TaskStage,
   TaskStatus
 } from '../../shared/flights'
-import { getDb, saveDb } from '../database/db'
 import { VERIFICATION_RANK } from './evaluate'
 import type { TaskLite, TaskSpec } from './planner'
 import { normalizeConfig } from './validate'
 import { tt } from '../i18n'
+import { all, one, exec, lastId, tx, ler as read, type Conexao } from '../database/sql'
+export { tx, read }
 
 /**
  * Acesso ao banco do monitoramento de passagens. Diferente dos helpers de queries.ts
@@ -22,48 +22,8 @@ import { tt } from '../i18n'
  */
 type P = (string | number | null)[]
 
-function all<T>(db: Database, sql: string, params: P = []): T[] {
-  const st = db.prepare(sql)
-  if (params.length) st.bind(params)
-  const out: T[] = []
-  while (st.step()) out.push(st.getAsObject() as T)
-  st.free()
-  return out
-}
-function one<T>(db: Database, sql: string, params: P = []): T | null {
-  return all<T>(db, sql, params)[0] ?? null
-}
-function exec(db: Database, sql: string, params: P = []): number {
-  const st = db.prepare(sql)
-  st.run(params)
-  st.free()
-  return db.getRowsModified()
-}
-function lastId(db: Database): number {
-  return Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
-}
 
 /** Executa `fn` numa transação e salva o arquivo uma vez no fim. */
-export async function tx<T>(fn: (db: Database) => T): Promise<T> {
-  const db = await getDb()
-  db.run('BEGIN')
-  try {
-    const r = fn(db)
-    db.run('COMMIT')
-    saveDb()
-    return r
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      // nada a desfazer
-    }
-    throw e
-  }
-}
-export async function read<T>(fn: (db: Database) => T): Promise<T> {
-  return fn(await getDb())
-}
 
 const nowIso = (): string => new Date().toISOString()
 

@@ -1,6 +1,4 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
-import { getDb, saveDb } from '../database/db'
 import { getSetting } from '../database/queries'
 import type { ConsumeRule, MemoryPolicy } from './policy'
 import { POLICY_VERSION, getPolicy, loadOverrides, narrowConsume, resolveConsume } from './policy'
@@ -8,6 +6,7 @@ import { currentOwner, exec, nowIso, one, touchUsageSync } from './repo'
 import type { RetrievalLayer, RetrievalResult, Scored } from './retrieval'
 import { LAYER_TITLE, retrieve } from './retrieval'
 import { blocoFatosMemoria, blocoPreferenciasMemoria, CABECALHO_MEMORIA } from '../../shared/prompts/memoria/blocoContexto'
+import { conexao, persistirAgora, type Conexao } from '../database/sql'
 
 /**
  * MemoryContextService — ÚNICA porta de saída de memória pessoal para IA.
@@ -86,7 +85,7 @@ export function renderContext(selected: Scored[], purpose: string): { text: stri
 const cache = new Map<string, { at: number; result: RetrievalResult }>()
 const CACHE_TTL = 60_000
 
-function dataVersion(db: Database, owner: string): string {
+function dataVersion(db: Conexao, owner: string): string {
   const r = one<{ n: number; u: string | null; t: number }>(
     db,
     `SELECT (SELECT COUNT(*) FROM memories WHERE ownerId = ?) AS n, (SELECT MAX(updatedAt) FROM memories WHERE ownerId = ?) AS u,
@@ -101,7 +100,7 @@ export function clearContextCache(): void {
 
 const hash = (s: string): string => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16)
 
-function trace(db: Database, owner: string, req: ContextRequest, out: Partial<MemoryContext> & { discarded?: unknown[]; policyFiltered?: Record<string, number> }): number {
+function trace(db: Conexao, owner: string, req: ContextRequest, out: Partial<MemoryContext> & { discarded?: unknown[]; policyFiltered?: Record<string, number> }): number {
   const q = (req.query ?? '').trim()
   exec(
     db,
@@ -134,7 +133,7 @@ export async function getMemoryContext(req: ContextRequest): Promise<MemoryConte
   const owner = currentOwner()
   try {
     let access: { ok: true; policy: MemoryPolicy; rule: ConsumeRule } | { ok: false; reason: string } = await resolveConsume(String(req.useCase ?? ''))
-    const db = await getDb()
+    const db = await conexao()
     // Simulação de integração CANDIDATA (aguardando aprovação): calcula localmente o que seria
     // recuperado, sem LLM e sem marcar uso — serve para decidir a aprovação.
     const candidate = getPolicy(String(req.useCase ?? ''))
@@ -144,7 +143,7 @@ export async function getMemoryContext(req: ContextRequest): Promise<MemoryConte
     if (!access.ok) {
       const durationMs = Date.now() - started
       const traceId = trace(db, owner, req, { blockedReason: access.reason, durationMs })
-      saveDb()
+      persistirAgora()
       return empty({ blockedReason: access.reason, durationMs, traceId })
     }
     const rule = access.rule
@@ -176,7 +175,7 @@ export async function getMemoryContext(req: ContextRequest): Promise<MemoryConte
       discarded: result.discarded,
       policyFiltered: result.policyFiltered
     })
-    saveDb()
+    persistirAgora()
     return { allowed: true, blockedReason: null, degraded: false, text, instructions, items, tokens: result.tokens, budget: rule.maxTokens, durationMs, vector: result.vector, traceId }
   } catch (e) {
     if (req.required) throw e
@@ -197,10 +196,10 @@ export async function getMemoryCandidates(
   const started = Date.now()
   const owner = currentOwner()
   const access = await resolveConsume(String(req.useCase ?? ''))
-  const db = await getDb()
+  const db = await conexao()
   if (!access.ok) {
     trace(db, owner, req, { blockedReason: access.reason, durationMs: Date.now() - started })
-    saveDb()
+    persistirAgora()
     return { allowed: false, blockedReason: access.reason, selected: [], candidates: 0 }
   }
   const rule = { ...access.rule, maxItems: Math.min(access.rule.maxItems, limites.maxItems ?? Infinity), maxTokens: Math.min(access.rule.maxTokens, limites.maxTokens ?? Infinity) }
@@ -208,16 +207,16 @@ export async function getMemoryCandidates(
   const items: ContextItem[] = result.selected.map((x) => ({ id: x.memory.id, title: x.memory.title, layer: x.layer, score: Math.round(x.score * 1000) / 1000, reason: `${LAYER_TITLE[x.layer]}: ${x.reason}`, category: x.categoryName, tokens: x.tokens }))
   if (!req.simulate && items.length) touchUsageSync(db, owner, items.map((i) => i.id))
   trace(db, owner, req, { items, tokens: result.tokens, budget: rule.maxTokens, durationMs: Date.now() - started, vector: result.vector, discarded: result.discarded, policyFiltered: result.policyFiltered })
-  saveDb()
+  persistirAgora()
   return { allowed: true, blockedReason: null, selected: result.selected, candidates: result.candidates }
 }
 
 /** Retenção dos traces do Inspector. */
 export async function pruneTraces(): Promise<number> {
   const days = Math.max(1, Number((await getSetting('memory_trace_retention_days')) || 30))
-  const db = await getDb()
+  const db = await conexao()
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString()
   const n = exec(db, 'DELETE FROM memory_usage WHERE createdAt < ?', [cutoff])
-  if (n) saveDb()
+  if (n) persistirAgora()
   return n
 }

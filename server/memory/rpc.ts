@@ -1,6 +1,5 @@
 import type { FeedbackVerdict, MemoryFilter, MemoryInput, MemoryStatus, ProposedMemory, RelationKind, SuggestionFilter } from '../../shared/memory'
 import { RELATION_KINDS } from '../../shared/memory'
-import { getDb } from '../database/db'
 import { getSetting, setSetting } from '../database/queries'
 import { broadcast } from '../events'
 import { callsToday } from './ai'
@@ -13,6 +12,7 @@ import * as repo from './repo'
 import * as sug from './suggestions'
 import * as transfer from './transfer'
 import { registerMemoryIntegrations } from './integrations'
+import { conexao } from '../database/sql'
 
 /**
  * Canais `memory:*`. O dono é sempre resolvido aqui (`currentOwner()`), nunca vem do cliente.
@@ -88,7 +88,7 @@ async function saveSettings(patch: Record<string, unknown>): Promise<void> {
 async function overview(): Promise<unknown> {
   const o = owner()
   await repo.ensureSeeded(o)
-  const db = await getDb()
+  const db = await conexao()
   const n = (sql: string, p: (string | number)[] = [o]): number => Number(repo.one<{ n: number }>(db, sql, p)?.n ?? 0)
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString()
   const recent = (await repo.listMemories(o, { sort: 'recent', limit: 6 })).items
@@ -144,7 +144,7 @@ async function overview(): Promise<unknown> {
 /** Traces do Inspector com títulos resolvidos AGORA (memória excluída some; restrita é mascarada). */
 async function traces(limit = 50): Promise<unknown[]> {
   const o = owner()
-  const db = await getDb()
+  const db = await conexao()
   const rows = repo.all<{
     id: number
     createdAt: string

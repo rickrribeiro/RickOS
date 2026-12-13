@@ -1,5 +1,4 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import type {
   MemoryCategory,
   MemoryDetail,
@@ -17,7 +16,8 @@ import type {
   Sensitivity
 } from '../../shared/memory'
 import { MEMORY_LAYERS, MEMORY_STATUSES, MEMORY_TYPES, RELATION_KINDS, SENSITIVITIES, STABILITIES, defaultLayer, maxSensitivity, normText } from '../../shared/memory'
-import { getDb, saveDb } from '../database/db'
+import { all, one, exec, lastId, tx, ler as read, type Conexao, conexao, persistirAgora } from '../database/sql'
+export { all, one, exec, lastId, tx, read }
 
 /**
  * Banco da Memória Pessoal. Toda função recebe o `owner` resolvido pelo SERVIDOR
@@ -28,48 +28,8 @@ import { getDb, saveDb } from '../database/db'
  */
 type P = (string | number | null | Uint8Array)[]
 
-export function all<T>(db: Database, sql: string, params: P = []): T[] {
-  const st = db.prepare(sql)
-  if (params.length) st.bind(params as never)
-  const out: T[] = []
-  while (st.step()) out.push(st.getAsObject() as T)
-  st.free()
-  return out
-}
-export function one<T>(db: Database, sql: string, params: P = []): T | null {
-  return all<T>(db, sql, params)[0] ?? null
-}
-export function exec(db: Database, sql: string, params: P = []): number {
-  const st = db.prepare(sql)
-  st.run(params as never)
-  st.free()
-  return db.getRowsModified()
-}
-export function lastId(db: Database): number {
-  return Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
-}
 
 /** Transação síncrona (sql.js é single-thread: nada intercala dentro de `fn`) + save. */
-export async function tx<T>(fn: (db: Database) => T): Promise<T> {
-  const db = await getDb()
-  db.run('BEGIN')
-  try {
-    const r = fn(db)
-    db.run('COMMIT')
-    saveDb()
-    return r
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      // nada a desfazer
-    }
-    throw e
-  }
-}
-export async function read<T>(fn: (db: Database) => T): Promise<T> {
-  return fn(await getDb())
-}
 
 export const nowIso = (): string => new Date().toISOString()
 export const sha = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
@@ -154,7 +114,7 @@ const seeded = new Set<string>()
 /** Semeia as categorias iniciais uma vez por dono (idempotente: UNIQUE(ownerId, slug)). */
 export async function ensureSeeded(owner: string): Promise<void> {
   if (seeded.has(owner)) return
-  const db = await getDb()
+  const db = await conexao()
   const has = one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM memory_categories WHERE ownerId = ?', [owner])?.n ?? 0
   if (!has) {
     await tx((d) => {
@@ -199,7 +159,7 @@ const toCategory = (r: CatRow): MemoryCategory => ({
   memoryCount: r.memoryCount != null ? Number(r.memoryCount) : undefined
 })
 
-export function categoriesSync(db: Database, owner: string, includeArchived = true): MemoryCategory[] {
+export function categoriesSync(db: Conexao, owner: string, includeArchived = true): MemoryCategory[] {
   return all<CatRow>(
     db,
     `SELECT c.*, (SELECT COUNT(*) FROM memories m WHERE m.categoryId = c.id AND m.ownerId = c.ownerId AND m.status NOT IN ('archived','superseded')) AS memoryCount
@@ -213,11 +173,11 @@ export async function listCategories(owner: string, includeArchived = true): Pro
   return read((db) => categoriesSync(db, owner, includeArchived))
 }
 
-export function categoryBySlug(db: Database, owner: string, slug: string): MemoryCategory | null {
+export function categoryBySlug(db: Conexao, owner: string, slug: string): MemoryCategory | null {
   const r = one<CatRow>(db, 'SELECT * FROM memory_categories WHERE ownerId = ? AND slug = ?', [owner, slug])
   return r ? toCategory(r) : null
 }
-function categoryById(db: Database, owner: string, id: number | null): MemoryCategory | null {
+function categoryById(db: Conexao, owner: string, id: number | null): MemoryCategory | null {
   if (id == null) return null
   const r = one<CatRow>(db, 'SELECT * FROM memory_categories WHERE ownerId = ? AND id = ?', [owner, id])
   return r ? toCategory(r) : null
@@ -362,13 +322,13 @@ export function toMemory(r: MemRow): PersonalMemory {
   }
 }
 
-export function memorySync(db: Database, owner: string, id: number): PersonalMemory | null {
+export function memorySync(db: Conexao, owner: string, id: number): PersonalMemory | null {
   const r = one<MemRow>(db, `${MEM_SELECT} WHERE m.ownerId = ? AND m.id = ?`, [owner, id])
   return r ? toMemory(r) : null
 }
 
 /** Marca como expiradas as memórias ativas cuja validade passou (com revisão). */
-export function expireDueSync(db: Database, owner: string, now = nowIso()): number {
+export function expireDueSync(db: Conexao, owner: string, now = nowIso()): number {
   const due = all<{ id: number }>(db, `SELECT id FROM memories WHERE ownerId = ? AND status IN ('active','unconfirmed') AND validUntil IS NOT NULL AND validUntil < ?`, [owner, now])
   for (const { id } of due) setStatusSync(db, owner, Number(id), 'expired', { actor: 'system', reason: 'Validade expirou' })
   return due.length
@@ -380,8 +340,8 @@ function searchTextOf(title: string, content: string, tags: string[]): string {
 
 export async function listMemories(owner: string, f: MemoryFilter = {}): Promise<MemoryPage> {
   await ensureSeeded(owner)
-  const db = await getDb()
-  if (expireDueSync(db, owner) > 0) saveDb()
+  const db = await conexao()
+  if (expireDueSync(db, owner) > 0) persistirAgora()
   const where: string[] = ['m.ownerId = ?']
   const params: P = [owner]
   const status = f.status ?? 'live'
@@ -468,7 +428,7 @@ export const toEvidence = (r: EvRow): MemoryEvidence => ({
   createdAt: r.createdAt
 })
 
-export function revisionsSync(db: Database, owner: string, memoryId: number): MemoryRevision[] {
+export function revisionsSync(db: Conexao, owner: string, memoryId: number): MemoryRevision[] {
   return all<RevRow>(db, 'SELECT * FROM memory_revisions WHERE ownerId = ? AND memoryId = ? ORDER BY id DESC', [owner, memoryId]).map((r) => ({
     id: Number(r.id),
     memoryId: Number(r.memoryId),
@@ -482,7 +442,7 @@ export function revisionsSync(db: Database, owner: string, memoryId: number): Me
   }))
 }
 
-export function relationsSync(db: Database, owner: string, memoryId: number): MemoryRelation[] {
+export function relationsSync(db: Conexao, owner: string, memoryId: number): MemoryRelation[] {
   const rows = all<{ id: number; fromId: number; toId: number; kind: string; note: string | null; createdAt: string; otherTitle: string; otherId: number; direction: string }>(
     db,
     `SELECT r.id, r.fromId, r.toId, r.kind, r.note, r.createdAt, m.title AS otherTitle, m.id AS otherId, 'out' AS direction
@@ -533,7 +493,7 @@ export interface WriteMeta {
   evidence?: { sourceKind: string; sourceRef?: string | null; excerpt: string }[]
 }
 
-function revision(db: Database, owner: string, memoryId: number, version: number, kind: string, snapshot: PersonalMemory | null, meta: WriteMeta): void {
+function revision(db: Conexao, owner: string, memoryId: number, version: number, kind: string, snapshot: PersonalMemory | null, meta: WriteMeta): void {
   exec(db, `INSERT INTO memory_revisions (ownerId, memoryId, version, changeKind, actor, reason, suggestionId, snapshot, createdAt) VALUES (?,?,?,?,?,?,?,?,?)`, [
     owner,
     memoryId,
@@ -547,7 +507,7 @@ function revision(db: Database, owner: string, memoryId: number, version: number
   ])
 }
 
-export function addEvidenceSync(db: Database, owner: string, target: { memoryId?: number | null; suggestionId?: number | null }, ev: { sourceKind: string; sourceRef?: string | null; excerpt: string }): void {
+export function addEvidenceSync(db: Conexao, owner: string, target: { memoryId?: number | null; suggestionId?: number | null }, ev: { sourceKind: string; sourceRef?: string | null; excerpt: string }): void {
   const excerpt = String(ev.excerpt ?? '').trim().slice(0, 2000)
   if (!excerpt) return
   exec(db, `INSERT INTO memory_evidence (ownerId, memoryId, suggestionId, sourceKind, sourceRef, excerpt, contentHash, createdAt) VALUES (?,?,?,?,?,?,?,?)`, [
@@ -563,7 +523,7 @@ export function addEvidenceSync(db: Database, owner: string, target: { memoryId?
 }
 
 /** Valida e normaliza a entrada de uma memória. */
-export function normalizeInput(db: Database, owner: string, input: MemoryInput, base?: PersonalMemory): Omit<MemoryInput, 'categoryId'> & { categoryId: number | null; title: string; content: string; tags: string[] } {
+export function normalizeInput(db: Conexao, owner: string, input: MemoryInput, base?: PersonalMemory): Omit<MemoryInput, 'categoryId'> & { categoryId: number | null; title: string; content: string; tags: string[] } {
   const content = String(input.content ?? base?.content ?? '').trim().slice(0, MAX_CONTENT)
   if (!content) throw new MemoryError('O conteúdo da memória é obrigatório.')
   const title = (String(input.title ?? '').trim() || (base && input.title === undefined ? base.title : deriveTitle(content))).slice(0, MAX_TITLE)
@@ -589,7 +549,7 @@ export function normalizeInput(db: Database, owner: string, input: MemoryInput, 
   }
 }
 
-export function createMemorySync(db: Database, owner: string, input: MemoryInput, meta: WriteMeta = {}): PersonalMemory {
+export function createMemorySync(db: Conexao, owner: string, input: MemoryInput, meta: WriteMeta = {}): PersonalMemory {
   const v = normalizeInput(db, owner, input)
   const now = nowIso()
   const status = meta.status ?? 'active'
@@ -649,7 +609,7 @@ export async function createMemory(owner: string, input: MemoryInput, meta: Writ
  * Atualiza com concorrência otimista (`expectedVersion`). O estado anterior vai para o
  * histórico. Mudança de conteúdo feita pelo usuário reconfirma a memória.
  */
-export function updateMemorySync(db: Database, owner: string, id: number, patch: MemoryInput, meta: WriteMeta & { expectedVersion?: number } = {}): PersonalMemory {
+export function updateMemorySync(db: Conexao, owner: string, id: number, patch: MemoryInput, meta: WriteMeta & { expectedVersion?: number } = {}): PersonalMemory {
   const cur = memorySync(db, owner, id)
   if (!cur) throw new MemoryError('Memória não encontrada.', 'not_found')
   if (meta.expectedVersion != null && meta.expectedVersion !== cur.version) throw new MemoryError('A memória foi alterada em outro lugar. Recarregue e tente de novo.', 'conflict')
@@ -698,7 +658,7 @@ export async function updateMemory(owner: string, id: number, patch: MemoryInput
   return tx((db) => updateMemorySync(db, owner, id, patch, meta))
 }
 
-export function setStatusSync(db: Database, owner: string, id: number, status: MemoryStatus, meta: WriteMeta & { supersededById?: number | null } = {}): PersonalMemory {
+export function setStatusSync(db: Conexao, owner: string, id: number, status: MemoryStatus, meta: WriteMeta & { supersededById?: number | null } = {}): PersonalMemory {
   const cur = memorySync(db, owner, id)
   if (!cur) throw new MemoryError('Memória não encontrada.', 'not_found')
   if (cur.status === status) return cur
@@ -745,7 +705,7 @@ export async function setPinned(owner: string, id: number, pinned: boolean): Pro
  * Exclusão DEFINITIVA: apaga a memória e todos os derivados (revisões, evidências,
  * relações, embedding) e remove o id de sugestões/usos. Fica só um tombstone sem conteúdo.
  */
-export function hardDeleteSync(db: Database, owner: string, id: number): boolean {
+export function hardDeleteSync(db: Conexao, owner: string, id: number): boolean {
   const cur = one<{ id: number }>(db, 'SELECT id FROM memories WHERE id = ? AND ownerId = ?', [id, owner])
   if (!cur) return false
   exec(db, 'DELETE FROM memory_revisions WHERE memoryId = ? AND ownerId = ?', [id, owner])
@@ -795,7 +755,7 @@ export async function hardDelete(owner: string, id: number): Promise<boolean> {
 
 // ── Relações ─────────────────────────────────────────────────────────────────
 
-export function addRelationSync(db: Database, owner: string, fromId: number, toId: number, kind: RelationKind, note: string | null = null): void {
+export function addRelationSync(db: Conexao, owner: string, fromId: number, toId: number, kind: RelationKind, note: string | null = null): void {
   if (fromId === toId) throw new MemoryError('Uma memória não se relaciona com ela mesma.')
   if (!memorySync(db, owner, fromId) || !memorySync(db, owner, toId)) throw new MemoryError('Memória não encontrada.', 'not_found')
   exec(db, 'INSERT OR IGNORE INTO memory_relations (ownerId, fromId, toId, kind, note, createdAt) VALUES (?,?,?,?,?,?)', [
@@ -827,13 +787,13 @@ export async function allRelations(owner: string): Promise<{ id: number; fromId:
 }
 
 /** Memórias com o mesmo conteúdo normalizado (dedupe exato). */
-export function findByNormSync(db: Database, owner: string, normKey: string): PersonalMemory | null {
+export function findByNormSync(db: Conexao, owner: string, normKey: string): PersonalMemory | null {
   const r = one<MemRow>(db, `${MEM_SELECT} WHERE m.ownerId = ? AND m.normKey = ? AND m.status NOT IN ('superseded') LIMIT 1`, [owner, normKey])
   return r ? toMemory(r) : null
 }
 
 /** Registra uso pelos consumers (contador + última utilização). */
-export function touchUsageSync(db: Database, owner: string, ids: number[]): void {
+export function touchUsageSync(db: Conexao, owner: string, ids: number[]): void {
   const now = nowIso()
   for (const id of ids) exec(db, 'UPDATE memories SET useCount = useCount + 1, lastUsedAt = ? WHERE id = ? AND ownerId = ?', [now, id, owner])
 }

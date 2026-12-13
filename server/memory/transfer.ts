@@ -1,7 +1,5 @@
-import type { Database } from 'sql.js'
 import type { ExportBundle, MemoryType, PersonalMemory, RelationKind, Sensitivity } from '../../shared/memory'
 import { MEMORY_STATUSES, MEMORY_TYPES, RELATION_KINDS, TYPE_LABEL, normText } from '../../shared/memory'
-import { getDb } from '../database/db'
 import { getSetting } from '../database/queries'
 import { extractFromText, type RunStats } from './agent'
 import { resolveProduce } from './policy'
@@ -27,6 +25,7 @@ import {
   tx
 } from './repo'
 import { proposeSync } from './suggestions'
+import { conexao, type Conexao } from '../database/sql'
 
 /**
  * Importação/exportação e migração da Base de Conhecimento antiga.
@@ -41,7 +40,7 @@ export interface ExportOptions {
   includeRestricted?: boolean
 }
 
-function exportable(db: Database, owner: string, o: ExportOptions): (PersonalMemory & { catSlug: string | null })[] {
+function exportable(db: Conexao, owner: string, o: ExportOptions): (PersonalMemory & { catSlug: string | null })[] {
   const statuses = o.includeArchived ? MEMORY_STATUSES : (['active', 'unconfirmed', 'outdated'] as const)
   return all<Parameters<typeof toMemory>[0] & { catSlug: string | null }>(
     db,
@@ -117,7 +116,7 @@ const bump = (r: ImportResult, k: string): void => {
   r.reasons[k] = (r.reasons[k] ?? 0) + 1
 }
 
-function registerImport(db: Database, owner: string, kind: string, sourceHash: string, stats: object): void {
+function registerImport(db: Conexao, owner: string, kind: string, sourceHash: string, stats: object): void {
   exec(db, 'INSERT OR REPLACE INTO memory_imports (ownerId, kind, sourceHash, status, stats, createdAt) VALUES (?,?,?,?,?,?)', [owner, kind, sourceHash, 'done', JSON.stringify(stats), nowIso()])
 }
 
@@ -387,7 +386,7 @@ export async function migrateLegacy(opts: { ai: boolean; force?: boolean }): Pro
   if (!text) throw new MemoryError('A Base de Conhecimento antiga está vazia.')
   const hash = sha(text)
   const kind = opts.ai ? 'legacy-ai' : 'legacy-lines'
-  const db = await getDb()
+  const db = await conexao()
   const prev = one<{ stats: string }>(db, 'SELECT stats FROM memory_imports WHERE ownerId = ? AND kind = ? AND sourceHash = ?', [owner, kind, hash])
   if (prev && !opts.force) return { ...jparse<ImportResult>(prev.stats, { created: 0, suggested: 0, skipped: 0, reasons: {} }), alreadyImported: true }
   let result: ImportResult & { ai?: RunStats }
