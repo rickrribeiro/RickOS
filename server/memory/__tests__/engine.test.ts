@@ -168,19 +168,16 @@ describe('MemoryContextService', () => {
   })
 
   it('degrada para contexto vazio quando o banco falha (consumer opcional)', async () => {
+    // falha real de acesso (banco indisponível), em qualquer motor
     const dbm = await import('../../database/db')
-    const db = await dbm.getDb()
-    const orig = db.prepare.bind(db)
-    db.prepare = (() => {
-      throw new Error('falha simulada')
-    }) as typeof db.prepare
+    dbm.bloquearBanco('falha simulada')
     try {
       const c = await ctx.getMemoryContext({ useCase: 'memory.interview', query: 'x' })
       assert.equal(c.degraded, true)
       assert.equal(c.text, '')
       await assert.rejects(ctx.getMemoryContext({ useCase: 'memory.interview', query: 'x', required: true }))
     } finally {
-      db.prepare = orig
+      dbm.bloquearBanco(null)
     }
   })
 })

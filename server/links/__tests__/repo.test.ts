@@ -317,12 +317,16 @@ describe('lote (LK-107)', () => {
 
 describe('persistência', () => {
   it('falha do saveDb chega ao chamador (nada é dado como salvo)', async () => {
-    const { dbFilePath, recarregarDoArquivo } = await import('../../database/db')
+    const { dbFilePath, getDb: bancoAberto, recarregarDoArquivo } = await import('../../database/db')
     await repo.criar({ url: 'https://example.com/antes' })
     const arq = dbFilePath()
-    fs.chmodSync(path.dirname(arq), 0o500) // pasta sem escrita: o temporário da gravação atômica falha
+    const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
+    // falha REAL de gravação: sql.js — pasta sem escrita (o temporário da gravação atômica falha); nativo — banco
+    // somente leitura (o WAL já aberto continuaria gravável numa pasta sem escrita)
+    if (nativo) (await bancoAberto()).run('PRAGMA query_only = 1')
+    else fs.chmodSync(path.dirname(arq), 0o500)
     try {
-      await assert.rejects(repo.criar({ url: 'https://example.com/depois' }), /Persistência interrompida.*EACCES/)
+      await assert.rejects(repo.criar({ url: 'https://example.com/depois' }), nativo ? /Persistência interrompida.*SQLITE_READONLY/ : /Persistência interrompida.*EACCES/)
     } finally {
       fs.chmodSync(path.dirname(arq), 0o700)
       recarregarDoArquivo() // recuperação explícita (fail-stop)

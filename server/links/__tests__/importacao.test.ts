@@ -123,25 +123,28 @@ describe('confirmação', () => {
     const p = await imp.previaDeTexto('https://example.com/f1')
     const id = req()
     const arq = db.dbFilePath()
+    const nativo = process.env.RICKOS_MOTOR_BANCO === 'nativo'
     const antes = fs.readFileSync(arq)
-    // gravação atômica: o temporário nasce na pasta do banco; pasta sem escrita = falha real (EACCES)
-    fs.chmodSync(path.dirname(arq), 0o500)
+    // falha real: sql.js — pasta sem escrita (o temporário da gravação atômica falha, EACCES); nativo — banco somente
+    // leitura (SQLITE_READONLY; a transação é desfeita)
+    if (nativo) (await db.getDb()).run('PRAGMA query_only = 1')
+    else fs.chmodSync(path.dirname(arq), 0o500)
     try {
-      await assert.rejects(imp.aplicar(p.id, { reqId: id, destino: 'inbox' }), /Persistência interrompida.*EACCES/)
+      await assert.rejects(imp.aplicar(p.id, { reqId: id, destino: 'inbox' }), nativo ? /Persistência interrompida.*SQLITE_READONLY/ : /Persistência interrompida.*EACCES/)
     } finally {
       fs.chmodSync(path.dirname(arq), 0o700)
     }
-    assert.deepEqual(fs.readFileSync(arq), antes, 'o arquivo anterior ficou intacto')
+    if (!nativo) assert.deepEqual(fs.readFileSync(arq), antes, 'o arquivo anterior ficou intacto')
     // fail-stop: nada roda até a recuperação explícita, que volta ao último estado gravado
     await assert.rejects(camadaSql.conexao(), /Persistência interrompida/)
     db.recarregarDoArquivo()
     const r = ok(await imp.aplicar(p.id, { reqId: id, destino: 'inbox' }))
     assert.equal(r.criados, 1)
     // está no arquivo de verdade
-    const initSqlJs = (await import('sql.js')).default
-    const SQL = await initSqlJs()
-    const noDisco = new SQL.Database(fs.readFileSync(arq))
-    assert.equal(noDisco.exec("SELECT count(*) FROM links WHERE url = 'https://example.com/f1'")[0].values[0][0], 1)
+    // conexão própria, somente leitura: vê o arquivo e, no nativo, o WAL — o que a próxima abertura veria
+    const { DatabaseSync } = await import('node:sqlite')
+    const noDisco = new DatabaseSync(arq, { readOnly: true })
+    assert.equal((noDisco.prepare("SELECT count(*) AS n FROM links WHERE url = 'https://example.com/f1'").get() as { n: number }).n, 1)
     noDisco.close()
   })
   it('link_imports guarda só metadados (sem URLs nem títulos)', async () => {
