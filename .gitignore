@@ -137,3 +137,6 @@ credenciais*.enc
 /masterclass_objetivo.md
 /*-chatgpt.md
 /rickos-*.zip
+
+# Development: pasta de dados sintética padrão (server/ambiente.ts)
+.rickos-dev/
