@@ -1,3 +1,4 @@
+import type { FastifyInstance } from 'fastify'
 import type { Canais, Contrato } from '../shared/contratos/rpc'
 import type { Identidades, ManifestoBase } from '../shared/modulos/registro'
 import type { Handle } from './contratos'
@@ -23,6 +24,11 @@ export interface ManifestoServidor extends ManifestoBase {
   jobs?: readonly JobDeModulo[]
   /** Migrações do módulo (server/database/migracoesDeModulos.ts), na ordem; ids estáveis, nunca editadas depois de aplicadas. */
   migracoes?: readonly MigracaoDeModulo[]
+  /**
+   * Rotas HTTP do módulo (arquivos e imagens que não cabem em RPC), sob `/api/<namespace>/…`. Registradas pelo
+   * `server/index.ts` depois da guarda de autenticação (`onRequest`), como todas as outras: exigem sessão ou chave.
+   */
+  rotas?: (app: FastifyInstance) => void
   /** API pública do módulo para outros módulos do servidor (ADR-A02), relativa à raiz. */
   apiPublica?: string
 }

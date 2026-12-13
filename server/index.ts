@@ -9,6 +9,7 @@ import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
 import { canalSoLocal } from './contratos'
+import { modulosDoServidor } from './modulos'
 import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
 import { recuperarEstudosNoBoot } from './estudos/rpc'
 import { subscribe } from './events'
@@ -172,6 +173,9 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       return reply.code(404).send({ ok: false, error: e instanceof Error ? e.message : tt('rpc.anexoIndisponivel') })
     }
   })
+
+  // Rotas HTTP declaradas nos manifestos dos módulos (server/manifesto.ts), depois da guarda
+  for (const m of modulosDoServidor()) m.rotas?.(app)
 
   // Entretenimento: capas locais (nome = hash do conteúdo, validado; nada de caminho do cliente)
   app.get<{ Params: { file: string } }>('/api/ent/capa/:file', async (req, reply) => {

@@ -125,6 +125,7 @@ describe('segurança HTTP · negativos', () => {
     assert.equal((await req({ path: '/api/export/db' })).status, 401)
     assert.equal((await req({ path: '/api/estudos/anexo/x.png' })).status, 401)
     assert.equal((await req({ path: '/api/chats/asset?t=x' })).status, 401)
+    assert.equal((await req({ path: '/api/ent/capa/0123456789abcdef01234567.png' })).status, 401, 'rota de manifesto de módulo também passa pela guarda')
   })
 
   it('token inválido, token em query string e sessão expirada → 401 (e a chave nunca vai para o log)', async () => {
