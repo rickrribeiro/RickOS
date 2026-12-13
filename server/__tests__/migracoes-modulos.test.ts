@@ -229,6 +229,8 @@ describe('migrações por módulo · ordem, validação e checksum (puro)', () =
       recusa([{ modulo: 'a', migracoes: [m('x', [proibido])] }], /comando proibido/)
     recusa([{ modulo: 'a', migracoes: [m('x', ['CREATE TABLE t (x); DROP TABLE settings'])] }], /um comando por item/)
     recusa([{ modulo: 'a', migracoes: [m('x', [])] }], /sem comandos/)
+    // ';' no corpo de trigger não é separador
+    assert.doesNotThrow(() => ordenarMigracoes([{ modulo: 'a', migracoes: [m('x', ["CREATE TRIGGER t AFTER INSERT ON settings BEGIN DELETE FROM settings WHERE key = 'y'; END"])] }]))
     // ';' dentro de texto não é separador
     assert.doesNotThrow(() => ordenarMigracoes([{ modulo: 'a', migracoes: [m('x', ["INSERT INTO settings (key, value) VALUES ('a', 'b;c')"])] }]))
   })

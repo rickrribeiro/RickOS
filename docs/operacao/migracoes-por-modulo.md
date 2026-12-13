@@ -37,7 +37,21 @@ export const manifesto = definirModuloServidor({
 4. O ensaio da abertura (transação desfeita) já roda as migrações; se o schema muda, a cópia
    `pre-migracao-v<de>-v<para>-<data>.db` é gravada antes. Queda do processo no meio: a transação é desfeita e a
    próxima abertura recomeça (testado com SIGKILL).
-5. **Ativação preguiçosa:** sem migração de módulo pendente, nada muda (nem a tabela de registro é criada, nem o
+5. **Proteção contra perda silenciosa de dados** (`server/database/protecaoDeMigracao.ts`), dentro do mesmo
+   `SAVEPOINT` (recusa = nada aplicado):
+   - `DROP TABLE` ou `ALTER TABLE … RENAME` de tabela referenciada por chave estrangeira de outra tabela é
+     **bloqueado**. Reconstruir tabela referenciada exige o procedimento oficial do SQLite com `foreign_keys`
+     desligado **fora** da transação (dentro dela o PRAGMA não tem efeito), o que a abertura do banco não faz; não
+     há caso real, então não há framework de reconstrução. Precisando, desenhe esse caso à parte.
+   - Índice, trigger ou view que some sem `DROP INDEX|TRIGGER|VIEW <nome>` explícito → recusa (reconstrução que
+     esqueceu de recriá-los).
+   - Tabela que muda de número de linhas sem ser alvo explícito de `DELETE`/`INSERT`/`REPLACE` → recusa (cascata,
+     efeito de trigger, cópia que perdeu linhas). A contagem é proteção a mais, não prova: os testes
+     (`migracoes-protecao.test.ts`, dois motores, integridade referencial ligada e desligada) comparam o conteúdo
+     das tabelas que deviam ficar iguais.
+   - Reconstruir tabela **não** referenciada (criar nova, copiar, `DROP`, `RENAME`, recriar índices e triggers) é
+     permitido; um `;` no corpo `BEGIN … END` de `CREATE TRIGGER` não conta como segundo comando.
+6. **Ativação preguiçosa:** sem migração de módulo pendente, nada muda (nem a tabela de registro é criada, nem o
    nível, nem o fingerprint do schema).
 
 ## A primeira migração por módulo fecha a reversão de motor

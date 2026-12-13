@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import type { BancoSql } from './bancoSql'
+import { protegerDados } from './protecaoDeMigracao'
 import { foraDeLiterais, normalizarSql } from './sqlNormalizado'
 
 /**
@@ -91,7 +92,8 @@ export function ordenarMigracoes(modulos: readonly MigracoesDoModulo[]): Migraca
         const n = normalizarSql(s)
         if (!n) problemas.push(`${chave}: comando vazio`)
         if (PROIBIDO.test(n)) problemas.push(`${chave}: comando proibido numa migração de módulo (${n.split(' ')[0]})`)
-        if (foraDeLiterais(n).includes(';')) problemas.push(`${chave}: um comando por item (há ";" no meio)`)
+        // `;` só é separador fora de literais e fora do corpo BEGIN … END de um CREATE TRIGGER
+        if (!/^create (?:temp |temporary )?trigger\b/.test(n) && foraDeLiterais(n).includes(';')) problemas.push(`${chave}: um comando por item (há ";" no meio)`)
       }
       const anterior = ip > 0 ? [`${mod.modulo}:${mod.migracoes[ip - 1].id}`] : []
       todas.push({ ...m, modulo: mod.modulo, chave, checksum: checksumDaMigracao(m), peso: [im, ip], deps: [...anterior, ...(m.dependeDe ?? [])] })
@@ -199,12 +201,14 @@ export function aplicarMigracoesDeModulos(b: BancoSql, versaoLegada: number, mig
   if (!fila.length) return []
   const violacoesFk = (): number => b.exec('PRAGMA foreign_key_check')[0]?.values.length ?? 0
   const fkAntes = violacoesFk()
+  const protecao = protegerDados(b, fila.flatMap((m) => m.sql))
   b.run('SAVEPOINT rickos_migracoes_modulos')
   try {
     b.run(DDL_REGISTRO)
     let ordem = aplicadas(b).length
     for (const m of fila) {
       for (const s of m.sql) {
+        protecao.antesDoComando(s, m.chave)
         try {
           b.run(s)
         } catch (e) {
@@ -214,6 +218,7 @@ export function aplicarMigracoesDeModulos(b: BancoSql, versaoLegada: number, mig
       ordem++
       b.run(`INSERT INTO ${TABELA_REGISTRO} (chave, modulo, id, checksum, ordem, nivel, aplicadaEm) VALUES (?, ?, ?, ?, ?, ?, ?)`, [m.chave, m.modulo, m.id, m.checksum, ordem, versaoLegada + ordem, agora.toISOString()])
     }
+    protecao.verificarNoFim()
     const fkDepois = violacoesFk()
     if (fkDepois > fkAntes) throw new ErroDeMigracao(`as migrações de módulo deixariam ${fkDepois - fkAntes} violação(ões) de chave estrangeira; nada foi aplicado`)
     // nível = legado + aplicadas (inteiro derivado do próprio registro: seguro para PRAGMA, que não aceita parâmetro)
