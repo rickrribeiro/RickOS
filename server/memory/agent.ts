@@ -11,6 +11,7 @@ import { retrieve, sanitizeForPrompt, tokens } from './retrieval'
 import type { NewSuggestion } from './suggestions'
 import { proposeSync } from './suggestions'
 import { conexao, persistirAgora, tx, type Conexao } from '../database/sql'
+import { escritasIndependentes } from '../database/autocommit'
 
 /**
  * Memory Agent: transforma evidências AUTORIZADAS em sugestões revisáveis.
@@ -347,6 +348,9 @@ export async function submitEvidence(useCase: string, payload: string, sourceRef
   return { ok: true, eventId: Number(one<{ id: number }>(db, 'SELECT id FROM memory_events WHERE ownerId = ? AND dedupeKey = ?', [owner, key])?.id) }
 }
 
+/** Desfecho por produtor, depois da IA: cada um é independente (reivindicação já confirmada; reconciliação cobre a queda). */
+const DESFECHO_LOTE = 'desfecho do lote por produtor depois da IA (a reivindicação já foi confirmada; reconciliarInterrompidos cobre a queda)'
+
 /** Processa um lote de eventos pendentes: uma chamada de LLM por produtor por lote. */
 export async function processEventBatch(): Promise<{ events: number; calls: number; proposed: number; failed: number }> {
   const out = { events: 0, calls: 0, proposed: 0, failed: 0 }
@@ -378,11 +382,11 @@ export async function processEventBatch(): Promise<{ events: number; calls: numb
       })
       out.calls += st.calls
       out.proposed += st.proposed
-      exec(db, `UPDATE memory_events SET status='done', error=NULL, processedAt=? WHERE id IN (${evIds.map(() => '?').join(',')})`, [nowIso(), ...evIds])
+      escritasIndependentes(DESFECHO_LOTE, () => exec(db, `UPDATE memory_events SET status='done', error=NULL, processedAt=? WHERE id IN (${evIds.map(() => '?').join(',')})`, [nowIso(), ...evIds]))
     } catch (e) {
       out.failed += evs.length
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300)
-      exec(db, `UPDATE memory_events SET status=CASE WHEN attempts >= 3 THEN 'failed' ELSE 'retry' END, error=? WHERE id IN (${evIds.map(() => '?').join(',')})`, [msg, ...evIds])
+      escritasIndependentes(DESFECHO_LOTE, () => exec(db, `UPDATE memory_events SET status=CASE WHEN attempts >= 3 THEN 'failed' ELSE 'retry' END, error=? WHERE id IN (${evIds.map(() => '?').join(',')})`, [msg, ...evIds]))
     }
     out.events += evs.length
   }

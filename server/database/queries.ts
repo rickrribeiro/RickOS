@@ -1,5 +1,6 @@
 import type { FinanceRule, TransactionKind, InvestmentGroupDef } from '../../shared/finance'
 import { randomUUID } from 'crypto'
+import { escritasIndependentes } from './autocommit'
 import { conexao, gravarAgora, tx, type Conexao } from './sql'
 import { tt } from '../i18n'
 
@@ -2246,8 +2247,10 @@ export async function getStaySearchHistory(): Promise<DbStaySearchHistory[]> {
 export async function addStaySearchHistory(filters: string): Promise<void> {
   const db = await conexao()
   run(db, 'INSERT INTO travel_stay_search_history (filters, createdAt) VALUES (?, ?)', [filters, new Date().toISOString()])
-  // keep only the latest 20
-  run(db, 'DELETE FROM travel_stay_search_history WHERE id NOT IN (SELECT id FROM travel_stay_search_history ORDER BY id DESC LIMIT 20)')
+  // keep only the latest 20: poda idempotente (a próxima inserção repete), independente da inserção de propósito
+  escritasIndependentes('histórico de busca: poda idempotente depois da inserção', () =>
+    run(db, 'DELETE FROM travel_stay_search_history WHERE id NOT IN (SELECT id FROM travel_stay_search_history ORDER BY id DESC LIMIT 20)')
+  )
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -3028,7 +3031,8 @@ export async function createNotification(n: NotificationInput): Promise<DbNotifi
   // sql.js é síncrono: a última linha é a recém-inserida (e o mesmo vale para um driver nativo)
   const created = getOne<DbNotification>(db, 'SELECT * FROM notifications ORDER BY id DESC LIMIT 1')!
   if (created.id > NOTIFICATIONS_KEEP) {
-    run(db, 'DELETE FROM notifications WHERE id <= ?', [created.id - NOTIFICATIONS_KEEP])
+    // poda idempotente: a notificação já está confirmada; se a poda falhar, a próxima repete
+    escritasIndependentes('notificações: poda idempotente depois da inserção', () => run(db, 'DELETE FROM notifications WHERE id <= ?', [created.id - NOTIFICATIONS_KEEP]))
   }
   return created
 }

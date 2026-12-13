@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto'
+import { emUnidade } from './database/autocommit'
 import os from 'os'
 import { join } from 'path'
 import fs from 'fs'
@@ -289,7 +290,8 @@ const ipcMain = {
 export async function callRpc(channel: string, args: unknown[]): Promise<unknown> {
   const fn = handlers.get(channel)
   if (!fn) throw new Error(tt('rpc.canalRpcDesconhecido', { channel }))
-  return fn({ source: 'rpc' }, ...args)
+  // cada requisição é uma unidade de trabalho para o detector de autocommit (server/database/autocommit.ts)
+  return emUnidade(`rpc ${channel}`, () => fn({ source: 'rpc' }, ...args))
 }
 
 /** Hora local do sync automático diário do Google Calendar. */
@@ -411,8 +413,8 @@ async function maybeMonthlyReservedReminder(): Promise<void> {
 let schedulerStarted = false
 /** Timers do agendador, para o encerramento parar tudo antes de fechar o banco. */
 const timersDoAgendador: NodeJS.Timeout[] = []
-const agendar = (fn: () => void, ms: number): void => void timersDoAgendador.push(setTimeout(fn, ms))
-const repetir = (fn: () => void, ms: number): void => void timersDoAgendador.push(setInterval(fn, ms))
+const agendar = (fn: () => void, ms: number): void => void timersDoAgendador.push(setTimeout(() => emUnidade('tarefa do agendador', fn), ms))
+const repetir = (fn: () => void, ms: number): void => void timersDoAgendador.push(setInterval(() => emUnidade('tarefa do agendador', fn), ms))
 /** Para os motores de fundo (regras, agentes, sincronizações, mensagens). Chamado pelo encerramento do servidor. */
 export function stopScheduler(): void {
   for (const t of timersDoAgendador.splice(0)) clearTimeout(t)

@@ -70,3 +70,53 @@ describe('arquitetura do banco', () => {
     assert.ok(!PERSISTENCIA_DIRETA.some((re) => re.test(semComentarios('// o saveDb() antigo'))))
   })
 })
+
+/**
+ * GUARDRAIL das escritas em autocommit (fechamento da Fase 2b). Complementa o detector em tempo de execução
+ * (server/database/autocommit.ts) com o que dá para ver no código:
+ *  - tx() nunca recebe função async (a transação não pode atravessar um await; o tx também recusa em runtime);
+ *  - controle de transação (BEGIN/COMMIT/SAVEPOINT…) por `.run` só dentro de server/database/ e nas migrações
+ *    listadas (que rodam sobre o BancoSql da migração, não sobre a Conexao dos domínios);
+ *  - requisições RPC e tarefas do agendador abrem uma unidade de trabalho (emUnidade);
+ *  - cada exceção `escritasIndependentes` está listada aqui com o motivo (nova exceção = revisão explícita).
+ */
+const CONTROLE_TX_PERMITIDO: Record<string, string> = {
+  'server/links/migracao.ts': 'SAVEPOINT dentro da transação da migração (BancoSql), não da Conexao'
+}
+const EXCECOES_AUTOCOMMIT: Record<string, number> = {
+  'server/database/queries.ts': 2, // poda idempotente de notificações e do histórico de busca de hospedagem
+  'server/memory/jobs.ts': 2, // desfecho do job depois do I/O (sucesso/falha); reconciliação cobre a queda
+  'server/memory/agent.ts': 2 // desfecho do lote por produtor depois da IA (sucesso/falha)
+}
+
+describe('escritas em autocommit (estático)', () => {
+  const codigo = (f: string): string => semComentarios(fs.readFileSync(path.join(ROOT, f), 'utf8'))
+  const servidor = FONTES.filter((f) => f.startsWith('server/'))
+
+  it('tx() nunca recebe função async', () => {
+    const violacoes = servidor.filter((f) => /\btx\s*\(\s*async\b/.test(codigo(f)))
+    assert.deepEqual(violacoes, [], `tx(async …) em: ${violacoes.join(', ')}`)
+  })
+
+  it('BEGIN/COMMIT/ROLLBACK/SAVEPOINT por .run só na camada e nas migrações listadas', () => {
+    const re = /\.run\(\s*['"`]\s*(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i
+    const violacoes = servidor.filter((f) => !naCamada(f) && !(f in CONTROLE_TX_PERMITIDO) && re.test(codigo(f)))
+    assert.deepEqual(violacoes, [], `controle de transação fora do tx(): ${violacoes.join(', ')}`)
+    for (const f of Object.keys(CONTROLE_TX_PERMITIDO)) assert.match(codigo(f), re, `${f} não faz mais controle de transação: remova da lista`)
+  })
+
+  it('cada requisição RPC e cada tarefa do agendador é uma unidade de trabalho', () => {
+    const rpc = codigo('server/rpc.ts')
+    assert.match(rpc, /emUnidade\(`rpc \$\{channel\}`/, 'callRpc abre a unidade da requisição')
+    assert.match(rpc, /const agendar = [^\n]*emUnidade\(/, 'agendar abre a unidade da tarefa')
+    assert.match(rpc, /const repetir = [^\n]*emUnidade\(/, 'repetir abre a unidade da tarefa')
+    assert.match(codigo('server/memory/jobs.ts'), /emUnidade\(`job \$\{kind\}`/, 'cada job é uma unidade')
+  })
+
+  it('exceções escritasIndependentes só onde listadas, na quantidade listada', () => {
+    const uso = Object.fromEntries(
+      servidor.filter((f) => f !== 'server/database/autocommit.ts').map((f) => [f, (codigo(f).match(/\bescritasIndependentes\s*\(/g) ?? []).length] as const).filter(([, n]) => n > 0)
+    )
+    assert.deepEqual(uso, EXCECOES_AUTOCOMMIT)
+  })
+})

@@ -6,6 +6,7 @@ import { analyzeMemories, processEventBatch, pruneEvents } from './agent'
 import { pruneTraces } from './context'
 import { all, currentOwner, exec, expireDueSync, jparse, nowIso, one } from './repo'
 import { conexao, persistirAgora, tx } from '../database/sql'
+import { emUnidade, escritasIndependentes } from '../database/autocommit'
 
 /**
  * Jobs da Memória Pessoal sobre a tabela `memory_jobs`:
@@ -32,6 +33,13 @@ const running = new Set<string>()
 
 /** Executa (ou retoma após falha) o job `kind` do período `periodKey`. */
 export async function runJob<T extends object>(kind: string, periodKey: string, fn: () => Promise<T>, params: object = {}): Promise<{ ran: boolean; id: number; result?: T; error?: string }> {
+  return emUnidade(`job ${kind}`, () => executarJob(kind, periodKey, fn, params))
+}
+
+/** Desfecho de um job: escrito depois do I/O; a reivindicação já foi confirmada e a reconciliação cobre a queda. */
+const DESFECHO = 'desfecho do job depois do I/O (a reivindicação já foi confirmada; reconciliarInterrompidos cobre a queda)'
+
+async function executarJob<T extends object>(kind: string, periodKey: string, fn: () => Promise<T>, params: object): Promise<{ ran: boolean; id: number; result?: T; error?: string }> {
   const owner = currentOwner()
   const db = await conexao()
   const key = `${kind}:${periodKey}`
@@ -51,7 +59,7 @@ export async function runJob<T extends object>(kind: string, periodKey: string, 
   broadcast('memory:job', { id: job.id, kind, status: 'running' })
   try {
     const result = await fn()
-    exec(db, "UPDATE memory_jobs SET status='done', finishedAt=?, stats=? WHERE id=?", [nowIso(), JSON.stringify(result ?? {}), job.id])
+    escritasIndependentes(DESFECHO, () => exec(db, "UPDATE memory_jobs SET status='done', finishedAt=?, stats=? WHERE id=?", [nowIso(), JSON.stringify(result ?? {}), job.id]))
     persistirAgora()
     broadcast('memory:job', { id: job.id, kind, status: 'done', stats: result })
     broadcast('memory:updated', { kind })
@@ -62,14 +70,16 @@ export async function runJob<T extends object>(kind: string, periodKey: string, 
     // limite de orçamento não adianta tentar de novo hoje
     const terminal = e instanceof AiBudgetError || attempts >= job.maxAttempts
     const backoffMin = 5 * 2 ** attempts
-    exec(db, 'UPDATE memory_jobs SET status=?, finishedAt=?, error=?, runAfter=?, maxAttempts=? WHERE id=?', [
-      'failed',
-      nowIso(),
-      msg,
-      new Date(Date.now() + backoffMin * 60_000).toISOString(),
-      terminal ? attempts : job.maxAttempts,
-      job.id
-    ])
+    escritasIndependentes(DESFECHO, () =>
+      exec(db, 'UPDATE memory_jobs SET status=?, finishedAt=?, error=?, runAfter=?, maxAttempts=? WHERE id=?', [
+        'failed',
+        nowIso(),
+        msg,
+        new Date(Date.now() + backoffMin * 60_000).toISOString(),
+        terminal ? attempts : job.maxAttempts,
+        job.id
+      ])
+    )
     persistirAgora()
     broadcast('memory:job', { id: job.id, kind, status: 'failed', error: msg })
     return { ran: true, id: job.id, error: msg }

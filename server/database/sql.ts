@@ -16,6 +16,7 @@
  */
 import type { Database } from 'sql.js'
 import { abrirNativa, exigirGravavel, falhaInjetadaPara, falhaNativa, getDbSqlJs, motorDoBanco, saveDb, type MomentoNativo } from './db'
+import { registrarAutocommit } from './autocommit'
 import * as nativo from './nativo'
 import type { DatabaseSync } from './nativo'
 
@@ -71,6 +72,7 @@ function motorSqlJs(db: Database): Motor {
     one: <T>(sql: string, params: readonly Valor[] = []): T | null => all<T>(sql, params)[0] ?? null,
     run(sql, params = []) {
       recusarControleDeTransacao(sql)
+      if (!emTx) registrarAutocommit(sql) // detector: a segunda escrita em autocommit da mesma unidade (antes de executá-la)
       const st = db.prepare(sql)
       try {
         st.run(params as never)
@@ -123,6 +125,7 @@ function motorNativo(d: DatabaseSync): Motor {
     },
     run(sql, params = []) {
       recusarControleDeTransacao(sql)
+      if (!emTx) registrarAutocommit(sql) // detector: a segunda escrita em autocommit da mesma unidade (antes de executá-la)
       if (!emTx) exigirGravavel()
       else saveDb()
       const r = guardar(emTx ? 'transacao' : 'comando', () => {
