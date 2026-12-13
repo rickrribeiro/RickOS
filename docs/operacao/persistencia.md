@@ -189,6 +189,22 @@ Desde a Fase 1, toda gravação passa por `salvarProtegido` (`server/database/db
 | Abertura | Lê e desserializa o arquivo inteiro e roda o `quick_check`. Tudo cresce linearmente com o tamanho. |
 | Backup consistente | Fácil: uma imagem em memória exportada dentro de uma seção síncrona já é consistente (é o que `server/backup/` faz). Não existe backup online incremental. |
 
+## Testes exclusivos de cada motor
+
+`npm test` (nativo) e `npm run test:sqljs` rodam a mesma suíte; um teste só pula quando o mecanismo que ele prova
+não existe no outro motor. As contagens não são iguais e não precisam ser:
+
+| Pula no | Testes | Por quê | O que cobre a garantia no outro motor |
+|---|---|---|---|
+| nativo | `persistencia-atomica` "gravação atômica" (10 × 2 políticas de FK) | o nativo não regrava o arquivo inteiro (temporário + fsync + rename) | `persistencia-atomica` "motor nativo" (600 em db/-wal/-shm, arquivo trocado por fora, 644 → 600, pasta sem escrita) e `sql-camada` (falhas de E/S no COMMIT, disco cheio real, somente leitura real) |
+| nativo | `encerramento` gravação final falha; `sql-camada` falha ao gravar depois do COMMIT; `estudos/db-integridade` (4: saveDb com transação aberta, falha depois do export, divergência memória × arquivo) | etapas do export/gravação do sql.js | no nativo o COMMIT é a gravação: `sql-camada` (fail-stop com resultado indeterminado) e `encerramento` "pasta sem escrita (nativo)" |
+| sql.js | `concorrencia-nativa` (3, processos reais: leitor durante escritas, leitor segurando checkpoint, escritor externo com a trava) | o sql.js não tem WAL nem escrita concorrente entre processos | a trava exclusiva da pasta (`trava.test.ts`) impede o segundo processo |
+| sql.js | `persistencia-atomica` "motor nativo" (4 × 2), `sql-camada` (4 de E/S real no COMMIT), `encerramento` nativo, `pasta-sincronizada` abertura real | WAL, `-shm`, `max_page_count`, `query_only` e a recusa de pasta sincronizada existem só no nativo | as versões sql.js de gravação atômica acima |
+| os dois | `backup-restic-real`, `disco-cheio-real` | sob demanda (binário do restic; imagem `hdiutil`) | `backup.test` (executor falso) e as injeções de ENOSPC/disco cheio por `max_page_count` |
+
+O reporter `spec` não conta um `describe` inteiro pulado como teste (o JUnit conta como 1): por isso o nativo mostra
+3 testes a mais que o sql.js (`concorrencia-nativa`).
+
 ## Limites práticos
 
 Com o banco pequeno (poucos MB), cada gravação custa alguns milissegundos e passa despercebida. O custo cresce
