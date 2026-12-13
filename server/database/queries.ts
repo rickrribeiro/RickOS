@@ -982,6 +982,14 @@ export async function setSetting(key: string, value: string): Promise<void> {
   )
 }
 
+/** Várias chaves que formam um estado só (ex.: "última sincronização" + "último erro"): gravam juntas ou nada. */
+export async function setSettings(entries: Record<string, string>): Promise<void> {
+  await tx((db) => {
+    for (const [key, value] of Object.entries(entries))
+      run(db, 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, value])
+  })
+}
+
 export async function getAllSettings(): Promise<Record<string, string>> {
   const db = await conexao()
   const rows = getAll<{ key: string; value: string }>(db, 'SELECT key, value FROM settings')

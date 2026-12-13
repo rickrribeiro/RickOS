@@ -1,7 +1,7 @@
 import type { ChatsStatus, ProviderState } from '../../shared/chats'
 import { NO_CAPABILITIES } from '../../shared/chats'
 import { broadcast } from '../events'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting, setSettings } from '../database/queries'
 import { notify } from '../services/notifications'
 import { agentDetails, agentOnline } from './agentRelay'
 import { K, loadConfig } from './config'
@@ -211,8 +211,7 @@ async function finishOk(message: string | null): Promise<void> {
   failures = 0
   status.lastSyncAt = new Date().toISOString()
   status.lastError = null
-  await setSetting(K.lastSync, status.lastSyncAt)
-  await setSetting(K.lastError, '')
+  await setSettings({ [K.lastSync]: status.lastSyncAt, [K.lastError]: '' }) // um estado só: sucesso sem erro antigo
   setState(status.realtime === 'on' ? 'connected' : 'idle', message)
 }
 
