@@ -1,5 +1,5 @@
 import initSqlJs, { Database } from 'sql.js'
-import { dataDir } from '../config'
+import { ambiente, dataDir } from '../config'
 import path from 'path'
 import fs from 'fs'
 import crypto from 'crypto'
@@ -824,8 +824,24 @@ async function openDb(): Promise<Database> {
 
 function abrirComTrava(SQL: Awaited<ReturnType<typeof initSqlJs>>): Database {
   const existia = fs.existsSync(dbPath)
-  const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+  const bytes = existia ? fs.readFileSync(dbPath) : null
+  // compatibilidade ANTES de qualquer migração, seed, criação de tabela, settings ou gravação
+  if (bytes) exigirCompatibilidade(avaliarCabecalho(bytes), ambiente())
+  const fresh = bytes ? new SQL.Database(bytes) : new SQL.Database()
   ultimaMarca = marca(dbPath) // o que foi lido: mudança por fora até a 1ª gravação também é divergência
+  // banco existente corrompido nunca é migrado nem regravado (o export o substituiria): quick_check antes de tudo
+  if (bytes) {
+    let qc: string
+    try {
+      qc = String(fresh.exec('PRAGMA quick_check')[0]?.values?.[0]?.[0] ?? '')
+    } catch (e) {
+      qc = e instanceof Error ? e.message : String(e)
+    }
+    if (qc !== 'ok') {
+      fresh.close()
+      throw new ErroDeCompatibilidade(`O banco não passou no quick_check (${qc.slice(0, 200)}): recusado para não regravar um arquivo corrompido.`)
+    }
+  }
   integridadeMarcada = lerMarca(fresh, MARCA_INTEGRIDADE)
   marcarPlanejamento(lerMarca(fresh, MARCA_PLANEJAMENTO))
 
@@ -913,6 +929,42 @@ function backupAntesDaMigracao(arquivo: string, m: MudancaDeSchema): string {
   const alvo = path.join(path.dirname(fs.realpathSync(arquivo)), `pre-migracao-v${m.de}-v${m.para}-${stamp}.db`)
   fs.copyFileSync(arquivo, alvo)
   return alvo
+}
+
+// ── Compatibilidade de schema (antes de abrir) ───────────────────────────────
+//
+// Lê só o cabeçalho do arquivo (bytes 0–99): assinatura "SQLite format 3\0" e user_version (offset 60, 4 bytes
+// big-endian). Um build nunca abre para escrita um banco de schema MAIS NOVO que o que ele conhece, nem um
+// arquivo vazio ou que não é SQLite (o arquivo fica intacto). Schema mais antigo: Development migra (com a
+// cópia pré-migração); Stable só migra com RICKOS_AUTORIZAR_MIGRACAO=v<de>-v<para> (dada pelo fluxo de
+// promoção depois do backup pré-atualização).
+
+export interface Cabecalho {
+  situacao: 'vazio' | 'invalido' | 'ok'
+  versao: number | null
+}
+
+const ASSINATURA = Buffer.from('SQLite format 3\0', 'latin1')
+
+export function avaliarCabecalho(bytes: Uint8Array): Cabecalho {
+  if (bytes.length === 0) return { situacao: 'vazio', versao: null }
+  if (bytes.length < 100 || !Buffer.from(bytes.buffer, bytes.byteOffset, 16).equals(ASSINATURA)) return { situacao: 'invalido', versao: null }
+  return { situacao: 'ok', versao: Buffer.from(bytes.buffer, bytes.byteOffset, 100).readUInt32BE(60) }
+}
+
+export class ErroDeCompatibilidade extends Error {
+  constructor(mensagem: string) {
+    super(`[rickOS] ${mensagem} Nada foi lido além do cabeçalho nem gravado.`)
+    this.name = 'ErroDeCompatibilidade'
+  }
+}
+
+export function exigirCompatibilidade(c: Cabecalho, amb: string, autorizacao = process.env.RICKOS_AUTORIZAR_MIGRACAO ?? ''): void {
+  if (c.situacao === 'vazio') throw new ErroDeCompatibilidade('O arquivo do banco está vazio (0 bytes): recusado para não substituí-lo por um banco novo.')
+  if (c.situacao === 'invalido' || c.versao === null) throw new ErroDeCompatibilidade('O arquivo do banco não é um banco SQLite válido.')
+  if (c.versao > VERSAO_ALVO) throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao}, mais novo que o deste build (v${VERSAO_ALVO}). Use um build compatível (o mais novo) ou restaure um backup compatível.`)
+  if (amb === 'stable' && c.versao < VERSAO_ALVO && autorizacao !== `v${c.versao}-v${VERSAO_ALVO}`)
+    throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao} e este build migraria para v${VERSAO_ALVO}. No Stable a migração só roda pelo fluxo de promoção, depois do backup pré-atualização (RICKOS_AUTORIZAR_MIGRACAO=v${c.versao}-v${VERSAO_ALVO}).`)
 }
 
 /** Absolute path of the live database file. */
