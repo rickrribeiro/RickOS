@@ -165,3 +165,157 @@ rodarCasos('atomicidade · projetos e tags', [
     }
   }
 ])
+
+const transacao = (descricao: string, tipo = 'expense'): Promise<q.DbTransaction> => q.createTransaction(null, null, 10, 'BRL', tipo, descricao, '2026-01-15')
+const investimento = (): Promise<q.DbInvestment> => q.createInvestment(`i-${Math.random()}`, null, 100, 'BRL', '2026-01')
+const movimento = (externalId: string): q.DbInvestmentMovement =>
+  ({ externalId, externalInvestmentId: 'inv-sintetico', investmentName: 'fundo', investmentKind: 'fund', date: '2026-01-10', type: 'buy', movementType: 'buy', amount: 1, netAmount: 1, quantity: 1 }) as q.DbInvestmentMovement
+
+rodarCasos('atomicidade · finanças', [
+  {
+    nome: 'deleteCategory',
+    gatilho: 'BEFORE DELETE ON categories',
+    preparar: async () => {
+      const cat = await q.createCategory(`c-${Math.random()}`, 'expense', '#222222')
+      await q.createFinanceRule(cat.id, 'mercado')
+      const t = await transacao('compra')
+      await q.setTransactionsCategory([{ id: t.id, categoryId: cat.id }])
+      await q.setBudget(cat.id, '2026-01', 500)
+      return () => q.deleteCategory(cat.id)
+    }
+  },
+  {
+    nome: 'moveFinanceRule',
+    gatilho: 'BEFORE UPDATE OF position ON finance_rules WHEN NEW.keywords = ' + "'primeira-regra'",
+    preparar: async () => {
+      const cat = await q.createCategory(`c-${Math.random()}`, 'expense', '#222222')
+      await q.createFinanceRule(cat.id, 'primeira-regra')
+      await q.createFinanceRule(cat.id, 'segunda-regra')
+      const regras = await q.getFinanceRules()
+      const segunda = regras.find((r) => r.keywords === 'segunda-regra')!
+      return () => q.moveFinanceRule(segunda.id, -1)
+    }
+  },
+  {
+    nome: 'setTransactionsCategory',
+    gatilho: "BEFORE UPDATE OF categoryId ON transactions WHEN NEW.description = 'segunda'",
+    preparar: async () => {
+      const cat = await q.createCategory(`c-${Math.random()}`, 'expense', '#222222')
+      const a = await transacao('primeira')
+      const b = await transacao('segunda')
+      return () => q.setTransactionsCategory([{ id: a.id, categoryId: cat.id }, { id: b.id, categoryId: cat.id }])
+    }
+  },
+  {
+    nome: 'upsertExternalAccount',
+    gatilho: 'BEFORE INSERT ON account_balance_history',
+    preparar: async () => {
+      const id = `conta-${Math.random()}`
+      return () => q.upsertExternalAccount(id, 'conta sintética', 'BRL', 100)
+    }
+  },
+  {
+    nome: 'upsertInvestmentMovements',
+    gatilho: "BEFORE INSERT ON investment_movements WHEN NEW.externalId LIKE '%-b'",
+    preparar: async () => {
+      const k = Math.random()
+      return () => q.upsertInvestmentMovements([movimento(`${k}-a`), movimento(`${k}-b`)])
+    }
+  },
+  {
+    nome: 'setTransactionsRecurring',
+    gatilho: "BEFORE UPDATE OF recurring ON transactions WHEN NEW.description = 'recorrente-b'",
+    preparar: async () => {
+      const a = await transacao('recorrente-a')
+      const b = await transacao('recorrente-b')
+      return () => q.setTransactionsRecurring(new Set([a.id, b.id]))
+    }
+  },
+  {
+    nome: 'setTransactionIgnored (estorno)',
+    gatilho: 'BEFORE UPDATE OF ignoredReason ON transactions',
+    preparar: async () => {
+      const t = await transacao('entrada', 'income')
+      return () => q.setTransactionIgnored(t.id, 'motivo')
+    }
+  },
+  {
+    nome: 'applyRefundPairs',
+    gatilho: "BEFORE UPDATE ON transactions WHEN NEW.description = 'compra-estornada'",
+    preparar: async () => {
+      const estorno = await transacao('estorno', 'income')
+      const compra = await transacao('compra-estornada')
+      return () => q.applyRefundPairs([[estorno.id, compra.id]], 'estorno', 'estornada')
+    }
+  },
+  {
+    nome: 'bulkInsertTransactions',
+    gatilho: "BEFORE INSERT ON transactions WHEN NEW.description = 'lote-b'",
+    preparar: async () => {
+      const linha = (description: string) => ({ accountId: null, categoryId: null, amount: 1, currency: 'BRL', type: 'expense', description, date: '2026-01-01' }) as Omit<q.DbTransaction, 'id'>
+      return () => q.bulkInsertTransactions([linha('lote-a'), linha('lote-b')])
+    }
+  },
+  {
+    nome: 'createInvestment',
+    gatilho: 'BEFORE INSERT ON investment_history',
+    preparar: async () => () => q.createInvestment(`i-${Math.random()}`, null, 100, 'BRL', '2026-01')
+  },
+  {
+    nome: 'setInvestmentValue',
+    gatilho: 'BEFORE UPDATE OF amount ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      return () => q.setInvestmentValue(i.id, '2026-02', 150)
+    }
+  },
+  {
+    nome: 'closeInvestment',
+    gatilho: 'BEFORE UPDATE OF amount ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      await q.setInvestmentValue(i.id, '2026-03', 120)
+      return () => q.closeInvestment(i.id, '2026-03')
+    }
+  },
+  {
+    nome: 'createInvestmentGroup',
+    gatilho: 'BEFORE INSERT ON investment_groups',
+    preparar: async () => () => q.createInvestmentGroup(`g-${Math.random()}`, '📦')
+  },
+  {
+    nome: 'deleteInvestmentGroup',
+    gatilho: 'BEFORE DELETE ON investment_groups',
+    preparar: async () => {
+      const g = await q.createInvestmentGroup(`g-${Math.random()}`, '📦')
+      const i = await investimento()
+      await sql.tx((c) => c.run('UPDATE investments SET groupKey = ? WHERE id = ?', [g.key, i.id]))
+      return () => q.deleteInvestmentGroup(g.key)
+    }
+  },
+  {
+    nome: 'moveInvestmentGroup',
+    gatilho: 'BEFORE UPDATE OF sortOrder ON investment_groups WHEN NEW.sortOrder = (SELECT count(*) * 10 FROM investment_groups)',
+    preparar: async () => {
+      await q.createInvestmentGroup(`g-${Math.random()}`, '📦')
+      const grupos = await sql.ler((c) => c.all<{ key: string }>('SELECT key FROM investment_groups ORDER BY sortOrder, label'))
+      return () => q.moveInvestmentGroup(grupos[0].key, 1)
+    }
+  },
+  {
+    nome: 'setInvestmentExternal',
+    gatilho: 'BEFORE UPDATE OF externalId ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      return () => q.setInvestmentExternal(i.id, `ext-${Math.random()}`, 'nome externo', '{}', 'fund', 'nome novo')
+    }
+  },
+  {
+    nome: 'deleteInvestment',
+    gatilho: 'BEFORE DELETE ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      return () => q.deleteInvestment(i.id)
+    }
+  }
+])

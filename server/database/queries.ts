@@ -1234,11 +1234,12 @@ export async function setCategoryFixedIncome(id: number, fixed: boolean): Promis
 }
 /** Exclui a categoria; transações dela ficam sem categoria e as metas e regras dela somem. */
 export async function deleteCategory(id: number): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM finance_rules WHERE categoryId = ?', [id])
-  run(db, 'UPDATE transactions SET categoryId = NULL WHERE categoryId = ?', [id])
-  run(db, 'DELETE FROM budgets WHERE categoryId = ?', [id])
-  run(db, 'DELETE FROM categories WHERE id = ?', [id])
+  return tx((db) => {
+    run(db, 'DELETE FROM finance_rules WHERE categoryId = ?', [id])
+    run(db, 'UPDATE transactions SET categoryId = NULL WHERE categoryId = ?', [id])
+    run(db, 'DELETE FROM budgets WHERE categoryId = ?', [id])
+    run(db, 'DELETE FROM categories WHERE id = ?', [id])
+  })
 }
 
 // ── Finance rules (categorização automática) ──
@@ -1266,13 +1267,14 @@ export async function deleteFinanceRule(id: number): Promise<void> {
 }
 /** Sobe (-1) ou desce (+1) a regra na prioridade, renumerando as posições. */
 export async function moveFinanceRule(id: number, dir: -1 | 1): Promise<void> {
-  const db = await conexao()
-  const rules = getAll<FinanceRule>(db, 'SELECT id, categoryId, keywords, active, position FROM finance_rules ORDER BY position, id')
-  const i = rules.findIndex((r) => r.id === id)
-  const j = i + dir
-  if (i < 0 || j < 0 || j >= rules.length) return
-  ;[rules[i], rules[j]] = [rules[j], rules[i]]
-  rules.forEach((r, pos) => run(db, 'UPDATE finance_rules SET position = ? WHERE id = ?', [pos, r.id]))
+  return tx((db) => {
+    const rules = getAll<FinanceRule>(db, 'SELECT id, categoryId, keywords, active, position FROM finance_rules ORDER BY position, id')
+    const i = rules.findIndex((r) => r.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= rules.length) return
+    ;[rules[i], rules[j]] = [rules[j], rules[i]]
+    rules.forEach((r, pos) => run(db, 'UPDATE finance_rules SET position = ? WHERE id = ?', [pos, r.id]))
+  })
 }
 // ── Sugestões de regras (IA) ──
 export interface DbRuleSuggestionRow {
@@ -1331,8 +1333,9 @@ export async function deleteRuleSuggestion(id: number): Promise<void> {
 }
 /** Aplica categorias vindas das Regras; como em `categorizeNew`, a regra desfaz a marcação automática de transferência. */
 export async function setTransactionsCategory(changes: { id: number; categoryId: number }[]): Promise<void> {
-  const db = await conexao()
-  for (const c of changes) run(db, 'UPDATE transactions SET categoryId = ?, transfer = 0 WHERE id = ?', [c.categoryId, c.id])
+  return tx((db) => {
+    for (const c of changes) run(db, 'UPDATE transactions SET categoryId = ?, transfer = 0 WHERE id = ?', [c.categoryId, c.id])
+  })
 }
 
 /**
@@ -1340,25 +1343,26 @@ export async function setTransactionsCategory(changes: { id: number; categoryId:
  * O nome só é definido na criação (o usuário pode renomear depois).
  */
 export async function upsertExternalAccount(externalId: string, name: string, currency: string, balance: number): Promise<{ id: number; created: boolean }> {
-  const db = await conexao()
-  const now = new Date().toISOString()
-  const cur = getOne<DbAccount>(db, 'SELECT * FROM accounts WHERE externalId = ?', [externalId])
-  const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
-  const record = (id: number): void =>
-    run(
-      db,
-      'INSERT INTO account_balance_history (accountId, month, balance, syncedAt) VALUES (?, ?, ?, ?) ON CONFLICT(accountId, month) DO UPDATE SET balance = excluded.balance, syncedAt = excluded.syncedAt',
-      [id, month, balance, now]
-    )
-  if (cur) {
-    run(db, 'UPDATE accounts SET balance = ?, currency = ?, syncedAt = ? WHERE id = ?', [balance, currency, now, cur.id])
-    record(cur.id)
-    return { id: cur.id, created: false }
-  }
-  run(db, 'INSERT INTO accounts (name, currency, balance, externalId, syncedAt) VALUES (?, ?, ?, ?, ?)', [name, currency, balance, externalId, now])
-  const id = lastInsertId(db)
-  record(id)
-  return { id, created: true }
+  return tx((db) => {
+    const now = new Date().toISOString()
+    const cur = getOne<DbAccount>(db, 'SELECT * FROM accounts WHERE externalId = ?', [externalId])
+    const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+    const record = (id: number): void =>
+      run(
+        db,
+        'INSERT INTO account_balance_history (accountId, month, balance, syncedAt) VALUES (?, ?, ?, ?) ON CONFLICT(accountId, month) DO UPDATE SET balance = excluded.balance, syncedAt = excluded.syncedAt',
+        [id, month, balance, now]
+      )
+    if (cur) {
+      run(db, 'UPDATE accounts SET balance = ?, currency = ?, syncedAt = ? WHERE id = ?', [balance, currency, now, cur.id])
+      record(cur.id)
+      return { id: cur.id, created: false }
+    }
+    run(db, 'INSERT INTO accounts (name, currency, balance, externalId, syncedAt) VALUES (?, ?, ?, ?, ?)', [name, currency, balance, externalId, now])
+    const id = lastInsertId(db)
+    record(id)
+    return { id, created: true }
+  })
 }
 export interface DbInvestmentMovement {
   externalId: string
@@ -1373,17 +1377,18 @@ export interface DbInvestmentMovement {
   quantity: number | null
 }
 export async function upsertInvestmentMovements(rows: DbInvestmentMovement[]): Promise<void> {
-  const db = await conexao()
-  for (const r of rows) {
-    run(
-      db,
-      `INSERT INTO investment_movements (externalId, externalInvestmentId, investmentName, investmentKind, date, type, movementType, amount, netAmount, quantity)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(externalId) DO UPDATE SET investmentName = excluded.investmentName, investmentKind = excluded.investmentKind, date = excluded.date,
-         type = excluded.type, movementType = excluded.movementType, amount = excluded.amount, netAmount = excluded.netAmount, quantity = excluded.quantity`,
-      [r.externalId, r.externalInvestmentId, r.investmentName, r.investmentKind, r.date, r.type, r.movementType, r.amount, r.netAmount, r.quantity]
-    )
-  }
+  return tx((db) => {
+    for (const r of rows) {
+      run(
+        db,
+        `INSERT INTO investment_movements (externalId, externalInvestmentId, investmentName, investmentKind, date, type, movementType, amount, netAmount, quantity)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(externalId) DO UPDATE SET investmentName = excluded.investmentName, investmentKind = excluded.investmentKind, date = excluded.date,
+           type = excluded.type, movementType = excluded.movementType, amount = excluded.amount, netAmount = excluded.netAmount, quantity = excluded.quantity`,
+        [r.externalId, r.externalInvestmentId, r.investmentName, r.investmentKind, r.date, r.type, r.movementType, r.amount, r.netAmount, r.quantity]
+      )
+    }
+  })
 }
 export async function getInvestmentMovements(): Promise<DbInvestmentMovement[]> {
   const db = await conexao()
@@ -1515,17 +1520,18 @@ export async function setRecurringOverride(key: string, recurring: boolean | nul
 }
 /** Grava o flag `recurring` só nas transações em que ele mudou. Retorna quantas mudaram. */
 export async function setTransactionsRecurring(recurringIds: Set<number>): Promise<number> {
-  const db = await conexao()
-  const rows = getAll<{ id: number; recurring: number }>(db, 'SELECT id, recurring FROM transactions')
-  let changed = 0
-  for (const r of rows) {
-    const want = recurringIds.has(r.id) ? 1 : 0
-    if (r.recurring !== want) {
-      run(db, 'UPDATE transactions SET recurring = ? WHERE id = ?', [want, r.id])
-      changed++
+  return tx((db) => {
+    const rows = getAll<{ id: number; recurring: number }>(db, 'SELECT id, recurring FROM transactions')
+    let changed = 0
+    for (const r of rows) {
+      const want = recurringIds.has(r.id) ? 1 : 0
+      if (r.recurring !== want) {
+        run(db, 'UPDATE transactions SET recurring = ? WHERE id = ?', [want, r.id])
+        changed++
+      }
     }
-  }
-  return changed
+    return changed
+  })
 }
 export async function setTransactionPaymentMethod(id: number, method: string | null): Promise<void> {
   const db = await conexao()
@@ -1547,43 +1553,46 @@ export async function setTransactionKind(id: number, kind: TransactionKind): Pro
  * estorno↔compra, desmarcar desfaz o par inteiro e o estorno não é pareado de novo sozinho.
  */
 export async function setTransactionIgnored(id: number, reason: string | null): Promise<void> {
-  const db = await conexao()
-  if (reason == null) {
-    const t = getOne<{ id: number; refundOf: number | null }>(db, 'SELECT id, refundOf FROM transactions WHERE id = ?', [id])
-    const refund = t?.refundOf && t.refundOf > 0 ? t : getOne<{ id: number; refundOf: number | null }>(db, 'SELECT id, refundOf FROM transactions WHERE refundOf = ?', [id])
-    if (refund && refund.refundOf && refund.refundOf > 0) {
-      run(db, 'UPDATE transactions SET ignoredReason = NULL WHERE id IN (?, ?)', [refund.id, refund.refundOf])
-      run(db, 'UPDATE transactions SET refundOf = -1 WHERE id = ?', [refund.id])
-      return
+  return tx((db) => {
+    if (reason == null) {
+      const t = getOne<{ id: number; refundOf: number | null }>(db, 'SELECT id, refundOf FROM transactions WHERE id = ?', [id])
+      const refund = t?.refundOf && t.refundOf > 0 ? t : getOne<{ id: number; refundOf: number | null }>(db, 'SELECT id, refundOf FROM transactions WHERE refundOf = ?', [id])
+      if (refund && refund.refundOf && refund.refundOf > 0) {
+        run(db, 'UPDATE transactions SET ignoredReason = NULL WHERE id IN (?, ?)', [refund.id, refund.refundOf])
+        run(db, 'UPDATE transactions SET refundOf = -1 WHERE id = ?', [refund.id])
+        return
+      }
+    } else if (reason) {
+      // ignorar um estorno à mão também é uma decisão: não parear depois
+      run(db, 'UPDATE transactions SET refundOf = COALESCE(refundOf, -1) WHERE id = ? AND type = ?', [id, 'income'])
     }
-  } else if (reason) {
-    // ignorar um estorno à mão também é uma decisão: não parear depois
-    run(db, 'UPDATE transactions SET refundOf = COALESCE(refundOf, -1) WHERE id = ? AND type = ?', [id, 'income'])
-  }
-  run(db, 'UPDATE transactions SET ignoredReason = ? WHERE id = ?', [reason, id])
+    run(db, 'UPDATE transactions SET ignoredReason = ? WHERE id = ?', [reason, id])
+  })
 }
 /** Grava pares estorno→compra: as duas ficam ignoradas (fora dos cálculos). */
 export async function applyRefundPairs(pairs: [number, number][], refundReason: string, refundedReason: string): Promise<void> {
-  const db = await conexao()
-  for (const [refundId, purchaseId] of pairs) {
-    run(db, 'UPDATE transactions SET refundOf = ?, ignoredReason = ? WHERE id = ?', [purchaseId, refundReason, refundId])
-    run(db, 'UPDATE transactions SET ignoredReason = ? WHERE id = ?', [refundedReason, purchaseId])
-  }
+  return tx((db) => {
+    for (const [refundId, purchaseId] of pairs) {
+      run(db, 'UPDATE transactions SET refundOf = ?, ignoredReason = ? WHERE id = ?', [purchaseId, refundReason, refundId])
+      run(db, 'UPDATE transactions SET ignoredReason = ? WHERE id = ?', [refundedReason, purchaseId])
+    }
+  })
 }
 export async function deleteTransaction(id: number): Promise<void> {
   const db = await conexao()
   run(db, 'DELETE FROM transactions WHERE id = ?', [id])
 }
 export async function bulkInsertTransactions(rows: Omit<DbTransaction, 'id'>[]): Promise<number> {
-  const db = await conexao()
-  for (const r of rows) {
-    run(
-      db,
-      'INSERT INTO transactions (accountId, categoryId, amount, currency, type, description, date, ignoredReason, externalId, externalSig, pending, investment, transfer, paymentMethod, installmentNumber, installmentTotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [r.accountId, r.categoryId, r.amount, r.currency, r.type, r.description, r.date, r.ignoredReason ?? null, r.externalId ?? null, r.externalSig ?? null, r.pending ?? 0, r.investment ?? 0, r.transfer ?? 0, r.paymentMethod ?? null, r.installmentNumber ?? null, r.installmentTotal ?? null]
-    )
-  }
-  return rows.length
+  return tx((db) => {
+    for (const r of rows) {
+      run(
+        db,
+        'INSERT INTO transactions (accountId, categoryId, amount, currency, type, description, date, ignoredReason, externalId, externalSig, pending, investment, transfer, paymentMethod, installmentNumber, installmentTotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [r.accountId, r.categoryId, r.amount, r.currency, r.type, r.description, r.date, r.ignoredReason ?? null, r.externalId ?? null, r.externalSig ?? null, r.pending ?? 0, r.investment ?? 0, r.transfer ?? 0, r.paymentMethod ?? null, r.installmentNumber ?? null, r.installmentTotal ?? null]
+      )
+    }
+    return rows.length
+  })
 }
 
 // ── Budgets ──
@@ -1634,26 +1643,28 @@ export async function createInvestment(
   month?: string,
   groupKey?: string | null
 ): Promise<DbInvestment> {
-  const db = await conexao()
-  run(db, 'INSERT INTO investments (name, type, amount, currency, groupKey) VALUES (?, ?, ?, ?, ?)', [name, type, amount, currency, groupKey ?? null])
-  const id = lastInsertId(db)
-  run(db, 'INSERT INTO investment_history (investmentId, month, amount) VALUES (?, ?, ?)', [id, month || currentMonthKey(), amount])
-  return getOne<DbInvestment>(db, 'SELECT * FROM investments WHERE id = ?', [id])!
+  return tx((db) => {
+    run(db, 'INSERT INTO investments (name, type, amount, currency, groupKey) VALUES (?, ?, ?, ?, ?)', [name, type, amount, currency, groupKey ?? null])
+    const id = lastInsertId(db)
+    run(db, 'INSERT INTO investment_history (investmentId, month, amount) VALUES (?, ?, ?)', [id, month || currentMonthKey(), amount])
+    return getOne<DbInvestment>(db, 'SELECT * FROM investments WHERE id = ?', [id])!
+  })
 }
 /** Upsert an investment's value for a given month (reabre se o mês estava encerrado). */
 export async function setInvestmentValue(investmentId: number, month: string, amount: number): Promise<void> {
-  const db = await conexao()
-  const existing = getOne<DbInvestmentHistory>(
-    db,
-    'SELECT * FROM investment_history WHERE investmentId = ? AND month = ?',
-    [investmentId, month]
-  )
-  if (existing) {
-    run(db, 'UPDATE investment_history SET amount = ?, closed = 0 WHERE id = ?', [amount, existing.id])
-  } else {
-    run(db, 'INSERT INTO investment_history (investmentId, month, amount) VALUES (?, ?, ?)', [investmentId, month, amount])
-  }
-  syncInvestmentLatest(db, investmentId)
+  return tx((db) => {
+    const existing = getOne<DbInvestmentHistory>(
+      db,
+      'SELECT * FROM investment_history WHERE investmentId = ? AND month = ?',
+      [investmentId, month]
+    )
+    if (existing) {
+      run(db, 'UPDATE investment_history SET amount = ?, closed = 0 WHERE id = ?', [amount, existing.id])
+    } else {
+      run(db, 'INSERT INTO investment_history (investmentId, month, amount) VALUES (?, ?, ?)', [investmentId, month, amount])
+    }
+    syncInvestmentLatest(db, investmentId)
+  })
 }
 /**
  * Encerra o investimento a partir de `month`: apaga os registros desse mês em diante e grava
@@ -1661,15 +1672,16 @@ export async function setInvestmentValue(investmentId: number, month: string, am
  * anterior, o investimento nunca existiu antes desse mês e é excluído por completo.
  */
 export async function closeInvestment(id: number, month: string): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM investment_history WHERE investmentId = ? AND month >= ?', [id, month])
-  const before = getOne<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM investment_history WHERE investmentId = ?', [id])
-  if (!before?.n) {
-    run(db, 'DELETE FROM investments WHERE id = ?', [id])
-    return
-  }
-  run(db, 'INSERT INTO investment_history (investmentId, month, amount, closed) VALUES (?, ?, 0, 1)', [id, month])
-  syncInvestmentLatest(db, id)
+  return tx((db) => {
+    run(db, 'DELETE FROM investment_history WHERE investmentId = ? AND month >= ?', [id, month])
+    const before = getOne<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM investment_history WHERE investmentId = ?', [id])
+    if (!before?.n) {
+      run(db, 'DELETE FROM investments WHERE id = ?', [id])
+      return
+    }
+    run(db, 'INSERT INTO investment_history (investmentId, month, amount, closed) VALUES (?, ?, 0, 1)', [id, month])
+    syncInvestmentLatest(db, id)
+  })
 }
 export async function renameInvestment(id: number, name: string): Promise<void> {
   const db = await conexao()
@@ -1688,17 +1700,18 @@ export async function getInvestmentGroups(): Promise<InvestmentGroupDef[]> {
 }
 /** Cria um grupo no fim da lista (antes de "Outros", se ele for o último). */
 export async function createInvestmentGroup(label: string, icon: string): Promise<InvestmentGroupDef> {
-  const db = await conexao()
-  const last = getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder DESC, label DESC LIMIT 1')
-  let order = (last?.sortOrder ?? 0) + 10
-  if (last?.key === 'outros') {
-    // "Outros" fica sempre por último se ainda estiver lá
-    order = last.sortOrder
-    run(db, 'UPDATE investment_groups SET sortOrder = ? WHERE key = ?', [last.sortOrder + 10, 'outros'])
-  }
-  const key = `g${Date.now().toString(36)}`
-  run(db, 'INSERT INTO investment_groups (key, label, icon, sortOrder, builtin) VALUES (?, ?, ?, ?, 0)', [key, label, icon || '📦', order])
-  return getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups WHERE key = ?', [key])!
+  return tx((db) => {
+    const last = getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder DESC, label DESC LIMIT 1')
+    let order = (last?.sortOrder ?? 0) + 10
+    if (last?.key === 'outros') {
+      // "Outros" fica sempre por último se ainda estiver lá
+      order = last.sortOrder
+      run(db, 'UPDATE investment_groups SET sortOrder = ? WHERE key = ?', [last.sortOrder + 10, 'outros'])
+    }
+    const key = `g${Date.now().toString(36)}`
+    run(db, 'INSERT INTO investment_groups (key, label, icon, sortOrder, builtin) VALUES (?, ?, ?, ?, 0)', [key, label, icon || '📦', order])
+    return getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups WHERE key = ?', [key])!
+  })
 }
 export async function updateInvestmentGroup(key: string, label: string, icon: string): Promise<void> {
   const db = await conexao()
@@ -1706,23 +1719,25 @@ export async function updateInvestmentGroup(key: string, label: string, icon: st
 }
 /** Exclui um grupo criado (os padrão não); os itens dele voltam ao grupo inferido pelo tipo. */
 export async function deleteInvestmentGroup(key: string): Promise<void> {
-  const db = await conexao()
-  const g = getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups WHERE key = ?', [key])
-  if (!g || g.builtin) return
-  run(db, 'UPDATE investments SET groupKey = NULL WHERE groupKey = ?', [key])
-  run(db, 'DELETE FROM investment_groups WHERE key = ?', [key])
+  return tx((db) => {
+    const g = getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups WHERE key = ?', [key])
+    if (!g || g.builtin) return
+    run(db, 'UPDATE investments SET groupKey = NULL WHERE groupKey = ?', [key])
+    run(db, 'DELETE FROM investment_groups WHERE key = ?', [key])
+  })
 }
 /** Troca a posição do grupo com o vizinho (dir −1 = sobe, 1 = desce). */
 export async function moveInvestmentGroup(key: string, dir: -1 | 1): Promise<void> {
-  const db = await conexao()
-  const all = getAll<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder, label')
-  const i = all.findIndex((g) => g.key === key)
-  const j = i + dir
-  if (i < 0 || j < 0 || j >= all.length) return
-  // renumera para não depender de sortOrder distintos
-  const order = all.map((g) => g.key)
-  ;[order[i], order[j]] = [order[j], order[i]]
-  order.forEach((k, idx) => run(db, 'UPDATE investment_groups SET sortOrder = ? WHERE key = ?', [(idx + 1) * 10, k]))
+  return tx((db) => {
+    const all = getAll<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder, label')
+    const i = all.findIndex((g) => g.key === key)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= all.length) return
+    // renumera para não depender de sortOrder distintos
+    const order = all.map((g) => g.key)
+    ;[order[i], order[j]] = [order[j], order[i]]
+    order.forEach((k, idx) => run(db, 'UPDATE investment_groups SET sortOrder = ? WHERE key = ?', [(idx + 1) * 10, k]))
+  })
 }
 
 /** Vincula/atualiza o investimento com o Open Finance. `name` só muda se o usuário não renomeou. */
@@ -1734,9 +1749,10 @@ export async function setInvestmentExternal(
   type: string,
   name?: string
 ): Promise<void> {
-  const db = await conexao()
-  if (name) run(db, 'UPDATE investments SET name = ? WHERE id = ?', [name, id])
-  run(db, 'UPDATE investments SET externalId = ?, externalName = ?, details = ?, type = ? WHERE id = ?', [externalId, externalName, details, type, id])
+  return tx((db) => {
+    if (name) run(db, 'UPDATE investments SET name = ? WHERE id = ?', [name, id])
+    run(db, 'UPDATE investments SET externalId = ?, externalName = ?, details = ?, type = ? WHERE id = ?', [externalId, externalName, details, type, id])
+  })
 }
 /** Registro mais recente do investimento (para saber valor atual / se está encerrado). */
 export async function getInvestmentLatest(id: number): Promise<DbInvestmentHistory | null> {
@@ -1745,9 +1761,10 @@ export async function getInvestmentLatest(id: number): Promise<DbInvestmentHisto
 }
 /** Exclui o investimento de todos os meses. */
 export async function deleteInvestment(id: number): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM investment_history WHERE investmentId = ?', [id])
-  run(db, 'DELETE FROM investments WHERE id = ?', [id])
+  return tx((db) => {
+    run(db, 'DELETE FROM investment_history WHERE investmentId = ?', [id])
+    run(db, 'DELETE FROM investments WHERE id = ?', [id])
+  })
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
