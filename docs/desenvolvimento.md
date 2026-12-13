@@ -33,6 +33,8 @@ da área gravável do Codex. Chame sempre por `node --import tsx scripts/pesado.
   latência de cada sessão.
 - Esperando, a tarefa diz quem ocupa (descrição, worktree, pid, desde quando) a cada 15 s; desiste com código
   **75** depois de `RICKOS_TAREFAS_TIMEOUT` minutos (padrão 30).
+- **Typecheck não pede vaga** (medido: `tsc --noEmit` de cada lado ≈ 1 s e ≈ 600 MB com o cache incremental): o
+  `verificar` o roda direto. Só os testes relacionados acima de 15 arquivos pedem vaga.
 - `npm run tarefas` mostra as vagas ocupadas.
 - Interrupção (Ctrl-C, SIGTERM) é repassada ao comando e a vaga é liberada. Processo morto sem liberar (SIGKILL,
   queda) deixa a vaga órfã, retomada pela próxima tarefa (dono morto: mesma lógica da trava de escritor único,
