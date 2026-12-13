@@ -8,12 +8,12 @@ import { exigirArtefatoDeRelease, lerInfoBuild } from '../build'
 
 const rel = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-release-'))
 fs.mkdirSync(path.join(rel, 'dist-server'))
-fs.writeFileSync(path.join(rel, 'build-info.json'), JSON.stringify({ formato: 1, origem: 'release', versao: '1.0.0', commit: 'abc1234', construidoEm: '2026-01-01T00:00:00Z', schema: 53 }))
+fs.writeFileSync(path.join(rel, 'build-info.json'), JSON.stringify({ formato: 1, origem: 'release', versao: '1.0.0', commit: 'abc1234', construidoEm: '2026-01-01T00:00:00Z', schema: 53, node: null, modules: null }))
 const principal = path.join(rel, 'dist-server', 'main.js')
 
 describe('identidade do build', () => {
   it('release: lê build-info.json ao lado de dist-server/', () => {
-    assert.deepEqual(lerInfoBuild(principal), { origem: 'release', versao: '1.0.0', commit: 'abc1234', construidoEm: '2026-01-01T00:00:00Z', schema: 53 })
+    assert.deepEqual(lerInfoBuild(principal), { origem: 'release', versao: '1.0.0', commit: 'abc1234', construidoEm: '2026-01-01T00:00:00Z', schema: 53, node: null, modules: null })
   })
   it('checkout (sem build-info, ou inválido): origem checkout', () => {
     assert.equal(lerInfoBuild('/repo/server/main.ts').origem, 'checkout')
