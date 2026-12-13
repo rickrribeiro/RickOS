@@ -1,4 +1,4 @@
-import { Database } from 'sql.js'
+import type { BancoSql } from './bancoSql'
 
 interface SeedSkill {
   id: string
@@ -115,14 +115,14 @@ const AGENTS: SeedAgent[] = [
   }
 ]
 
-function count(db: Database, table: string): number {
+function count(db: BancoSql, table: string): number {
   const res = db.exec(`SELECT COUNT(*) FROM ${table}`)
   const v = res[0]?.values?.[0]?.[0]
   return typeof v === 'number' ? v : 0
 }
 
 /** Populate example skills/agents only when the library is empty. */
-export function seedAiLibrary(db: Database): void {
+export function seedAiLibrary(db: BancoSql): void {
   const now = new Date().toISOString()
 
   if (count(db, 'skills') === 0) {

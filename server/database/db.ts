@@ -9,6 +9,7 @@ import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../links/migracao'
 import { endurecerPermissoes } from '../permissoes'
+import type { BancoSql } from './bancoSql'
 import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
 
 let db: Database | null = null
@@ -23,7 +24,7 @@ let dbPath: string
 interface Migration {
   version: number
   label: string
-  run: (db: Database) => void
+  run: (db: BancoSql) => void
 }
 
 const MIGRATIONS: Migration[] = [
@@ -712,13 +713,13 @@ const MIGRATIONS: Migration[] = [
   }
 ]
 
-function getUserVersion(database: Database): number {
+function getUserVersion(database: BancoSql): number {
   const res = database.exec('PRAGMA user_version')
   const v = res[0]?.values?.[0]?.[0]
   return typeof v === 'number' ? v : 0
 }
 
-function runMigrations(database: Database): void {
+function runMigrations(database: BancoSql): void {
   const current = getUserVersion(database)
   const target = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
   if (current >= target) return
@@ -736,7 +737,7 @@ function runMigrations(database: Database): void {
  * exceção: é a categoria padrão das importações e das regras (FALLBACK_CATEGORY_ID), então
  * continua garantida.
  */
-function seedFinanceCategories(database: Database): void {
+function seedFinanceCategories(database: BancoSql): void {
   const flag = database.exec("SELECT 1 FROM settings WHERE key = 'finance_categories_seeded'")
   if (!flag[0]?.values?.length) {
     const any = database.exec('SELECT 1 FROM categories LIMIT 1')
@@ -787,7 +788,7 @@ async function carregarSql(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
 }
 
 /** SCHEMA, migrações e (com o planejamento ligado) as tabelas do planejamento — o que a abertura aplica. */
-function aplicarSchema(database: Database, integridade = integridadeReferencial()): void {
+function aplicarSchema(database: BancoSql, integridade = integridadeReferencial()): void {
   database.run(SCHEMA)
   runMigrations(database)
   // tabelas do planejamento por fases: só com a flag (e com a cópia pré-migração)
@@ -803,14 +804,14 @@ function aplicarSchema(database: Database, integridade = integridadeReferencial(
 const MARCA_INTEGRIDADE = 'rickos_integridade_referencial'
 const MARCA_PLANEJAMENTO = 'rickos_planejamento_hierarquico'
 let integridadeMarcada = false
-const lerMarca = (database: Database, chave: string): boolean => {
+const lerMarca = (database: BancoSql, chave: string): boolean => {
   try {
     return database.exec(`SELECT value FROM settings WHERE key = '${chave}'`)[0]?.values?.[0]?.[0] === '1'
   } catch {
     return false
   }
 }
-const gravarMarca = (database: Database, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
+const gravarMarca = (database: BancoSql, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
 
 async function openDb(): Promise<Database> {
   // caminho canônico: um link simbólico para a pasta ou para o arquivo dá a mesma trava e o mesmo destino
@@ -922,7 +923,7 @@ export interface MudancaDeSchema {
   objetosNovos: string[]
 }
 
-function objetosDoSchema(database: Database): string[] {
+function objetosDoSchema(database: BancoSql): string[] {
   const r = database.exec("SELECT type || ':' || name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY 1")
   return (r[0]?.values ?? []).map((v) => String(v[0]))
 }
