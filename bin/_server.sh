@@ -3,7 +3,7 @@
 #
 # Fase 1: estes scripts rodam o servidor A PARTIR DO CHECKOUT (recompilam quando as fontes mudam), então são
 # ferramentas de Development: pasta sintética e porta 4320 por padrão (server/ambiente.ts). O uso pessoal com
-# os dados reais é o Stable, instalado fora do checkout (scripts/release/, docs/operacao/stable.md).
+# os dados reais é o Stable, instalado fora do checkout (scripts/stable/, docs/operacao/stable.md).
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${RICKOS_PORT:-4320}"

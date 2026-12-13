@@ -1,7 +1,7 @@
 /**
  * Identidade do build que está rodando e a regra "Stable só roda artefato de release".
  *
- * Um release (scripts/release/preparar.sh) grava `build-info.json` na raiz do artefato, ao lado de dist-server/:
+ * Um release (scripts/stable/preparar.mjs) grava `build-info.json` na raiz do artefato, ao lado de dist-server/:
  *   { formato: 1, origem: 'release', versao, commit, construidoEm, schema }
  * Rodando do checkout (tsx, dev:web, npm start sem release) não há esse arquivo: origem = 'checkout'.
  */
@@ -43,6 +43,6 @@ export const infoBuild = (): InfoBuild => (cache ??= lerInfoBuild())
 export function exigirArtefatoDeRelease(info: InfoBuild = infoBuild(), proc: { argv: string[]; execArgv: string[] } = process): void {
   const principal = proc.argv[1] ?? ''
   const recarga = proc.execArgv.some((a) => /--watch|tsx/.test(a)) || proc.argv.some((a) => a === 'watch') || /\.(ts|mts|cts)$/.test(principal)
-  if (info.origem !== 'release') throw new ErroDeAmbiente('Stable só roda um artefato de release (build-info.json ausente): prepare-o com scripts/release/preparar.sh; nunca rode o Stable a partir do checkout.')
+  if (info.origem !== 'release') throw new ErroDeAmbiente('Stable só roda um artefato de release (build-info.json ausente): prepare-o com scripts/stable/preparar.mjs; nunca rode o Stable a partir do checkout.')
   if (recarga) throw new ErroDeAmbiente('Stable não roda com tsx/watch nem a partir de fontes .ts.')
 }
