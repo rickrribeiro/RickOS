@@ -279,16 +279,22 @@ export async function reverterParaSqlJs(dataDir: string, o: { schemaMaximo: numb
       travado = true
     })
     const antes = await passo(2, 'integridade', () => {
-      d = nativo.abrir(arq, { fk: false })
-      const b = nativo.bancoSql(d)
-      const qc = String(b.exec('PRAGMA integrity_check')[0]?.values[0]?.[0])
-      if (qc !== 'ok') throw new Error(`integrity_check: ${qc.slice(0, 200)}`)
-      return impressao(b)
+      // só leitura até o schema ser aceito: uma reversão recusada não pode nem fazer checkpoint do WAL ao fechar
+      const ro = nativo.abrir(arq, { fk: false, somenteLeitura: true })
+      try {
+        const b = nativo.bancoSql(ro)
+        const qc = String(b.exec('PRAGMA integrity_check')[0]?.values[0]?.[0])
+        if (qc !== 'ok') throw new Error(`integrity_check: ${qc.slice(0, 200)}`)
+        return impressao(b)
+      } finally {
+        ro.close()
+      }
     })
     await passo(3, 'schema aceito pelo release de destino', () => {
       if (antes.versao > o.schemaMaximo) throw new Error(`o banco está no schema v${antes.versao} e o destino abre até v${o.schemaMaximo}: restaure a cópia pré-migração (rollback.mjs --restaurar-banco)`)
     })
     await passo(4, 'checkpoint completo confirmado', () => {
+      d = nativo.abrir(arq, { fk: false })
       const r = d!.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as { busy: number; log: number; checkpointed: number }
       if (r.busy !== 0 || (r.log !== -1 && r.log !== r.checkpointed)) throw new Error(`checkpoint incompleto (busy ${r.busy}, log ${r.log}, transferidos ${r.checkpointed}): há leitor ou escritor externo; nada foi alterado`)
     })
