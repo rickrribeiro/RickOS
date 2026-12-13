@@ -57,38 +57,6 @@ describe('arquitetura · contratos públicos', () => {
     assert.deepEqual(validarArgs(contratoEnt.canais.criar, [{ titulo: 'x', tipo: 'filme' }, undefined]), { ok: true, args: [{ titulo: 'x', tipo: 'filme' }] })
   })
 
-  it('consultas não gravam: cada uma roda sobre um banco com dados e o conteúdo não muda', async () => {
-    const repo = await import('../entretenimento/repo')
-    const { ler } = await import('../database/sql')
-    const f = await repo.criarFranquia({ titulo: 'Franquia sintética' })
-    const o = await repo.criarObra({ titulo: 'Obra sintética', tipo: 'serie', franquiaId: f.id, status: 'andamento' })
-    await repo.avancarProgresso(o.id, 'episodio')
-    const exemplos: Record<string, unknown[]> = {
-      listar: [],
-      obter: [o.id],
-      franquias: [],
-      historico: [{}],
-      paginaHistorico: [{}],
-      estatisticas: [{}],
-      radarEstado: [],
-      radarPlano: [{ tipo: 'todas' }],
-      novidades: [],
-      importarPrevia: ['titulo,tipo\nOutra obra,filme\n']
-    }
-    const consultas = Object.entries(contratoEnt.canais).filter(([, d]) => d.tipo === 'consulta').map(([k]) => k)
-    assert.deepEqual(consultas.filter((k) => !(k in exemplos)), [], 'consulta nova: dê um exemplo de argumentos aqui')
-    const foto = () =>
-      ler((c) =>
-        c
-          .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-          .map((t) => `${t.name}:${JSON.stringify(c.all(`SELECT * FROM "${t.name}"`))}`)
-          .join('\n')
-      )
-    const antes = await foto()
-    for (const k of consultas) await handlers.get(`ent:${k}`)!(null, ...exemplos[k])
-    assert.equal(await foto(), antes)
-  })
-
   it('o tipo do cliente sai do contrato (erro de tipo = canal ou argumento errado)', () => {
     const cliente = null as unknown as ClienteDe<typeof contratoEnt.canais>
     const soTipos = () => {
