@@ -81,7 +81,11 @@ describe('abertura recusa sem alterar nada', () => {
 
 describe('versões aceitas', () => {
   it('banco na versão atual abre; banco antigo migra em Development (com cópia pré-migração)', async () => {
-    assert.equal((await tentarAbrir(await bancoNaVersao(dbm.versaoAlvo()))).erro, null)
+    // o nível atual só existe com o registro das migrações de módulo: o banco "atual" é o que este build deixou
+    const legado = await tentarAbrir(await bancoNaVersao(dbm.VERSAO_LEGADA))
+    assert.equal(legado.erro, null)
+    dbm.closeDb()
+    assert.equal((await tentarAbrir(fs.readFileSync(legado.arq))).erro, null)
     const { erro, dir } = await tentarAbrir(await bancoNaVersao(0))
     assert.equal(erro, null)
     assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v0-v${dbm.versaoAlvo()}-`)))
