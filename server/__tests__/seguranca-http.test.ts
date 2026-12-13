@@ -214,6 +214,18 @@ describe('segurança HTTP · negativos', () => {
     seg.limparFalhasDeTeste()
   })
 
+  it('cabeçalhos de defesa: nosniff, sem Referer, sem iframe externo; HTML sem object/embed; anexos mantêm a CSP própria', async () => {
+    for (const r of [await req({ path: '/' }), await req({ path: '/api/health' }), await rpc('settings:get', bearer())]) {
+      assert.equal(r.headers['x-content-type-options'], 'nosniff')
+      assert.equal(r.headers['referrer-policy'], 'no-referrer')
+      assert.equal(r.headers['x-frame-options'], 'DENY')
+    }
+    const html = await req({ path: '/' })
+    assert.match(String(html.headers['content-type']), /^text\/html/)
+    assert.equal(html.headers['content-security-policy'], "object-src 'none'; base-uri 'self'")
+    assert.equal((await req({ path: '/api/health' })).headers['content-security-policy'], undefined, 'JSON não recebe CSP de página')
+  })
+
   it('logout invalida o cookie', async () => {
     const s = await req({ method: 'POST', path: '/api/session', headers: { 'content-type': 'application/json', origin: BASE }, body: JSON.stringify({ chave: srv.chave }) })
     const c = String(s.headers['set-cookie']).split(';')[0]

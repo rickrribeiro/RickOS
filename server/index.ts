@@ -60,6 +60,16 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   // Segurança central (server/seguranca.ts): Host, Origin/CORS, CSRF e autenticação por
   // cookie de sessão (navegador) ou Bearer no header (fora do navegador). Nada de token em URL.
   app.addHook('onRequest', guarda)
+  // Cabeçalhos de defesa em todas as respostas (não mudam o visual): sem sniffing de tipo, sem Referer para fora,
+  // interface fora de iframes de outros sites; páginas HTML sem <object>/<embed> e sem <base> trocado.
+  app.addHook('onSend', async (_req, reply, payload) => {
+    if (!reply.hasHeader('X-Content-Type-Options')) reply.header('X-Content-Type-Options', 'nosniff')
+    reply.header('Referrer-Policy', 'no-referrer')
+    reply.header('X-Frame-Options', 'DENY')
+    if (!reply.hasHeader('Content-Security-Policy') && String(reply.getHeader('Content-Type') ?? '').startsWith('text/html'))
+      reply.header('Content-Security-Policy', "object-src 'none'; base-uri 'self'")
+    return payload
+  })
 
   // Sessão do navegador: troca a chave de acesso por um cookie HttpOnly/SameSite=Strict.
   app.get('/api/session', async (req) => ({ ok: true, autenticado: autenticado(req) }))
