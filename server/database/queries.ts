@@ -967,21 +967,8 @@ export async function getHabitCompletionsForDate(date: string): Promise<HabitCom
 
 // ── Settings (key-value) ──────────────────────────────────────────────────────
 
-export async function getSetting(key: string): Promise<string | null> {
-  const db = await conexao()
-  const row = getOne<{ value: string }>(db, 'SELECT value FROM settings WHERE key = ?', [key])
-  return row ? row.value : null
-}
-
-export async function setSetting(key: string, value: string): Promise<void> {
-  const db = await conexao()
-  run(
-    db,
-    `INSERT INTO settings (key, value) VALUES (?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    [key, value]
-  )
-}
+// getSetting/setSetting moram em server/configuracoes.ts (dono da tabela settings); reexportados aqui.
+export { getSetting, setSetting } from '../configuracoes'
 
 /** Várias chaves que formam um estado só (ex.: "última sincronização" + "último erro"): gravam juntas ou nada. */
 export async function setSettings(entries: Record<string, string>): Promise<void> {
@@ -2879,19 +2866,8 @@ export async function importStudyBundle(bundle: StudyBundle): Promise<number> {
 // ══════════════════════════════════════════════════════════════════════════════
 // Uso de tokens da IA (Claude CLI)
 // ══════════════════════════════════════════════════════════════════════════════
-export interface AiUsageInput {
-  source: string
-  projectId?: number | null
-  model?: string | null
-  inputTokens: number
-  outputTokens: number
-  cacheReadTokens: number
-  cacheCreationTokens: number
-  costUsd: number
-  durationMs?: number | null
-  numTurns?: number | null
-  isError?: boolean
-}
+// AiUsageInput/recordAiUsage moram em server/ia/uso.ts (dono da tabela ai_usage); reexportados aqui.
+export { recordAiUsage, type AiUsageInput } from '../ia/uso'
 export interface DbAiUsage {
   id: number
   createdAt: string
@@ -2908,28 +2884,6 @@ export interface DbAiUsage {
   durationMs: number | null
   numTurns: number | null
   isError: number
-}
-export async function recordAiUsage(u: AiUsageInput): Promise<void> {
-  const db = await conexao()
-  run(
-    db,
-    `INSERT INTO ai_usage (createdAt, source, projectId, model, inputTokens, outputTokens, cacheReadTokens, cacheCreationTokens, costUsd, durationMs, numTurns, isError)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      new Date().toISOString(),
-      u.source || 'outro',
-      u.projectId ?? null,
-      u.model ?? null,
-      Math.round(u.inputTokens || 0),
-      Math.round(u.outputTokens || 0),
-      Math.round(u.cacheReadTokens || 0),
-      Math.round(u.cacheCreationTokens || 0),
-      u.costUsd || 0,
-      u.durationMs ?? null,
-      u.numTurns ?? null,
-      u.isError ? 1 : 0
-    ]
-  )
 }
 /** Execuções no intervalo [from, to) (ISO), com o nome do projeto quando houver. */
 export async function getAiUsage(from: string, to: string): Promise<DbAiUsage[]> {
