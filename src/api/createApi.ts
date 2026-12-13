@@ -1,6 +1,6 @@
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
 import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBase64, saveFolder } from './files'
-import type { NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
+import type { BackupEstado, BackupTentativa, NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
 import { ENT_METHODS, type EntWindowApi } from '../modules/entretenimento/api'
@@ -777,6 +777,10 @@ export function createApi() {
       // Web: the same keys inside the page (see QuickCapture).
       quickCapture: (cb: () => void) => window.desktop?.onQuickCapture(cb) ?? (() => {}),
       calendarUpdated: (cb: () => void) => subscribe('calendar:updated', () => cb())
+    },
+    backup: {
+      estado: () => invoke<BackupEstado>('backup:estado'),
+      executar: () => invoke<BackupTentativa>('backup:executar')
     },
     app: {
       exportDbToDevice: () => exportDbToDevice(),

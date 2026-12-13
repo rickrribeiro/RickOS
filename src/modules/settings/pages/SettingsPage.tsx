@@ -9,6 +9,7 @@ import { ChatsSection } from '../components/ChatsSection'
 import { NewsSection } from '../components/NewsSection'
 import { ChatgptSection } from '../components/ChatgptSection'
 import { SnapshotsSection } from '../components/SnapshotsSection'
+import { BackupSection } from '../components/BackupSection'
 import { AppearanceSection } from '../components/AppearanceSection'
 import { LanguageSection } from '../components/LanguageSection'
 import { ModulesSection } from '../components/ModulesSection'
@@ -802,6 +803,7 @@ export function SettingsPage(): React.ReactElement {
 
           {tab === 'dados' && (
             <>
+              <BackupSection />
               <SnapshotsSection />
               <div className="chart-section" style={{ maxWidth: 560 }}>
                 <div className="chart-title">{tr('settings.dados.bancoTitulo')}</div>
