@@ -796,9 +796,14 @@ export function createApi() {
       dbSize: () => invoke<number>('app:dbSize'),
       snapshots: () => invoke('app:snapshots'),
       restoreSnapshot: async (snapPath: string) => {
-        const ok = await invoke<boolean>('app:restoreSnapshot', snapPath)
-        if (ok) window.location.reload()
-        return ok
+        try {
+          const ok = await invoke<boolean>('app:restoreSnapshot', snapPath)
+          if (ok) window.location.reload()
+          return ok
+        } catch (e) {
+          alert(t('api.falhaAoRestaurar', { error: e instanceof Error ? e.message : String(e) }))
+          return false
+        }
       },
       openExternal: async (url: string): Promise<boolean> => openExternal(url)
     }

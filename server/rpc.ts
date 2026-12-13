@@ -2,7 +2,9 @@ import { randomUUID } from 'crypto'
 import os from 'os'
 import { join } from 'path'
 import fs from 'fs'
-import { getDb, saveDb, dbFilePath, replaceDbFile, listSnapshots, restoreSnapshot, backupDbFile } from './database/db'
+import path from 'path'
+import { getDb, saveDb, dbFilePath, listSnapshots, arquivoDoSnapshot, backupDbFile } from './database/db'
+import { substituirBanco } from './database/substituicao'
 import {
   getAllTags,
   getAllTasks,
@@ -1626,25 +1628,21 @@ ipcMain.handle('app:exportDbToDrive', async (_, email?: string) => {
   }
 })
 
-/** Replace the whole DB with an uploaded SQLite file (base64). Clients reload after. */
+/** Substitui o banco inteiro por um arquivo SQLite enviado (base64), pelo fluxo seguro (server/database/substituicao.ts). */
 ipcMain.handle('app:importDbData', async (_, base64: string) => {
   const bytes = Buffer.from(base64.includes(',') ? base64.split(',')[1] : base64, 'base64')
-  // SQLite files start with "SQLite format 3\0"
-  if (bytes.subarray(0, 15).toString('latin1') !== 'SQLite format 3') {
-    return { ok: false, error: tt('rpc.oArquivoNaoEUm') }
-  }
-  replaceDbFile(bytes)
-  await getDb()
+  const r = await substituirBanco(bytes, 'importacao')
+  if (!r.ok) return { ok: false, error: tt('rpc.substituicaoRecusada', { etapa: r.etapa, erro: r.erro }) }
   broadcast('db:replaced', {})
-  return { ok: true }
+  return { ok: true, copiaAnterior: path.basename(r.copiaAnterior), avisos: r.relatorio.avisos }
 })
 
 ipcMain.handle('app:snapshots', () => listSnapshots())
 ipcMain.handle('app:restoreSnapshot', async (_, snapPath: string) => {
-  const ok = restoreSnapshot(snapPath)
-  if (ok) {
-    await getDb()
-    broadcast('db:replaced', {})
-  }
-  return ok
+  const arq = arquivoDoSnapshot(String(snapPath ?? ''))
+  if (!arq) return false
+  const r = await substituirBanco(fs.readFileSync(arq), 'snapshot')
+  if (!r.ok) throw new Error(tt('rpc.substituicaoRecusada', { etapa: r.etapa, erro: r.erro }))
+  broadcast('db:replaced', {})
+  return true
 })

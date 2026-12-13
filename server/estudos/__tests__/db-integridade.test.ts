@@ -81,7 +81,7 @@ describe('integridade referencial · correção central', () => {
     const bytes = fs.readFileSync(arquivo)
     dbm.closeDb()
     assert.equal(await fk(), 1)
-    dbm.replaceDbFile(bytes)
+    assert.equal((await (await import('../../database/substituicao')).substituirBanco(bytes, 'importacao')).ok, true)
     assert.equal(await fk(), 1)
   })
 

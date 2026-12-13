@@ -110,7 +110,7 @@ describe('planejamento · migração gated (banco descartável)', () => {
     d2.run(`DELETE FROM study_topics WHERE id = ${topic}`)
     assert.equal(d2.exec('SELECT COUNT(*) FROM study_v2_plans')[0].values[0][0], 0)
     assert.equal(d2.exec('SELECT COUNT(*) FROM study_v2_plan_parts')[0].values[0][0], 0)
-    dbm.replaceDbFile(copia)
+    assert.equal((await (await import('../../database/substituicao')).substituirBanco(copia, 'importacao')).ok, true)
   })
 
   it('exportação e restauração do arquivo: os dados do plano voltam íntegros; gatilhos continuam valendo', async () => {
@@ -119,7 +119,7 @@ describe('planejamento · migração gated (banco descartável)', () => {
     const bytes = fs.readFileSync(arquivo)
     db.run("DELETE FROM study_v2_plans WHERE uid = 'pl_a'")
     assert.equal(db.exec('SELECT COUNT(*) FROM study_v2_plan_parts')[0].values[0][0], 0, 'cascata do plano')
-    dbm.replaceDbFile(bytes)
+    assert.equal((await (await import('../../database/substituicao')).substituirBanco(bytes, 'importacao')).ok, true)
     const r = await dbm.getDb()
     assert.equal(r.exec('PRAGMA foreign_keys')[0].values[0][0], 1, 'restauração reabre com integridade')
     assert.equal(r.exec('SELECT COUNT(*) FROM study_v2_plan_parts')[0].values[0][0], 3)

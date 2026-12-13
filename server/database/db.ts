@@ -759,7 +759,15 @@ function seedFinanceCategories(database: Database): void {
 // (Sem isso, cada uma criava sua própria instância e as escritas de uma se perdiam.)
 let opening: Promise<Database> | null = null
 
+/** Operação que tornou o banco temporariamente indisponível (substituição em andamento), ou null. */
+let bloqueio: string | null = null
+/** Só server/database/substituicao.ts: impede aberturas/gravações enquanto troca o arquivo. */
+export function bloquearBanco(motivo: string | null): void {
+  bloqueio = motivo
+}
+
 export async function getDb(): Promise<Database> {
+  if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: o banco está temporariamente indisponível; tente de novo em instantes.`)
   if (encerrado) throw new Error('[rickOS] O servidor está encerrando: o banco já foi fechado e não reabre neste processo.')
   if (falhaPersistencia) throw erroDePersistencia()
   if (db) return db
@@ -973,12 +981,6 @@ export function dbFilePath(): string {
   return path.join(dataDir(), 'timetracker.db')
 }
 
-/** Replace the live DB with the given bytes (import). The next getDb() reloads it. */
-export function replaceDbFile(bytes: Buffer): void {
-  closeDb()
-  fs.writeFileSync(dbFilePath(), bytes)
-}
-
 /**
  * Funções SQL próprias. O db.export() do sql.js fecha e reabre a conexão e descarta as funções
  * registradas, então isto roda na abertura e depois de cada export.
@@ -1020,7 +1022,19 @@ function emTransacao(database: Database): boolean {
 
 export function saveDb(): void {
   if (!db || !dbPath) return
+  if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: gravação recusada durante a operação.`)
   salvarProtegido(db, dbPath)
+}
+
+/**
+ * Grava o estado atual e fecha o banco em memória SEM liberar a trava (a substituição continua dona do arquivo).
+ * Lança se a gravação falhar (aí nada deve ser substituído).
+ */
+export function fecharMantendoTrava(): void {
+  if (!db || !dbPath) return
+  salvarProtegido(db, dbPath)
+  db.close()
+  db = null
 }
 
 // ── Persistência protegida (sempre; independe da integridade referencial) ─────
@@ -1261,13 +1275,9 @@ export function snapshotDailyIfNeeded(): void {
   }
 }
 
-/** Restore a snapshot: overwrite the live DB file and reset the in-memory handle. */
-export function restoreSnapshot(snapPath: string): boolean {
-  // only files inside snapshots/ can be restored (the path comes from the client)
-  const resolved = path.resolve(snapPath)
-  if (path.dirname(resolved) !== path.resolve(snapshotsDir())) return false
-  if (!dbPath || !fs.existsSync(resolved)) return false
-  closeDb()
-  fs.copyFileSync(resolved, dbPath)
-  return true
+/** Caminho de um snapshot pelo nome, só se ele estiver dentro de snapshots/ (o nome vem do cliente). */
+export function arquivoDoSnapshot(snapPath: string): string | null {
+  const resolved = path.resolve(snapshotsDir(), path.basename(snapPath))
+  if (path.dirname(resolved) !== path.resolve(snapshotsDir()) || !fs.existsSync(resolved)) return null
+  return resolved
 }

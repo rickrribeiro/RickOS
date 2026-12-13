@@ -13,5 +13,9 @@ export const rpc = {
   'rpc.oArquivoNaoEUm': 'The file isn\'t a SQLite database.',
   'rpc.rickosTokenEObrigatorioQuando': 'RICKOS_TOKEN is required when the server listens on {host} (outside localhost).',
   'rpc.anexoIndisponivel': 'attachment unavailable',
+  'rpc.substituicaoRecusada': 'Nothing was replaced ({etapa}): {erro}',
+  'rpc.substituicaoComAvisos': 'Database replaced. Copy of the previous one: {copia}. Warnings: {avisos}',
+  'rpc.operacaoSoLocal': 'For safety, this operation can only be done on the computer that runs the rickOS server (not remotely or through a proxy).',
+  'rpc.exportacaoDriveSuspensa': 'Sending the database to Google Drive is suspended: it uploaded your personal data unencrypted. Use the encrypted backup (Settings → Data or docs/operacao/backup.md). Files already sent to Drive were not deleted.',
   'rpc.notFound': 'not found'
 }
