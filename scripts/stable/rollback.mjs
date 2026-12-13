@@ -32,6 +32,11 @@ function restaurarBanco(c, arq, schemaMax) {
   const s = schemaDoArquivo(real)
   if (s > schemaMax) sair(`a cópia está no schema ${s}, mais novo que o release (${schemaMax})`)
   const banco = path.join(dados, 'timetracker.db')
+  // WAL: um -wal com conteúdo seria aplicado por cima do arquivo restaurado (o SQLite não confere a que banco o WAL
+  // pertence). Com o Stable encerrado normalmente ele não existe ou está vazio; se tiver conteúdo, recusa sem tocar
+  // em nada (nunca apaga -wal/-shm à mão).
+  const wal = `${banco}-wal`
+  if (fs.existsSync(wal) && fs.statSync(wal).size > 0) sair(`${path.basename(wal)} tem escritas que ainda não foram para o arquivo principal (encerramento sem checkpoint). Abra e encerre o release atual normalmente e repita; nada foi alterado`)
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '')
   const guardado = path.join(dados, `timetracker.db.pos-rollback-${stamp}-${crypto.randomBytes(2).toString('hex')}.db`)
   const tmp = path.join(dados, `timetracker.db.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`)

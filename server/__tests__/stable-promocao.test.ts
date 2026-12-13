@@ -3,6 +3,7 @@
 // grava a cópia pre-migracao e sobe o user_version do cabeçalho. Cobre o que um release real não reproduz:
 // verificação que falha (volta automática dos links) e rollback com restauração da cópia pré-migração.
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -125,6 +126,14 @@ it('migração: só com autorização exata; depois rollback exige e restaura a 
   const estranho = path.join(base, 'pre-migracao-v10-v11-x.db')
   fs.copyFileSync(path.join(dados, 'pre-migracao-v10-v11-20260101-000000.db'), estranho)
   assert.match(rodar('rollback.mjs', '--restaurar-banco', estranho).saida, /própria pasta de dados/)
+  // -wal com conteúdo (encerramento sem checkpoint): seria aplicado por cima da cópia restaurada → recusa sem tocar
+  const banco = path.join(dados, 'timetracker.db')
+  fs.writeFileSync(`${banco}-wal`, Buffer.alloc(4096, 1))
+  const hashAntes = crypto.createHash('sha256').update(fs.readFileSync(banco)).digest('hex')
+  assert.match(rodar('rollback.mjs', '--restaurar-banco', path.join(dados, 'pre-migracao-v10-v11-20260101-000000.db')).saida, /escritas que ainda não foram para o arquivo principal/)
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(banco)).digest('hex'), hashAntes)
+  assert.equal(alvo('atual'), 'b', 'nada mudou')
+  fs.rmSync(`${banco}-wal`) // (só o teste remove o -wal sintético que ele mesmo criou)
   const r = rodar('rollback.mjs', '--restaurar-banco', path.join(dados, 'pre-migracao-v10-v11-20260101-000000.db'))
   assert.equal(r.codigo, 0, r.saida)
   assert.equal(alvo('atual'), 'a')
