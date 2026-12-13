@@ -157,6 +157,32 @@ describe('reparação de órfãos · CLI (scripts/reparar-orfaos.ts)', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('banco em WAL com escritas só no -wal (app aberto/encerrado sem checkpoint): recusa nos dois modos sem tocar em nada; banco WAL limpo é reparado', async () => {
+    const { DatabaseSync } = await import('node:sqlite')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orfaos-wal-'))
+    const arq = path.join(dir, 'b.db')
+    fs.writeFileSync(arq, Buffer.from((await banco()).export()))
+    const segura = new DatabaseSync(arq) // outro processo/conexão com WAL ativo e uma escrita não transferida
+    segura.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; INSERT INTO outra VALUES (2, 'só no WAL')")
+    const hash = (f: string): string => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
+    const antes = [hash(arq), hash(`${arq}-wal`)]
+    const cli = (...a: string[]) => spawnSync(process.execPath, ['--import', 'tsx', path.resolve(__dirname, '../../scripts/reparar-orfaos.ts'), '--banco', arq, '--saida', path.join(dir, 'saida'), ...a], { encoding: 'utf8' })
+    for (const r of [cli(), cli('--aplicar', '--plano', 'qualquer')]) {
+      assert.equal(r.status, 2)
+      assert.match(r.stderr, /escritas confirmadas só no WAL/)
+    }
+    assert.deepEqual([hash(arq), hash(`${arq}-wal`)], antes, 'nada tocado')
+    segura.close() // encerramento normal: checkpoint, -wal some
+    const plano = (JSON.parse(cli().stdout) as { planoSha: string }).planoSha
+    const ap = cli('--aplicar', '--plano', plano)
+    assert.equal(ap.status, 0, ap.stderr)
+    const d = new DatabaseSync(arq, { readOnly: true })
+    assert.equal(d.prepare('PRAGMA foreign_key_check').all().length, 0)
+    assert.equal((d.prepare('SELECT x FROM outra WHERE id = 2').get() as { x: string }).x, 'só no WAL', 'o que estava no WAL foi preservado')
+    d.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
   it('falha na verificação do temporário ou na verificação final: o banco fica (ou volta) exatamente como estava', async () => {
     for (const falha of ['temporario', 'final']) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orfaos-falha-'))
