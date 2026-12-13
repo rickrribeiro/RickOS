@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
 import type { Curriculo } from './contrato'
 import { eventosEfetivos, projetar, type EventoAprendizagem } from './estado'
@@ -9,6 +8,7 @@ import { contextoCurricular, especificacaoAula, recorteEstado, type PerfilV2 } f
 import * as repo from './repo'
 import { mdParaContexto } from '../../../shared/aulaRica'
 import { sanearSaidaTutor, validarSaidaRevisaoTecnica, type SaidaRevisaoTecnica, type SaidaTutor } from './validadores'
+import { type Conexao } from '../../database/sql'
 
 /**
  * F8: Technical Reviewer (revisão factual/técnica/pedagógica de uma versão EXATA de aula ou prática,
@@ -18,7 +18,7 @@ import { sanearSaidaTutor, validarSaidaRevisaoTecnica, type SaidaRevisaoTecnica,
  */
 const MIN = 60_000
 
-function ctx(db: Database, topicId: number): { perfil: PerfilV2; ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: ReturnType<typeof repo.mapaDaVersao> } {
+function ctx(db: Conexao, topicId: number): { perfil: PerfilV2; ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: ReturnType<typeof repo.mapaDaVersao> } {
   repo.exigirTopicoV2(db, topicId)
   const st = repo.estadoTopico(db, topicId)
   if (!st.activeCurriculumId) throw new StudyError('Aprove um currículo antes.')

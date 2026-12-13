@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import { inicioPorEnsino } from '../../../shared/calibracaoInicial'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
 import { unidadesEmOrdem, type Curriculo, type Revisao } from './contrato'
@@ -13,6 +12,7 @@ import type { Manifesto } from './planejamento/compor'
 import { tt } from '../../i18n'
 import { verificarCapacidade, type VerificacaoCapacidade } from '../../ia/capacidade'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
+import { type Conexao } from '../../database/sql'
 
 /**
  * Serviços do fluxo v2 (piloto opt-in): currículo → revisão automática → achados → correção por
@@ -22,7 +22,7 @@ import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/a
  */
 const MIN = 60_000
 
-export function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
+export function perfilEVersaoAtiva(db: Conexao, topicId: number): { perfil: { id: number; perfil: PerfilV2 }; ativa: repo.CurriculoRow | null; mapa: EntradaMapa[]; curriculo: Curriculo | null } {
   repo.exigirTopicoV2(db, topicId)
   const perfil = repo.perfilVigente(db, topicId)
   const st = repo.estadoTopico(db, topicId)
@@ -30,7 +30,7 @@ export function perfilEVersaoAtiva(db: Database, topicId: number): { perfil: { i
   return { perfil, ativa, mapa: ativa ? repo.mapaDaVersao(db, ativa.id) : [], curriculo: ativa ? (JSON.parse(ativa.content) as Curriculo) : null }
 }
 
-export function projecaoDoTopico(db: Database, topicId: number): Projecao | null {
+export function projecaoDoTopico(db: Conexao, topicId: number): Projecao | null {
   const st = repo.estadoTopico(db, topicId)
   if (!st.activeCurriculumId) return null
   return projetar(repo.eventosDoTopico(db, topicId), repo.criteriosVigentes(db, st.activeCurriculumId), { artefatosSuspensos: artefatosSuspensos(db, topicId) })
@@ -93,7 +93,7 @@ async function revisarPorUid(uid: string): Promise<void> {
  * gerada pelo Architect). Sem Architect na linhagem (importado), null.
  */
 /** Versão (ou ancestral) composta pelo planejamento: devolve o meta do plano. */
-export function origemPlanejamento(db: Database, curriculumId: number): { planUid: string; manifesto: Manifesto; versaoComposta: number } | null {
+export function origemPlanejamento(db: Conexao, curriculumId: number): { planUid: string; manifesto: Manifesto; versaoComposta: number } | null {
   const vistos = new Set<number>()
   let id: number | null = curriculumId
   while (id != null && !vistos.has(id)) {
@@ -282,14 +282,14 @@ export async function diff(curriculumId: number): Promise<ReturnType<typeof diff
 
 // ── F4: diagnóstico e aula ───────────────────────────────────────────────────
 
-export function contextoUnidade(db: Database, topicId: number, unitUid: string): { ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: EntradaMapa[]; perfil: PerfilV2; localId: string; tipo: string; proj: Projecao | null } {
+export function contextoUnidade(db: Conexao, topicId: number, unitUid: string): { ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: EntradaMapa[]; perfil: PerfilV2; localId: string; tipo: string; proj: Projecao | null } {
   const x = perfilEVersaoAtiva(db, topicId)
   if (!x.ativa || !x.curriculo) throw new StudyError('Aprove um currículo antes de estudar as unidades.')
   const { u, localId } = repo.unidadePorUid(x.curriculo, x.mapa, unitUid)
   return { ativa: x.ativa, curriculo: x.curriculo, mapa: x.mapa, perfil: x.perfil.perfil, localId, tipo: u.tipo, proj: projecaoDoTopico(db, topicId) }
 }
 
-const cacheArtefato = (unitUid: string, kind: repo.ArtifactRow['kind']) => (db: Database, h: string): string | null => one<{ uid: string }>(db, 'SELECT uid FROM study_v2_artifacts WHERE unitUid = ? AND kind = ? AND inputHash = ? ORDER BY version DESC LIMIT 1', [unitUid, kind, h])?.uid ?? null
+const cacheArtefato = (unitUid: string, kind: repo.ArtifactRow['kind']) => (db: Conexao, h: string): string | null => one<{ uid: string }>(db, 'SELECT uid FROM study_v2_artifacts WHERE unitUid = ? AND kind = ? AND inputHash = ? ORDER BY version DESC LIMIT 1', [unitUid, kind, h])?.uid ?? null
 
 /** Diagnostic Designer: tarefas da unidade de diagnóstico (parte visível + guia privado). */
 export async function gerarDiagnostico(topicId: number, unitUid: string, o: { forcarNova?: boolean; pedido?: string | null } = {}): Promise<InicioV2> {
@@ -567,7 +567,7 @@ export async function painel(topicId: number): Promise<unknown> {
 }
 
 /** Status da revisão técnica (F8) da versão exata de um material. */
-export function statusRevisaoTecnica(db: Database, topicId: number, artefatoUid: string | null): UnidadePainel['revisaoTecnica'] {
+export function statusRevisaoTecnica(db: Conexao, topicId: number, artefatoUid: string | null): UnidadePainel['revisaoTecnica'] {
   if (!artefatoUid) return 'nao-revisado'
   if (one(db, "SELECT 1 FROM study_v2_runs WHERE topicId = ? AND requestKey = ? AND status = 'running'", [topicId, `revisaoTecnica:${artefatoUid}`])) return 'em-revisao'
   const r = all<{ content: string }>(db, "SELECT content FROM study_v2_artifacts WHERE topicId = ? AND kind = 'revisao-tecnica' AND unitUid = ? ORDER BY id DESC LIMIT 1", [topicId, artefatoUid])[0]

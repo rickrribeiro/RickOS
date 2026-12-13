@@ -2,7 +2,7 @@
  * Links V2 — prévia e confirmação de importação (LK-303). docs/links/importacao.md.
  *
  * Camadas separadas: leitura (shared/links/importacao.ts) → validação/normalização/deduplicação (prévia, aqui,
- * sem gravar nada) → persistência (confirmação, transação + saveDb()).
+ * sem gravar nada) → persistência (confirmação, transação + persistirAgora()).
  * - A prévia vive só em memória (30 min). Nada do conteúdo importado é gravado além dos links escolhidos;
  *   `link_imports` guarda só contagens e índices.
  * - Idempotência: o mesmo `reqId` (reenvio técnico após timeout/falha) devolve o mesmo resultado, sem criar nada.
@@ -15,8 +15,7 @@
 import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import type { Database } from 'sql.js'
-import { backupDbFile, dbFilePath, getDb, saveDb } from '../database/db'
+import { backupDbFile, dbFilePath } from '../database/db'
 import { broadcast } from '../events'
 import { tt } from '../i18n'
 import { lerImportacao, type FormatoImportacao, type ItemBruto, type ResultadoLeitura } from '../../shared/links/importacao'
@@ -28,6 +27,7 @@ import { chaveParecida, classificarRisco, diferencasEntre, dominio, nomeKey, nor
 import { agora, all, emBlocos, espelharTags, exec, garantirTag, lastId, one, ph, validarCategoria } from './repo'
 import { ehData, validarRegra } from '../../shared/links/recorrencia'
 import { ESTADOS_CONSUMO, INTENCOES } from '../../shared/links/tipos'
+import { conexao, persistirAgora, type Conexao } from '../database/sql'
 
 const TTL_MS = 30 * 60_000
 const MAX_PREVIAS = 5
@@ -70,7 +70,7 @@ interface LinhaExistente {
 }
 
 /** Classifica cada item: inválido > duplicado no lote > já existe (exato) > possível duplicata > novo. */
-function classificar(db: Database, leitura: ResultadoLeitura): { itens: ItemPrevia[]; estado: string } {
+function classificar(db: Conexao, leitura: ResultadoLeitura): { itens: ItemPrevia[]; estado: string } {
   const chaves = leitura.itens.map((it) => {
     const v = validarUrl(it.url)
     return v.ok ? urlKey(v.original) : null
@@ -136,7 +136,7 @@ function classificar(db: Database, leitura: ResultadoLeitura): { itens: ItemPrev
 
 const hash = (s: string): string => crypto.createHash('sha256').update(s).digest('hex').slice(0, 32)
 
-function montarPrevia(db: Database, leitura: ResultadoLeitura, hashConteudo: string, id: string = crypto.randomUUID()): PreviaInterna {
+function montarPrevia(db: Conexao, leitura: ResultadoLeitura, hashConteudo: string, id: string = crypto.randomUUID()): PreviaInterna {
   const { itens, estado } = classificar(db, leitura)
   const contagens = { novo: 0, parecido: 0, existente: 0, duplicado_lote: 0, invalido: 0 } as Record<StatusPrevia, number>
   for (const it of itens) contagens[it.status]++
@@ -166,7 +166,7 @@ function montarPrevia(db: Database, leitura: ResultadoLeitura, hashConteudo: str
 export async function previaDeTexto(texto: string, formato?: FormatoImportacao): Promise<PreviaImportacao> {
   if (typeof texto !== 'string') throw new Error(tt('links.erro.dadosInvalidos'))
   const leitura = lerImportacao(texto, formato)
-  const db = await getDb()
+  const db = await conexao()
   const p = montarPrevia(db, leitura, hash(texto))
   limparExpiradas()
   previas.set(p.previa.id, p)
@@ -189,7 +189,7 @@ export async function previaDeItens(itens: Array<{ url: string; titulo?: string 
   const cont = new Map<string, number>()
   for (const b of brutos) if (b.grupo) cont.set(b.grupo, (cont.get(b.grupo) ?? 0) + 1)
   leitura.grupos = [...cont].map(([nome, quantidade]) => ({ nome, quantidade }))
-  const db = await getDb()
+  const db = await conexao()
   const p = montarPrevia(db, leitura, hash(JSON.stringify(brutos.map((b) => [b.url, b.titulo, b.grupo]))))
   p.previa.formato = formato
   limparExpiradas()
@@ -204,7 +204,7 @@ export async function corrigirItem(previaId: string, i: number, url: string): Pr
   const it = p.leitura.itens[i]
   if (!it || typeof url !== 'string') throw new Error(tt('links.erro.dadosInvalidos'))
   it.url = url.trim().slice(0, 8192)
-  const db = await getDb()
+  const db = await conexao()
   const nova = montarPrevia(db, p.leitura, p.hash, previaId)
   nova.previa.formato = p.previa.formato
   previas.set(previaId, nova)
@@ -228,7 +228,7 @@ function podarBackups(): void {
   }
 }
 
-function resultadoGravado(db: Database, reqId: string): ResultadoImportacao | null {
+function resultadoGravado(db: Conexao, reqId: string): ResultadoImportacao | null {
   const r = one<{ id: number; criados: number; reutilizados: number; ignorados: number; invalidos: number; resultado: string }>(
     db,
     'SELECT id, criados, reutilizados, ignorados, invalidos, resultado FROM link_imports WHERE reqId = ?',
@@ -249,18 +249,18 @@ function resultadoGravado(db: Database, reqId: string): ResultadoImportacao | nu
 }
 
 /**
- * Confirma a importação. Transação única + saveDb(): sucesso só depois de gravado no arquivo. Mesmo `reqId` →
+ * Confirma a importação. Transação única + persistirAgora(): sucesso só depois de gravado no arquivo. Mesmo `reqId` →
  * mesmo resultado (sem criar nada). Banco diferente da prévia → `{ previaMudou, previa }` e nada gravado.
  */
 export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<ResultadoImportacao | PreviaMudou> {
   if (!d || typeof d.reqId !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(d.reqId)) throw new Error(tt('links.erro.dadosInvalidos'))
   if (!ehFinalidade(d.destino)) throw new Error(tt('links.erro.finalidadeInvalida'))
-  const db = await getDb()
+  const db = await conexao()
 
   // 1) reenvio técnico: já aplicado com este reqId → mesmo resultado (garante que está no arquivo)
   const repetida = resultadoGravado(db, d.reqId)
   if (repetida) {
-    saveDb()
+    persistirAgora()
     return repetida
   }
 
@@ -424,7 +424,7 @@ export async function aplicar(previaId: string, d: DecisoesImportacao): Promise<
       throw e
     }
   })()
-  saveDb() // depois do COMMIT: só agora o resultado é definitivo (falha aqui chega ao cliente como erro)
+  persistirAgora() // depois do COMMIT: só agora o resultado é definitivo (falha aqui chega ao cliente como erro)
   previas.delete(previaId)
   broadcast('links:changed', {})
   return resultado
@@ -436,7 +436,7 @@ export function _previasEmMemoria(): number {
 }
 
 /** L4: recorrência, consumo e fila de um item do JSON próprio (valores inválidos são ignorados). */
-function restaurarCamposL4(db: Database, linkId: number, j: NonNullable<ItemBruto['json']>): void {
+function restaurarCamposL4(db: Conexao, linkId: number, j: NonNullable<ItemBruto['json']>): void {
   const regra = j.recorrencia ? validarRegra(j.recorrencia) : null
   const intencao = (INTENCOES as readonly string[]).includes(j.intencao ?? '') ? j.intencao : null
   const estado = (ESTADOS_CONSUMO as readonly string[]).includes(j.estadoConsumo ?? '') ? j.estadoConsumo : null
@@ -470,7 +470,7 @@ function restaurarCamposL4(db: Database, linkId: number, j: NonNullable<ItemBrut
  * filtros salvos (ids remapeados pelos nomes). Coleção/filtro com o mesmo nome já existente é reaproveitado;
  * sessão igual (nome + data de captura) não é duplicada.
  */
-function restaurarExtras(db: Database, leitura: ResultadoLeitura, porItem: ResultadoImportacao['porItem'], t: string): void {
+function restaurarExtras(db: Conexao, leitura: ResultadoLeitura, porItem: ResultadoImportacao['porItem'], t: string): void {
   const json = leitura.json!
   const porChave = new Map<string, number>()
   for (const r of porItem) if (r.linkId) porChave.set(urlKey(leitura.itens[r.i].url), r.linkId)

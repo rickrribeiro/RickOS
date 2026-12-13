@@ -1,11 +1,11 @@
 import fs from 'fs'
 import path from 'path'
-import type { Database } from 'sql.js'
 import { attachmentsDir, listAttachments, referencedAttachments, slugify, storeAttachment, mimeFromName, ATTACHMENT_PREFIX } from './attachments'
 import { treeOrder, type NodeRow } from './repo'
 import { all, exec, one, read, StudyError, tx } from './sql'
 import type { RestoreReport } from '../../shared/estudos'
 import { tt } from '../i18n'
+import { type Conexao } from '../database/sql'
 export type { RestoreReport }
 
 
@@ -104,10 +104,10 @@ export const EXTERNAL_LINKS = [
 
 type Row = Record<string, string | number | null>
 
-function hasTable(db: Database, t: string): boolean {
+function hasTable(db: Conexao, t: string): boolean {
   return !!one(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [t])
 }
-function columns(db: Database, t: string): string[] {
+function columns(db: Conexao, t: string): string[] {
   return all<{ name: string }>(db, `PRAGMA table_info(${t})`).map((c) => c.name)
 }
 
@@ -126,7 +126,7 @@ export interface ExportFileOut {
   content: string | Buffer
 }
 
-function ensureUids(db: Database): void {
+function ensureUids(db: Conexao): void {
   db.run("UPDATE study_topics SET uid = lower(hex(randomblob(8))) WHERE uid IS NULL OR uid = ''")
 }
 
@@ -144,7 +144,7 @@ export function relinkAttachments(md: string, depth: number): string {
   return md.replace(/(!\[[^\]]*\]\()(?:\.\.\/)*anexos\//g, `$1${up}anexos/`)
 }
 
-function topicData(db: Database, topic: Row): TopicData {
+function topicData(db: Conexao, topic: Row): TopicData {
   const tables: Record<string, Row[]> = {}
   const idsOf: Record<string, number[]> = {}
   for (const spec of TABLES) {

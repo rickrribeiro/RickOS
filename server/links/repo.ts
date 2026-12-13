@@ -1,15 +1,14 @@
 /**
  * Links V2 — repositório (LK-103, LK-104, LK-106, LK-107). Docs: docs/links/arquitetura.md.
  *
- * - Toda escrita: transação síncrona → COMMIT → saveDb(). Se o saveDb() falhar, o erro PROPAGA: nada é
+ * - Toda escrita: transação síncrona → COMMIT → arquivo gravado (camada comum). Se a gravação falhar, o erro PROPAGA: nada é
  *   informado como salvo (CA-LOTE-5).
  * - NENHUMA função daqui chama IA (testado em semIa.test.ts).
  * - A coluna legada `tags` (JSON) é mantida espelhada a cada mudança de tags (ADR-L01): a versão anterior do app
  *   continua vendo as tags, e os canais legados passam por aqui, sem divergência silenciosa.
  */
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
-import { getDb, saveDb } from '../database/db'
+import { all, one, exec, lastId, ler, tx as txCamada, type Conexao } from '../database/sql'
 import { broadcast } from '../events'
 import { tt } from '../i18n'
 import {
@@ -29,27 +28,6 @@ import { ehData, validarRegra, type RegraRecorrencia } from '../../shared/links/
 
 type Row = Record<string, unknown>
 
-export function all<T = Row>(db: Database, sql: string, params: Param[] = []): T[] {
-  const st = db.prepare(sql)
-  try {
-    st.bind(params as never)
-    const out: T[] = []
-    while (st.step()) out.push(st.getAsObject() as T)
-    return out
-  } finally {
-    st.free()
-  }
-}
-export const one = <T = Row>(db: Database, sql: string, params: Param[] = []): T | null => all<T>(db, sql, params)[0] ?? null
-export function exec(db: Database, sql: string, params: Param[] = []): void {
-  const st = db.prepare(sql)
-  try {
-    st.run(params as never)
-  } finally {
-    st.free()
-  }
-}
-export const lastId = (db: Database): number => Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
 export const ph = (n: number): string => Array(n).fill('?').join(', ')
 
 /** Divide listas grandes para não estourar o limite de parâmetros do SQLite. */
@@ -66,26 +44,13 @@ export function definirRelogio(fn: (() => Date) | null): void {
 }
 export const agora = (): string => relogio().toISOString()
 
-export async function tx<T>(fn: (db: Database) => T, evento = true): Promise<T> {
-  const db = await getDb()
-  db.run('BEGIN')
-  let r: T
-  try {
-    r = fn(db)
-    db.run('COMMIT')
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      /* nada a desfazer */
-    }
-    throw e
-  }
-  saveDb() // depois do COMMIT; se falhar, o erro chega ao cliente (nada de "salvo")
+/** Transação da camada comum (arquivo gravado antes de resolver) + aviso aos clientes. */
+export async function tx<T>(fn: (db: Conexao) => T, evento = true): Promise<T> {
+  const r = await txCamada(fn) // se a gravação falhar, o erro chega ao cliente (nada de "salvo")
   if (evento) broadcast('links:changed', {})
   return r
 }
-export const ler = async <T>(fn: (db: Database) => T): Promise<T> => fn(await getDb())
+export { all, one, exec, lastId, ler }
 
 // ── Validação ────────────────────────────────────────────────────────────────
 
@@ -164,7 +129,7 @@ const COLS_L4 = ', l.recurrence, l.recurLastDoneOn, l.recurLastOutcome, l.recurS
 const COLS = 'l.id, l.title, l.url, l.checked, l.lastOpenedAt, l.createdAt, l.purpose, l.archivedAt, l.domain, l.description, l.note, l.reason, l.categoryId, l.pinned, l.sortOrder, l.openCount, l.updatedAt, l.source, l.isInternal, l.importId, l.originGroup' + COLS_L4
 
 /** Carrega tags e projetos de uma página inteira com uma consulta por relação (sem N+1). */
-function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
+function montar(db: Conexao, linhas: LinhaLink[]): LinkV2[] {
   const ids = linhas.map((l) => l.id)
   const tags = new Map<number, TagResumo[]>()
   const projs = new Map<number, ProjetoResumo[]>()
@@ -239,13 +204,13 @@ function montar(db: Database, linhas: LinhaLink[]): LinkV2[] {
   })
 }
 
-export function linhaOuFalhar(db: Database, id: number): LinhaLink {
+export function linhaOuFalhar(db: Conexao, id: number): LinhaLink {
   const l = one<LinhaLink>(db, `SELECT ${COLS} FROM links l WHERE l.id = ?`, [id])
   if (!l) throw new Error(tt('links.erro.naoEncontrado'))
   return l
 }
 
-function projetosQueCasam(db: Database): (termo: string) => number[] {
+function projetosQueCasam(db: Conexao): (termo: string) => number[] {
   let cache: Array<{ id: number; chave: string }> | null = null
   return (termo) => {
     cache ??= all<{ id: number; name: string }>(db, 'SELECT id, name FROM projects').map((p) => ({ id: p.id, chave: normalizarTexto(p.name) }))
@@ -306,7 +271,7 @@ export async function contagens(): Promise<ContagensLinks> {
 // ── Tags (internas) ──────────────────────────────────────────────────────────
 
 /** Devolve o id da tag pelo nameKey, criando com a grafia dada se não existir. */
-export function garantirTag(db: Database, nomeBruto: string): number {
+export function garantirTag(db: Conexao, nomeBruto: string): number {
   const nome = nomeExibido(nomeBruto)
   const key = nomeKey(nome)
   if (!key) throw new Error(tt('links.erro.nomeObrigatorio'))
@@ -318,7 +283,7 @@ export function garantirTag(db: Database, nomeBruto: string): number {
 }
 
 /** Reescreve o JSON legado `links.tags` a partir de `link_tag_map`. */
-export function espelharTags(db: Database, linkIds: number[]): void {
+export function espelharTags(db: Conexao, linkIds: number[]): void {
   for (const b of emBlocos([...new Set(linkIds)])) {
     const nomes = new Map<number, string[]>(b.map((id) => [id, []]))
     for (const r of all<{ linkId: number; name: string }>(
@@ -330,7 +295,7 @@ export function espelharTags(db: Database, linkIds: number[]): void {
   }
 }
 
-function definirTagsDoLink(db: Database, linkId: number, nomes: string[]): void {
+function definirTagsDoLink(db: Conexao, linkId: number, nomes: string[]): void {
   if (!Array.isArray(nomes)) throw new Error(tt('links.erro.dadosInvalidos'))
   const limpos = nomes.map((n) => (typeof n === 'string' ? nomeExibido(n) : '')).filter(Boolean)
   if (limpos.length > LIMITES.tagsPorLink) throw new Error(tt('links.erro.muitasTags', { max: LIMITES.tagsPorLink }))
@@ -340,14 +305,14 @@ function definirTagsDoLink(db: Database, linkId: number, nomes: string[]): void 
   espelharTags(db, [linkId])
 }
 
-function definirProjetosDoLink(db: Database, linkId: number, projectIds: number[]): void {
+function definirProjetosDoLink(db: Conexao, linkId: number, projectIds: number[]): void {
   const ids = idsValidos(projectIds, 100)
   for (const p of ids) if (!one(db, 'SELECT 1 AS x FROM projects WHERE id = ?', [p])) throw new Error(tt('links.erro.projetoInexistente'))
   exec(db, 'DELETE FROM link_projects WHERE linkId = ?', [linkId])
   for (const p of ids) exec(db, 'INSERT OR IGNORE INTO link_projects (linkId, projectId, createdAt) VALUES (?, ?, ?)', [linkId, p, agora()])
 }
 
-export function validarCategoria(db: Database, v: unknown): number | null {
+export function validarCategoria(db: Conexao, v: unknown): number | null {
   if (v === null || v === undefined) return null
   const id = idValido(v)
   if (!one(db, 'SELECT 1 AS x FROM link_categories WHERE id = ?', [id])) throw new Error(tt('links.erro.categoriaInexistente'))
@@ -357,7 +322,7 @@ export function validarCategoria(db: Database, v: unknown): number | null {
 // ── CRUD ─────────────────────────────────────────────────────────────────────
 
 /** Recalcula os campos derivados (urlKey, domínio, busca, interno) a partir do estado atual da linha. */
-export function recalcularDerivados(db: Database, id: number): void {
+export function recalcularDerivados(db: Conexao, id: number): void {
   const l = linhaOuFalhar(db, id)
   exec(db, 'UPDATE links SET urlKey = ?, domain = ?, isInternal = ?, searchText = ? WHERE id = ?', [
     urlKey(l.url),
@@ -387,7 +352,7 @@ function lerRegra(json: string | null): RegraRecorrencia | null {
 }
 
 /** Campos da L4 num INSERT/UPDATE já feito. Mudar a regra limpa o adiamento; concluir grava `consumedAt`. */
-function aplicarCamposL4(db: Database, id: number, p: PatchLink): void {
+function aplicarCamposL4(db: Conexao, id: number, p: PatchLink): void {
   if ('recurrence' in p) {
     if (p.recurrence === null) exec(db, 'UPDATE links SET recurrence = NULL, recurSnoozedUntil = NULL WHERE id = ?', [id])
     else {
@@ -434,7 +399,7 @@ export async function criar(dados: DadosLink): Promise<LinkV2> {
 export interface Condicao {
   seAtualizadoEm?: string
 }
-function exigirVersao(db: Database, lid: number, cond?: Condicao): void {
+function exigirVersao(db: Conexao, lid: number, cond?: Condicao): void {
   if (!cond?.seAtualizadoEm) return
   const l = linhaOuFalhar(db, lid)
   if ((l.updatedAt ?? l.createdAt) !== cond.seAtualizadoEm) throw new Error(tt('links.erro.alteradoEmOutroLugar'))
@@ -576,7 +541,7 @@ function tokenDe(dados: unknown): string {
   return crypto.createHash('sha256').update(JSON.stringify(dados)).digest('hex').slice(0, 24)
 }
 
-function estadoMesclagemTags(db: Database, origens: number[], destino: number): { token: string; links: number } {
+function estadoMesclagemTags(db: Conexao, origens: number[], destino: number): { token: string; links: number } {
   const linhas = all<{ linkId: number; tagId: number }>(
     db,
     `SELECT linkId, tagId FROM link_tag_map WHERE tagId IN (${ph(origens.length + 1)}) ORDER BY linkId, tagId`,
@@ -750,7 +715,7 @@ export async function reordenarCategorias(ids: number[]): Promise<CategoriaLinks
   return listarCategorias()
 }
 
-function estadoCategoria(db: Database, origem: number, destino: number | null): PreviaMesclagem {
+function estadoCategoria(db: Conexao, origem: number, destino: number | null): PreviaMesclagem {
   const linhas = all<{ id: number }>(db, 'SELECT id FROM links WHERE categoryId = ? ORDER BY id', [origem])
   return { token: tokenDe({ origem, destino, linhas: linhas.map((l) => l.id) }), links: linhas.length }
 }
@@ -809,7 +774,7 @@ interface EstadoLinha {
 }
 
 /** Quais dos ids mudariam com a operação (determinístico, sem escrever). */
-function afetadosPor(db: Database, linhas: EstadoLinha[], op: OperacaoLote): EstadoLinha[] {
+function afetadosPor(db: Conexao, linhas: EstadoLinha[], op: OperacaoLote): EstadoLinha[] {
   const ids = linhas.map((l) => l.id)
   const comRelacao = (sql: string, extra: Param[]): Set<number> => {
     const s = new Set<number>()
@@ -862,7 +827,7 @@ function afetadosPor(db: Database, linhas: EstadoLinha[], op: OperacaoLote): Est
   }
 }
 
-function estadoLote(db: Database, ids: number[], op: OperacaoLote): { previa: PreviaLote; afetados: EstadoLinha[] } {
+function estadoLote(db: Conexao, ids: number[], op: OperacaoLote): { previa: PreviaLote; afetados: EstadoLinha[] } {
   const linhas: EstadoLinha[] = []
   for (const b of emBlocos(ids)) linhas.push(...all<EstadoLinha>(db, `SELECT id, title, updatedAt, purpose, categoryId, archivedAt FROM links WHERE id IN (${ph(b.length)}) ORDER BY id`, b))
   linhas.sort((a, b) => a.id - b.id)

@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import { tt } from '../i18n'
 import { VERSAO_PEDAGOGIA } from '../../shared/prompts/estudos/pedagogia/textos'
 import { SCHEMA_EDITORIAL, SCHEMA_PACOTE, SCHEMA_SECAO, SCHEMA_SUBTOPICOS, SECOES, type Secao } from '../../shared/prompts/estudos/pedagogia/schemas'
@@ -8,6 +7,7 @@ import { assinatura, contextoNo, idiomaDe } from './contexto'
 import { insertCard, insertQuestion, type TopicRow } from './repo'
 import { all, exec, nowIso, one, read, StudyError, tx } from './sql'
 import { startRun, type RunRow } from './tutor'
+import { type Conexao } from '../database/sql'
 
 export type { MaterialRow, MaterialView, SuggestionRow }
 
@@ -25,7 +25,7 @@ export type { MaterialRow, MaterialView, SuggestionRow }
 
 const nodeKey = (nodeId: number | null): number => nodeId ?? 0
 
-function topicOrThrow(db: Database, topicId: number): TopicRow {
+function topicOrThrow(db: Conexao, topicId: number): TopicRow {
   const t = one<TopicRow>(db, 'SELECT * FROM study_topics WHERE id = ?', [topicId])
   if (!t) throw new StudyError(tt('estudos.topicoNaoEncontrado'))
   return t
@@ -46,7 +46,7 @@ function secaoValida(s: Secao, v: unknown): boolean {
 const fp = (...parts: string[]): string => assinatura(...parts.map((p) => normalizeAnswer(p ?? '')))
 
 interface Gravacao {
-  db: Database
+  db: Conexao
   run: RunRow
   topicId: number
   nodeId: number | null
@@ -141,7 +141,7 @@ function cartoesSugeridos(g: Gravacao, itens: { front: string; back: string; exe
 }
 
 /** Versão do mapa para recusas de subtópico: objetivo + títulos existentes (JSON, comparado por inclusão). */
-function mapSignature(db: Database, topicId: number): string {
+function mapSignature(db: Conexao, topicId: number): string {
   const goal = one<{ goal: string | null }>(db, 'SELECT goal FROM study_topics WHERE id = ?', [topicId])?.goal ?? ''
   const titles = all<{ title: string }>(db, 'SELECT title FROM study_nodes WHERE topicId = ?', [topicId]).map((n) => normalizeAnswer(n.title))
   return JSON.stringify({ goal: assinatura(goal), titles: [...new Set(titles)].sort() })
@@ -277,7 +277,7 @@ export async function getMaterial(topicId: number, nodeId: number | null): Promi
 
 // ── Decisões (zero chamadas) ─────────────────────────────────────────────────
 
-function sugestao(db: Database, id: number): SuggestionRow {
+function sugestao(db: Conexao, id: number): SuggestionRow {
   const s = one<SuggestionRow>(db, 'SELECT * FROM study_suggestions WHERE id = ?', [id])
   if (!s) throw new StudyError(tt('estudos.sugestaoNaoEncontrada'))
   return s

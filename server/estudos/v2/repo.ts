@@ -1,5 +1,4 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import { PROMPT_ID_IMPORTACAO, type ProvenienciaAulaV2 } from '../../../shared/autoriaExterna'
 import { all, exec, nowIso, one, StudyError } from '../sql'
 import { tt } from '../../i18n'
@@ -7,6 +6,7 @@ import { unidadesEmOrdem, type Curriculo } from './contrato'
 import { criteriosDoCurriculo, novoUid, type EntradaMapa } from './identidade'
 import { validarEvento, type CriterioVigente, type EventoAprendizagem, type PayloadEvento } from './estado'
 import type { PerfilV2 } from './recortes'
+import { type Conexao } from '../../database/sql'
 
 /**
  * Persistência do v2 (sql.js, funções SÍNCRONAS: quem chama envolve em `tx()` para que cada
@@ -95,7 +95,7 @@ export interface TopicStateRow {
 
 // ── Tópico e perfil ──────────────────────────────────────────────────────────
 
-export function exigirTopicoV2(db: Database, topicId: number): { id: number; name: string; engine: string | null; uid: string | null } {
+export function exigirTopicoV2(db: Conexao, topicId: number): { id: number; name: string; engine: string | null; uid: string | null } {
   const t = one<{ id: number; name: string; engine: string | null; uid: string | null }>(db, 'SELECT id, name, engine, uid FROM study_topics WHERE id = ?', [topicId])
   if (!t) throw new StudyError('Tópico não encontrado.')
   if (t.engine !== 'v2') throw new StudyError('Este tópico usa o fluxo atual (v1); o motor v2 é escolhido na criação.')
@@ -103,7 +103,7 @@ export function exigirTopicoV2(db: Database, topicId: number): { id: number; nam
 }
 
 /** Cria um tópico v2 numa transação só (tópico + perfil + estado). O v1 continua o padrão. */
-export function criarTopicoV2(db: Database, d: { nome: string; perfil: PerfilV2; arquitetoPerfil?: 'sol' | 'astra'; cor?: string }): number {
+export function criarTopicoV2(db: Conexao, d: { nome: string; perfil: PerfilV2; arquitetoPerfil?: 'sol' | 'astra'; cor?: string }): number {
   const nome = d.nome.trim()
   if (!nome) throw new StudyError('Dê um nome ao estudo.')
   if (!d.perfil.pedidoOriginal.trim() || !d.perfil.objetivoFormacao.trim()) throw new StudyError('Informe o pedido e o objetivo.')
@@ -124,7 +124,7 @@ export function criarTopicoV2(db: Database, d: { nome: string; perfil: PerfilV2;
  * uma nova versão do perfil (origem `atualizacao`) que preserva evidências e hipóteses. Nada é gerado de novo:
  * a nova versão só vale para as próximas gerações.
  */
-export function atualizarTopicoV2(db: Database, topicId: number, d: { nome: string; perfil: PerfilV2; arquitetoPerfil: 'sol' | 'astra' }): { perfilMudou: boolean } {
+export function atualizarTopicoV2(db: Conexao, topicId: number, d: { nome: string; perfil: PerfilV2; arquitetoPerfil: 'sol' | 'astra' }): { perfilMudou: boolean } {
   exigirTopicoV2(db, topicId)
   const nome = d.nome.trim()
   if (!nome) throw new StudyError('Dê um nome ao estudo.')
@@ -144,13 +144,13 @@ export function atualizarTopicoV2(db: Database, topicId: number, d: { nome: stri
   return { perfilMudou }
 }
 
-export function estadoTopico(db: Database, topicId: number): TopicStateRow {
+export function estadoTopico(db: Conexao, topicId: number): TopicStateRow {
   const s = one<TopicStateRow>(db, 'SELECT * FROM study_v2_topic_state WHERE topicId = ?', [topicId])
   if (!s) throw new StudyError('Estado do tópico v2 ausente.')
   return s
 }
 
-export function perfilVigente(db: Database, topicId: number): { id: number; version: number; perfil: PerfilV2 } {
+export function perfilVigente(db: Conexao, topicId: number): { id: number; version: number; perfil: PerfilV2 } {
   const r = one<{ id: number; version: number; content: string }>(db, 'SELECT id, version, content FROM study_v2_profiles WHERE topicId = ? ORDER BY version DESC LIMIT 1', [topicId])
   if (!r) throw new StudyError('Perfil do estudante ausente.')
   return { id: r.id, version: r.version, perfil: JSON.parse(r.content) as PerfilV2 }
@@ -158,17 +158,17 @@ export function perfilVigente(db: Database, topicId: number): { id: number; vers
 
 // ── Versões do currículo e identidade ────────────────────────────────────────
 
-export function versao(db: Database, id: number): CurriculoRow {
+export function versao(db: Conexao, id: number): CurriculoRow {
   const r = one<CurriculoRow>(db, 'SELECT * FROM study_v2_curricula WHERE id = ?', [id])
   if (!r) throw new StudyError('Versão do currículo não encontrada.')
   return r
 }
 
-export function versoes(db: Database, topicId: number): CurriculoRow[] {
+export function versoes(db: Conexao, topicId: number): CurriculoRow[] {
   return all<CurriculoRow>(db, 'SELECT * FROM study_v2_curricula WHERE topicId = ? ORDER BY version DESC', [topicId])
 }
 
-export function mapaDaVersao(db: Database, curriculumId: number): EntradaMapa[] {
+export function mapaDaVersao(db: Conexao, curriculumId: number): EntradaMapa[] {
   return all<{ kind: EntradaMapa['tipo']; localId: string; entityUid: string; relation: EntradaMapa['relacao']; fingerprint: string; derivedFrom: string | null }>(
     db,
     `SELECT m.kind, m.localId, m.entityUid, m.relation, m.fingerprint, e.derivedFrom FROM study_v2_curriculum_map m LEFT JOIN study_v2_entities e ON e.uid = m.entityUid WHERE m.curriculumId = ? ORDER BY m.id`,
@@ -178,7 +178,7 @@ export function mapaDaVersao(db: Database, curriculumId: number): EntradaMapa[] 
 
 /** Registra uma versão NOVA (status proposto) com o mapa de identidade já confirmado. */
 export function registrarVersao(
-  db: Database,
+  db: Conexao,
   d: { topicId: number; origin: CurriculoRow['origin']; baseId: number | null; content: string; mapa: EntradaMapa[]; revisionMeta?: unknown; identityNotes?: unknown; runId?: number | null; profileId: number | null; reason?: string | null }
 ): CurriculoRow {
   const n = (one<{ n: number }>(db, 'SELECT COALESCE(MAX(version), 0) AS n FROM study_v2_curricula WHERE topicId = ?', [d.topicId])?.n ?? 0) + 1
@@ -196,7 +196,7 @@ export function registrarVersao(
   return versao(db, id)
 }
 
-export function descartarVersao(db: Database, id: number): void {
+export function descartarVersao(db: Conexao, id: number): void {
   const v = versao(db, id)
   if (v.status !== 'proposto') throw new StudyError('Só uma proposta pode ser descartada.')
   exec(db, "UPDATE study_v2_curricula SET status = 'descartado', decidedAt = ? WHERE id = ?", [nowIso(), id])
@@ -205,7 +205,7 @@ export function descartarVersao(db: Database, id: number): void {
 
 // ── Revisões e achados ───────────────────────────────────────────────────────
 
-export function registrarRevisao(db: Database, d: { topicId: number; curriculumId: number; verdict: string; content: string; validation: unknown; runId: number | null; achados: { id: string; categoria: string; severidade: string }[] }): ReviewRow {
+export function registrarRevisao(db: Conexao, d: { topicId: number; curriculumId: number; verdict: string; content: string; validation: unknown; runId: number | null; achados: { id: string; categoria: string; severidade: string }[] }): ReviewRow {
   const v = versao(db, d.curriculumId)
   // revisão nova da mesma versão: achados ainda pendentes da revisão anterior expiram
   exec(db, "UPDATE study_v2_findings SET status = 'expirado', decidedAt = ? WHERE curriculumId = ? AND status = 'pendente'", [nowIso(), d.curriculumId])
@@ -218,16 +218,16 @@ export function registrarRevisao(db: Database, d: { topicId: number; curriculumI
   return one<ReviewRow>(db, 'SELECT * FROM study_v2_reviews WHERE id = ?', [id])!
 }
 
-export function revisoes(db: Database, curriculumId: number): ReviewRow[] {
+export function revisoes(db: Conexao, curriculumId: number): ReviewRow[] {
   return all<ReviewRow>(db, 'SELECT * FROM study_v2_reviews WHERE curriculumId = ? ORDER BY id DESC', [curriculumId])
 }
 
-export function achados(db: Database, curriculumId: number): FindingRow[] {
+export function achados(db: Conexao, curriculumId: number): FindingRow[] {
   return all<FindingRow>(db, 'SELECT * FROM study_v2_findings WHERE curriculumId = ? ORDER BY id', [curriculumId])
 }
 
 /** Aceitar/recusar um achado. Só vale para a proposta CORRENTE (base com o mesmo hash, ainda proposta). */
-export function decidirAchado(db: Database, findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota: string | null): FindingRow {
+export function decidirAchado(db: Conexao, findingId: number, decisao: 'aceito' | 'recusado' | 'pendente', nota: string | null): FindingRow {
   const f = one<FindingRow>(db, 'SELECT * FROM study_v2_findings WHERE id = ?', [findingId])
   if (!f) throw new StudyError('Achado não encontrado.')
   const v = versao(db, f.curriculumId)
@@ -247,7 +247,7 @@ export function decidirAchado(db: Database, findingId: number, decisao: 'aceito'
  * acessível); achados incorporados nesta proposta viram `aplicado`; pendências de outras
  * propostas expiram. Projeta as unidades na árvore sem apagar nota, cartão nem histórico.
  */
-export function aprovarVersao(db: Database, topicId: number, curriculumId: number, ativoEsperado: number | null, opts: { semRevisao?: boolean; confirmacao?: { uid: string; versao: number } } = {}): CurriculoRow {
+export function aprovarVersao(db: Conexao, topicId: number, curriculumId: number, ativoEsperado: number | null, opts: { semRevisao?: boolean; confirmacao?: { uid: string; versao: number } } = {}): CurriculoRow {
   const v = versao(db, curriculumId)
   if (v.topicId !== topicId) throw new StudyError('Versão de outro tópico.')
   // confirmação explícita presa à versão exata exibida: id, uid e número da versão precisam coincidir
@@ -281,7 +281,7 @@ const resumoUnidade = (u: Curriculo['fases'][number]['unidades'][number]): strin
  * filhos (identidade pelo uid estável). Unidade que saiu do currículo: nó ARQUIVADO (nota e cartões
  * ficam). Status pessoal (todo/doing/done), notas e nós manuais não são tocados.
  */
-export function projetarArvore(db: Database, topicId: number, curriculumId: number): void {
+export function projetarArvore(db: Conexao, topicId: number, curriculumId: number): void {
   const v = versao(db, curriculumId)
   const c = JSON.parse(v.content) as Curriculo
   const mapa = mapaDaVersao(db, curriculumId)
@@ -313,7 +313,7 @@ export function projetarArvore(db: Database, topicId: number, curriculumId: numb
 // ── Artefatos (diagnóstico, aula, workshop, prática) ─────────────────────────
 
 /** Grava uma versão nova do artefato. A primeira geração vira a atual; regenerações esperam seleção explícita. */
-export function registrarArtefato(db: Database, d: { topicId: number; curriculumId: number; unitLocalId: string; unitUid: string; kind: ArtifactRow['kind']; content: string; inputHash: string; promptId: string; runId: number | null }): { artefato: ArtifactRow; virouAtual: boolean } {
+export function registrarArtefato(db: Conexao, d: { topicId: number; curriculumId: number; unitLocalId: string; unitUid: string; kind: ArtifactRow['kind']; content: string; inputHash: string; promptId: string; runId: number | null }): { artefato: ArtifactRow; virouAtual: boolean } {
   const n = (one<{ n: number }>(db, 'SELECT COALESCE(MAX(version), 0) AS n FROM study_v2_artifacts WHERE unitUid = ? AND kind = ?', [d.unitUid, d.kind])?.n ?? 0) + 1
   const id = exec(db, 'INSERT INTO study_v2_artifacts (uid, topicId, curriculumId, unitLocalId, unitUid, kind, version, content, contentSha256, inputHash, promptId, runId, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
     novoUid('ar'),
@@ -335,29 +335,29 @@ export function registrarArtefato(db: Database, d: { topicId: number; curriculum
   return { artefato: one<ArtifactRow>(db, 'SELECT * FROM study_v2_artifacts WHERE id = ?', [id])!, virouAtual: !atual }
 }
 
-export function artefato(db: Database, id: number): ArtifactRow {
+export function artefato(db: Conexao, id: number): ArtifactRow {
   const a = one<ArtifactRow>(db, 'SELECT * FROM study_v2_artifacts WHERE id = ?', [id])
   if (!a) throw new StudyError('Material não encontrado.')
   return a
 }
 
-export function artefatoAtual(db: Database, unitUid: string, kind: ArtifactRow['kind']): ArtifactRow | null {
+export function artefatoAtual(db: Conexao, unitUid: string, kind: ArtifactRow['kind']): ArtifactRow | null {
   return one<ArtifactRow>(db, 'SELECT a.* FROM study_v2_current c JOIN study_v2_artifacts a ON a.id = c.artifactId WHERE c.unitUid = ? AND c.kind = ?', [unitUid, kind])
 }
 
-export function versoesDoArtefato(db: Database, unitUid: string, kind: ArtifactRow['kind']): ArtifactRow[] {
+export function versoesDoArtefato(db: Conexao, unitUid: string, kind: ArtifactRow['kind']): ArtifactRow[] {
   return all<ArtifactRow>(db, 'SELECT * FROM study_v2_artifacts WHERE unitUid = ? AND kind = ? ORDER BY version DESC', [unitUid, kind])
 }
 
 /** Escolha explícita do estudante: qual versão é a atual. */
-export function selecionarArtefato(db: Database, artifactId: number): void {
+export function selecionarArtefato(db: Conexao, artifactId: number): void {
   const a = artefato(db, artifactId)
   exec(db, 'INSERT INTO study_v2_current (topicId, unitUid, kind, artifactId, updatedAt) VALUES (?, ?, ?, ?, ?) ON CONFLICT(unitUid, kind) DO UPDATE SET artifactId = excluded.artifactId, updatedAt = excluded.updatedAt', [a.topicId, a.unitUid, a.kind, a.id, nowIso()])
 }
 
 // ── Tentativas e eventos ─────────────────────────────────────────────────────
 
-export function registrarTentativa(db: Database, d: { topicId: number; artifactId: number; taskId: string; idempotencyKey: string; answer: string; condition: string; modality: string; execution: string }): { uid: string; nova: boolean } {
+export function registrarTentativa(db: Conexao, d: { topicId: number; artifactId: number; taskId: string; idempotencyKey: string; answer: string; condition: string; modality: string; execution: string }): { uid: string; nova: boolean } {
   const ja = one<{ uid: string }>(db, 'SELECT uid FROM study_v2_attempts WHERE idempotencyKey = ?', [d.idempotencyKey])
   if (ja) return { uid: ja.uid, nova: false }
   if (!d.answer.trim()) throw new StudyError('Escreva a sua resposta (ou registre que não conseguiu).')
@@ -366,12 +366,12 @@ export function registrarTentativa(db: Database, d: { topicId: number; artifactI
   return { uid, nova: true }
 }
 
-export function tentativas(db: Database, artifactId: number): { uid: string; taskId: string; answer: string; condition: string; modality: string; execution: string; createdAt: string }[] {
+export function tentativas(db: Conexao, artifactId: number): { uid: string; taskId: string; answer: string; condition: string; modality: string; execution: string; createdAt: string }[] {
   return all(db, 'SELECT uid, taskId, answer, condition, modality, execution, createdAt FROM study_v2_attempts WHERE artifactId = ? ORDER BY id', [artifactId])
 }
 
 /** Grava um evento (append-only, idempotente pela chave). Payload inválido é recusado. */
-export function registrarEvento(db: Database, topicId: number, e: { idempotencyKey: string; origem: EventoAprendizagem['origem']; supersedesUid?: string | null; payload: PayloadEvento }): { uid: string; nova: boolean } {
+export function registrarEvento(db: Conexao, topicId: number, e: { idempotencyKey: string; origem: EventoAprendizagem['origem']; supersedesUid?: string | null; payload: PayloadEvento }): { uid: string; nova: boolean } {
   const erros = validarEvento({ idempotencyKey: e.idempotencyKey, origem: e.origem, supersedesUid: e.supersedesUid ?? null, payload: e.payload })
   if (erros.length) throw new StudyError(`Evento inválido: ${erros.join('; ')}`)
   const ja = one<{ uid: string }>(db, 'SELECT uid FROM study_v2_events WHERE idempotencyKey = ?', [e.idempotencyKey])
@@ -381,7 +381,7 @@ export function registrarEvento(db: Database, topicId: number, e: { idempotencyK
   return { uid, nova: true }
 }
 
-export function eventosDoTopico(db: Database, topicId: number): EventoAprendizagem[] {
+export function eventosDoTopico(db: Conexao, topicId: number): EventoAprendizagem[] {
   return all<{ uid: string; idempotencyKey: string; origin: EventoAprendizagem['origem']; supersedesUid: string | null; payload: string; createdAt: string }>(db, 'SELECT uid, idempotencyKey, origin, supersedesUid, payload, createdAt FROM study_v2_events WHERE topicId = ? ORDER BY id', [topicId]).map((r) => ({
     uid: r.uid,
     idempotencyKey: r.idempotencyKey,
@@ -393,7 +393,7 @@ export function eventosDoTopico(db: Database, topicId: number): EventoAprendizag
 }
 
 /** Critérios da versão com identidade estável e dono (para a projeção). */
-export function criteriosVigentes(db: Database, curriculumId: number): CriterioVigente[] {
+export function criteriosVigentes(db: Conexao, curriculumId: number): CriterioVigente[] {
   const v = versao(db, curriculumId)
   const c = JSON.parse(v.content) as Curriculo
   const mapa = mapaDaVersao(db, curriculumId)
@@ -417,7 +417,7 @@ export function unidadePorUid(c: Curriculo, mapa: EntradaMapa[], unitUid: string
 // ── Proveniência da aula (gerada × importada) ────────────────────────────────
 
 /** Proveniência de uma versão de aula: gerada (promptId do artefato) ou importada (evento). */
-export function provenienciaDe(db: Database, a: ArtifactRow): ProvenienciaAulaV2 {
+export function provenienciaDe(db: Conexao, a: ArtifactRow): ProvenienciaAulaV2 {
   if (a.promptId !== PROMPT_ID_IMPORTACAO) return { origem: 'gerada', promptId: a.promptId, origemDeclarada: null, briefing: null, sha256: a.contentSha256 }
   const ev = one<{ payload: string }>(db, "SELECT payload FROM study_v2_events WHERE topicId = ? AND type = 'aula-importada' AND idempotencyKey = ?", [a.topicId, `aula-importada:${a.uid}`])
   const p = ev ? (JSON.parse(ev.payload) as { origemDeclarada: string | null; briefing: { promptId: string; sha256: string } | null }) : null

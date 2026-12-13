@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import { tt } from '../i18n'
 import { SCHEMA_RECALIBRAR } from '../../shared/prompts/estudos/pedagogia/schemas'
 import type { ParamsTutor } from '../../shared/prompts/estudos/masterclass'
@@ -7,6 +6,7 @@ import { assinatura, briefingDoPlano, cabecalhoTopico, idiomaDe, secaoPontoDePar
 import { treeOrder, updateTopic, type NodeRow, type TopicRow } from './repo'
 import { all, exec, nowIso, one, read, StudyError, tx } from './sql'
 import { startRun, textoAbertura } from './tutor'
+import { type Conexao } from '../database/sql'
 
 /**
  * "Ficou avançado demais" → nova sequência inicial para o roteiro APROVADO (prompt F).
@@ -24,14 +24,14 @@ interface PlanoRow {
   content: string
 }
 
-function planoAprovado(db: Database, topicId: number): PlanoRow {
+function planoAprovado(db: Conexao, topicId: number): PlanoRow {
   const p = one<PlanoRow>(db, "SELECT id, topicId, request, content FROM study_plans WHERE topicId = ? AND status = 'approved' ORDER BY approvedAt DESC LIMIT 1", [topicId])
   if (!p) throw new StudyError(tt('estudos.semRoteiroAprovado'))
   return p
 }
 
 /** O que cada item já tem: nada disso pode ser perdido numa recalibração. */
-function conteudoDosNos(db: Database, topicId: number): Map<number, { nota: boolean; aula: boolean; progresso: boolean; cartoes: boolean }> {
+function conteudoDosNos(db: Conexao, topicId: number): Map<number, { nota: boolean; aula: boolean; progresso: boolean; cartoes: boolean }> {
   const m = new Map<number, { nota: boolean; aula: boolean; progresso: boolean; cartoes: boolean }>()
   const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [topicId])
   const notas = new Set(all<{ nodeId: number }>(db, "SELECT nodeId FROM study_notes WHERE topicId = ? AND nodeId IS NOT NULL AND TRIM(content) <> ''", [topicId]).map((r) => r.nodeId))
@@ -46,7 +46,7 @@ function conteudoDosNos(db: Database, topicId: number): Map<number, { nota: bool
 const temConteudo = (c: { nota: boolean; aula: boolean; progresso: boolean; cartoes: boolean } | undefined): boolean => !!c && (c.nota || c.aula || c.progresso || c.cartoes)
 
 /** Mapa com IDs e o que cada item tem (nota, aula, progresso): o tutor não propõe perder isso. */
-function mapaComConteudo(db: Database, topicId: number): string {
+function mapaComConteudo(db: Conexao, topicId: number): string {
   const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [topicId])
   const c = conteudoDosNos(db, topicId)
   const by = new Map(nodes.map((n) => [n.id, n]))
