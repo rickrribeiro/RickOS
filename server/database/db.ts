@@ -1,4 +1,4 @@
-import initSqlJs, { Database } from 'sql.js'
+import type { Database, SqlJsStatic } from 'sql.js'
 import { ambiente, dataDir } from '../config'
 import path from 'path'
 import fs from 'fs'
@@ -822,10 +822,19 @@ export async function getDbSqlJs(): Promise<Database> {
   return opening as Promise<Database>
 }
 
-async function carregarSql(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
-  // Locate wasm relative to sql.js module itself (works in dev + production)
+/**
+ * Motor sql.js: carregado sob demanda e só em Development/testes (dependência de desenvolvimento; o release
+ * Stable não o instala). Mantido temporariamente — ver "Motor sql.js: situação" em docs/operacao/persistencia.md.
+ */
+async function carregarSql(): Promise<SqlJsStatic> {
+  let mod: { default: (c?: { locateFile?: () => string }) => Promise<SqlJsStatic> }
+  try {
+    mod = await import('sql.js')
+  } catch {
+    throw new Error('[rickOS] o motor sql.js não está instalado neste build (só existe em Development/testes); use o motor nativo.')
+  }
   const wasmPath = path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm')
-  return initSqlJs({ locateFile: () => wasmPath })
+  return mod.default({ locateFile: () => wasmPath })
 }
 
 /** SCHEMA, migrações e (com o planejamento ligado) as tabelas do planejamento — o que a abertura aplica. */
@@ -878,7 +887,7 @@ async function openDb(): Promise<unknown> {
   }
 }
 
-function abrirComTrava(SQL: Awaited<ReturnType<typeof initSqlJs>>): Database {
+function abrirComTrava(SQL: SqlJsStatic): Database {
   const existia = fs.existsSync(dbPath)
   const bytes = existia ? fs.readFileSync(dbPath) : null
   // compatibilidade ANTES de qualquer migração, seed, criação de tabela, settings ou gravação
