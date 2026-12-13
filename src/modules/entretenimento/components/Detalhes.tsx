@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { STATUS_EXTERNO, STATUS_PESSOAL, elegivelAoRadar, passosDoTipo, type ObraResumo, type DetalheObra, type Progresso, type StatusExterno, type StatusPessoal } from '../../../../shared/entretenimento'
 import { capaDaFranquia, porTipo } from '../../../../shared/entretenimentoBiblioteca'
-import { openExternal } from '../../../api/createApi'
 import { fmtDateTime, t, type MessageKey } from '../../../i18n'
 import { resumoDaObra, rotuloExterno, rotuloStatus, rotuloTipo, rotuloTipos, textoData, textoEvento, textoLancamento } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
@@ -11,6 +10,7 @@ import { CamposProgresso, FormObra } from './FormObra'
 import { BotaoPasso, textoDoToast } from './Itens'
 import { AtualizarLivro } from './Livros'
 import { BotaoFavorito, CapaEditavel, Confirmar, Estrelas, Gaveta, Modal } from './ui'
+import { abrirFora } from '../lib/abrirFora'
 
 interface Nav {
   onClose: () => void
@@ -237,7 +237,7 @@ export function DetalheDaObra({ id, editarProgresso, ...nav }: Nav & { id: numbe
         <div className="ent-link-linha">
           <CampoAoSair tipo="url" valor={obra.linkContinuar ?? ''} placeholder={t('ent.det.linkVazio')} onSalvar={(v) => atualizar(obra.id, { linkContinuar: v.trim() || null })} />
           {obra.linkContinuar && (
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => openExternal(obra.linkContinuar!)}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => abrirFora(obra.linkContinuar!)}>
               {t('ent.acao.abrir')} ↗
             </button>
           )}

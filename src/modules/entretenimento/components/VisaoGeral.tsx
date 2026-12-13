@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { PRAZOS_ESQUECIDA, type ObraResumo, type StatusPessoal } from '../../../../shared/entretenimento'
 import { contagens, montarVisao, type Parada } from '../../../../shared/entretenimentoVisao'
-import { openExternal } from '../../../api/createApi'
 import { t } from '../../../i18n'
 import { resumoDaObra, rotuloTipo, textoProxima } from '../lib/rotulos'
 import { useEntStore } from '../store/entStore'
@@ -11,6 +10,7 @@ import { pendentes } from './Radar'
 import { useRadarStore } from '../store/radarStore'
 import { textoData, textoLancamento } from '../lib/rotulos'
 import { Capa, Confirmar } from './ui'
+import { abrirFora } from '../lib/abrirFora'
 
 /** Para onde os números do resumo levam: a aba e o filtro já aplicado. */
 export type Destino = { aba: 'biblioteca' | 'livros'; status?: StatusPessoal; favoritos?: boolean }
@@ -260,7 +260,7 @@ function LinhaContinuar({ obra: o, onAbrir }: { obra: ObraResumo; onAbrir: () =>
       </div>
       <div className="ent-continuar-a">
         {o.linkContinuar && (
-          <button type="button" className="ent-passo secundario compacto" onClick={(e) => (e.stopPropagation(), openExternal(o.linkContinuar!))} title={o.linkContinuar}>
+          <button type="button" className="ent-passo secundario compacto" onClick={(e) => (e.stopPropagation(), abrirFora(o.linkContinuar!))} title={o.linkContinuar}>
             {t('ent.visao.abrirLink')} ↗
           </button>
         )}
