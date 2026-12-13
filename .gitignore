@@ -140,3 +140,9 @@ credenciais*.enc
 
 # Development: pasta de dados sintética padrão (server/ambiente.ts)
 .rickos-dev/
+
+# Arquivos derivados da configuração do Vite/electron-vite (a fonte é o .ts)
+electron.vite.config.js
+electron.vite.config.d.ts
+electron.vite.config.*.mjs
+*.config.ts.timestamp-*.mjs
