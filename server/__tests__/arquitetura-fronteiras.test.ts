@@ -75,3 +75,16 @@ describe('arquitetura · violações plantadas são bloqueadas', () => {
     })
   }
 })
+
+describe('arquitetura · exceção única da raiz de composição (ADR-A05)', () => {
+  const arquivos = ['server/database/migracoesDeModulos.ts', 'server/database/sql.ts', 'server/modulos.ts']
+  const aresta = (de: string, tipo: 'valor' | 'dinamico') => ({ de, para: 'server/modulos.ts', tipo, linha: 1, especificador: '../modulos' })
+  const regras = (a: ReturnType<typeof aresta>) => avaliar(arquivos, [a]).map((v) => v.regra)
+  it('o executor de migrações pode carregar server/modulos.ts por import dinâmico', () => {
+    assert.deepEqual(regras(aresta('server/database/migracoesDeModulos.ts', 'dinamico')), [])
+  })
+  it('import estático, ou de outro arquivo da plataforma, continua violação', () => {
+    assert.deepEqual(regras(aresta('server/database/migracoesDeModulos.ts', 'valor')), ['plataforma-para-dominio'])
+    assert.deepEqual(regras(aresta('server/database/sql.ts', 'dinamico')), ['plataforma-para-dominio'])
+  })
+})

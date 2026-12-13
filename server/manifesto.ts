@@ -1,6 +1,7 @@
 import type { Canais, Contrato } from '../shared/contratos/rpc'
 import type { Identidades, ManifestoBase } from '../shared/modulos/registro'
 import type { Handle } from './contratos'
+import type { MigracaoDeModulo } from './database/migracoesDeModulos'
 
 /**
  * Manifesto de módulo no SERVIDOR (Fase 3, entrega 3.5; docs/arquitetura/modulos.md): o que o módulo traz para o
@@ -20,6 +21,8 @@ export interface ManifestoServidor extends ManifestoBase {
   /** Registra os handlers RPC do módulo (contratos e, no legado, canais soltos). */
   registrarRpc?: (handle: Handle) => void
   jobs?: readonly JobDeModulo[]
+  /** Migrações do módulo (server/database/migracoesDeModulos.ts), na ordem; ids estáveis, nunca editadas depois de aplicadas. */
+  migracoes?: readonly MigracaoDeModulo[]
   /** API pública do módulo para outros módulos do servidor (ADR-A02), relativa à raiz. */
   apiPublica?: string
 }
@@ -28,5 +31,6 @@ export const definirModuloServidor = <const M extends ManifestoServidor>(m: M): 
 
 export const identidadesServidor = (m: ManifestoServidor): Identidades => ({
   contrato: (m.contratos ?? []).map((c) => c.ns),
-  job: (m.jobs ?? []).map((j) => j.id)
+  job: (m.jobs ?? []).map((j) => j.id),
+  migracao: (m.migracoes ?? []).map((x) => `${m.id}:${x.id}`)
 })

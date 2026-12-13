@@ -45,9 +45,9 @@ describe('migração de banco existente', () => {
   it('migra sem pedir autorização, faz cópia pré-migração e preserva os dados', async () => {
     const antes = estadoDe(arquivo)
     const db = await dbm.getDb()
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.versaoAlvo())
     assert.equal(db.exec("SELECT name FROM study_topics")[0].values[0][0], 'legado')
-    const copia = fs.readdirSync(fs.realpathSync(dir)).find((f) => new RegExp(`^pre-migracao-v47-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f))
+    const copia = fs.readdirSync(fs.realpathSync(dir)).find((f) => new RegExp(`^pre-migracao-v47-v${dbm.versaoAlvo()}-\\d{8}-\\d{6}\\.db$`).test(f))
     assert.ok(copia, 'cópia pré-migração gravada')
     // sql.js: cópia byte a byte do arquivo; nativo: cópia consistente (VACUUM INTO) — mesmo conteúdo, schema v47
     assert.equal(estadoDe(path.join(fs.realpathSync(dir), copia)), antes, 'a cópia tem exatamente o estado de antes da migração')

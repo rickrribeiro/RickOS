@@ -47,6 +47,7 @@ export const TABELAS: Record<string, Tabela> = Object.fromEntries([
   ...de('viagens', ['trips', 'trip_documents', 'travel_stay_favorites', 'travel_stay_price_history', 'travel_stay_search_history', 'travel_stay_watches']),
   ...de('plataforma:ia', ['ai_chamadas', 'ai_usage'], { nota: 'configuração de prompts e registro de uso do gateway de IA' }),
   ...de('plataforma:servidor', ['notifications', 'settings'], { nota: 'settings: chave-valor de vários donos (ver SETTINGS)' }),
+  ...de('plataforma:banco', ['rickos_migracoes'], { nota: 'registro das migrações por módulo (server/database/migracoesDeModulos.ts)' }),
 ])
 
 /**

@@ -66,7 +66,9 @@ executar(async () => {
   const schemaBanco = schemaDoBanco(c.dataDir)
   let restaurado = null
   if (schemaBanco !== null && schemaBanco > info.schema) {
-    if (!o['restaurar-banco']) sair(`o banco está no schema ${schemaBanco} e o release ${path.basename(relDestino)} só abre até ${info.schema}: informe --restaurar-banco <pre-migracao-v${info.schema}-v${schemaBanco}-*.db>`)
+    // acima de v53 há migração por módulo (nível = 53 + migrações aplicadas); a cópia certa é a do salto que passou
+    // do nível do release (pre-migracao-v<release>-v<...>), feita na abertura que aplicou as migrações
+    if (!o['restaurar-banco']) sair(`o banco está no schema ${schemaBanco} e o release ${path.basename(relDestino)} só abre até ${info.schema}: informe --restaurar-banco <pre-migracao-v${info.schema}-v*-*.db> (a cópia feita quando o banco saiu do nível ${info.schema})`)
     restaurado = restaurarBanco(c, o['restaurar-banco'], info.schema)
     registrar(inst, `banco restaurado de ${path.basename(o['restaurar-banco'])} (schema ${restaurado.schema}); o anterior ficou em ${path.basename(restaurado.guardado)}`)
   } else if (o['restaurar-banco']) sair('o banco já é compatível com o release de destino; nada a restaurar')

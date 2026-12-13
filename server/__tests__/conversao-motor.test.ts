@@ -82,7 +82,7 @@ describe('conversão sql.js → nativo', () => {
     const dir = await bancoDoSqlJs({ legado: true })
     const r = await conv.converterParaNativo(dir)
     assert.equal(r.antes.versao, 47)
-    assert.equal(r.depois.versao, dbm.VERSAO_ALVO)
+    assert.equal(r.depois.versao, dbm.versaoAlvo())
     assert.ok(fs.readdirSync(dir).some((f) => /^pre-migracao-v47-v\d+-.*\.db$/.test(f)))
     for (const t of ['settings', 'study_topics', 'study_nodes', 'extra_tipos']) assert.equal(r.depois.tabelas[t].linhas, r.antes.tabelas[t].linhas, t)
   })
@@ -136,7 +136,7 @@ describe('reversão nativo → sql.js (rollback de motor)', () => {
   it('checkpoint, journal clássico, sem -wal; o sql.js lê tudo (inclusive o gravado no nativo) e o rickOS sql.js abre', async () => {
     const { dir, arq } = await convertidoComEscritasNativas()
     const antes = conv.impressaoDoArquivo(arq)
-    const r = await conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO })
+    const r = await conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo() })
     assert.deepEqual(r.verificacao, { motor: 'sql.js', integridade: 'ok', diferencas: [] })
     assert.deepEqual(cabecalho(arq), [1, 1])
     assert.ok(!fs.existsSync(`${arq}-wal`))
@@ -159,7 +159,7 @@ describe('reversão nativo → sql.js (rollback de motor)', () => {
     leitor.exec('BEGIN')
     leitor.prepare('SELECT count(*) FROM settings').get()
     try {
-      await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO }), /passo 4 .*checkpoint incompleto/)
+      await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo() }), /passo 4 .*checkpoint incompleto/)
       assert.deepEqual(cabecalho(arq), [2, 2], 'continua em WAL')
       assert.ok(fs.statSync(`${arq}-wal`).size > 0, 'WAL intacto')
     } finally {
@@ -168,7 +168,7 @@ describe('reversão nativo → sql.js (rollback de motor)', () => {
       escritor.close()
     }
     assert.equal((conv.impressaoDoArquivo(arq).tabelas.settings.linhas > 0), true)
-    const r = await conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO })
+    const r = await conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo() })
     assert.equal(r.verificacao.integridade, 'ok')
     const d = new DatabaseSync(arq, { readOnly: true })
     assert.equal((d.prepare("SELECT value FROM settings WHERE key = 'so_no_wal'").get() as { value: string }).value, '1', 'nada se perdeu')
@@ -178,7 +178,7 @@ describe('reversão nativo → sql.js (rollback de motor)', () => {
   it('schema mais novo que o destino: recusa no passo 3 sem mudar nada', async () => {
     const { dir, arq } = await convertidoComEscritasNativas()
     const hash = sha(arq)
-    await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO - 1 }), /passo 3 .*cópia pré-migração/)
+    await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo() - 1 }), /passo 3 .*cópia pré-migração/)
     assert.equal(sha(arq), hash)
     assert.deepEqual(cabecalho(arq), [2, 2])
   })
@@ -187,14 +187,14 @@ describe('reversão nativo → sql.js (rollback de motor)', () => {
     it(`falha no passo ${n} (journal já trocado): arquivo íntegro e autocontido, os dois motores abrem; repetir conclui`, async () => {
       const { dir, arq } = await convertidoComEscritasNativas()
       const antes = conv.impressaoDoArquivo(arq)
-      await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO, falharNoPasso: n }), new RegExp(`passo ${n} `))
+      await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo(), falharNoPasso: n }), new RegExp(`passo ${n} `))
       assert.ok(!fs.existsSync(caminhoDaTrava(arq)), 'trava liberada')
       assert.deepEqual(conv.diferencas(antes, conv.impressaoDoArquivo(arq)), [])
       const SQL = await initSqlJs()
       const s = new SQL.Database(fs.readFileSync(arq))
       assert.equal(s.exec('PRAGMA integrity_check')[0].values[0][0], 'ok')
       s.close()
-      const r = await conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO })
+      const r = await conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo() })
       assert.deepEqual(r.verificacao.diferencas, [])
     })
   }
@@ -202,7 +202,7 @@ describe('reversão nativo → sql.js (rollback de motor)', () => {
   it('recusa com o rickOS aberto (trava viva)', async () => {
     const { dir, arq } = await convertidoComEscritasNativas()
     fs.writeFileSync(caminhoDaTrava(arq), JSON.stringify({ pid: process.ppid }))
-    await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.VERSAO_ALVO }), /passo 1 .*trava/)
+    await assert.rejects(conv.reverterParaSqlJs(dir, { schemaMaximo: dbm.versaoAlvo() }), /passo 1 .*trava/)
     assert.deepEqual(cabecalho(arq), [2, 2])
     fs.rmSync(caminhoDaTrava(arq))
   })

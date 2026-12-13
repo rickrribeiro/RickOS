@@ -3,7 +3,7 @@ import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
 import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { arquivoParaExportar, encerrarPersistencia, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { arquivoParaExportar, encerrarPersistencia, snapshotDailyIfNeeded, estadoPersistencia, prepararMigracoesDeModulos, versaoAlvo } from './database/db'
 import { conexao } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
@@ -41,6 +41,7 @@ export interface StartedServer {
 export async function startServer(overrides: Partial<ServerConfig> = {}, opts: { origensExtras?: string[]; /** só testes: não liga os timers do agendador */ semAgendador?: boolean } = {}): Promise<StartedServer> {
   setConfig(overrides)
   const cfg = getConfig()
+  await prepararMigracoesDeModulos() // nível de schema deste build (/api/health) antes de qualquer requisição
   // Stable: só artefato de release (nada de tsx/watch/checkout), antes de tocar em qualquer dado
   if (ambiente() === 'stable') exigirArtefatoDeRelease()
   // fail-closed: política e chave válidas antes de abrir a porta
@@ -109,7 +110,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       channels: handlers.size,
       busy: !!assistedBusy(),
       ambiente: ambiente(),
-      schema: VERSAO_ALVO,
+      schema: versaoAlvo(),
       persistencia: p.ok ? 'ok' : 'interrompida',
       ...(autenticado(req) ? { build: { origem: b.origem, versao: b.versao, commit: b.commit } } : {})
     }

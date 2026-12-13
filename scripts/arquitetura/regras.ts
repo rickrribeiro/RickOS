@@ -38,6 +38,14 @@ export function ehPublico(arquivo: string, m: Modulo): boolean {
   return /^server\/[^/]+\/publico\.ts$/.test(arquivo) || /^src\/modules\/[^/]+\/publico\.tsx?$/.test(arquivo) || (m.categoria !== 'dominio' && m.categoria !== 'integrador')
 }
 
+/**
+ * Única exceção à regra plataforma → domínio/shell (ADR-A05): o executor de migrações carrega a raiz de composição
+ * dos módulos por import DINÂMICO, na abertura do banco, para ler as migrações dos manifestos. Import estático ou
+ * qualquer outro arquivo continua violação.
+ */
+const CARGAS_DA_RAIZ = [{ de: 'server/database/migracoesDeModulos.ts', para: 'server/modulos.ts' }]
+const ehCarregamentoDaRaiz = (a: Aresta): boolean => a.tipo === 'dinamico' && CARGAS_DA_RAIZ.some((c) => c.de === a.de && c.para === a.para)
+
 export function avaliar(arquivos: string[], arestas: Aresta[]): Violacao[] {
   const out: Violacao[] = []
   for (const f of arquivos) if (!moduloDe(f)) out.push({ regra: 'sem-dono', de: f, para: '-' })
@@ -62,7 +70,7 @@ export function avaliar(arquivos: string[], arestas: Aresta[]): Violacao[] {
       else if (c2 === 'dominio' && !ehPublico(a.para, m2)) out.push({ regra: 'interno-de-outro-dominio', de: a.de, para: a.para, linha: a.linha })
       else if (c2 === 'hub') out.push({ regra: 'dominio-para-hub', de: a.de, para: a.para, linha: a.linha })
     } else if (c1 === 'plataforma' && (c2 === 'dominio' || c2 === 'integrador' || c2 === 'shell')) {
-      out.push({ regra: 'plataforma-para-dominio', de: a.de, para: a.para, linha: a.linha })
+      if (!ehCarregamentoDaRaiz(a)) out.push({ regra: 'plataforma-para-dominio', de: a.de, para: a.para, linha: a.linha })
     }
   }
   // ciclos de arquivos (só imports de valor: `import type` some no build e não cria ciclo de execução)

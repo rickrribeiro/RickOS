@@ -48,7 +48,7 @@ describe('planejamento · migração gated (banco descartável)', () => {
     process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
     const db = await dbm.getDb()
     assert.deepEqual(await tabelas(), ['idx_study_v2_plan_parts_cache', 'idx_study_v2_plans_topic', 'study_v2_plan_decisions', 'study_v2_plan_parts', 'study_v2_plans', 'trg_study_v2_plan_parts_imutavel', 'trg_study_v2_plan_parts_status', 'ux_study_v2_plan_parts_vigente', 'ux_study_v2_plans_ativo'].filter((n) => !n.startsWith('sqlite_')))
-    assert.ok(fs.readdirSync(fs.realpathSync(dir)).some((f) => new RegExp(`^pre-migracao-v${dbm.VERSAO_ALVO}-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f)))
+    assert.ok(fs.readdirSync(fs.realpathSync(dir)).some((f) => new RegExp(`^pre-migracao-v${dbm.versaoAlvo()}-v${dbm.versaoAlvo()}-\\d{8}-\\d{6}\\.db$`).test(f)))
     const fks = (t: string): string[] => (db.exec(`PRAGMA foreign_key_list(${t})`)[0]?.values ?? []).map((v) => `${v[3]}→${v[2]}.${v[4]} ${v[6]}`).sort()
     assert.deepEqual(fks('study_v2_plans'), ['curriculumId→study_v2_curricula.id SET NULL', 'profileId→study_v2_profiles.id SET NULL', 'topicId→study_topics.id CASCADE'])
     assert.deepEqual(fks('study_v2_plan_parts'), ['planId→study_v2_plans.id CASCADE', 'runId→study_v2_runs.id SET NULL'])

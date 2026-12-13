@@ -21,6 +21,9 @@ describe('arquitetura · propriedade dos dados', () => {
   it('toda tabela do banco principal tem um dono, e todo dono é um módulo do mapa', () => {
     const tabelas = new Set<string>()
     for (const f of DDL) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/CREATE TABLE IF NOT EXISTS\s+(\w+)/g)) tabelas.add(m[1])
+    // migrações por módulo (manifestos) e qualquer outro DDL do servidor também precisam de dono
+    for (const f of arquivosDoRepo(ROOT).filter((x) => x.startsWith('server/') && /\.ts$/.test(x) && !/__tests__|\/evals\/|\/lab\//.test(x)))
+      for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/CREATE TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)/gi)) if (m[1].toUpperCase() !== "IF") tabelas.add(m[1]) // nome dinâmico (${…}) não identifica tabela
     assert.deepEqual([...tabelas].filter((t) => !(t in TABELAS)), [], 'tabela nova sem dono: registre em scripts/arquitetura/propriedade.ts')
     assert.deepEqual(Object.keys(TABELAS).filter((t) => !tabelas.has(t)), [], 'dono registrado para tabela que não existe mais')
     assert.deepEqual([...new Set(Object.values(TABELAS).map((t) => t.dono))].filter((d) => !moduloPorId(d)), [])

@@ -45,7 +45,7 @@ try {
   const pacote = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8'))
   const versao = pacote.version
   const schema = Number(
-    rodar(process.execPath, ['--import', 'tsx', '-e', "import('./server/database/db').then((m) => console.log(m.VERSAO_ALVO))"], {
+    rodar(process.execPath, ['--import', 'tsx', '-e', "import('./server/database/db').then(async (m) => { await m.prepararMigracoesDeModulos(); console.log(m.versaoAlvo()) })"], {
       cwd: src,
       capturar: true,
       env: { ...process.env, RICKOS_ENV: 'development', RICKOS_DATA_DIR: path.join(tmp, 'sem-dados') }
