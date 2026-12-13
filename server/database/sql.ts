@@ -167,6 +167,15 @@ export function persistirAgora(): void {
   else saveDb()
 }
 
+/**
+ * Garante que o arquivo reflete todo o estado confirmado (antes de exportar o banco ou medir o arquivo).
+ * Escritas da camada já gravam ao confirmar: isto é só a garantia explícita das rotas de exportação.
+ */
+export async function sincronizarArquivo(): Promise<void> {
+  if (emTx) throw new Error('[rickOS] sincronizarArquivo() dentro de transação')
+  ;(await motor()).persistir()
+}
+
 // ── atalhos (mesmos nomes dos helpers que existiam em cada módulo) ───────────
 
 export const all = <T = Linha>(c: Conexao, sql: string, params: readonly Valor[] = []): T[] => c.all<T>(sql, params)

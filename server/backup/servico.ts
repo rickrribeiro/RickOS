@@ -17,7 +17,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { infoBuild } from '../build'
 import { ambiente, dataDir } from '../config'
-import { capturarBancoSincrono, getDb } from '../database/db'
+import { capturarBancoSincrono } from '../database/db'
+import { conexao } from '../database/sql'
 import { adquirirTrava, liberarTrava } from '../database/trava'
 import { capturar, type Manifesto } from './captura'
 import { aplicarRetencao, enviar, ErroRestic, snapshots, verificar, type ConfigRestic, type Retencao } from './restic'
@@ -147,7 +148,7 @@ export async function executarBackup(motivo: MotivoBackup, opts: { config?: Conf
     staging = fs.mkdtempSync(path.join(raizStaging, `rickos-backup-${id}-`))
     fs.chmodSync(staging, 0o700)
 
-    await getDb()
+    await conexao() // banco aberto antes da captura
     const b = infoBuild()
     const manifesto = await capturar({
       raiz: dataDir(),

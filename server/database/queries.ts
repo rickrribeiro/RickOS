@@ -1,7 +1,6 @@
-import { Database } from 'sql.js'
 import type { FinanceRule, TransactionKind, InvestmentGroupDef } from '../../shared/finance'
 import { randomUUID } from 'crypto'
-import { getDb, saveDb } from './db'
+import { conexao, gravarAgora, tx, type Conexao } from './sql'
 import { tt } from '../i18n'
 
 export interface DbTag {
@@ -61,64 +60,35 @@ export interface TagStats {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-// sql.js does NOT support params in db.exec() — always use prepare+step for parameterized queries
+// Acesso pela camada comum (./sql.ts). Cada `run` fora de transação grava o arquivo antes de retornar,
+// como sempre foi aqui; escritas em grupo usam `tx`.
 
-function getOne<T>(db: Database, sql: string, params: (string | number | null)[] = []): T | null {
-  const stmt = db.prepare(sql)
-  if (params.length) stmt.bind(params)
-  if (stmt.step()) {
-    const obj = stmt.getAsObject() as T
-    stmt.free()
-    return obj
-  }
-  stmt.free()
-  return null
+function getOne<T>(db: Conexao, sql: string, params: (string | number | null)[] = []): T | null {
+  return db.one<T>(sql, params)
 }
 
-function getAll<T>(db: Database, sql: string, params: (string | number | null)[] = []): T[] {
-  const stmt = db.prepare(sql)
-  if (params.length) stmt.bind(params)
-  const rows: T[] = []
-  while (stmt.step()) {
-    rows.push(stmt.getAsObject() as T)
-  }
-  stmt.free()
-  return rows
+function getAll<T>(db: Conexao, sql: string, params: (string | number | null)[] = []): T[] {
+  return db.all<T>(sql, params)
 }
 
-// db.export() (dentro de saveDb) zera o last_insert_rowid do sql.js → guardamos o id
-// do último INSERT antes de salvar, para lastInsertId() devolver o valor certo.
-let lastRowId = 0
-
-function readLastRowId(db: Database): number {
-  const stmt = db.prepare('SELECT last_insert_rowid() as id')
-  stmt.step()
-  const id = stmt.getAsObject().id as number
-  stmt.free()
-  return id
+function run(db: Conexao, sql: string, params: (string | number | null)[] = []): void {
+  gravarAgora(db, sql, params)
 }
 
-function run(db: Database, sql: string, params: (string | number | null)[] = []): void {
-  const stmt = db.prepare(sql)
-  stmt.run(params)
-  stmt.free()
-  if (/^\s*(INSERT|REPLACE)\b/i.test(sql)) lastRowId = readLastRowId(db)
-  saveDb()
-}
-
-function lastInsertId(db: Database): number {
-  return readLastRowId(db) || lastRowId
+/** rowid do último INSERT (a camada o guarda: o export do sql.js ao gravar o zeraria). */
+function lastInsertId(db: Conexao): number {
+  return db.ultimoId
 }
 
 // ── Tags ──────────────────────────────────────────────────────────────────────
 
 export async function getAllTags(): Promise<DbTag[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbTag>(db, 'SELECT * FROM tags ORDER BY id')
 }
 
 export async function createTag(name: string, color: string, isProductive: number): Promise<DbTag> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO tags (name, color, isProductive) VALUES (?, ?, ?)', [
     name,
     color,
@@ -134,7 +104,7 @@ export async function updateTag(
   color: string,
   isProductive: number
 ): Promise<DbTag> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE tags SET name = ?, color = ?, isProductive = ? WHERE id = ?', [
     name,
     color,
@@ -145,7 +115,7 @@ export async function updateTag(
 }
 
 export async function deleteTag(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE tasks SET tagId = 1 WHERE tagId = ?', [id])
   run(db, 'DELETE FROM tags WHERE id = ?', [id])
 }
@@ -167,7 +137,7 @@ const TASK_WITH_TAG_SQL = `
 `
 
 export async function getTasksForRange(startDate: string, endDate: string): Promise<DbTaskWithTag[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbTaskWithTag>(
     db,
     `${TASK_WITH_TAG_SQL}
@@ -178,7 +148,7 @@ export async function getTasksForRange(startDate: string, endDate: string): Prom
 }
 
 export async function getAllTasks(): Promise<DbTaskWithTag[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbTaskWithTag>(
     db,
     `${TASK_WITH_TAG_SQL} ORDER BY t.startTime DESC`
@@ -186,7 +156,7 @@ export async function getAllTasks(): Promise<DbTaskWithTag[]> {
 }
 
 export async function getActiveTask(): Promise<DbTaskWithTag | null> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<DbTaskWithTag>(
     db,
     `${TASK_WITH_TAG_SQL}
@@ -205,7 +175,7 @@ export async function createTask(
   studyNodeId: number | null = null,
   projectId: number | null = null
 ): Promise<DbTask> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId) VALUES (?, ?, ?, ?, ?, ?, ?)', [
     title,
     tagId,
@@ -226,7 +196,7 @@ export interface StudyTopicHours {
   minutes: number
 }
 export async function getStudyHoursByTopic(): Promise<StudyTopicHours[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<StudyTopicHours>(
     db,
     `SELECT st.id as topicId, st.name as topicName,
@@ -248,7 +218,7 @@ export async function updateTask(
   startTime: string,
   endTime: string | null
 ): Promise<DbTask> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ? WHERE id = ?',
@@ -259,17 +229,17 @@ export async function updateTask(
 }
 
 export async function stopTask(id: number, endTime: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE tasks SET endTime = ? WHERE id = ?', [endTime, id])
 }
 
 export async function deleteTask(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM tasks WHERE id = ?', [id])
 }
 
 export async function stopAllActiveTasks(endTime: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE tasks SET endTime = ? WHERE endTime IS NULL', [endTime])
 }
 
@@ -284,7 +254,7 @@ function localDateKey(date: Date): string {
 }
 
 export async function getDailyStats(startDate: string, endDate: string): Promise<DailyStats[]> {
-  const db = await getDb()
+  const db = await conexao()
 
   // startDate/endDate are UTC ISO instants; buckets are LOCAL calendar days, so
   // grouping has to happen in JS (substr on an ISO string would bucket by UTC day
@@ -345,7 +315,7 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
 }
 
 export async function getTagStats(startDate: string, endDate: string): Promise<TagStats[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<TagStats>(
     db,
     `SELECT tagId, tagName, tagColor, isProductive, SUM(minutes) as totalMinutes
@@ -372,7 +342,7 @@ export async function getTagStats(startDate: string, endDate: string): Promise<T
 
 // ── Day Configs ──────────────────────────────────────────────────────────────
 export async function updateDayConfig(date: string, isWorkDay: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT OR REPLACE INTO day_configs (date, isWorkDay) VALUES (?, ?)', [date, isWorkDay])
 }
 
@@ -472,7 +442,7 @@ export interface DbHabitEntry {
 // ── Todos (Inbox + TODO share this table) ──────────────────────────────────────
 
 export async function getTodos(status?: string): Promise<DbTodo[]> {
-  const db = await getDb()
+  const db = await conexao()
   if (status) {
     return getAll<DbTodo>(
       db,
@@ -511,7 +481,7 @@ export interface TodoListResult {
 
 /** Página TODO: filtros, ordenação e paginação das concluídas, tudo no SQL (o Inbox fica de fora). */
 export async function listTodos(f: TodoListFilters = {}): Promise<TodoListResult> {
-  const db = await getDb()
+  const db = await conexao()
   const where: string[] = ["status != 'inbox'"]
   const params: (string | number)[] = []
   if (f.status && f.status !== 'all') {
@@ -580,7 +550,7 @@ export async function createTodo(
   recurrence: string | null = null,
   type = 'projeto'
 ): Promise<DbTodo> {
-  const db = await getDb()
+  const db = await conexao()
   const createdAt = new Date().toISOString()
   if (projectId == null) {
     // "[projeto] título" ou "título #projeto" → vincula ao projeto e limpa o marcador
@@ -610,7 +580,7 @@ export async function updateTodo(
   recurrence?: string | null,
   type?: string
 ): Promise<DbTodo> {
-  const db = await getDb()
+  const db = await conexao()
   const prev = getOne<DbTodo>(db, 'SELECT status FROM todos WHERE id = ?', [id])
   // Build the SET clause dynamically so callers can omit recurrence/type (undefined = keep).
   const cols = ['title = ?', 'notes = ?', 'status = ?', 'priority = ?', 'dueDate = ?', 'projectId = ?']
@@ -657,7 +627,7 @@ function nextDueDate(rec: { type: string; n?: number; day?: number }, fromDue: s
 }
 
 /** If the just-completed todo has a recurrence rule, create the next open instance. */
-function spawnRecurrenceIfNeeded(db: Awaited<ReturnType<typeof getDb>>, id: number): void {
+function spawnRecurrenceIfNeeded(db: Conexao, id: number): void {
   const t = getOne<DbTodo>(db, 'SELECT * FROM todos WHERE id = ?', [id])
   if (!t || !t.recurrence) return
   // avoid duplicating: only spawn once per completion (the source becomes 'recurring')
@@ -677,14 +647,14 @@ function spawnRecurrenceIfNeeded(db: Awaited<ReturnType<typeof getDb>>, id: numb
 }
 
 export async function deleteTodo(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM todos WHERE id = ?', [id])
 }
 
 // ── Projects ────────────────────────────────────────────────────────────────
 
 export async function getProjects(): Promise<DbProject[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbProject>(db, 'SELECT * FROM projects ORDER BY archived ASC, name ASC')
 }
 
@@ -700,7 +670,7 @@ export async function createProject(
   pricing: string | null = null,
   audience: string | null = null
 ): Promise<DbProject> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO projects (name, description, githubRepoUrl, color, claudeCommand, localPath, stage, businessModel, pricing, audience, status, createdAt, statusChangedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -724,7 +694,7 @@ export async function updateProject(
   pricing: string | null = null,
   audience: string | null = null
 ): Promise<DbProject> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE projects SET name = ?, description = ?, githubRepoUrl = ?, color = ?, archived = ?, claudeCommand = ?, localPath = ?, stage = ?, businessModel = ?, pricing = ?, audience = ? WHERE id = ?',
@@ -744,7 +714,7 @@ export interface DbProjectRepo {
 }
 
 export async function getProjectRepos(projectId?: number): Promise<DbProjectRepo[]> {
-  const db = await getDb()
+  const db = await conexao()
   return projectId == null
     ? getAll<DbProjectRepo>(db, 'SELECT * FROM project_repos ORDER BY projectId, sortOrder, id')
     : getAll<DbProjectRepo>(db, 'SELECT * FROM project_repos WHERE projectId = ? ORDER BY sortOrder, id', [projectId])
@@ -755,7 +725,7 @@ export async function setProjectRepos(
   projectId: number,
   repos: { name: string; path: string; githubRepoUrl: string | null }[]
 ): Promise<DbProjectRepo[]> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM project_repos WHERE projectId = ?', [projectId])
   repos.forEach((r, i) => {
     run(db, 'INSERT INTO project_repos (projectId, name, path, githubRepoUrl, sortOrder) VALUES (?, ?, ?, ?, ?)', [
@@ -785,7 +755,7 @@ const PROJECT_REF_TABLES = [
 
 /** Quantas linhas de cada tabela apontam para o projeto (para mostrar antes de incorporar). */
 export async function projectRefCounts(projectId: number): Promise<Record<string, number>> {
-  const db = await getDb()
+  const db = await conexao()
   const out: Record<string, number> = {}
   for (const t of PROJECT_REF_TABLES) {
     try {
@@ -822,20 +792,15 @@ const ABSORB_TEXT_FIELDS: [keyof DbProject, string][] = [
  * de IA; os textos do antigo viram uma nota; depois apaga o antigo. Tudo numa transação.
  */
 export async function absorbProject(targetId: number, sourceId: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   if (targetId === sourceId) throw new Error(tt('db.naoDaParaIncorporarUm'))
   const target = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [targetId])
   const source = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [sourceId])
   if (!target || !source) throw new Error(tt('db.projetoNaoEncontrado'))
-  const exec = (sql: string, params: (string | number | null)[]): void => {
-    const st = db.prepare(sql)
-    st.run(params)
-    st.free()
-  }
   const now = new Date().toISOString()
   const texts = ABSORB_TEXT_FIELDS.map(([k, label]) => [label, source[k]] as const).filter(([, v]) => typeof v === 'string' && v.trim())
-  db.run('BEGIN')
-  try {
+  await tx((c) => {
+    const exec = (sql: string, params: (string | number | null)[]): void => void c.run(sql, params)
     for (const t of PROJECT_REF_TABLES) {
       try {
         exec(`UPDATE ${t} SET projectId = ? WHERE projectId = ?`, [targetId, sourceId])
@@ -865,41 +830,36 @@ export async function absorbProject(targetId: number, sourceId: number): Promise
     ])
     exec('DELETE FROM project_repos WHERE projectId = ?', [sourceId])
     exec('DELETE FROM projects WHERE id = ?', [sourceId])
-    db.run('COMMIT')
-  } catch (e) {
-    db.run('ROLLBACK')
-    throw e
-  }
-  saveDb()
+  })
 }
 
 /** Move a project between pipeline stages (drag-and-drop). */
 export async function setProjectStage(id: number, stage: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE projects SET stage = ? WHERE id = ?', [stage, id])
 }
 
 // ── Project milestones ──
 export async function getProjectMilestones(): Promise<DbProjectMilestone[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbProjectMilestone>(db, 'SELECT * FROM project_milestones ORDER BY doneAt IS NOT NULL, targetDate IS NULL, targetDate ASC, id ASC')
 }
 export async function createProjectMilestone(projectId: number, title: string, targetDate: string | null): Promise<DbProjectMilestone> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO project_milestones (projectId, title, targetDate, createdAt) VALUES (?, ?, ?, ?)', [projectId, title, targetDate, new Date().toISOString()])
   return getOne<DbProjectMilestone>(db, 'SELECT * FROM project_milestones WHERE id = ?', [lastInsertId(db)])!
 }
 export async function toggleProjectMilestone(id: number, done: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE project_milestones SET doneAt = ? WHERE id = ?', [done ? new Date().toISOString() : null, id])
 }
 export async function deleteProjectMilestone(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM project_milestones WHERE id = ?', [id])
 }
 
 export async function deleteProject(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   // o export do sql.js desliga o PRAGMA foreign_keys: o CASCADE não é confiável
   run(db, 'DELETE FROM project_repos WHERE projectId = ?', [id])
   run(db, 'UPDATE agents SET projectId = NULL WHERE projectId = ?', [id]) // agente do projeto vira genérico
@@ -909,7 +869,7 @@ export async function deleteProject(id: number): Promise<void> {
 // ── Habits ──────────────────────────────────────────────────────────────────
 
 export async function getHabits(): Promise<DbHabit[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbHabit>(db, 'SELECT * FROM habits ORDER BY id ASC')
 }
 
@@ -918,7 +878,7 @@ export async function createHabit(
   frequency: string,
   target: number
 ): Promise<DbHabit> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO habits (name, frequency, target) VALUES (?, ?, ?)', [
     name,
     frequency,
@@ -935,7 +895,7 @@ export async function updateHabit(
   target: number,
   active: number
 ): Promise<DbHabit> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE habits SET name = ?, frequency = ?, target = ?, active = ? WHERE id = ?', [
     name,
     frequency,
@@ -947,12 +907,12 @@ export async function updateHabit(
 }
 
 export async function deleteHabit(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM habits WHERE id = ?', [id])
 }
 
 export async function getHabitEntries(date: string): Promise<DbHabitEntry[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbHabitEntry>(db, 'SELECT * FROM habit_entries WHERE date = ?', [date])
 }
 
@@ -960,7 +920,7 @@ export async function getHabitEntriesForRange(
   startDate: string,
   endDate: string
 ): Promise<DbHabitEntry[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbHabitEntry>(
     db,
     'SELECT * FROM habit_entries WHERE date >= ? AND date <= ? AND completed = 1',
@@ -973,7 +933,7 @@ export async function toggleHabitEntry(
   date: string,
   completed: number
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const completedAt = completed ? new Date().toISOString() : null
   run(
     db,
@@ -990,7 +950,7 @@ export interface HabitCompletion {
 }
 /** Completions with a recorded time for a given day (for the timeline overlay). */
 export async function getHabitCompletionsForDate(date: string): Promise<HabitCompletion[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<HabitCompletion>(
     db,
     `SELECT he.habitId, h.name, he.completedAt
@@ -1004,13 +964,13 @@ export async function getHabitCompletionsForDate(date: string): Promise<HabitCom
 // ── Settings (key-value) ──────────────────────────────────────────────────────
 
 export async function getSetting(key: string): Promise<string | null> {
-  const db = await getDb()
+  const db = await conexao()
   const row = getOne<{ value: string }>(db, 'SELECT value FROM settings WHERE key = ?', [key])
   return row ? row.value : null
 }
 
 export async function setSetting(key: string, value: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     `INSERT INTO settings (key, value) VALUES (?, ?)
@@ -1020,7 +980,7 @@ export async function setSetting(key: string, value: string): Promise<void> {
 }
 
 export async function getAllSettings(): Promise<Record<string, string>> {
-  const db = await getDb()
+  const db = await conexao()
   const rows = getAll<{ key: string; value: string }>(db, 'SELECT key, value FROM settings')
   const out: Record<string, string> = {}
   for (const r of rows) out[r.key] = r.value
@@ -1044,13 +1004,13 @@ export interface DbGithubIssue {
 }
 
 export async function getGithubIssues(): Promise<DbGithubIssue[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbGithubIssue>(db, 'SELECT * FROM github_issues ORDER BY local DESC, updatedAt DESC')
 }
 
 /** Create a local-only issue (negative id so it never collides with GitHub ids). */
 export async function createLocalIssue(repo: string, title: string, body: string | null): Promise<DbGithubIssue> {
-  const db = await getDb()
+  const db = await conexao()
   const minRow = getOne<{ m: number | null }>(db, 'SELECT MIN(id) as m FROM github_issues WHERE id < 0')
   const id = (minRow?.m ?? 0) - 1
   run(
@@ -1064,18 +1024,18 @@ export async function createLocalIssue(repo: string, title: string, body: string
 
 /** Mark a local issue as existing on GitHub after creation. */
 export async function markIssueOnGithub(id: number, url: string, number: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE github_issues SET url = ?, number = ? WHERE id = ?', [url, number, id])
 }
 
 export async function deleteGithubIssue(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM github_issues WHERE id = ?', [id])
 }
 
 /** Full replace of the GitHub mirror — keeps local (in-app) issues. */
 export async function replaceGithubIssues(issues: DbGithubIssue[]): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM github_issues WHERE local = 0')
   for (const i of issues) {
     run(
@@ -1089,7 +1049,7 @@ export async function replaceGithubIssues(issues: DbGithubIssue[]): Promise<void
 
 /** Incremental merge: insert new issues and update changed ones (keyed on GitHub id). */
 export async function upsertGithubIssues(issues: DbGithubIssue[]): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   for (const i of issues) {
     run(
       db,
@@ -1112,7 +1072,7 @@ export interface DbCalendarEvent {
 }
 
 export async function getUpcomingEvents(fromISO: string, limit: number): Promise<DbCalendarEvent[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbCalendarEvent>(
     db,
     'SELECT * FROM calendar_events WHERE startTime >= ? ORDER BY startTime ASC LIMIT ?',
@@ -1121,7 +1081,7 @@ export async function getUpcomingEvents(fromISO: string, limit: number): Promise
 }
 
 export async function getEventsForRange(startISO: string, endISO: string): Promise<DbCalendarEvent[]> {
-  const db = await getDb()
+  const db = await conexao()
   // Overlap semantics: any event that intersects [startISO, endISO), so multi-day
   // events show on every day they span (not only the day they start on).
   return getAll<DbCalendarEvent>(
@@ -1137,7 +1097,7 @@ export async function createCalendarEvent(
   endTime: string | null,
   location: string | null
 ): Promise<DbCalendarEvent> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     "INSERT INTO calendar_events (title, startTime, endTime, location, source) VALUES (?, ?, ?, ?, 'manual')",
@@ -1148,7 +1108,7 @@ export async function createCalendarEvent(
 }
 
 export async function deleteCalendarEvent(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM calendar_events WHERE id = ?', [id])
 }
 
@@ -1156,7 +1116,7 @@ export async function deleteCalendarEvent(id: number): Promise<void> {
 export async function replaceGoogleEvents(
   events: { title: string; startTime: string; endTime: string | null; location: string | null }[]
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, "DELETE FROM calendar_events WHERE source = 'google'")
   for (const e of events) {
     run(
@@ -1234,44 +1194,44 @@ export interface DbInvestmentHistory {
 
 // ── Accounts ──
 export async function getAccounts(): Promise<DbAccount[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbAccount>(db, 'SELECT * FROM accounts ORDER BY name')
 }
 export async function createAccount(name: string, currency: string, balance: number): Promise<DbAccount> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO accounts (name, currency, balance) VALUES (?, ?, ?)', [name, currency, balance])
   return getOne<DbAccount>(db, 'SELECT * FROM accounts WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateAccount(id: number, name: string, currency: string, balance: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE accounts SET name = ?, currency = ?, balance = ? WHERE id = ?', [name, currency, balance, id])
 }
 export async function deleteAccount(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM accounts WHERE id = ?', [id])
 }
 
 // ── Categories ──
 export async function getCategories(): Promise<DbCategory[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbCategory>(db, 'SELECT * FROM categories ORDER BY type DESC, name')
 }
 export async function createCategory(name: string, type: string, color: string): Promise<DbCategory> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO categories (name, type, color) VALUES (?, ?, ?)', [name, type, color])
   return getOne<DbCategory>(db, 'SELECT * FROM categories WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateCategory(id: number, name: string, color: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE categories SET name = ?, color = ? WHERE id = ?', [name, color, id])
 }
 export async function setCategoryFixedIncome(id: number, fixed: boolean): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE categories SET fixedIncome = ? WHERE id = ?', [fixed ? 1 : 0, id])
 }
 /** Exclui a categoria; transações dela ficam sem categoria e as metas e regras dela somem. */
 export async function deleteCategory(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM finance_rules WHERE categoryId = ?', [id])
   run(db, 'UPDATE transactions SET categoryId = NULL WHERE categoryId = ?', [id])
   run(db, 'DELETE FROM budgets WHERE categoryId = ?', [id])
@@ -1280,11 +1240,11 @@ export async function deleteCategory(id: number): Promise<void> {
 
 // ── Finance rules (categorização automática) ──
 export async function getFinanceRules(): Promise<FinanceRule[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<FinanceRule>(db, 'SELECT id, categoryId, keywords, active, position FROM finance_rules ORDER BY position, id')
 }
 export async function createFinanceRule(categoryId: number, keywords: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const max = getOne<{ m: number | null }>(db, 'SELECT MAX(position) AS m FROM finance_rules')
   run(db, 'INSERT INTO finance_rules (categoryId, keywords, active, position, createdAt) VALUES (?, ?, 1, ?, ?)', [
     categoryId,
@@ -1294,16 +1254,16 @@ export async function createFinanceRule(categoryId: number, keywords: string): P
   ])
 }
 export async function updateFinanceRule(id: number, categoryId: number, keywords: string, active: boolean): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE finance_rules SET categoryId = ?, keywords = ?, active = ? WHERE id = ?', [categoryId, keywords, active ? 1 : 0, id])
 }
 export async function deleteFinanceRule(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM finance_rules WHERE id = ?', [id])
 }
 /** Sobe (-1) ou desce (+1) a regra na prioridade, renumerando as posições. */
 export async function moveFinanceRule(id: number, dir: -1 | 1): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const rules = getAll<FinanceRule>(db, 'SELECT id, categoryId, keywords, active, position FROM finance_rules ORDER BY position, id')
   const i = rules.findIndex((r) => r.id === id)
   const j = i + dir
@@ -1324,13 +1284,13 @@ export interface DbRuleSuggestionRow {
   createdAt: string
 }
 export async function getRuleSuggestions(status?: 'pending' | 'rejected'): Promise<DbRuleSuggestionRow[]> {
-  const db = await getDb()
+  const db = await conexao()
   return status
     ? getAll<DbRuleSuggestionRow>(db, 'SELECT * FROM finance_rule_suggestions WHERE status = ? ORDER BY uncategorized DESC, matches DESC, id', [status])
     : getAll<DbRuleSuggestionRow>(db, 'SELECT * FROM finance_rule_suggestions ORDER BY id')
 }
 export async function insertRuleSuggestion(r: Omit<DbRuleSuggestionRow, 'id' | 'status' | 'createdAt'>): Promise<number> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO finance_rule_suggestions (categoryId, keywords, reason, matches, uncategorized, examples, status, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
     r.categoryId,
     r.keywords,
@@ -1344,7 +1304,7 @@ export async function insertRuleSuggestion(r: Omit<DbRuleSuggestionRow, 'id' | '
   return getOne<{ id: number }>(db, 'SELECT MAX(id) AS id FROM finance_rule_suggestions')?.id ?? 0
 }
 export async function updateRuleSuggestion(id: number, r: Pick<DbRuleSuggestionRow, 'keywords' | 'reason' | 'matches' | 'uncategorized' | 'examples'>): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE finance_rule_suggestions SET keywords = ?, reason = ?, matches = ?, uncategorized = ?, examples = ? WHERE id = ?', [
     r.keywords,
     r.reason,
@@ -1355,20 +1315,20 @@ export async function updateRuleSuggestion(id: number, r: Pick<DbRuleSuggestionR
   ])
 }
 export async function getRuleSuggestion(id: number): Promise<DbRuleSuggestionRow | null> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<DbRuleSuggestionRow>(db, 'SELECT * FROM finance_rule_suggestions WHERE id = ?', [id]) ?? null
 }
 export async function setRuleSuggestionStatus(id: number, status: 'rejected'): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE finance_rule_suggestions SET status = ? WHERE id = ?', [status, id])
 }
 export async function deleteRuleSuggestion(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM finance_rule_suggestions WHERE id = ?', [id])
 }
 /** Aplica categorias vindas das Regras; como em `categorizeNew`, a regra desfaz a marcação automática de transferência. */
 export async function setTransactionsCategory(changes: { id: number; categoryId: number }[]): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   for (const c of changes) run(db, 'UPDATE transactions SET categoryId = ?, transfer = 0 WHERE id = ?', [c.categoryId, c.id])
 }
 
@@ -1377,7 +1337,7 @@ export async function setTransactionsCategory(changes: { id: number; categoryId:
  * O nome só é definido na criação (o usuário pode renomear depois).
  */
 export async function upsertExternalAccount(externalId: string, name: string, currency: string, balance: number): Promise<{ id: number; created: boolean }> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   const cur = getOne<DbAccount>(db, 'SELECT * FROM accounts WHERE externalId = ?', [externalId])
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
@@ -1410,7 +1370,7 @@ export interface DbInvestmentMovement {
   quantity: number | null
 }
 export async function upsertInvestmentMovements(rows: DbInvestmentMovement[]): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   for (const r of rows) {
     run(
       db,
@@ -1423,7 +1383,7 @@ export async function upsertInvestmentMovements(rows: DbInvestmentMovement[]): P
   }
 }
 export async function getInvestmentMovements(): Promise<DbInvestmentMovement[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbInvestmentMovement>(db, 'SELECT * FROM investment_movements ORDER BY date')
 }
 /**
@@ -1431,12 +1391,12 @@ export async function getInvestmentMovements(): Promise<DbInvestmentMovement[]> 
  * Mês sem registro herda o último valor anterior (ver `reservedAtMonth` no front).
  */
 export async function getAccountReservedHistory(): Promise<{ accountId: number; month: string; amount: number; updatedAt: string }[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll(db, 'SELECT accountId, month, amount, updatedAt FROM account_reserved_history ORDER BY month')
 }
 export async function setAccountReserved(accountId: number, month: string, amount: number): Promise<void> {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error(tt('db.mesInvalido', { month }))
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO account_reserved_history (accountId, month, amount, updatedAt) VALUES (?, ?, ?, ?) ON CONFLICT(accountId, month) DO UPDATE SET amount = excluded.amount, updatedAt = excluded.updatedAt',
@@ -1444,12 +1404,12 @@ export async function setAccountReserved(accountId: number, month: string, amoun
   )
 }
 export async function getAccountBalanceHistory(): Promise<{ accountId: number; month: string; balance: number; syncedAt: string }[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll(db, 'SELECT accountId, month, balance, syncedAt FROM account_balance_history ORDER BY month')
 }
 /** Liga à conta as transações que ainda não têm conta. Retorna quantas. */
 export async function assignAccountToUnlinked(accountId: number): Promise<number> {
-  const db = await getDb()
+  const db = await conexao()
   const n = getOne<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM transactions WHERE accountId IS NULL')?.n ?? 0
   if (n) run(db, 'UPDATE transactions SET accountId = ? WHERE accountId IS NULL', [accountId])
   return n
@@ -1460,22 +1420,20 @@ export async function assignAccountToUnlinked(accountId: number): Promise<number
  * reimportar do Open Finance. Categorias, metas, regras, decisões de recorrência e pendências ficam.
  */
 export async function resetFinanceImportedData(): Promise<{ transactions: number; investments: number; accounts: number }> {
-  const db = await getDb()
+  const db = await conexao()
   const count = (t: string): number => getOne<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${t}`)?.n ?? 0
   const out = { transactions: count('transactions'), investments: count('investments'), accounts: count('accounts') }
-  run(db, 'DELETE FROM transactions')
-  run(db, 'DELETE FROM investment_history')
-  run(db, 'DELETE FROM investment_movements')
-  run(db, 'DELETE FROM investments')
-  run(db, 'DELETE FROM account_balance_history')
-  run(db, 'DELETE FROM accounts')
-  run(db, "DELETE FROM settings WHERE key = 'finance_default_account'")
+  // uma transação: ou zera tudo, ou nada (antes eram 7 gravações separadas)
+  await tx((c) => {
+    for (const t of ['transactions', 'investment_history', 'investment_movements', 'investments', 'account_balance_history', 'accounts']) c.run(`DELETE FROM ${t}`)
+    c.run("DELETE FROM settings WHERE key = 'finance_default_account'")
+  })
   return out
 }
 
 // ── Transactions ──
 export async function getTransactions(month?: string): Promise<DbTransaction[]> {
-  const db = await getDb()
+  const db = await conexao()
   if (month) {
     return getAll<DbTransaction>(
       db,
@@ -1494,7 +1452,7 @@ export async function createTransaction(
   description: string | null,
   date: string
 ): Promise<DbTransaction> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO transactions (accountId, categoryId, amount, currency, type, description, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -1512,7 +1470,7 @@ export async function updateTransaction(
   description: string | null,
   date: string
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE transactions SET accountId = ?, categoryId = ?, amount = ?, currency = ?, type = ?, description = ?, date = ? WHERE id = ?',
@@ -1530,7 +1488,7 @@ export async function applyExternalTransactionUpdate(
   externalSig: string,
   pending: number
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const sets = ['externalId = ?', 'externalSig = ?', 'pending = ?']
   const vals: (string | number | null)[] = [externalId, externalSig, pending]
   for (const k of ['amount', 'description', 'date', 'type', 'paymentMethod', 'installmentNumber', 'installmentTotal'] as const) {
@@ -1543,18 +1501,18 @@ export async function applyExternalTransactionUpdate(
 }
 // ── Recorrência ──
 export async function getRecurringOverrides(): Promise<{ key: string; recurring: number }[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<{ key: string; recurring: number }>(db, 'SELECT key, recurring FROM recurring_overrides')
 }
 /** recurring null = volta para a detecção automática. */
 export async function setRecurringOverride(key: string, recurring: boolean | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   if (recurring == null) run(db, 'DELETE FROM recurring_overrides WHERE key = ?', [key])
   else run(db, 'INSERT INTO recurring_overrides (key, recurring) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET recurring = excluded.recurring', [key, recurring ? 1 : 0])
 }
 /** Grava o flag `recurring` só nas transações em que ele mudou. Retorna quantas mudaram. */
 export async function setTransactionsRecurring(recurringIds: Set<number>): Promise<number> {
-  const db = await getDb()
+  const db = await conexao()
   const rows = getAll<{ id: number; recurring: number }>(db, 'SELECT id, recurring FROM transactions')
   let changed = 0
   for (const r of rows) {
@@ -1567,17 +1525,17 @@ export async function setTransactionsRecurring(recurringIds: Set<number>): Promi
   return changed
 }
 export async function setTransactionPaymentMethod(id: number, method: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE transactions SET paymentMethod = ? WHERE id = ?', [method, id])
 }
 /** Só o flag de investimento (manutenção: reclassificação a partir do Open Finance). */
 export async function setTransactionInvestmentFlag(id: number, investment: boolean): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE transactions SET investment = ? WHERE id = ?', [investment ? 1 : 0, id])
 }
 /** Define a natureza: normal, aplicação/resgate de investimento ou transferência entre contas (exclusivas). */
 export async function setTransactionKind(id: number, kind: TransactionKind): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE transactions SET investment = ?, transfer = ? WHERE id = ?', [kind === 'investment' ? 1 : 0, kind === 'transfer' ? 1 : 0, id])
 }
 /** Marca (motivo) ou desmarca (null) a transação como ignorada nos cálculos. */
@@ -1586,7 +1544,7 @@ export async function setTransactionKind(id: number, kind: TransactionKind): Pro
  * estorno↔compra, desmarcar desfaz o par inteiro e o estorno não é pareado de novo sozinho.
  */
 export async function setTransactionIgnored(id: number, reason: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   if (reason == null) {
     const t = getOne<{ id: number; refundOf: number | null }>(db, 'SELECT id, refundOf FROM transactions WHERE id = ?', [id])
     const refund = t?.refundOf && t.refundOf > 0 ? t : getOne<{ id: number; refundOf: number | null }>(db, 'SELECT id, refundOf FROM transactions WHERE refundOf = ?', [id])
@@ -1603,18 +1561,18 @@ export async function setTransactionIgnored(id: number, reason: string | null): 
 }
 /** Grava pares estorno→compra: as duas ficam ignoradas (fora dos cálculos). */
 export async function applyRefundPairs(pairs: [number, number][], refundReason: string, refundedReason: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   for (const [refundId, purchaseId] of pairs) {
     run(db, 'UPDATE transactions SET refundOf = ?, ignoredReason = ? WHERE id = ?', [purchaseId, refundReason, refundId])
     run(db, 'UPDATE transactions SET ignoredReason = ? WHERE id = ?', [refundedReason, purchaseId])
   }
 }
 export async function deleteTransaction(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM transactions WHERE id = ?', [id])
 }
 export async function bulkInsertTransactions(rows: Omit<DbTransaction, 'id'>[]): Promise<number> {
-  const db = await getDb()
+  const db = await conexao()
   for (const r of rows) {
     run(
       db,
@@ -1627,11 +1585,11 @@ export async function bulkInsertTransactions(rows: Omit<DbTransaction, 'id'>[]):
 
 // ── Budgets ──
 export async function getBudgets(month: string): Promise<DbBudget[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbBudget>(db, 'SELECT * FROM budgets WHERE month = ?', [month])
 }
 export async function setBudget(categoryId: number, month: string, amount: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const existing = getOne<DbBudget>(db, 'SELECT * FROM budgets WHERE categoryId = ? AND month = ?', [categoryId, month])
   if (existing) {
     run(db, 'UPDATE budgets SET amount = ? WHERE id = ?', [amount, existing.id])
@@ -1647,7 +1605,7 @@ function currentMonthKey(): string {
 }
 
 /** Sync investments.amount to the value of the investment's most recent month (0 se encerrado). */
-function syncInvestmentLatest(db: Awaited<ReturnType<typeof getDb>>, investmentId: number): void {
+function syncInvestmentLatest(db: Conexao, investmentId: number): void {
   const latest = getOne<DbInvestmentHistory>(
     db,
     'SELECT * FROM investment_history WHERE investmentId = ? ORDER BY month DESC LIMIT 1',
@@ -1657,11 +1615,11 @@ function syncInvestmentLatest(db: Awaited<ReturnType<typeof getDb>>, investmentI
 }
 
 export async function getInvestments(): Promise<DbInvestment[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbInvestment>(db, 'SELECT * FROM investments ORDER BY name')
 }
 export async function getInvestmentHistory(): Promise<DbInvestmentHistory[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbInvestmentHistory>(db, 'SELECT * FROM investment_history ORDER BY month')
 }
 /** Cria o investimento com o valor inicial registrado em `month` (YYYY-MM; padrão: mês atual). */
@@ -1673,7 +1631,7 @@ export async function createInvestment(
   month?: string,
   groupKey?: string | null
 ): Promise<DbInvestment> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO investments (name, type, amount, currency, groupKey) VALUES (?, ?, ?, ?, ?)', [name, type, amount, currency, groupKey ?? null])
   const id = lastInsertId(db)
   run(db, 'INSERT INTO investment_history (investmentId, month, amount) VALUES (?, ?, ?)', [id, month || currentMonthKey(), amount])
@@ -1681,7 +1639,7 @@ export async function createInvestment(
 }
 /** Upsert an investment's value for a given month (reabre se o mês estava encerrado). */
 export async function setInvestmentValue(investmentId: number, month: string, amount: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const existing = getOne<DbInvestmentHistory>(
     db,
     'SELECT * FROM investment_history WHERE investmentId = ? AND month = ?',
@@ -1700,7 +1658,7 @@ export async function setInvestmentValue(investmentId: number, month: string, am
  * anterior, o investimento nunca existiu antes desse mês e é excluído por completo.
  */
 export async function closeInvestment(id: number, month: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM investment_history WHERE investmentId = ? AND month >= ?', [id, month])
   const before = getOne<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM investment_history WHERE investmentId = ?', [id])
   if (!before?.n) {
@@ -1711,23 +1669,23 @@ export async function closeInvestment(id: number, month: string): Promise<void> 
   syncInvestmentLatest(db, id)
 }
 export async function renameInvestment(id: number, name: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE investments SET name = ? WHERE id = ?', [name, id])
 }
 /** Muda o grupo do investimento (null = volta a inferir pelo tipo). A sincronização não mexe nisso. */
 export async function setInvestmentGroup(id: number, groupKey: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE investments SET groupKey = ? WHERE id = ?', [groupKey, id])
 }
 
 // ── Grupos de investimento ──
 export async function getInvestmentGroups(): Promise<InvestmentGroupDef[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder, label')
 }
 /** Cria um grupo no fim da lista (antes de "Outros", se ele for o último). */
 export async function createInvestmentGroup(label: string, icon: string): Promise<InvestmentGroupDef> {
-  const db = await getDb()
+  const db = await conexao()
   const last = getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder DESC, label DESC LIMIT 1')
   let order = (last?.sortOrder ?? 0) + 10
   if (last?.key === 'outros') {
@@ -1740,12 +1698,12 @@ export async function createInvestmentGroup(label: string, icon: string): Promis
   return getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups WHERE key = ?', [key])!
 }
 export async function updateInvestmentGroup(key: string, label: string, icon: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE investment_groups SET label = ?, icon = ? WHERE key = ?', [label, icon || '📦', key])
 }
 /** Exclui um grupo criado (os padrão não); os itens dele voltam ao grupo inferido pelo tipo. */
 export async function deleteInvestmentGroup(key: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const g = getOne<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups WHERE key = ?', [key])
   if (!g || g.builtin) return
   run(db, 'UPDATE investments SET groupKey = NULL WHERE groupKey = ?', [key])
@@ -1753,7 +1711,7 @@ export async function deleteInvestmentGroup(key: string): Promise<void> {
 }
 /** Troca a posição do grupo com o vizinho (dir −1 = sobe, 1 = desce). */
 export async function moveInvestmentGroup(key: string, dir: -1 | 1): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const all = getAll<InvestmentGroupDef>(db, 'SELECT * FROM investment_groups ORDER BY sortOrder, label')
   const i = all.findIndex((g) => g.key === key)
   const j = i + dir
@@ -1773,18 +1731,18 @@ export async function setInvestmentExternal(
   type: string,
   name?: string
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   if (name) run(db, 'UPDATE investments SET name = ? WHERE id = ?', [name, id])
   run(db, 'UPDATE investments SET externalId = ?, externalName = ?, details = ?, type = ? WHERE id = ?', [externalId, externalName, details, type, id])
 }
 /** Registro mais recente do investimento (para saber valor atual / se está encerrado). */
 export async function getInvestmentLatest(id: number): Promise<DbInvestmentHistory | null> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<DbInvestmentHistory>(db, 'SELECT * FROM investment_history WHERE investmentId = ? ORDER BY month DESC LIMIT 1', [id]) ?? null
 }
 /** Exclui o investimento de todos os meses. */
 export async function deleteInvestment(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM investment_history WHERE investmentId = ?', [id])
   run(db, 'DELETE FROM investments WHERE id = ?', [id])
 }
@@ -1814,7 +1772,7 @@ export interface DbFlightWatch {
 }
 
 export async function getTrips(): Promise<DbTrip[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbTrip>(db, 'SELECT * FROM trips ORDER BY startDate IS NULL, startDate ASC')
 }
 export async function createTrip(
@@ -1826,7 +1784,7 @@ export async function createTrip(
   currency: string,
   status: string
 ): Promise<DbTrip> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO trips (origin, destination, startDate, endDate, budget, currency, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -1844,7 +1802,7 @@ export async function updateTrip(
   currency: string,
   status: string
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE trips SET origin = ?, destination = ?, startDate = ?, endDate = ?, budget = ?, currency = ?, status = ? WHERE id = ?',
@@ -1852,12 +1810,12 @@ export async function updateTrip(
   )
 }
 export async function deleteTrip(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM trips WHERE id = ?', [id])
 }
 
 export async function getFlightWatches(): Promise<DbFlightWatch[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbFlightWatch>(db, 'SELECT * FROM flight_watches ORDER BY id DESC')
 }
 export async function createFlightWatch(
@@ -1868,7 +1826,7 @@ export async function createFlightWatch(
   currency: string,
   lastChecked: string
 ): Promise<DbFlightWatch> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO flight_watches (tripId, origin, destination, price, currency, lastChecked) VALUES (?, ?, ?, ?, ?, ?)',
@@ -1877,7 +1835,7 @@ export async function createFlightWatch(
   return getOne<DbFlightWatch>(db, 'SELECT * FROM flight_watches WHERE id = ?', [lastInsertId(db)])!
 }
 export async function deleteFlightWatch(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM flight_watches WHERE id = ?', [id])
 }
 
@@ -1886,7 +1844,7 @@ export async function updateFlightWatchPrice(
   price: number,
   lastChecked: string
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE flight_watches SET price = ?, lastChecked = ? WHERE id = ?', [price, lastChecked, id])
 }
 
@@ -1899,12 +1857,12 @@ export interface DbTripDocument {
 }
 
 export async function getTripDocuments(tripId: number): Promise<DbTripDocument[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbTripDocument>(db, 'SELECT * FROM trip_documents WHERE tripId = ?', [tripId])
 }
 
 export async function setTripDocument(tripId: number, item: string, checked: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     `INSERT INTO trip_documents (tripId, item, checked) VALUES (?, ?, ?)
@@ -1958,7 +1916,7 @@ export interface DbPromptExecution {
 // ── Skills ──────────────────────────────────────────────────────────────────
 
 export async function getSkills(): Promise<DbSkill[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbSkill>(db, 'SELECT * FROM skills ORDER BY isFavorite DESC, updatedAt DESC')
 }
 
@@ -1969,7 +1927,7 @@ export async function createSkill(
   tags: string,
   content: string
 ): Promise<DbSkill> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   const id = randomUUID()
   run(
@@ -1989,7 +1947,7 @@ export async function updateSkill(
   tags: string,
   content: string
 ): Promise<DbSkill> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE skills SET name = ?, description = ?, category = ?, tags = ?, content = ?, updatedAt = ? WHERE id = ?',
@@ -1999,23 +1957,23 @@ export async function updateSkill(
 }
 
 export async function deleteSkill(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM skills WHERE id = ?', [id])
 }
 
 export async function toggleSkillFavorite(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE skills SET isFavorite = 1 - isFavorite WHERE id = ?', [id])
 }
 
 export async function incrementSkillUsage(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE skills SET usageCount = usageCount + 1 WHERE id = ?', [id])
 }
 
 /** Import a skill object; assigns a fresh id if the incoming id already exists (no clobber). */
 export async function importSkill(s: Partial<DbSkill> & { name: string }): Promise<DbSkill> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   const exists = s.id ? getOne<DbSkill>(db, 'SELECT id FROM skills WHERE id = ?', [s.id]) : null
   const id = exists || !s.id ? randomUUID() : s.id
@@ -2041,7 +1999,7 @@ export async function importSkill(s: Partial<DbSkill> & { name: string }): Promi
 // ── Agents ──────────────────────────────────────────────────────────────────
 
 export async function getAgents(): Promise<DbAgent[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbAgent>(db, 'SELECT * FROM agents ORDER BY isFavorite DESC, updatedAt DESC')
 }
 
@@ -2054,7 +2012,7 @@ export async function createAgent(
   tags: string,
   projectId: number | null = null
 ): Promise<DbAgent> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   const id = randomUUID()
   run(
@@ -2076,7 +2034,7 @@ export async function updateAgent(
   tags: string,
   projectId: number | null = null
 ): Promise<DbAgent> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE agents SET name = ?, description = ?, role = ?, systemPrompt = ?, defaultSkillIds = ?, tags = ?, projectId = ?, updatedAt = ? WHERE id = ?',
@@ -2086,17 +2044,17 @@ export async function updateAgent(
 }
 
 export async function deleteAgent(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM agents WHERE id = ?', [id])
 }
 
 export async function toggleAgentFavorite(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE agents SET isFavorite = 1 - isFavorite WHERE id = ?', [id])
 }
 
 export async function importAgent(a: Partial<DbAgent> & { name: string }): Promise<DbAgent> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   const exists = a.id ? getOne<DbAgent>(db, 'SELECT id FROM agents WHERE id = ?', [a.id]) : null
   const id = exists || !a.id ? randomUUID() : a.id
@@ -2127,7 +2085,7 @@ export async function importAgent(a: Partial<DbAgent> & { name: string }): Promi
 // ── Executions ────────────────────────────────────────────────────────────────
 
 export async function getExecutions(): Promise<DbPromptExecution[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbPromptExecution>(db, 'SELECT * FROM prompt_executions ORDER BY createdAt DESC')
 }
 
@@ -2138,7 +2096,7 @@ export async function createExecution(
   finalPrompt: string,
   response: string | null
 ): Promise<DbPromptExecution> {
-  const db = await getDb()
+  const db = await conexao()
   const id = randomUUID()
   run(
     db,
@@ -2157,7 +2115,7 @@ export async function createExecution(
 }
 
 export async function deleteExecution(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM prompt_executions WHERE id = ?', [id])
 }
 
@@ -2178,11 +2136,11 @@ export interface DbStayFavorite {
   createdAt: string
 }
 export async function getStayFavorites(): Promise<DbStayFavorite[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStayFavorite>(db, 'SELECT * FROM travel_stay_favorites ORDER BY createdAt DESC')
 }
 export async function addStayFavorite(f: DbStayFavorite): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT OR REPLACE INTO travel_stay_favorites (id, tripId, provider, listingUrl, title, pricePerNight, currency, data, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -2190,7 +2148,7 @@ export async function addStayFavorite(f: DbStayFavorite): Promise<void> {
   )
 }
 export async function removeStayFavorite(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM travel_stay_favorites WHERE id = ?', [id])
 }
 
@@ -2205,11 +2163,11 @@ export interface DbStayWatch {
   createdAt: string
 }
 export async function getStayWatches(): Promise<DbStayWatch[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStayWatch>(db, 'SELECT * FROM travel_stay_watches ORDER BY createdAt DESC')
 }
 export async function addStayWatch(w: DbStayWatch): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT OR REPLACE INTO travel_stay_watches (id, city, filters, currentPrice, bestPrice, currency, lastCheckedAt, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -2217,11 +2175,11 @@ export async function addStayWatch(w: DbStayWatch): Promise<void> {
   )
 }
 export async function updateStayWatchPrice(id: string, currentPrice: number, bestPrice: number, checkedAt: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE travel_stay_watches SET currentPrice = ?, bestPrice = ?, lastCheckedAt = ? WHERE id = ?', [currentPrice, bestPrice, checkedAt, id])
 }
 export async function removeStayWatch(id: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM travel_stay_watches WHERE id = ?', [id])
   run(db, 'DELETE FROM travel_stay_price_history WHERE watchId = ?', [id])
 }
@@ -2234,11 +2192,11 @@ export interface DbStayPricePoint {
   currency: string
 }
 export async function getStayPriceHistory(watchId: string): Promise<DbStayPricePoint[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStayPricePoint>(db, 'SELECT * FROM travel_stay_price_history WHERE watchId = ? ORDER BY checkedAt ASC', [watchId])
 }
 export async function addStayPricePoint(p: DbStayPricePoint): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO travel_stay_price_history (id, watchId, checkedAt, price, currency) VALUES (?, ?, ?, ?, ?)', [p.id, p.watchId, p.checkedAt, p.price, p.currency])
 }
 
@@ -2248,11 +2206,11 @@ export interface DbStaySearchHistory {
   createdAt: string
 }
 export async function getStaySearchHistory(): Promise<DbStaySearchHistory[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStaySearchHistory>(db, 'SELECT * FROM travel_stay_search_history ORDER BY id DESC LIMIT 20')
 }
 export async function addStaySearchHistory(filters: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO travel_stay_search_history (filters, createdAt) VALUES (?, ?)', [filters, new Date().toISOString()])
   // keep only the latest 20
   run(db, 'DELETE FROM travel_stay_search_history WHERE id NOT IN (SELECT id FROM travel_stay_search_history ORDER BY id DESC LIMIT 20)')
@@ -2275,7 +2233,7 @@ export interface DbContact {
   createdAt: string
 }
 export async function getContacts(): Promise<DbContact[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbContact>(db, 'SELECT * FROM contacts ORDER BY name COLLATE NOCASE ASC')
 }
 export async function createContact(
@@ -2288,7 +2246,7 @@ export async function createContact(
   context: string | null,
   nextFollowUp: string | null
 ): Promise<DbContact> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO contacts (name, location, country, state, birthday, interests, context, nextFollowUp, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -2308,7 +2266,7 @@ export async function updateContact(
   lastContactAt: string | null,
   nextFollowUp: string | null
 ): Promise<DbContact> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE contacts SET name = ?, location = ?, country = ?, state = ?, birthday = ?, interests = ?, context = ?, lastContactAt = ?, nextFollowUp = ? WHERE id = ?',
@@ -2318,12 +2276,12 @@ export async function updateContact(
 }
 /** Mark a conversation now: set lastContactAt and clear the follow-up. */
 export async function logContact(id: number): Promise<DbContact> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE contacts SET lastContactAt = ?, nextFollowUp = NULL WHERE id = ?', [new Date().toISOString(), id])
   return getOne<DbContact>(db, 'SELECT * FROM contacts WHERE id = ?', [id])!
 }
 export async function deleteContact(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM contacts WHERE id = ?', [id])
 }
 
@@ -2339,24 +2297,24 @@ export interface DbRule {
   createdAt: string
 }
 export async function getRules(): Promise<DbRule[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbRule>(db, 'SELECT * FROM rules ORDER BY id ASC')
 }
 export async function createRule(type: string, params: string): Promise<DbRule> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO rules (type, enabled, params, createdAt) VALUES (?, 1, ?, ?)', [type, params, new Date().toISOString()])
   return getOne<DbRule>(db, 'SELECT * FROM rules WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateRule(id: number, enabled: number, params: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE rules SET enabled = ?, params = ? WHERE id = ?', [enabled, params, id])
 }
 export async function setRuleFired(id: number, at: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE rules SET lastFiredAt = ? WHERE id = ?', [at, id])
 }
 export async function deleteRule(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM rules WHERE id = ?', [id])
 }
 
@@ -2370,24 +2328,24 @@ export interface DbScheduledJob {
   createdAt: string
 }
 export async function getScheduledJobs(): Promise<DbScheduledJob[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbScheduledJob>(db, 'SELECT * FROM scheduled_jobs ORDER BY id ASC')
 }
 export async function createScheduledJob(name: string, prompt: string, hour: number): Promise<DbScheduledJob> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO scheduled_jobs (name, prompt, hour, enabled, createdAt) VALUES (?, ?, ?, 1, ?)', [name, prompt, hour, new Date().toISOString()])
   return getOne<DbScheduledJob>(db, 'SELECT * FROM scheduled_jobs WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateScheduledJob(id: number, name: string, prompt: string, hour: number, enabled: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE scheduled_jobs SET name = ?, prompt = ?, hour = ?, enabled = ? WHERE id = ?', [name, prompt, hour, enabled, id])
 }
 export async function setJobRan(id: number, at: string): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE scheduled_jobs SET lastRunAt = ? WHERE id = ?', [at, id])
 }
 export async function deleteScheduledJob(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM scheduled_jobs WHERE id = ?', [id])
 }
 
@@ -2407,7 +2365,7 @@ export interface DbGoal {
   createdAt: string
 }
 export async function getGoals(month: string): Promise<DbGoal[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbGoal>(db, 'SELECT * FROM goals WHERE month = ? ORDER BY done ASC, id ASC', [month])
 }
 export async function createGoal(
@@ -2418,7 +2376,7 @@ export async function createGoal(
   target: number,
   unit: string | null
 ): Promise<DbGoal> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO goals (month, title, kind, refId, target, current, unit, done, createdAt) VALUES (?, ?, ?, ?, ?, 0, ?, 0, ?)',
@@ -2434,12 +2392,12 @@ export async function updateGoal(
   unit: string | null,
   done: number
 ): Promise<DbGoal> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE goals SET title = ?, target = ?, current = ?, unit = ?, done = ? WHERE id = ?', [title, target, current, unit, done, id])
   return getOne<DbGoal>(db, 'SELECT * FROM goals WHERE id = ?', [id])!
 }
 export async function deleteGoal(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM goals WHERE id = ?', [id])
 }
 
@@ -2492,7 +2450,7 @@ export interface DbStudyFlashcard {
 
 // ── Topics ──
 export async function getStudyTopics(): Promise<DbStudyTopic[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStudyTopic>(db, 'SELECT * FROM study_topics ORDER BY priority DESC, name ASC')
 }
 export async function createStudyTopic(
@@ -2503,7 +2461,7 @@ export async function createStudyTopic(
   priority: number,
   color: string
 ): Promise<DbStudyTopic> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO study_topics (name, category, status, targetDate, priority, color, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -2520,7 +2478,7 @@ export async function updateStudyTopic(
   priority: number,
   color: string
 ): Promise<DbStudyTopic> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE study_topics SET name = ?, category = ?, status = ?, targetDate = ?, priority = ?, color = ? WHERE id = ?',
@@ -2529,9 +2487,9 @@ export async function updateStudyTopic(
   return getOne<DbStudyTopic>(db, 'SELECT * FROM study_topics WHERE id = ?', [id])!
 }
 export async function deleteStudyTopic(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   // Estudos v2: limpeza explícita (o PRAGMA foreign_keys do sql.js não sobrevive ao export do
-  // saveDb, então a cascata não é garantida; sobras com uid impediriam restaurar a cópia do tópico)
+  // gravação, então a cascata não é garantida; sobras com uid impediriam restaurar a cópia do tópico)
   for (const t of ['study_v2_events', 'study_v2_attempts', 'study_v2_current', 'study_v2_artifacts', 'study_v2_findings', 'study_v2_reviews', 'study_v2_curriculum_map', 'study_v2_entities', 'study_v2_topic_state', 'study_v2_curricula', 'study_v2_profiles', 'study_v2_runs']) {
     try {
       run(db, `DELETE FROM ${t} WHERE topicId = ?`, [id])
@@ -2542,15 +2500,15 @@ export async function deleteStudyTopic(id: number): Promise<void> {
 
 // ── Roadmap nodes ──
 export async function getStudyNodes(topicId: number): Promise<DbStudyNode[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStudyNode>(db, 'SELECT * FROM study_nodes WHERE topicId = ? ORDER BY orderIndex ASC, id ASC', [topicId])
 }
 export async function getAllStudyNodes(): Promise<DbStudyNode[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStudyNode>(db, 'SELECT * FROM study_nodes')
 }
 export async function getAllStudyNotes(): Promise<DbStudyNote[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStudyNote>(db, 'SELECT * FROM study_notes')
 }
 export async function createStudyNode(
@@ -2560,7 +2518,7 @@ export async function createStudyNode(
   description: string | null,
   estimatedHours: number | null
 ): Promise<DbStudyNode> {
-  const db = await getDb()
+  const db = await conexao()
   // append at the end of its sibling group
   const siblings = getAll<{ n: number }>(
     db,
@@ -2582,7 +2540,7 @@ export async function updateStudyNode(
   status: string,
   estimatedHours: number | null
 ): Promise<DbStudyNode> {
-  const db = await getDb()
+  const db = await conexao()
   const completedAt = status === 'done' ? new Date().toISOString() : null
   run(
     db,
@@ -2592,7 +2550,7 @@ export async function updateStudyNode(
   return getOne<DbStudyNode>(db, 'SELECT * FROM study_nodes WHERE id = ?', [id])!
 }
 export async function deleteStudyNode(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   // delete the whole subtree (self-ref FK cascade isn't reliable in sql.js)
   const all = getAll<DbStudyNode>(db, 'SELECT id, parentId FROM study_nodes')
   const toDelete = new Set<number>([id])
@@ -2614,7 +2572,7 @@ export async function deleteStudyNode(id: number): Promise<void> {
  * (dropping a node into its own subtree).
  */
 export async function reorderStudyNode(id: number, newParentId: number | null, newIndex: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const n = getOne<DbStudyNode>(db, 'SELECT * FROM study_nodes WHERE id = ?', [id])
   if (!n) return
   // guard against cycles: newParent must not be the node or any descendant
@@ -2647,7 +2605,7 @@ export async function reorderStudyNode(id: number, newParentId: number | null, n
 
 /** Swap orderIndex with the previous/next sibling (same topic + parent). */
 export async function moveStudyNode(id: number, dir: 'up' | 'down'): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const node = getOne<DbStudyNode>(db, 'SELECT * FROM study_nodes WHERE id = ?', [id])
   if (!node) return
   const siblings = getAll<DbStudyNode>(
@@ -2664,13 +2622,13 @@ export async function moveStudyNode(id: number, dir: 'up' | 'down'): Promise<voi
 
 // ── Notes (one per node; nodeId null = topic-level) ──
 export async function getStudyNote(topicId: number, nodeId: number | null): Promise<DbStudyNote | null> {
-  const db = await getDb()
+  const db = await conexao()
   return nodeId == null
     ? getOne<DbStudyNote>(db, 'SELECT * FROM study_notes WHERE topicId = ? AND nodeId IS NULL', [topicId])
     : getOne<DbStudyNote>(db, 'SELECT * FROM study_notes WHERE nodeId = ?', [nodeId])
 }
 export async function saveStudyNote(topicId: number, nodeId: number | null, content: string): Promise<DbStudyNote> {
-  const db = await getDb()
+  const db = await conexao()
   const existing = await getStudyNote(topicId, nodeId)
   const now = new Date().toISOString()
   if (existing) {
@@ -2683,7 +2641,7 @@ export async function saveStudyNote(topicId: number, nodeId: number | null, cont
 
 // ── Flashcards ──
 export async function getStudyFlashcards(topicId?: number): Promise<DbStudyFlashcard[]> {
-  const db = await getDb()
+  const db = await conexao()
   return topicId == null
     ? getAll<DbStudyFlashcard>(db, 'SELECT * FROM study_flashcards ORDER BY id DESC')
     : getAll<DbStudyFlashcard>(db, 'SELECT * FROM study_flashcards WHERE topicId = ? ORDER BY id DESC', [topicId])
@@ -2711,7 +2669,7 @@ export async function createStudyFlashcard(
   front: string,
   back: string
 ): Promise<DbStudyFlashcard> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'INSERT INTO study_flashcards (topicId, nodeId, front, back, createdAt) VALUES (?, ?, ?, ?, ?)',
@@ -2722,12 +2680,12 @@ export async function createStudyFlashcard(
   return getOne<DbStudyFlashcard>(db, 'SELECT * FROM study_flashcards WHERE id = ?', [cardId])!
 }
 export async function updateStudyFlashcard(id: number, front: string, back: string): Promise<DbStudyFlashcard> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE study_flashcards SET front = ?, back = ? WHERE id = ?', [front, back, id])
   return getOne<DbStudyFlashcard>(db, 'SELECT * FROM study_flashcards WHERE id = ?', [id])!
 }
 export async function deleteStudyFlashcard(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM study_flashcards WHERE id = ?', [id])
 }
 /** Persist the SRS schedule computed in the renderer, and log the review. */
@@ -2740,7 +2698,7 @@ export async function reviewStudyFlashcard(
   lastReviewedAt: string,
   rating?: string | null
 ): Promise<DbStudyFlashcard> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     'UPDATE study_flashcards SET easeFactor = ?, intervalDays = ?, repetitions = ?, nextReviewAt = ?, lastReviewedAt = ? WHERE id = ?',
@@ -2763,7 +2721,7 @@ export async function reviewStudyFlashcard(
 
 /** Contagem de flashcards revisados por dia (chave local YYYY-MM-DD) num intervalo [startISO, endISO). */
 export async function getStudyReviewCountsByDay(startISO: string, endISO: string): Promise<{ date: string; count: number }[]> {
-  const db = await getDb()
+  const db = await conexao()
   const rows = getAll<{ reviewedAt: string }>(
     db,
     'SELECT reviewedAt FROM study_review_log WHERE reviewedAt >= ? AND reviewedAt < ?',
@@ -2789,11 +2747,11 @@ export interface DbStudyQuizAttempt {
   createdAt: string
 }
 export async function getStudyQuizAttempts(topicId: number): Promise<DbStudyQuizAttempt[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbStudyQuizAttempt>(db, 'SELECT * FROM study_quiz_attempts WHERE topicId = ? ORDER BY createdAt DESC LIMIT 20', [topicId])
 }
 export async function createStudyQuizAttempt(topicId: number, score: number, total: number, durationMs: number | null): Promise<DbStudyQuizAttempt> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO study_quiz_attempts (topicId, score, total, durationMs, createdAt) VALUES (?, ?, ?, ?, ?)', [topicId, score, total, durationMs, new Date().toISOString()])
   return getOne<DbStudyQuizAttempt>(db, 'SELECT * FROM study_quiz_attempts WHERE id = ?', [lastInsertId(db)])!
 }
@@ -2806,7 +2764,7 @@ export interface StudyBundle {
   flashcards: DbStudyFlashcard[]
 }
 export async function getStudyBundle(topicId: number): Promise<StudyBundle | null> {
-  const db = await getDb()
+  const db = await conexao()
   const topic = getOne<DbStudyTopic>(db, 'SELECT * FROM study_topics WHERE id = ?', [topicId])
   if (!topic) return null
   return {
@@ -2818,7 +2776,7 @@ export async function getStudyBundle(topicId: number): Promise<StudyBundle | nul
 }
 /** Recreate a topic from a bundle, assigning fresh ids and remapping parent/node refs. */
 export async function importStudyBundle(bundle: StudyBundle): Promise<number> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   const t = bundle.topic
   run(
@@ -2904,7 +2862,7 @@ export interface DbAiUsage {
   isError: number
 }
 export async function recordAiUsage(u: AiUsageInput): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     `INSERT INTO ai_usage (createdAt, source, projectId, model, inputTokens, outputTokens, cacheReadTokens, cacheCreationTokens, costUsd, durationMs, numTurns, isError)
@@ -2927,7 +2885,7 @@ export async function recordAiUsage(u: AiUsageInput): Promise<void> {
 }
 /** Execuções no intervalo [from, to) (ISO), com o nome do projeto quando houver. */
 export async function getAiUsage(from: string, to: string): Promise<DbAiUsage[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbAiUsage>(
     db,
     `SELECT u.*, p.name AS projectName, p.color AS projectColor
@@ -2952,16 +2910,16 @@ export interface DbAiChamada {
 }
 
 export async function getAiChamadas(): Promise<DbAiChamada[]> {
-  return getAll<DbAiChamada>(await getDb(), 'SELECT * FROM ai_chamadas')
+  return getAll<DbAiChamada>(await conexao(), 'SELECT * FROM ai_chamadas')
 }
 
 export async function getAiChamada(id: string): Promise<DbAiChamada | null> {
-  return getOne<DbAiChamada>(await getDb(), 'SELECT * FROM ai_chamadas WHERE id = ?', [id])
+  return getOne<DbAiChamada>(await conexao(), 'SELECT * FROM ai_chamadas WHERE id = ?', [id])
 }
 
 /** Grava o motor escolhido (null = padrão da chamada). Modelo/effort são do motor: voltam ao padrão. */
 export async function setAiChamadaMotor(id: string, motor: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     `INSERT INTO ai_chamadas (id, motor, modelo, effort, updatedAt) VALUES (?, ?, NULL, NULL, ?)
@@ -2972,7 +2930,7 @@ export async function setAiChamadaMotor(id: string, motor: string | null): Promi
 
 /** Grava modelo e effort (null = padrão do motor em uso). */
 export async function setAiChamadaModelo(id: string, modelo: string | null, effort: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     `INSERT INTO ai_chamadas (id, modelo, effort, updatedAt) VALUES (?, ?, ?, ?)
@@ -2983,7 +2941,7 @@ export async function setAiChamadaModelo(id: string, modelo: string | null, effo
 
 /** Grava o prompt sobrescrito (null = usar o padrão naquele campo). */
 export async function setAiChamadaPrompt(id: string, template: string | null, sistema: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(
     db,
     `INSERT INTO ai_chamadas (id, template, sistema, updatedAt) VALUES (?, ?, ?, ?)
@@ -3014,7 +2972,7 @@ export interface NotificationInput {
 const NOTIFICATIONS_KEEP = 500
 
 export async function createNotification(n: NotificationInput): Promise<DbNotification> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO notifications (createdAt, title, body, source, page) VALUES (?, ?, ?, ?, ?)', [
     new Date().toISOString(),
     n.title,
@@ -3022,7 +2980,7 @@ export async function createNotification(n: NotificationInput): Promise<DbNotifi
     n.source || 'sistema',
     n.page ?? null
   ])
-  // sql.js é síncrono: a última linha é a recém-inserida (last_insert_rowid zera após o export do saveDb)
+  // sql.js é síncrono: a última linha é a recém-inserida (e o mesmo vale para um driver nativo)
   const created = getOne<DbNotification>(db, 'SELECT * FROM notifications ORDER BY id DESC LIMIT 1')!
   if (created.id > NOTIFICATIONS_KEEP) {
     run(db, 'DELETE FROM notifications WHERE id <= ?', [created.id - NOTIFICATIONS_KEEP])
@@ -3031,17 +2989,17 @@ export async function createNotification(n: NotificationInput): Promise<DbNotifi
 }
 
 export async function getNotifications(limit = 100): Promise<DbNotification[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbNotification>(db, 'SELECT * FROM notifications ORDER BY id DESC LIMIT ?', [limit])
 }
 
 export async function getUnreadNotificationCount(): Promise<number> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM notifications WHERE readAt IS NULL')?.n ?? 0
 }
 
 export async function markNotificationRead(id: number, read = true): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE notifications SET readAt = ? WHERE id = ?', [read ? new Date().toISOString() : null, id])
 }
 
@@ -3055,18 +3013,18 @@ function notificationScopeSql(scope?: NotificationScope): string {
 }
 
 export async function markAllNotificationsRead(scope?: NotificationScope): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, `UPDATE notifications SET readAt = ? WHERE readAt IS NULL${notificationScopeSql(scope)}`, [new Date().toISOString()])
 }
 
 export async function deleteNotification(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM notifications WHERE id = ?', [id])
 }
 
 /** Remove todas (onlyRead = só as já lidas). */
 export async function clearNotifications(onlyRead = false, scope?: NotificationScope): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, `DELETE FROM notifications WHERE 1 = 1${onlyRead ? ' AND readAt IS NOT NULL' : ''}${notificationScopeSql(scope)}`)
 }
 
@@ -3086,7 +3044,7 @@ export function normName(s: string): string {
 }
 
 /** "[RickOS] corrigir bug" ou "corrigir bug #rickos" → projeto + título limpo. */
-function detectProjectMention(db: Database, title: string): { projectId: number; title: string } | null {
+function detectProjectMention(db: Conexao, title: string): { projectId: number; title: string } | null {
   const projects = getAll<{ id: number; name: string }>(db, 'SELECT id, name FROM projects')
   if (!projects.length) return null
   const find = (raw: string): number | null => {
@@ -3113,7 +3071,7 @@ function detectProjectMention(db: Database, title: string): { projectId: number;
 }
 
 export async function getProject(id: number): Promise<DbProject | null> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
 }
 
@@ -3128,14 +3086,14 @@ export interface DbProjectEvent {
 }
 
 export async function addProjectEvent(projectId: number, kind: string, text: string | null, fromStatus: string | null = null, toStatus: string | null = null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO project_events (projectId, kind, fromStatus, toStatus, text, createdAt) VALUES (?, ?, ?, ?, ?, ?)', [
     projectId, kind, fromStatus, toStatus, text, new Date().toISOString()
   ])
 }
 
 export async function getProjectEvents(projectId?: number | null, limit = 200): Promise<DbProjectEvent[]> {
-  const db = await getDb()
+  const db = await conexao()
   if (projectId != null) {
     return getAll<DbProjectEvent>(db, 'SELECT * FROM project_events WHERE projectId = ? ORDER BY createdAt DESC LIMIT ?', [projectId, limit])
   }
@@ -3156,7 +3114,7 @@ export async function patchProject(
   fields: Record<string, string | number | null>,
   opts: { linkTodo?: boolean } = {}
 ): Promise<DbProject> {
-  const db = await getDb()
+  const db = await conexao()
   const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
   if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
   const cols: string[] = []
@@ -3204,7 +3162,7 @@ export interface ProjectStatusPayload {
 /** Muda a situação registrando a decisão no histórico (motivo de pausa/encerramento, retomada, etc.). */
 export async function setProjectStatus(id: number, status: string, payload: ProjectStatusPayload = {}): Promise<DbProject> {
   if (!(PROJECT_STATUSES as readonly string[]).includes(status)) throw new Error(tt('db.situacaoInvalida', { status }))
-  const db = await getDb()
+  const db = await conexao()
   const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
   if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
   const now = new Date().toISOString()
@@ -3245,7 +3203,7 @@ export async function setProjectStatus(id: number, status: string, payload: Proj
   return getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
 }
 
-type Db = Awaited<ReturnType<typeof getDb>>
+type Db = Conexao
 
 /** Tarefa aberta do projeto que corresponde à próxima ação: a vinculada ou, sem vínculo, a de mesmo título. */
 function findNextActionTodo(db: Db, projectId: number, text: string, todoId: number | null): number | null {
@@ -3280,7 +3238,7 @@ export async function completeNextAction(
   size: string | null = null,
   nextTodoId: number | null = null
 ): Promise<DbProject> {
-  const db = await getDb()
+  const db = await conexao()
   const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
   if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
   const now = new Date().toISOString()
@@ -3304,7 +3262,7 @@ export async function completeNextAction(
 
 // ── Milestones (edição) ──
 export async function updateProjectMilestone(id: number, title: string, targetDate: string | null, cycleId: number | null, description: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE project_milestones SET title = ?, targetDate = ?, cycleId = ?, description = ? WHERE id = ?', [title, targetDate, cycleId, description, id])
 }
 
@@ -3326,23 +3284,23 @@ export interface DbProjectCycle {
 }
 
 export async function setCycleChangelog(id: number, changelog: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE project_cycles SET changelog = ? WHERE id = ?', [changelog, id])
 }
 
 export async function getProjectCycle(id: number): Promise<DbProjectCycle | null> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
 }
 
 export async function getProjectCycles(projectId?: number | null): Promise<DbProjectCycle[]> {
-  const db = await getDb()
+  const db = await conexao()
   if (projectId != null) return getAll<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE projectId = ? ORDER BY startDate DESC, id DESC', [projectId])
   return getAll<DbProjectCycle>(db, 'SELECT * FROM project_cycles ORDER BY startDate DESC, id DESC')
 }
 
 export async function createProjectCycle(projectId: number, name: string, goal: string | null, startDate: string, dueDate: string | null): Promise<DbProjectCycle> {
-  const db = await getDb()
+  const db = await conexao()
   const now = new Date().toISOString()
   run(db, 'INSERT INTO project_cycles (projectId, name, goal, startDate, dueDate, originalDueDate, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
     projectId, name, goal, startDate, dueDate, dueDate, now
@@ -3354,13 +3312,13 @@ export async function createProjectCycle(projectId: number, name: string, goal: 
 }
 
 export async function updateProjectCycle(id: number, name: string, goal: string | null, dueDate: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE project_cycles SET name = ?, goal = ?, dueDate = ?, originalDueDate = COALESCE(originalDueDate, ?) WHERE id = ?', [name, goal, dueDate, dueDate, id])
 }
 
 /** Estende o prazo do ciclo (conta extensões e registra o motivo). */
 export async function extendProjectCycle(id: number, newDueDate: string, reason: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const c = getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
   if (!c) return
   run(db, 'UPDATE project_cycles SET dueDate = ?, extensions = extensions + 1, originalDueDate = COALESCE(originalDueDate, ?) WHERE id = ?', [newDueDate, c.dueDate, id])
@@ -3370,7 +3328,7 @@ export async function extendProjectCycle(id: number, newDueDate: string, reason:
 }
 
 export async function closeProjectCycle(id: number, status: 'concluido' | 'cancelado', retrospective: string | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const c = getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
   if (!c) return
   const now = new Date().toISOString()
@@ -3381,7 +3339,7 @@ export async function closeProjectCycle(id: number, status: 'concluido' | 'cance
 }
 
 export async function deleteProjectCycle(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE project_milestones SET cycleId = NULL WHERE cycleId = ?', [id])
   run(db, 'DELETE FROM project_cycles WHERE id = ?', [id])
 }
@@ -3399,12 +3357,12 @@ export interface DbProjectNote {
 }
 
 export async function getProjectNotes(projectId: number): Promise<DbProjectNote[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE projectId = ? ORDER BY pinned DESC, createdAt DESC', [projectId])
 }
 
 export async function saveProjectNote(note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }): Promise<DbProjectNote> {
-  const db = await getDb()
+  const db = await conexao()
   if (note.id) {
     run(db, 'UPDATE project_notes SET kind = ?, title = ?, body = ?, url = ?, pinned = ? WHERE id = ?', [note.kind, note.title, note.body, note.url, note.pinned ?? 0, note.id])
     return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [note.id])!
@@ -3420,37 +3378,37 @@ export async function saveProjectNote(note: { id?: number | null; projectId: num
 }
 
 export async function deleteProjectNote(id: number): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'DELETE FROM project_notes WHERE id = ?', [id])
 }
 
 // ── Vínculos (TODOs, tags, tarefas do timer) ──
 export async function linkTodosToProject(todoIds: number[], projectId: number | null, milestoneId: number | null = null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   for (const id of todoIds) {
     run(db, 'UPDATE todos SET projectId = ?, milestoneId = ? WHERE id = ?', [projectId, milestoneId, id])
   }
 }
 
 export async function setTodoMilestone(todoId: number, milestoneId: number | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE todos SET milestoneId = ? WHERE id = ?', [milestoneId, todoId])
 }
 
 export async function setTagProject(tagId: number, projectId: number | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE tags SET projectId = ? WHERE id = ?', [projectId, tagId])
 }
 
 export async function setTaskProject(taskId: number, projectId: number | null): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'UPDATE tasks SET projectId = ? WHERE id = ?', [projectId, taskId])
 }
 
 /** Projeto de um tag (para tarefas do timer iniciadas sem projeto explícito). */
 export async function projectForTag(tagId: number | null): Promise<number | null> {
   if (tagId == null) return null
-  const db = await getDb()
+  const db = await conexao()
   const r = getOne<{ projectId: number | null }>(db, 'SELECT projectId FROM tags WHERE id = ?', [tagId])
   return r?.projectId ?? null
 }
@@ -3471,7 +3429,7 @@ export interface ProjectNumbers {
 const TASK_MINUTES = "(julianday(COALESCE(t.endTime, strftime('%Y-%m-%dT%H:%M:%fZ','now'))) - julianday(t.startTime)) * 24 * 60"
 
 export async function getProjectNumbers(): Promise<ProjectNumbers[]> {
-  const db = await getDb()
+  const db = await conexao()
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString()
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString()
   const hours = getAll<{ projectId: number; total: number; m7: number; m30: number; lastAt: string | null }>(
@@ -3514,13 +3472,13 @@ export async function getProjectNumbers(): Promise<ProjectNumbers[]> {
 
 /** Tarefas do timer de um projeto (mais recentes primeiro). */
 export async function getProjectTasks(projectId: number, limit = 100): Promise<DbTaskWithTag[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<DbTaskWithTag>(db, `${TASK_WITH_TAG_SQL} WHERE COALESCE(t.projectId, tg.projectId) = ? ORDER BY t.startTime DESC LIMIT ?`, [projectId, limit])
 }
 
 /** Horas por projeto num intervalo (para métricas). */
 export async function getProjectHours(from: string, to: string): Promise<{ projectId: number; minutes: number }[]> {
-  const db = await getDb()
+  const db = await conexao()
   return getAll<{ projectId: number; minutes: number }>(
     db,
     `SELECT COALESCE(t.projectId, tg.projectId) as projectId, CAST(ROUND(SUM(${TASK_MINUTES})) AS INTEGER) as minutes
@@ -3533,7 +3491,7 @@ export async function getProjectHours(from: string, to: string): Promise<{ proje
 
 /** Tags sem projeto com horas nos últimos 90 dias (para sugerir vínculos). */
 export async function getUnlinkedTagHours(): Promise<{ tagId: number; tagName: string; tagColor: string; minutes: number }[]> {
-  const db = await getDb()
+  const db = await conexao()
   const since = new Date(Date.now() - 90 * 86400000).toISOString()
   return getAll(
     db,
@@ -3564,7 +3522,7 @@ export interface DbProjectDelegation {
 }
 
 export async function createDelegation(d: { projectId: number; action: string; instructions: string | null; repoPath: string; branch: string; worktreePath: string; baseRef: string | null }): Promise<DbProjectDelegation> {
-  const db = await getDb()
+  const db = await conexao()
   run(db, 'INSERT INTO project_delegations (projectId, action, instructions, repoPath, branch, worktreePath, baseRef, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
     d.projectId, d.action, d.instructions, d.repoPath, d.branch, d.worktreePath, d.baseRef, new Date().toISOString()
   ])
@@ -3572,19 +3530,19 @@ export async function createDelegation(d: { projectId: number; action: string; i
 }
 
 export async function updateDelegation(id: number, fields: Partial<Pick<DbProjectDelegation, 'status' | 'output' | 'error' | 'prUrl' | 'finishedAt'>>): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const keys = Object.keys(fields) as (keyof typeof fields)[]
   if (!keys.length) return
   run(db, `UPDATE project_delegations SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => fields[k] ?? null), id])
 }
 
 export async function getDelegation(id: number): Promise<DbProjectDelegation | null> {
-  const db = await getDb()
+  const db = await conexao()
   return getOne<DbProjectDelegation>(db, 'SELECT * FROM project_delegations WHERE id = ?', [id])
 }
 
 export async function getDelegations(projectId?: number | null): Promise<DbProjectDelegation[]> {
-  const db = await getDb()
+  const db = await conexao()
   if (projectId != null) return getAll<DbProjectDelegation>(db, 'SELECT * FROM project_delegations WHERE projectId = ? ORDER BY createdAt DESC', [projectId])
   return getAll<DbProjectDelegation>(db, 'SELECT * FROM project_delegations ORDER BY createdAt DESC LIMIT 100')
 }

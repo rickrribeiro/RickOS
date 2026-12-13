@@ -3,7 +3,8 @@ import os from 'os'
 import { join } from 'path'
 import fs from 'fs'
 import path from 'path'
-import { getDb, saveDb, dbFilePath, listSnapshots, arquivoDoSnapshot, backupDbFile } from './database/db'
+import { dbFilePath, listSnapshots, arquivoDoSnapshot, backupDbFile } from './database/db'
+import { sincronizarArquivo } from './database/sql'
 import { substituirBanco } from './database/substituicao'
 import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
 import {
@@ -1087,8 +1088,7 @@ ipcMain.handle('transactions:bulk', async (_, rows: Omit<DbTransaction, 'id'>[])
 ipcMain.handle('finance:resetImportedData', async () => {
   const backup = backupDbFile('timetracker.backup-pre-reset-financas')
   if (!backup) throw new Error(tt('rpc.bancoNaoCarregadoNadaFoi'))
-  const removed = await resetFinanceImportedData()
-  saveDb()
+  const removed = await resetFinanceImportedData() // transação: já gravada ao retornar
   return { backup, removed }
 })
 
@@ -1613,8 +1613,7 @@ ipcMain.handle('ai:cancel', (_, runId: string) => {
 // Download of the DB file itself is served by GET /api/export/db (see server/index.ts).
 /** Tamanho atual do arquivo do banco (bytes), após persistir o que está em memória. */
 ipcMain.handle('app:dbSize', async () => {
-  await getDb()
-  saveDb()
+  await sincronizarArquivo()
   return fs.statSync(dbFilePath()).size
 })
 

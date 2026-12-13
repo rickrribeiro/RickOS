@@ -3,7 +3,8 @@ import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
 import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { getDb, saveDb, encerrarPersistencia, dbFilePath, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { encerrarPersistencia, dbFilePath, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { conexao, sincronizarArquivo } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
@@ -55,7 +56,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
         'Use só em rede privada criptografada (ex.: VPN) ou atrás de um proxy HTTPS com RICKOS_PUBLIC_URL=https://…'
     )
 
-  await getDb()
+  await conexao() // abre (e migra, se preciso) o banco antes de aceitar requisições
   await loadServerLocale()
   snapshotDailyIfNeeded()
   await recuperarEstudosNoBoot()
@@ -193,8 +194,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   })
 
   app.get('/api/export/db', async (_req, reply) => {
-    await getDb()
-    saveDb()
+    await sincronizarArquivo()
     const now = new Date()
     const pad = (n: number): string => String(n).padStart(2, '0')
     const name = `timetracker_snapshot_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.sqlite`
