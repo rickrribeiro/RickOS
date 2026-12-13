@@ -49,6 +49,11 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   if (!isLocalHost(cfg.host) && !cfg.token) {
     throw new Error(tt('rpc.rickosTokenEObrigatorioQuando', { host: cfg.host }))
   }
+  if (!isLocalHost(cfg.host) && !cfg.publicUrl.startsWith('https://'))
+    console.warn(
+      `[rickOS] servidor exposto em ${cfg.host} sem HTTPS: chave e cookie trafegam em texto claro nesta rede. ` +
+        'Use só em rede privada criptografada (ex.: VPN) ou atrás de um proxy HTTPS com RICKOS_PUBLIC_URL=https://…'
+    )
 
   await getDb()
   await loadServerLocale()
