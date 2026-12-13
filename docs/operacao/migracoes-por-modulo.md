@@ -1,0 +1,72 @@
+# Migrações por módulo
+
+Desde a Fase 3 a lista central `MIGRATIONS` (`server/database/db.ts`) está **congelada em v53** (`VERSAO_LEGADA`;
+o teste `migracoes-lista` falha se crescer). Migração nova é declarada no manifesto do servidor do módulo dono da
+tabela e aplicada pelo executor central (`server/database/migracoesDeModulos.ts`).
+
+## Como declarar
+
+```ts
+// server/<modulo>/manifesto.ts
+export const manifesto = definirModuloServidor({
+  id: 'entretenimento',
+  migracoes: [
+    { id: '0001-indice-por-status', descricao: 'acelera a Biblioteca', sql: ['CREATE INDEX IF NOT EXISTS idx_ent_works_status ON ent_works(status)'] }
+  ]
+})
+```
+
+- `id` estável (minúsculas, dígitos, hífen) e **nunca editado nem renomeado** depois de aplicado; para mudar algo,
+  crie outra migração. A chave global é `<modulo>:<id>`.
+- `sql`: um comando por item; sem `BEGIN`/`COMMIT`/`SAVEPOINT`/`PRAGMA`/`ATTACH`/`VACUUM` (recusados).
+- Ordem: as anteriores do mesmo módulo vêm antes; entre módulos, `dependeDe: ['<modulo>:<id>']`; o resto segue a
+  ordem do registro de módulos (topológica, desempate alfabético). Determinística e independente da lista.
+- Tabela nova precisa de dono em `scripts/arquitetura/propriedade.ts` (o teste `arquitetura-dados` acusa).
+
+## O que acontece na abertura
+
+1. O nível de schema do build é `53 + número de migrações de módulo declaradas` (`versaoAlvo()`, também no
+   `/api/health` e no `build-info.json` do release). Banco num nível maior é recusado pelo cabeçalho, sem ler mais.
+2. Com o banco aberto, antes de gravar: o registro `rickos_migracoes` é conferido. Recusa (nada gravado) se o banco
+   tem migração que este build não conhece (veio de um build mais novo ou de outra linha de desenvolvimento no mesmo
+   nível), se alguma aplicada mudou (checksum do SQL normalizado: espaços, comentários e maiúsculas não contam) ou se
+   nível e registro não batem.
+3. Pendentes são aplicadas em ordem, num `SAVEPOINT` dentro da transação de abertura (nativo) ou em memória antes
+   da primeira gravação (sql.js): falha no meio = nada aplicado. Uma migração não pode aumentar as violações de
+   chave estrangeira.
+4. O ensaio da abertura (transação desfeita) já roda as migrações; se o schema muda, a cópia
+   `pre-migracao-v<de>-v<para>-<data>.db` é gravada antes. Queda do processo no meio: a transação é desfeita e a
+   próxima abertura recomeça (testado com SIGKILL).
+5. **Ativação preguiçosa:** sem migração de módulo pendente, nada muda (nem a tabela de registro é criada, nem o
+   nível, nem o fingerprint do schema).
+
+## A primeira migração por módulo fecha a reversão de motor
+
+O 341ee46 (degrau 1, sql.js) abre até v53. A primeira migração por módulo leva o banco a v54:
+
+- o log mostra `AVISO: primeira migração por módulo neste banco (v53 -> v54)… Para voltar: <cópia>`;
+- o 341ee46 recusa o arquivo **sem tocar nele**, e `motor-banco reverter --schema-maximo 53` recusa (só leitura
+  até aceitar o schema; também não toca em nada). Coberto por `server/__tests__/reversao-motor-341ee46.test.ts`,
+  que roda o 341ee46 real extraído com `git archive`.
+
+Para voltar ao degrau 1 depois disso:
+
+1. Pare o servidor.
+2. Use a cópia `pre-migracao-v53-v54-*.db` da pasta de dados (tudo o que foi gravado depois dela se perde):
+   `node scripts/stable/rollback.mjs --instalacao <inst> --restaurar-banco <cópia>` restaura e volta o release.
+3. Se o destino é o sql.js, rode antes `motor-banco reverter --schema-maximo 53` sobre a cópia restaurada.
+
+Enquanto o degrau 2 estiver em observação, não promova release com migração por módulo.
+
+## Stable
+
+A promoção autoriza a migração como sempre: `RICKOS_AUTORIZAR_MIGRACAO=v<de>-v<para>`, com `<para>` = nível do
+release. O `rollback.mjs` pede a cópia `pre-migracao-v<nível do release>-v…` quando o banco está acima do nível do
+release de destino.
+
+## Limites conhecidos
+
+- Dois builds com conjuntos diferentes de migrações e o mesmo número delas têm o mesmo nível; o registro recusa o
+  banco do outro na abertura (antes de gravar), mas o `rollback.mjs`, que só lê o cabeçalho, não percebe: a recusa
+  aparece na verificação do release depois da troca. No fluxo linear do Stable isso não acontece.
+- Migração por módulo é só SQL. Transformação de dados que precise de código fica para quando houver um caso real.

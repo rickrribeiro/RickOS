@@ -45,3 +45,20 @@ Formato curto: contexto → decisão → alternativa descartada → consequênci
   conexão) e não acrescenta garantia.
 - Proposta (Fase 4): comandos só de banco expõem uma função síncrona `(c, ...args)` e o adaptador a roda num `tx()`;
   os demais declaram `transacao: 'propria'` e continuam como estão.
+
+## ADR-A05 — Migrações por módulo: nível = 53 + aplicadas; o banco lê os manifestos por import dinâmico
+
+- Contexto: migração por módulo sem perder o que já interpreta `user_version` (recusa do build antigo pelo
+  cabeçalho, `--schema-maximo` da reversão de motor, autorização `v<de>-v<para>` do Stable, `rollback.mjs`).
+- Decisão: `MIGRATIONS` central congelada em v53; cada migração de módulo aplicada sobe `user_version` em 1, e o
+  registro `rickos_migracoes` (chave `<modulo>:<id>`, checksum do SQL normalizado) é a fonte de quais foram
+  aplicadas. Ativação preguiçosa: sem pendente, nada muda. O executor (plataforma) carrega `server/modulos.ts`
+  (raiz de composição) por import dinâmico na abertura: única exceção à regra plataforma → shell, testada.
+- Descartado: (a) época fixa (v54 = "tem registro") com o resto só na tabela: build antigo da mesma época abriria
+  banco com migração desconhecida e só a recusaria lendo a tabela; o Stable perderia a autorização por versão.
+  (b) lista central de migrações em `db.ts` importando os módulos: inverte a dependência (plataforma conhecendo
+  domínio) e cria ciclo de import. (c) injeção pelo boot do servidor: scripts (backup, motor-banco, reparos) que
+  abrem o banco sem subir o servidor veriam o nível errado.
+- Consequência: a primeira migração por módulo fecha a reversão de motor para o 341ee46 (aviso no log + cópia
+  pré-migração; runbook em `docs/operacao/migracoes-por-modulo.md`). Dois builds com conjuntos diferentes e mesmo
+  número de migrações têm o mesmo nível; o registro recusa na abertura.

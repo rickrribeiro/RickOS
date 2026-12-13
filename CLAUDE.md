@@ -43,7 +43,7 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 | `server/index.ts` | Fastify: `/api/rpc/:canal`, `/api/events` (SSE), export, OAuth Google, estáticos |
 | `server/rpc.ts` | **todos** os handlers RPC + agendador (regras, agentes, sync Google, radar de projetos) |
 | `server/database/schema.ts` | `CREATE TABLE IF NOT EXISTS` de tudo |
-| `server/database/db.ts` | carga/persistência do arquivo, `MIGRATIONS` (`PRAGMA user_version`), snapshots |
+| `server/database/db.ts` | carga/persistência do arquivo, `MIGRATIONS` legadas (congeladas em v53), snapshots; migrações por módulo em `migracoesDeModulos.ts` |
 | `server/database/sql.ts` | **camada única de acesso ao banco**: `ler`, `tx`, `conexao`/`gravar`; grava o arquivo antes de retornar (ver `docs/operacao/persistencia.md`) |
 | `server/database/queries.ts` | CRUD; helpers `getAll`/`getOne`/`run` sobre a camada |
 | `server/services/` | efeitos colaterais: `claude` (CLI), `github`/`gitscan` (`gh`/git), `google`, `pluggy`, `projectHub`, `secrets` |
@@ -74,7 +74,7 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 
 ## Receita: nova entidade/feature
 
-1. Tabela nova em `schema.ts`. Alterar tabela existente = nova entrada em `MIGRATIONS` (`db.ts`), com a próxima `version` e `ALTER` dentro de `try/catch`.
+1. Tabela nova ou alteração de tabela = migração no manifesto do servidor do módulo dono (`migracoes` em `server/<modulo>/manifesto.ts`; `docs/operacao/migracoes-por-modulo.md`). `MIGRATIONS` central (`db.ts`) está congelada em v53; a primeira migração por módulo fecha a reversão de motor para o 341ee46.
 2. Funções em `queries.ts`.
 3. `ipcMain.handle('<ns>:<ação>', …)` em `server/rpc.ts`.
 4. Método em `src/api/createApi.ts` e tipo em `src/types/index.ts` (`Window.api`).

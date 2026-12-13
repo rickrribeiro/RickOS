@@ -105,7 +105,10 @@ some para ele).
 ### Janela do rollback de motor: schema ≤ 53
 
 O 341ee46 (sql.js) abre bancos até o **schema 53** e recusa os mais novos. O `reverter --schema-maximo 53` confere
-isso antes de mexer em qualquer coisa. Logo, **a primeira migração nova (54+) que chegar ao Stable fecha a janela**:
+isso antes de mexer em qualquer coisa (só leitura até aceitar o schema). Logo, **a primeira migração nova (54+) que
+chegar ao Stable fecha a janela**. Desde a Fase 3, migração nova é sempre por módulo (`MIGRATIONS` central congelada
+em v53) e cada uma sobe o nível em 1; a primeira avisa no log e grava `pre-migracao-v53-v54-*.db`
+(`docs/operacao/migracoes-por-modulo.md`):
 a partir daí a volta de motor exige um release sql.js que conheça esse schema ou a recuperação por cópia. Enquanto o
 degrau 2 estiver em observação, não promova migrações novas.
 
