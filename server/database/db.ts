@@ -1583,7 +1583,11 @@ export function closeDb(): void {
 /** Backup avulso do banco inteiro em `<dataDir>/<prefixo>-<data-hora>.db` (fora da rotação de snapshots). */
 export function backupDbFile(prefix: string): string | null {
   if (!dbPath) return null
-  const target = path.join(dataDir(), `${prefix}-${carimboLocal()}.db`)
+  // carimbo com precisão de segundo: dois backups no mesmo segundo ganham sufixo (-2, -3…). Antes, o segundo
+  // falhava no nativo (cópia recusada: já existe) e, no sql.js, sobrescrevia o primeiro.
+  const carimbo = carimboLocal()
+  let target = path.join(dataDir(), `${prefix}-${carimbo}.db`)
+  for (let i = 2; fs.existsSync(target); i++) target = path.join(dataDir(), `${prefix}-${carimbo}-${i}.db`)
   if (nativa) {
     exigirSemFalha()
     nativo.copiaConsistente(nativa, target)
