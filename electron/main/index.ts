@@ -1,57 +1,69 @@
-import { app, BrowserWindow, ipcMain, shell, globalShortcut, Notification, safeStorage, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, globalShortcut, Notification, safeStorage, session } from 'electron'
 import fs from 'fs'
-import os from 'os'
 import { join } from 'path'
 import { startServer, StartedServer } from '../../server/index'
 import { registrarSafari } from './safari'
 
+import { decidirServidor, modoDesktop, pastaDaChave, pastaDoPerfil, urlDoServidor, type Saude } from './servidor'
+
 /**
- * The desktop app is a client of the rickOS server — same as the web version.
- *  - RICKOS_SERVER_URL set  → use that (remote) server
- *  - a rickOS server already on the port (e.g. `npm run dev:web`) → reuse it
- *  - otherwise              → start the server inside this process
+ * The desktop app is a client of the rickOS server — same as the web version (decisões em ./servidor.ts):
+ *  - app instalado = cliente do Stable: conecta ao Stable (RICKOS_SERVER_URL ou 127.0.0.1:4318) que se
+ *    identifica como stable; se não houver, mostra o erro e NÃO abre o banco (nunca há servidor embutido).
+ *  - `npm run dev` = Development: reusa um servidor Development ou embute um sobre a pasta sintética.
+ * O perfil do Chromium fica fora da pasta de dados (um por ambiente).
  * Only native things stay here: window, global shortcut, notifications, openExternal.
  */
-const PORT = Number(process.env.RICKOS_PORT || 4318)
-let serverUrl = process.env.RICKOS_SERVER_URL?.replace(/\/+$/, '') || ''
+let modo: ReturnType<typeof modoDesktop> = 'stable'
+let erroDeInicio: string | null = null
+try {
+  modo = modoDesktop(process.env, app.isPackaged)
+  // antes do ready: o Chromium cria o perfil na primeira escrita
+  app.setPath('userData', pastaDoPerfil(modo, process.env))
+} catch (e) {
+  erroDeInicio = e instanceof Error ? e.message : String(e)
+}
+let serverUrl = ''
 /** Chave de acesso do servidor: SÓ neste processo (nunca vai ao renderer). */
 let chave = process.env.RICKOS_TOKEN || ''
 let embedded: StartedServer | null = null
 const RENDERER_DEV = process.env['ELECTRON_RENDERER_URL'] || ''
 
-/** Chave local de um servidor já rodando nesta máquina (mesmo usuário): access.key do diretório de dados. */
+/** Chave local do servidor deste modo (mesmo usuário): só o access.key, nunca dados. */
 function chaveLocal(): string {
-  const dir =
-    process.env.RICKOS_DATA_DIR ||
-    (process.platform === 'darwin' ? join(os.homedir(), 'Library', 'Application Support', 'time-tracker') : process.platform === 'win32' ? join(process.env.APPDATA || os.homedir(), 'time-tracker') : join(process.env.XDG_CONFIG_HOME || join(os.homedir(), '.config'), 'time-tracker'))
   try {
-    return fs.readFileSync(join(dir, 'access.key'), 'utf8').trim()
+    return fs.readFileSync(join(pastaDaChave(modo, process.env), 'access.key'), 'utf8').trim()
   } catch {
     return ''
   }
 }
 
-async function isRickosServer(url: string): Promise<boolean> {
+async function sondar(url: string): Promise<Saude | null> {
   try {
     const r = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1500) })
-    const j = (await r.json()) as { ok?: boolean; channels?: number }
-    return !!j.ok && typeof j.channels === 'number'
+    try {
+      return (await r.json()) as Saude
+    } catch {
+      return {}
+    }
   } catch {
-    return false
+    return null
   }
 }
 
 async function ensureServer(): Promise<void> {
-  if (serverUrl) return
-  const local = `http://127.0.0.1:${PORT}`
-  if (await isRickosServer(local)) {
-    serverUrl = local
+  if (erroDeInicio) throw new Error(erroDeInicio)
+  const d = await decidirServidor(modo, process.env, sondar)
+  if (d.tipo === 'erro') throw new Error(d.motivo)
+  if (d.tipo === 'conectar') {
+    serverUrl = d.url
     chave ||= chaveLocal()
     return
   }
-  // The embedded server also serves the web front (http://127.0.0.1:4318) while the app is open.
+  // Development sem servidor: embute um (a pasta passa pela política de server/ambiente.ts — sintética).
   // Em dev, o renderer vem do Vite (proxy de /api): só essa origem a mais é permitida.
-  embedded = await startServer({ port: PORT, host: '127.0.0.1', token: '', staticDir: join(__dirname, '../../dist') }, { origensExtras: RENDERER_DEV ? [new URL(RENDERER_DEV).origin] : [] })
+  const porta = Number(new URL(urlDoServidor(modo, process.env)).port)
+  embedded = await startServer({ port: porta, host: '127.0.0.1', token: '', staticDir: join(__dirname, '../../dist') }, { origensExtras: RENDERER_DEV ? [new URL(RENDERER_DEV).origin] : [] })
   serverUrl = embedded.url
   chave = embedded.chave
 }
@@ -158,7 +170,12 @@ app.whenReady().then(async () => {
     await abrirSessao(uiUrl())
     await migrateLegacySecrets().catch((e) => console.error('[rickOS] migração de segredos:', e))
   } catch (e) {
-    console.error('[rickOS] não foi possível iniciar o servidor:', e)
+    // sem servidor confiável não há janela: nada de abrir o banco nem de conectar a outro ambiente
+    const motivo = e instanceof Error ? e.message : String(e)
+    console.error('[rickOS] não foi possível iniciar:', motivo)
+    dialog.showErrorBox(`rickOS (${modo})`, motivo)
+    app.exit(1)
+    return
   }
   createWindow()
 
