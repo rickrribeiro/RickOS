@@ -164,3 +164,66 @@ describe('camada SQL · transação e persistência', () => {
     }
   })
 })
+
+describe('camada SQL · tx() nunca atravessa um await', () => {
+  const linhas = async (): Promise<number> => Number((await sql.ler((c) => c.one<{ n: number }>('SELECT count(*) AS n FROM t')))?.n)
+
+  it('recusa função async antes do BEGIN: nada é gravado', async () => {
+    await bancoNovo()
+    await assert.rejects(
+      sql.tx((async (c: sql.Conexao) => {
+        c.run("INSERT INTO t (v) VALUES ('x')")
+      }) as never),
+      /função assíncrona/
+    )
+    assert.equal(await linhas(), 0)
+    await sql.tx((c) => c.run("INSERT INTO t (v) VALUES ('depois')")) // a camada segue utilizável
+    assert.equal(await linhas(), 1)
+  })
+
+  it('recusa retorno Promise/thenable: desfaz o que a parte síncrona escreveu e a continuação não grava', async () => {
+    await bancoNovo()
+    let continuacao: Promise<unknown> | null = null
+    await assert.rejects(
+      sql.tx((c) => {
+        c.run("INSERT INTO t (v) VALUES ('antes do await')")
+        continuacao = Promise.resolve().then(() => c.run("INSERT INTO t (v) VALUES ('depois do await')"))
+        return continuacao
+      }),
+      /função assíncrona/
+    )
+    await assert.rejects(continuacao!, /depois do fim do tx/)
+    assert.equal(await linhas(), 0)
+  })
+
+  it('a conexão da transação não funciona depois do COMMIT', async () => {
+    await bancoNovo()
+    let guardada: sql.Conexao | null = null
+    await sql.tx((c) => {
+      guardada = c
+      c.run("INSERT INTO t (v) VALUES ('a')")
+    })
+    assert.throws(() => guardada!.run("INSERT INTO t (v) VALUES ('b')"), /depois do fim do tx/)
+    assert.throws(() => guardada!.all('SELECT * FROM t'), /depois do fim do tx/)
+    assert.equal(await linhas(), 1)
+  })
+
+  it('c.run não aceita controle de transação (BEGIN/COMMIT/SAVEPOINT): só tx()', async () => {
+    await bancoNovo()
+    const c = await sql.conexao()
+    for (const cmd of ['BEGIN', 'begin immediate', 'COMMIT', 'END', 'ROLLBACK', 'SAVEPOINT s', 'RELEASE s']) assert.throws(() => c.run(cmd), /use tx\(\)/, cmd)
+  })
+
+  it('gravarAgora dentro de tx() entra na transação (erro depois desfaz tudo)', async () => {
+    await bancoNovo()
+    await assert.rejects(
+      sql.tx((c) => {
+        sql.gravarAgora(c, "INSERT INTO t (v) VALUES ('a')")
+        sql.gravarAgora(c, "INSERT INTO t (v) VALUES ('b')")
+        throw new Error('interrompido entre as escritas')
+      }),
+      /interrompido/
+    )
+    assert.equal(await linhas(), 0)
+  })
+})

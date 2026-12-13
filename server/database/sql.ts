@@ -70,6 +70,7 @@ function motorSqlJs(db: Database): Motor {
     all,
     one: <T>(sql: string, params: readonly Valor[] = []): T | null => all<T>(sql, params)[0] ?? null,
     run(sql, params = []) {
+      recusarControleDeTransacao(sql)
       const st = db.prepare(sql)
       try {
         st.run(params as never)
@@ -121,6 +122,7 @@ function motorNativo(d: DatabaseSync): Motor {
       return guardar('leitura', () => nativo.uma<T>(comandoDe(sql), params))
     },
     run(sql, params = []) {
+      recusarControleDeTransacao(sql)
       if (!emTx) exigirGravavel()
       else saveDb()
       const r = guardar(emTx ? 'transacao' : 'comando', () => {
@@ -172,15 +174,24 @@ export async function ler<T>(fn: (c: Conexao) => T): Promise<T> {
   return fn((await motor()).conexao)
 }
 
+/**
+ * Transação: BEGIN IMMEDIATE → fn → COMMIT, depois a confirmação de persistência. `fn` é SÍNCRONA: uma transação
+ * nunca fica aberta através de um await (outra tarefa do event loop escreveria dentro dela, ou depois do COMMIT
+ * com a conexão da transação). Por isso o tx recusa função async e retorno Promise/thenable (desfaz e lança), e a
+ * conexão entregue a `fn` deixa de funcionar quando a transação termina. Faça o I/O antes e grave tudo de uma vez.
+ */
 export async function tx<T>(fn: (c: Conexao) => T): Promise<T> {
+  if (ehFuncaoAssincrona(fn)) throw new Error(ERRO_TX_ASSINCRONA)
   const m = await motor()
   if (emTx) throw new Error('[rickOS] transação aninhada: tx() chamado de dentro de outra transação')
   emTx = true
+  const { conexao: c, revogar } = conexaoDaTransacao(m.conexao)
   let r: T
   try {
     m.executar('BEGIN IMMEDIATE') // pega a trava de escrita já no início (sem upgrade no meio da transação)
     try {
-      r = fn(m.conexao)
+      r = fn(c)
+      if (ehThenable(r)) throw new Error(ERRO_TX_ASSINCRONA)
       m.executar('COMMIT')
     } catch (e) {
       try {
@@ -191,23 +202,67 @@ export async function tx<T>(fn: (c: Conexao) => T): Promise<T> {
       throw e
     }
   } finally {
+    revogar()
     emTx = false
   }
   m.persistir() // depois do COMMIT: só agora a escrita é confirmada (falha aqui = fail-stop, o erro sobe)
   return r
 }
 
+const ERRO_TX_ASSINCRONA =
+  '[rickOS] tx() recebeu uma função assíncrona (ou que devolve Promise): a transação não pode atravessar um await. Faça o I/O antes e passe uma função síncrona.'
+
+function ehFuncaoAssincrona(fn: unknown): boolean {
+  return typeof fn === 'function' && (fn.constructor?.name === 'AsyncFunction' || fn.constructor?.name === 'AsyncGeneratorFunction')
+}
+
+function ehThenable(v: unknown): boolean {
+  return v != null && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function'
+}
+
+/** A conexão que `fn` recebe: igual à do motor, mas recusa uso depois do fim da transação. */
+function conexaoDaTransacao(base: Conexao): { conexao: Conexao; revogar: () => void } {
+  let viva = true
+  const exigir = (): void => {
+    if (!viva) throw new Error('[rickOS] conexão de transação usada depois do fim do tx() (o resultado não seria parte da transação)')
+  }
+  return {
+    conexao: {
+      all: (sql, params) => (exigir(), base.all(sql, params)),
+      one: (sql, params) => (exigir(), base.one(sql, params)),
+      run: (sql, params) => (exigir(), base.run(sql, params)),
+      get ultimoId() {
+        return base.ultimoId
+      }
+    },
+    revogar: () => {
+      viva = false
+    }
+  }
+}
+
+/** Comandos de controle de transação passam pelo tx(), nunca por `c.run` (fail-stop e classificação do COMMIT). */
+const CONTROLE_DE_TRANSACAO = /^\s*(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i
+function recusarControleDeTransacao(sql: string): void {
+  if (CONTROLE_DE_TRANSACAO.test(sql)) throw new Error(`[rickOS] controle de transação por c.run (${sql.trim().split(/\s+/)[0]}): use tx()`)
+}
+
+/** Verdadeiro dentro de um tx() (para helpers legados que gravam comando a comando). */
+export function emTransacao(): boolean {
+  return emTx
+}
+
 /** Um comando e o arquivo gravado (código legado que escreve comando a comando, sem transação). */
 export async function gravar(c: Conexao, sql: string, params: readonly Valor[] = []): Promise<Resultado> {
   const r = c.run(sql, params)
-  ;(await motor()).persistir()
+  if (!emTx) (await motor()).persistir()
   return r
 }
 
 /** Versão síncrona de `gravar` para funções legadas síncronas (o motor já está aberto: veio de `conexao()`). */
 export function gravarAgora(c: Conexao, sql: string, params: readonly Valor[] = []): Resultado {
   const r = c.run(sql, params)
-  persistirAgora()
+  if (!emTx) persistirAgora() // dentro de tx() o comando é parte da transação: confirma no COMMIT
   return r
 }
 
