@@ -8,6 +8,7 @@ import { conexao } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
+import { canalSoLocal } from './contratos'
 import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
 import { recuperarEstudosNoBoot } from './estudos/rpc'
 import { subscribe } from './events'
@@ -120,7 +121,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       const args = Array.isArray(req.body?.args) ? [...req.body.args] : []
       // restore `undefined` args (JSON turns them into null) — see src/api/transport.ts
       for (const i of req.body?.undef ?? []) if (Number.isInteger(i) && i >= 0 && i < 64) args[i] = undefined
-      if (CANAIS_SO_LOCAIS.has(req.params.channel) && !requisicaoLocal(req)) {
+      if ((CANAIS_SO_LOCAIS.has(req.params.channel) || canalSoLocal(req.params.channel)) && !requisicaoLocal(req)) {
         reply.code(403)
         return { ok: false, error: tt('rpc.operacaoSoLocal') }
       }

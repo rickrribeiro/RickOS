@@ -1,5 +1,6 @@
 export const rpc = {
   'rpc.canalRpcDesconhecido': 'Unknown RPC channel: {channel}',
+  'rpc.argumentoInvalido': 'Invalid arguments for {channel}: {erro}',
   'rpc.falhaAoSincronizarOGoogle': '📅 Failed to sync Google Calendar',
   'rpc.investimentosAtualizados': '📈 Investments updated',
   'rpc.openFinanceNovosAtualizadosEncerrados': 'Open Finance: {created} new, {updated} updated, {closed} closed{extra}.',
