@@ -15,6 +15,24 @@
 
 - [ ] #3 Melhoria planejada @v2
 
+### Plataforma — Fase 2: modernização (depois da Fase 1: durabilidade e Stable/Development)
+- [ ] #14 Atualizar o Electron para uma versão suportada (separado da troca de driver do banco) e revisar a segurança do Electron !alta
+- [ ] #15 TLS no acesso remoto (celular fora da rede local) !alta
+- [ ] #16 Varredura sanitizada de segredos no histórico público e revisão dos artefatos gerados versionados (`dist-electron/`) !alta
+- [ ] #17 Centralizar os helpers SQL (`getAll`/`getOne`/`run` e equivalentes espalhados por módulo)
+- [ ] #18 Decidir sql.js × SQLite nativo (`node:sqlite` / `better-sqlite3`) com base no benchmark (`npm run bench:persistencia`) e na análise semântica da Fase 1; WAL, backup online e gravação incremental
+
+### Plataforma — Fase 3: fundação arquitetural e harness
+- [ ] #19 Recalcular métricas de acoplamento com todos os hubs; contratos públicos e manifestos estáticos por módulo; fronteiras verificáveis
+- [ ] #20 Propriedade de dados e migrações por módulo
+- [ ] #21 Contexto hierárquico para agentes; controle global de concorrência de testes, builds e typechecks; lazy loading
+
+### Plataforma — Fase 4: pilotos
+- [ ] #22 Piloto Hábitos e Metas; depois Agentes, Skills e Jobs (se as dependências confirmarem), com testes de caracterização e commits de movimentação pura separados de mudanças de comportamento
+
+### Plataforma — fases posteriores
+- [ ] #23 Modularização progressiva (uso, mudança, risco, acoplamento); Engineering Platform; controle de processos; central de decisões; compute opcional; Jarvis com consultas autorizadas; proteção contra prompt injection; otimização contínua @futuro
+
 ## Futuro / ideias
 
 - [ ] #4 Ideia para depois

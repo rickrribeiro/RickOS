@@ -75,6 +75,11 @@ npx tsx scripts/transferir-topico.ts conferir --a <pasta> --b <pasta>
 
 ## 6. Backup e recuperação
 
+> Desde a Fase 1, o backup completo (banco, chave, anexos, repositório de Estudos), criptografado e verificável,
+> é feito pelo `server/backup/` com restic (`docs/operacao/backup.md`). Importar e restaurar passam pela
+> substituição segura (`server/database/substituicao.ts`), que guarda a cópia `pre-substituicao-*.db` e volta
+> sozinha se a reabertura falhar. Os passos abaixo continuam valendo para operações manuais no banco.
+
 **Snapshots automáticos:** o app mantém poucos snapshots diários em `snapshots/` (rotação). Não conte com eles para operações planejadas.
 
 **Antes de qualquer operação no banco real:**
