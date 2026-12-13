@@ -406,3 +406,52 @@ describe('atomicidade · ler e gravar na mesma transação', () => {
     assert.equal(notas[0].content, 'versão 2', 'o último salvamento vence')
   })
 })
+
+const issue = (id: number, title: string): q.DbGithubIssue =>
+  ({ id, number: id, title, state: 'open', repo: 'exemplo/repo', url: `https://example.com/issues/${id}`, labels: '[]', milestone: null, updatedAt: '2026-01-01T00:00:00.000Z' }) as q.DbGithubIssue
+
+rodarCasos('atomicidade · sincronizações e registros', [
+  {
+    nome: 'replaceGithubIssues',
+    gatilho: "BEFORE INSERT ON github_issues WHEN NEW.title = 'nova-b'",
+    preparar: async () => {
+      await q.replaceGithubIssues([issue(900001, 'antiga')])
+      return () => q.replaceGithubIssues([issue(900002, 'nova-a'), issue(900003, 'nova-b')])
+    }
+  },
+  {
+    nome: 'upsertGithubIssues',
+    gatilho: "BEFORE INSERT ON github_issues WHEN NEW.title = 'upsert-b'",
+    preparar: async () => () => q.upsertGithubIssues([issue(900011, 'upsert-a'), issue(900012, 'upsert-b')])
+  },
+  {
+    nome: 'replaceGoogleEvents',
+    gatilho: "BEFORE INSERT ON calendar_events WHEN NEW.title = 'evento-b'",
+    preparar: async () => {
+      await q.replaceGoogleEvents([{ title: 'evento-antigo', startTime: '2026-01-01T10:00:00.000Z', endTime: null, location: null }])
+      return () =>
+        q.replaceGoogleEvents([
+          { title: 'evento-a', startTime: '2026-01-02T10:00:00.000Z', endTime: null, location: null },
+          { title: 'evento-b', startTime: '2026-01-03T10:00:00.000Z', endTime: null, location: null }
+        ])
+    }
+  },
+  {
+    nome: 'createExecution (uso das skills)',
+    gatilho: 'BEFORE UPDATE OF usageCount ON skills',
+    preparar: async () => {
+      const s = await q.createSkill('skill', null, null, '[]', 'conteúdo')
+      return () => q.createExecution(null, JSON.stringify([s.id]), 'pedido', 'prompt final', null)
+    }
+  },
+  {
+    nome: 'removeStayWatch',
+    gatilho: 'BEFORE DELETE ON travel_stay_price_history',
+    preparar: async () => {
+      const id = `w-${Math.random()}`
+      await inserir('INSERT INTO travel_stay_watches (id, city, createdAt) VALUES (?, ?, ?)', [id, 'Cidade Sintética', '2026-01-01T00:00:00.000Z'])
+      await inserir('INSERT INTO travel_stay_price_history (watchId, checkedAt, price) VALUES (?, ?, ?)', [id, '2026-01-01T00:00:00.000Z', 100])
+      return () => q.removeStayWatch(id)
+    }
+  }
+])

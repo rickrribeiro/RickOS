@@ -1038,29 +1038,31 @@ export async function deleteGithubIssue(id: number): Promise<void> {
 
 /** Full replace of the GitHub mirror — keeps local (in-app) issues. */
 export async function replaceGithubIssues(issues: DbGithubIssue[]): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM github_issues WHERE local = 0')
-  for (const i of issues) {
-    run(
-      db,
-      `INSERT INTO github_issues (id, number, title, state, repo, url, labels, milestone, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [i.id, i.number, i.title, i.state, i.repo, i.url, i.labels, i.milestone, i.updatedAt]
-    )
-  }
+  return tx((db) => {
+    run(db, 'DELETE FROM github_issues WHERE local = 0')
+    for (const i of issues) {
+      run(
+        db,
+        `INSERT INTO github_issues (id, number, title, state, repo, url, labels, milestone, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [i.id, i.number, i.title, i.state, i.repo, i.url, i.labels, i.milestone, i.updatedAt]
+      )
+    }
+  })
 }
 
 /** Incremental merge: insert new issues and update changed ones (keyed on GitHub id). */
 export async function upsertGithubIssues(issues: DbGithubIssue[]): Promise<void> {
-  const db = await conexao()
-  for (const i of issues) {
-    run(
-      db,
-      `INSERT OR REPLACE INTO github_issues (id, number, title, state, repo, url, labels, milestone, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [i.id, i.number, i.title, i.state, i.repo, i.url, i.labels, i.milestone, i.updatedAt]
-    )
-  }
+  return tx((db) => {
+    for (const i of issues) {
+      run(
+        db,
+        `INSERT OR REPLACE INTO github_issues (id, number, title, state, repo, url, labels, milestone, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [i.id, i.number, i.title, i.state, i.repo, i.url, i.labels, i.milestone, i.updatedAt]
+      )
+    }
+  })
 }
 
 // ── Calendar events ─────────────────────────────────────────────────────────────
@@ -1119,15 +1121,16 @@ export async function deleteCalendarEvent(id: number): Promise<void> {
 export async function replaceGoogleEvents(
   events: { title: string; startTime: string; endTime: string | null; location: string | null }[]
 ): Promise<void> {
-  const db = await conexao()
-  run(db, "DELETE FROM calendar_events WHERE source = 'google'")
-  for (const e of events) {
-    run(
-      db,
-      "INSERT INTO calendar_events (title, startTime, endTime, location, source) VALUES (?, ?, ?, ?, 'google')",
-      [e.title, e.startTime, e.endTime, e.location]
-    )
-  }
+  return tx((db) => {
+    run(db, "DELETE FROM calendar_events WHERE source = 'google'")
+    for (const e of events) {
+      run(
+        db,
+        "INSERT INTO calendar_events (title, startTime, endTime, location, source) VALUES (?, ?, ?, ?, 'google')",
+        [e.title, e.startTime, e.endTime, e.location]
+      )
+    }
+  })
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -2116,22 +2119,24 @@ export async function createExecution(
   finalPrompt: string,
   response: string | null
 ): Promise<DbPromptExecution> {
-  const db = await conexao()
-  const id = randomUUID()
-  run(
-    db,
-    `INSERT INTO prompt_executions (id, createdAt, agentId, skillIds, userPrompt, finalPrompt, response)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [id, new Date().toISOString(), agentId, skillIds, userPrompt, finalPrompt, response]
-  )
-  // bump usage of each skill referenced
-  try {
-    const ids = JSON.parse(skillIds) as string[]
-    for (const sid of ids) run(db, 'UPDATE skills SET usageCount = usageCount + 1 WHERE id = ?', [sid])
-  } catch {
-    // ignore malformed skillIds
-  }
-  return getOne<DbPromptExecution>(db, 'SELECT * FROM prompt_executions WHERE id = ?', [id])!
+  return tx((db) => {
+    const id = randomUUID()
+    run(
+      db,
+      `INSERT INTO prompt_executions (id, createdAt, agentId, skillIds, userPrompt, finalPrompt, response)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, new Date().toISOString(), agentId, skillIds, userPrompt, finalPrompt, response]
+    )
+    // bump usage of each skill referenced (only malformed JSON is ignored; a database error aborts the whole operation)
+    let ids: unknown = []
+    try {
+      ids = JSON.parse(skillIds)
+    } catch {
+      // ignore malformed skillIds
+    }
+    for (const sid of Array.isArray(ids) ? ids : []) run(db, 'UPDATE skills SET usageCount = usageCount + 1 WHERE id = ?', [String(sid)])
+    return getOne<DbPromptExecution>(db, 'SELECT * FROM prompt_executions WHERE id = ?', [id])!
+  })
 }
 
 export async function deleteExecution(id: string): Promise<void> {
@@ -2199,9 +2204,10 @@ export async function updateStayWatchPrice(id: string, currentPrice: number, bes
   run(db, 'UPDATE travel_stay_watches SET currentPrice = ?, bestPrice = ?, lastCheckedAt = ? WHERE id = ?', [currentPrice, bestPrice, checkedAt, id])
 }
 export async function removeStayWatch(id: string): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM travel_stay_watches WHERE id = ?', [id])
-  run(db, 'DELETE FROM travel_stay_price_history WHERE watchId = ?', [id])
+  return tx((db) => {
+    run(db, 'DELETE FROM travel_stay_watches WHERE id = ?', [id])
+    run(db, 'DELETE FROM travel_stay_price_history WHERE watchId = ?', [id])
+  })
 }
 
 export interface DbStayPricePoint {
