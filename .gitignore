@@ -146,3 +146,6 @@ electron.vite.config.js
 electron.vite.config.d.ts
 electron.vite.config.*.mjs
 *.config.ts.timestamp-*.mjs
+
+# Build do processo principal/preload do Electron: gerado por `npm run dev` e `npm run app:build`
+dist-electron/

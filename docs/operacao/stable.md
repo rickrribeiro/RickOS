@@ -83,8 +83,8 @@ A transição completa, com ordem, critérios de parada e volta, está no checkl
 4. Adote a pasta como Stable, com o servidor parado:
    `node <inst>/releases/<id>/dist-server/ambiente.js adotar-stable <dados> --backup-validado`
 5. Promova com `--primeira-instalacao` e suba o Stable.
-6. Reconstrua o app desktop (`npm run build` e o commit `build: update dist-electron`). O app empacotado
-   novo só conecta a um servidor Stable.
+6. Reconstrua e reinstale o app desktop (`npm run app:install`). O app empacotado novo só conecta a um
+   servidor Stable.
 
 Para voltar, basta não usar o Stable e rodar o checkout antigo (o commit anterior a esta fase) sobre a pasta.
 O marcador Stable não altera nada no banco.

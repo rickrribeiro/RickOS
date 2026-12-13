@@ -130,7 +130,7 @@ Uma linha por minuto por padrão: código, motivo, método, rota **sem query str
 - requisição `no-cors` não gravou nada.
 
 ## O que muda no uso
-- **Desktop (`TimeTracker.app`):** precisa de `npm run build` (o `dist-electron/` é versionado e não foi regerado aqui, porque já havia mudanças locais nele).
+- **Desktop (`TimeTracker.app`):** precisa ser reconstruído e reinstalado (`npm run app:install`).
 - **Serviço real em 4318:** ainda roda o código antigo e **continua vulnerável até ser reiniciado** com esta versão.
 - **Navegador e celular:** pedem a chave uma vez.
 - **Hook do Claude:** é regravado no boot.

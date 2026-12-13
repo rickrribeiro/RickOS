@@ -138,7 +138,7 @@ Nenhum dado pessoal real do usuário entra em commit, em **qualquer** módulo. N
 ## Git
 
 * Commits convencionais em pt-BR: `feat(projetos): …`, `fix(scripts): …`.
-* `dist-electron/` é versionado (o `TimeTracker.app` usa esse build). Atualize com `npm run build` num commit separado: `build: atualiza dist-electron`.
+* `dist-electron/` é gerado e fica fora do git: `npm run dev` e `npm run app:build` (usado por `npm run app:install`) o recriam.
 * `docs/screenshots/` contém dados pessoais e fica fora do git.
 
 ## Processo enxuto (vale para todo o rickOS; prevalece sobre exigências antigas de docs/backlogs)
