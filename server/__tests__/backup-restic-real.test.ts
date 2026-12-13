@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { after, describe, it } from 'node:test'
 import * as dbm from '../database/db'
 import { verificarRestaurado } from '../backup/captura'
@@ -28,6 +29,8 @@ describe('restic real (repositório local temporário)', () => {
     const restic: ConfigRestic = { binario: BIN!, repositorio: path.join(base, 'repo'), senha: { tipo: 'arquivo', caminho: senha }, limiteMs: 120_000 }
     assert.match(await versao(restic), /^restic \d/)
     await inicializar(restic)
+    // gravação confirmada logo antes do backup (no nativo fica só no WAL até o checkpoint): tem que estar no restore
+    ;(await dbm.getDb()).run("INSERT OR REPLACE INTO settings (key, value) VALUES ('marca_restic_real', 'recente')")
     const staging = path.join(base, 'staging')
     fs.mkdirSync(staging, { mode: 0o700 })
     const r = await executarBackup('manual', { config: { formato: 1, ativo: true, restic, intervaloHoras: 0, retencao: { diarios: 7, semanais: 4, mensais: 12, automatica: true }, staging, verificarAposBackup: true } })
@@ -39,7 +42,21 @@ describe('restic real (repositório local temporário)', () => {
     const m = fs.readdirSync(alvo, { recursive: true }).map(String).find((p) => p.endsWith('MANIFESTO.json'))!
     const v = await verificarRestaurado(path.join(alvo, path.dirname(m)))
     assert.deepEqual(v.problemas, [])
-    assert.ok(fs.existsSync(path.join(alvo, path.dirname(m), 'dados', inst.anexo.caminho)))
+    const dados = path.join(alvo, path.dirname(m), 'dados')
+    assert.ok(fs.existsSync(path.join(dados, inst.anexo.caminho)))
+    // recuperável SEM o rickOS: o sqlite3 do sistema abre o arquivo restaurado sozinho (sem -wal), íntegro, com a
+    // gravação recente
+    assert.ok(!fs.existsSync(path.join(dados, 'timetracker.db-wal')))
+    const sqlite3 = (q: string): string => execFileSync('sqlite3', ['-readonly', path.join(dados, 'timetracker.db'), q], { encoding: 'utf8' }).trim()
+    assert.equal(sqlite3('PRAGMA integrity_check'), 'ok')
+    assert.equal(sqlite3("SELECT value FROM settings WHERE key = 'marca_restic_real'"), 'recente')
+    assert.equal(Number(sqlite3('PRAGMA user_version')), dbm.VERSAO_ALVO)
+    // e o rickOS abre a pasta restaurada como pasta de dados
+    dbm.closeDb()
+    const { setConfig } = await import('../config')
+    setConfig({ dataDir: dados })
+    assert.equal((await dbm.getDb()).exec("SELECT value FROM settings WHERE key = 'marca_restic_real'")[0].values[0][0], 'recente')
+    dbm.closeDb()
     // senha errada é recusada pelo restic real
     const errada = path.join(base, 'errada')
     fs.writeFileSync(errada, 'errada', { mode: 0o600 })

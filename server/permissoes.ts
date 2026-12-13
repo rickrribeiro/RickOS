@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const ARQUIVOS = [/^timetracker\.db$/, /^secret\.key$/, /^access\.key$/, /^sessions\.json$/, /^\.rickos-ambiente\.json$/, /^(pre-migracao-|pre-substituicao-|pre-importacao-|timetracker\.backup-).*\.db$/, /^timetracker\.db\.pre-orfaos-.*\.db$/]
+const ARQUIVOS = [/^timetracker\.db(-wal|-shm)?$/, /^secret\.key$/, /^access\.key$/, /^sessions\.json$/, /^\.rickos-ambiente\.json$/, /^(pre-migracao-|pre-substituicao-|pre-importacao-|pre-conversao-nativo-|timetracker\.backup-).*\.db$/, /^timetracker\.db\.pre-orfaos-.*\.db$/]
 const PASTAS = ['snapshots', 'hooks', 'logs', 'backup', 'chatgpt', 'substituicao']
 
 function apertar(p: string, modo: number): boolean {

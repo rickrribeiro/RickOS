@@ -1,7 +1,8 @@
 /**
  * Captura consistente da pasta de dados para uma área de staging (antes de entregar à ferramenta de backup).
  *
- * Consistência: o banco ativo vive em memória (sql.js); o arquivo pode não ter tudo. A captura grava o banco
+ * Consistência: o arquivo principal do banco ativo não tem tudo (sql.js: o estado vive em memória; nativo: parte
+ * pode estar só no WAL). A captura grava uma cópia consistente do banco (nativo: VACUUM INTO, que inclui o WAL)
  * e copia todos os arquivos incluídos numa ÚNICA seção síncrona: como o servidor é single-thread, nenhuma
  * requisição nem job intercala — banco, anexos e capas correspondem ao mesmo instante. As cópias usam clone
  * do APFS quando possível (quase instantâneo); o tempo de bloqueio é medido e reportado. Hashes, manifesto e
@@ -11,7 +12,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import initSqlJs from 'sql.js'
+import { DatabaseSync } from 'node:sqlite'
 import { inventariar, linksExternos, type Item } from './inventario'
 
 export const FORMATO_MANIFESTO = 1
@@ -35,7 +36,8 @@ export interface OpcoesCaptura {
   raiz: string
   staging: string
   id: string
-  capturarBanco: () => Uint8Array
+  /** Grava, de forma SÍNCRONA, uma cópia consistente do banco em `destino` (que ainda não existe). */
+  capturarBanco: (destino: string) => void
   identidade: Manifesto['rickos']
   /** Aceita links simbólicos para fora da pasta de dados (o conteúdo deles fica FORA do backup). */
   aceitarLinksExternos?: boolean
@@ -50,7 +52,7 @@ const LIMITACOES = [
   'O login do ChatGPT é guardado no Keychain com uma conta derivada do caminho da pasta de dados: restaurar em outro caminho exige novo login.',
   'Repositórios de outros projetos, worktrees de agentes e transcrições do Claude/Codex não fazem parte deste backup.',
   'Links simbólicos não são seguidos: o conteúdo para onde apontam não está aqui.',
-  'No macOS o fsync não força o cache do disco; uma queda de energia logo após a captura pode perder a última gravação.'
+  'O backup reflete o último estado confirmado no instante da captura; o que for gravado depois entra no próximo.'
 ]
 
 export function leiaMe(m: Manifesto): string {
@@ -72,6 +74,17 @@ ${m.limitacoes.map((l) => `  - ${l}`).join('\n')}
 `
 }
 
+/** integrity_check e user_version de um arquivo de banco, por uma conexão somente leitura (não o altera). */
+function conferirBanco(arquivo: string): { integridade: string; schema: number } {
+  const d = new DatabaseSync(arquivo, { readOnly: true })
+  try {
+    const um = (sql: string): unknown => Object.values((d.prepare(sql).get() as object | undefined) ?? {})[0]
+    return { integridade: String(um('PRAGMA integrity_check') ?? ''), schema: Number(um('PRAGMA user_version') ?? -1) }
+  } finally {
+    d.close()
+  }
+}
+
 /** Executa a captura. Lança ErroDeCaptura (com mensagem sem conteúdo de dados) se algo impede a consistência. */
 export async function capturar(o: OpcoesCaptura): Promise<Manifesto> {
   const raiz = fs.realpathSync(o.raiz)
@@ -88,8 +101,7 @@ export async function capturar(o: OpcoesCaptura): Promise<Manifesto> {
 
   // ── seção crítica síncrona: banco + arquivos do MESMO instante ──
   const t0 = process.hrtime.bigint()
-  const bytesDb = o.capturarBanco()
-  fs.writeFileSync(path.join(destino, 'timetracker.db'), bytesDb, { mode: 0o600 })
+  o.capturarBanco(path.join(destino, 'timetracker.db'))
   for (const i of incluidos) {
     if (i.caminho === 'timetracker.db') continue
     const dst = path.join(destino, i.caminho)
@@ -101,17 +113,9 @@ export async function capturar(o: OpcoesCaptura): Promise<Manifesto> {
   // ── fim da seção crítica ──
   if (fs.existsSync(gitLock)) throw new ErroDeCaptura('uma operação Git começou no repositório de Estudos durante a captura; tente de novo')
 
-  // validação do banco capturado (fora da seção crítica)
-  const SQL = await initSqlJs({ locateFile: () => path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm') })
-  const d = new SQL.Database(bytesDb)
-  let integridade: string
-  let schema: number | null = null
-  try {
-    integridade = String(d.exec('PRAGMA integrity_check')[0]?.values?.[0]?.[0] ?? '')
-    schema = Number(d.exec('PRAGMA user_version')[0]?.values?.[0]?.[0] ?? 0)
-  } finally {
-    d.close()
-  }
+  // validação do banco capturado (fora da seção crítica), por uma conexão própria e somente leitura
+  const bytesDb = fs.readFileSync(path.join(destino, 'timetracker.db'))
+  const { integridade, schema } = conferirBanco(path.join(destino, 'timetracker.db'))
   if (integridade !== 'ok') throw new ErroDeCaptura(`o banco capturado não passou no integrity_check (${integridade.slice(0, 120)})`)
 
   const componentes: Manifesto['componentes'] = []
@@ -165,12 +169,8 @@ export async function verificarRestaurado(pasta: string): Promise<{ ok: boolean;
   for (const essencial of ['timetracker.db']) if (!m.componentes.some((c) => c.caminho === essencial)) problemas.push(`componente essencial fora do manifesto: ${essencial}`)
   const db = path.join(pasta, 'dados', 'timetracker.db')
   if (fs.existsSync(db)) {
-    const SQL = await initSqlJs({ locateFile: () => path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm') })
     try {
-      const d = new SQL.Database(fs.readFileSync(db))
-      const ic = String(d.exec('PRAGMA integrity_check')[0]?.values?.[0]?.[0] ?? '')
-      const v = Number(d.exec('PRAGMA user_version')[0]?.values?.[0]?.[0] ?? -1)
-      d.close()
+      const { integridade: ic, schema: v } = conferirBanco(db)
       if (ic !== 'ok') problemas.push(`integrity_check: ${ic.slice(0, 120)}`)
       if (v !== m.schema) problemas.push(`schema ${v} diferente do manifesto (${m.schema})`)
     } catch (e) {

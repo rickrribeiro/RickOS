@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { infoBuild } from '../build'
 import { ambiente, dataDir } from '../config'
-import { capturarBancoSincrono } from '../database/db'
+import { capturarBancoPara } from '../database/db'
 import { conexao } from '../database/sql'
 import { adquirirTrava, liberarTrava } from '../database/trava'
 import { capturar, type Manifesto } from './captura'
@@ -154,7 +154,7 @@ export async function executarBackup(motivo: MotivoBackup, opts: { config?: Conf
       raiz: dataDir(),
       staging,
       id,
-      capturarBanco: capturarBancoSincrono,
+      capturarBanco: capturarBancoPara,
       identidade: { versao: b.versao, commit: b.commit, origem: b.origem, ambiente: ambiente() },
       aceitarLinksExternos: config.aceitarLinksExternos
     })

@@ -75,7 +75,7 @@ describe('captura', () => {
     const externo = fs.mkdtempSync(path.join(base, 'externo-'))
     fs.symlinkSync(externo, path.join(inst.dir, 'link-externo'))
     try {
-      await assert.rejects(capturar({ raiz: inst.dir, staging: fs.mkdtempSync(path.join(base, 'st-')), id: 'x', capturarBanco: dbm.capturarBancoSincrono, identidade: { versao: 't', commit: null, origem: 'teste', ambiente: 'test' } }), (e: Error) => e instanceof ErroDeCaptura && /link/.test(e.message))
+      await assert.rejects(capturar({ raiz: inst.dir, staging: fs.mkdtempSync(path.join(base, 'st-')), id: 'x', capturarBanco: dbm.capturarBancoPara, identidade: { versao: 't', commit: null, origem: 'teste', ambiente: 'test' } }), (e: Error) => e instanceof ErroDeCaptura && /link/.test(e.message))
     } finally {
       fs.unlinkSync(path.join(inst.dir, 'link-externo'))
     }
@@ -85,18 +85,30 @@ describe('captura', () => {
     const lock = path.join(inst.dir, 'estudos', 'repo', '.git', 'index.lock')
     fs.writeFileSync(lock, '')
     try {
-      await assert.rejects(capturar({ raiz: inst.dir, staging: fs.mkdtempSync(path.join(base, 'st-')), id: 'x', capturarBanco: dbm.capturarBancoSincrono, identidade: { versao: 't', commit: null, origem: 'teste', ambiente: 'test' } }), /index\.lock/)
+      await assert.rejects(capturar({ raiz: inst.dir, staging: fs.mkdtempSync(path.join(base, 'st-')), id: 'x', capturarBanco: dbm.capturarBancoPara, identidade: { versao: 't', commit: null, origem: 'teste', ambiente: 'test' } }), /index\.lock/)
     } finally {
       fs.unlinkSync(lock)
     }
   })
 
-  it('o banco capturado é o estado em memória (inclui o que ainda não estava no arquivo)', async () => {
+  it('o banco capturado tem todo o estado confirmado, mesmo o que não está no arquivo principal (sql.js: memória; nativo: WAL)', async () => {
     const db = await dbm.getDb()
     db.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('marca_captura', 'so-em-memoria')") // sem saveDb
-    const st = fs.mkdtempSync(path.join(base, 'st-'))
-    const m = await capturar({ raiz: inst.dir, staging: st, id: 'mem', capturarBanco: dbm.capturarBancoSincrono, identidade: { versao: 't', commit: null, origem: 'teste', ambiente: 'test' } })
     const SQL = await initSqlJs()
+    // o arquivo principal sozinho (o que uma cópia ingênua levaria) ainda não tem a marca
+    const soPrincipal = new SQL.Database(fs.readFileSync(path.join(inst.dir, 'timetracker.db')))
+    let noPrincipal: unknown[] = []
+    try {
+      noPrincipal = soPrincipal.exec("SELECT value FROM settings WHERE key = 'marca_captura'")
+    } catch {
+      /* nativo: o arquivo principal pode nem ter as tabelas ainda (tudo no WAL) */
+    }
+    assert.equal(noPrincipal.length, 0)
+    soPrincipal.close()
+    const st = fs.mkdtempSync(path.join(base, 'st-'))
+    const m = await capturar({ raiz: inst.dir, staging: st, id: 'mem', capturarBanco: dbm.capturarBancoPara, identidade: { versao: 't', commit: null, origem: 'teste', ambiente: 'test' } })
+    assert.ok(!fs.existsSync(path.join(st, 'dados', 'timetracker.db-wal')), 'nem -wal nem -shm vão para o backup')
+    // a cópia é autossuficiente: o motor anterior (só o arquivo, sem WAL) lê tudo
     const d = new SQL.Database(fs.readFileSync(path.join(st, 'dados', 'timetracker.db')))
     assert.equal(d.exec("SELECT value FROM settings WHERE key = 'marca_captura'")[0].values[0][0], 'so-em-memoria')
     d.close()

@@ -43,7 +43,9 @@ interface Regra {
 
 // Caminhos relativos com `/`. A primeira regra que casa vale.
 const REGRAS: Regra[] = [
-  { teste: /^timetracker\.db$/, categoria: 'insubstituivel', incluir: true, motivo: 'banco principal (capturado do estado em memória, não copiado do disco)' },
+  { teste: /^timetracker\.db$/, categoria: 'insubstituivel', incluir: true, motivo: 'banco principal (capturado por cópia consistente do banco aberto, não copiado do disco)' },
+  { teste: /^timetracker\.db-(wal|shm|journal)$/, categoria: 'temporario', incluir: false, motivo: 'WAL/índice/journal do banco ativo: a cópia consistente do banco já inclui tudo o que foi confirmado' },
+  { teste: /^\..+\.db\.tmp-\d+-[0-9a-f]+$/, categoria: 'temporario', incluir: false, motivo: 'temporário de uma cópia consistente em andamento' },
   { teste: /^timetracker\.db\.lock(\.retomada)?$/, categoria: 'temporario', incluir: false, motivo: 'trava do escritor (só vale para o processo vivo)' },
   { teste: /^timetracker\.db\.tmp-\d+-[0-9a-f]+$/, categoria: 'temporario', incluir: false, motivo: 'temporário da gravação atômica em andamento' },
   { teste: /^secret\.key$/, categoria: 'insubstituivel', incluir: true, motivo: 'chave AES das credenciais cifradas no banco (sem ela, elas ficam ilegíveis)' },
@@ -57,7 +59,7 @@ const REGRAS: Regra[] = [
   { teste: /^backup\/(execucao\.lock(\.retomada)?|estado\.json\.tmp-\d+)$/, categoria: 'temporario', incluir: false, motivo: 'trava/temporário de um backup em andamento' },
   { teste: /^backup$/, categoria: 'importante', incluir: true, motivo: 'configuração e estado do backup (sem senha)', pastaInteira: true },
   { teste: /^snapshots$/, categoria: 'importante', incluir: true, motivo: 'snapshots diários do banco', pastaInteira: true },
-  { teste: /^(pre-migracao-|pre-substituicao-|pre-importacao-|timetracker\.backup-).*\.db$|^timetracker\.db\.pre-orfaos-.*\.db$/, categoria: 'importante', incluir: true, motivo: 'cópia anterior do banco (migração, substituição, reparo)' },
+  { teste: /^(pre-migracao-|pre-substituicao-|pre-importacao-|pre-conversao-nativo-|timetracker\.backup-).*\.db$|^timetracker\.db\.pre-orfaos-.*\.db$/, categoria: 'importante', incluir: true, motivo: 'cópia anterior do banco (migração, substituição, reparo)' },
   { teste: /^estudos\/anexos$/, categoria: 'insubstituivel', incluir: true, motivo: 'anexos dos cadernos de Estudos', pastaInteira: true },
   { teste: /^estudos\/repo$/, categoria: 'insubstituivel', incluir: true, motivo: 'repositório Git de Estudos (pode ter commits não sincronizados)', pastaInteira: true },
   { teste: /^estudos\/divergencias$/, categoria: 'importante', incluir: true, motivo: 'registros de divergência do Sincronizar', pastaInteira: true },
