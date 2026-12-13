@@ -96,6 +96,30 @@ uma escrita ou `await` entre as escritas (já não eram atômicos). Código novo
   (`\\servidor\...`); unidade de rede mapeada com letra não é detectada — não use.
 * O lançador do Stable (`rickos-stable.sh`) é POSIX; no Windows rode `node dist-server/main.js` com o Node fixado.
 
+### Pasta de dados sincronizada (iCloud, Dropbox, Google Drive, OneDrive…)
+
+Em WAL o banco são três arquivos que só valem juntos (`timetracker.db`, `-wal`, `-shm`), e o `-shm` é memória
+compartilhada local. Um sincronizador copia cada arquivo no seu ritmo: pode subir o `.db` sem o `-wal`, trazer uma
+versão antiga por cima, gerar "cópia em conflito" ou tirar o arquivo do disco (otimizar armazenamento). Essas
+pastas ficam em disco local (APFS/NTFS/ext4), então a recusa por tipo de sistema de arquivos não as pega. A abertura
+nativa recusa (`server/database/pastaSincronizada.ts`), sobre o caminho canônico (`realpath` do primeiro ancestral
+que existe: links simbólicos e `..` resolvidos; sem diferenciar maiúsculas no macOS e no Windows):
+
+1. caminhos conhecidos: `~/Library/Mobile Documents` (iCloud Drive), `~/Library/CloudStorage` (File Provider:
+   Dropbox, Google Drive, OneDrive, Box), e as pastas clássicas na pasta pessoal (`Dropbox`, `Google Drive`,
+   `OneDrive`, `Box`, `pCloud Drive`, `MEGA`, `Nextcloud`, `ownCloud`, inclusive com sufixo como
+   `OneDrive - Empresa`); no Windows, `%OneDrive%`, `%OneDriveConsumer%` e `%OneDriveCommercial%`;
+2. macOS: Mesa e Documentos no iCloud ligado (preferência `FXICloudDriveDesktop` do Finder) e a pasta dentro de
+   `~/Desktop` ou `~/Documents`;
+3. macOS: algum ancestral com atributo estendido de File Provider (`com.apple.fileprovider…`,
+   `com.apple.file-provider-domain-id`).
+
+Limitação: não existe forma confiável de reconhecer todo sincronizador de terceiros (Syncthing, Resilio, rsync
+agendado, cliente configurado numa pasta qualquer, unidade virtual do Google Drive no Windows). A recusa cobre os
+conhecidos; a pasta padrão (`~/Library/Application Support/time-tracker`) e a do Stable não são sincronizadas. Não
+aponte `RICKOS_DATA_DIR` para pasta sincronizada; para ter cópia fora da máquina use o backup (restic), que copia
+um instantâneo consistente.
+
 ### Motor sql.js: situação
 
 Mantido **temporariamente**, só em Development/testes (`RICKOS_MOTOR_BANCO=sqljs`, recusado no Stable; `sql.js` é

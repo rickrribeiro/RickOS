@@ -12,6 +12,7 @@ import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../
 import { endurecerPermissoes } from '../permissoes'
 import type { BancoSql } from './bancoSql'
 import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
+import { exigirPastaNaoSincronizada } from './pastaSincronizada'
 import * as nativo from './nativo'
 
 /** sql.js (em memória, arquivo inteiro a cada gravação) ou node:sqlite (nativo, WAL). Ver motorDoBanco(). */
@@ -958,7 +959,7 @@ const valorPragma = (d: nativo.DatabaseSync, sql: string): unknown => Object.val
 
 /**
  * Abertura pelo motor nativo (node:sqlite, WAL). Mesmas guardas e mesma ordem da abertura do sql.js:
- *  1. disco local (o WAL não roda em sistema de arquivos remoto);
+ *  1. disco local (o WAL não roda em sistema de arquivos remoto) e fora de pasta sincronizada (iCloud, File Provider…);
  *  2. cabeçalho (vazio, não-SQLite, schema futuro; Stable sem autorização) ANTES de abrir;
  *  3. com o arquivo aberto: user_version autoritativo (um WAL pendente pode ter versão mais nova que o cabeçalho)
  *     e quick_check — recusa sem gravar nada;
@@ -971,6 +972,7 @@ const valorPragma = (d: nativo.DatabaseSync, sql: string): unknown => Object.val
  */
 function abrirNativoComTrava(): BancoSql {
   nativo.exigirSistemaDeArquivosLocal(path.dirname(dbPath))
+  exigirPastaNaoSincronizada(path.dirname(dbPath)) // iCloud/Dropbox/File Provider: o WAL não pode ser separado do banco
   const existia = fs.existsSync(dbPath)
   if (existia) exigirCompatibilidade(avaliarCabecalho(lerCabecalho(dbPath)), ambiente())
   // durante schema e migrações as FKs ficam ligadas (como na abertura do sql.js); depois, a política
