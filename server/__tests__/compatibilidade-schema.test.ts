@@ -66,8 +66,9 @@ describe('abertura recusa sem alterar nada', () => {
   ]
   for (const [nome, gerar, erro] of casos) {
     it(nome, async () => {
-      const { arq, dir, erro: e } = await tentarAbrir(await gerar())
-      const antes = sha(arq)
+      const bytes = await gerar()
+      const antes = crypto.createHash('sha256').update(bytes).digest('hex') // ANTES da tentativa de abertura
+      const { arq, dir, erro: e } = await tentarAbrir(bytes)
       assert.ok(e, 'a abertura deveria falhar')
       assert.match(e.message, erro)
       assert.equal(sha(arq), antes, 'arquivo intacto')
