@@ -115,9 +115,10 @@ export async function updateTag(
 }
 
 export async function deleteTag(id: number): Promise<void> {
-  const db = await conexao()
-  run(db, 'UPDATE tasks SET tagId = 1 WHERE tagId = ?', [id])
-  run(db, 'DELETE FROM tags WHERE id = ?', [id])
+  return tx((db) => {
+    run(db, 'UPDATE tasks SET tagId = 1 WHERE tagId = ?', [id])
+    run(db, 'DELETE FROM tags WHERE id = ?', [id])
+  })
 }
 
 // ── Tasks ─────────────────────────────────────────────────────────────────────
@@ -725,16 +726,17 @@ export async function setProjectRepos(
   projectId: number,
   repos: { name: string; path: string; githubRepoUrl: string | null }[]
 ): Promise<DbProjectRepo[]> {
-  const db = await conexao()
-  run(db, 'DELETE FROM project_repos WHERE projectId = ?', [projectId])
-  repos.forEach((r, i) => {
-    run(db, 'INSERT INTO project_repos (projectId, name, path, githubRepoUrl, sortOrder) VALUES (?, ?, ?, ?, ?)', [
-      projectId,
-      r.name,
-      r.path,
-      r.githubRepoUrl,
-      i
-    ])
+  await tx((db) => {
+    run(db, 'DELETE FROM project_repos WHERE projectId = ?', [projectId])
+    repos.forEach((r, i) => {
+      run(db, 'INSERT INTO project_repos (projectId, name, path, githubRepoUrl, sortOrder) VALUES (?, ?, ?, ?, ?)', [
+        projectId,
+        r.name,
+        r.path,
+        r.githubRepoUrl,
+        i
+      ])
+    })
   })
   return getProjectRepos(projectId)
 }
@@ -859,11 +861,12 @@ export async function deleteProjectMilestone(id: number): Promise<void> {
 }
 
 export async function deleteProject(id: number): Promise<void> {
-  const db = await conexao()
-  // o export do sql.js desliga o PRAGMA foreign_keys: o CASCADE não é confiável
-  run(db, 'DELETE FROM project_repos WHERE projectId = ?', [id])
-  run(db, 'UPDATE agents SET projectId = NULL WHERE projectId = ?', [id]) // agente do projeto vira genérico
-  run(db, 'DELETE FROM projects WHERE id = ?', [id])
+  return tx((db) => {
+    // o export do sql.js desliga o PRAGMA foreign_keys: o CASCADE não é confiável
+    run(db, 'DELETE FROM project_repos WHERE projectId = ?', [id])
+    run(db, 'UPDATE agents SET projectId = NULL WHERE projectId = ?', [id]) // agente do projeto vira genérico
+    run(db, 'DELETE FROM projects WHERE id = ?', [id])
+  })
 }
 
 // ── Habits ──────────────────────────────────────────────────────────────────
@@ -3162,45 +3165,46 @@ export interface ProjectStatusPayload {
 /** Muda a situação registrando a decisão no histórico (motivo de pausa/encerramento, retomada, etc.). */
 export async function setProjectStatus(id: number, status: string, payload: ProjectStatusPayload = {}): Promise<DbProject> {
   if (!(PROJECT_STATUSES as readonly string[]).includes(status)) throw new Error(tt('db.situacaoInvalida', { status }))
-  const db = await conexao()
-  const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
-  if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
-  const now = new Date().toISOString()
-  const closed = status === 'concluido' || status === 'encerrado'
-  const sets: string[] = ['status = ?', 'statusChangedAt = ?', 'archived = ?', 'triagedAt = COALESCE(triagedAt, ?)']
-  const params: (string | number | null)[] = [status, now, closed ? 1 : 0, now]
-  if (status === 'pausado') {
-    sets.push('pauseReason = ?', 'resumeAt = ?', 'resumeCondition = ?')
-    params.push(payload.reason ?? null, payload.resumeAt ?? null, payload.resumeCondition ?? null)
-  } else {
-    sets.push('pauseReason = NULL', 'resumeAt = NULL', 'resumeCondition = NULL')
-  }
-  if (closed) {
-    sets.push('closedAt = ?', 'closeReason = ?')
-    params.push(now, payload.reason ?? null)
-    if (payload.retrospective !== undefined) {
-      sets.push('retrospective = ?')
-      params.push(payload.retrospective)
+  return tx((db) => {
+    const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
+    if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
+    const now = new Date().toISOString()
+    const closed = status === 'concluido' || status === 'encerrado'
+    const sets: string[] = ['status = ?', 'statusChangedAt = ?', 'archived = ?', 'triagedAt = COALESCE(triagedAt, ?)']
+    const params: (string | number | null)[] = [status, now, closed ? 1 : 0, now]
+    if (status === 'pausado') {
+      sets.push('pauseReason = ?', 'resumeAt = ?', 'resumeCondition = ?')
+      params.push(payload.reason ?? null, payload.resumeAt ?? null, payload.resumeCondition ?? null)
+    } else {
+      sets.push('pauseReason = NULL', 'resumeAt = NULL', 'resumeCondition = NULL')
     }
-  } else {
-    sets.push('closedAt = NULL')
-  }
-  if (payload.nextAction) {
-    sets.push('nextAction = ?', 'nextActionAt = ?', 'nextActionTodoId = ?')
-    params.push(payload.nextAction, now, ensureNextActionTodo(db, id, payload.nextAction, null))
-  }
-  params.push(id)
-  run(db, `UPDATE projects SET ${sets.join(', ')} WHERE id = ?`, params)
-  const parts = [payload.reason, payload.resumeAt ? `retomar em ${payload.resumeAt}` : null, payload.resumeCondition ? `retomar quando: ${payload.resumeCondition}` : null, payload.note]
-    .filter(Boolean)
-    .join(' · ')
-  run(db, 'INSERT INTO project_events (projectId, kind, fromStatus, toStatus, text, createdAt) VALUES (?, ?, ?, ?, ?, ?)', [
-    id, 'status', prev.status, status, parts || null, now
-  ])
-  if (payload.nextAction && payload.nextAction !== prev.nextAction) {
-    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, 'proxima_acao', payload.nextAction, now])
-  }
-  return getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
+    if (closed) {
+      sets.push('closedAt = ?', 'closeReason = ?')
+      params.push(now, payload.reason ?? null)
+      if (payload.retrospective !== undefined) {
+        sets.push('retrospective = ?')
+        params.push(payload.retrospective)
+      }
+    } else {
+      sets.push('closedAt = NULL')
+    }
+    if (payload.nextAction) {
+      sets.push('nextAction = ?', 'nextActionAt = ?', 'nextActionTodoId = ?')
+      params.push(payload.nextAction, now, ensureNextActionTodo(db, id, payload.nextAction, null))
+    }
+    params.push(id)
+    run(db, `UPDATE projects SET ${sets.join(', ')} WHERE id = ?`, params)
+    const parts = [payload.reason, payload.resumeAt ? `retomar em ${payload.resumeAt}` : null, payload.resumeCondition ? `retomar quando: ${payload.resumeCondition}` : null, payload.note]
+      .filter(Boolean)
+      .join(' · ')
+    run(db, 'INSERT INTO project_events (projectId, kind, fromStatus, toStatus, text, createdAt) VALUES (?, ?, ?, ?, ?, ?)', [
+      id, 'status', prev.status, status, parts || null, now
+    ])
+    if (payload.nextAction && payload.nextAction !== prev.nextAction) {
+      run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, 'proxima_acao', payload.nextAction, now])
+    }
+    return getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
+  })
 }
 
 type Db = Conexao
@@ -3238,26 +3242,27 @@ export async function completeNextAction(
   size: string | null = null,
   nextTodoId: number | null = null
 ): Promise<DbProject> {
-  const db = await conexao()
-  const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
-  if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
-  const now = new Date().toISOString()
-  if (prev.nextAction) {
-    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, 'acao_concluida', prev.nextAction, now])
-    // A tarefa da ação concluída também fecha.
-    const doneId = findNextActionTodo(db, id, prev.nextAction, prev.nextActionTodoId)
-    if (doneId != null) {
-      run(db, "UPDATE todos SET status = 'done', doneAt = ? WHERE id = ?", [now, doneId])
-      spawnRecurrenceIfNeeded(db, doneId)
+  return tx((db) => {
+    const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
+    if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
+    const now = new Date().toISOString()
+    if (prev.nextAction) {
+      run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, 'acao_concluida', prev.nextAction, now])
+      // A tarefa da ação concluída também fecha.
+      const doneId = findNextActionTodo(db, id, prev.nextAction, prev.nextActionTodoId)
+      if (doneId != null) {
+        run(db, "UPDATE todos SET status = 'done', doneAt = ? WHERE id = ?", [now, doneId])
+        spawnRecurrenceIfNeeded(db, doneId)
+      }
     }
-  }
-  const n = next && next.trim() ? next.trim() : null
-  const todoId = n ? ensureNextActionTodo(db, id, n, nextTodoId) : null
-  run(db, 'UPDATE projects SET nextAction = ?, nextActionAt = ?, nextActionSize = ?, nextActionTodoId = ? WHERE id = ?', [
-    n, now, n ? size : null, todoId, id
-  ])
-  if (n) run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, 'proxima_acao', n, now])
-  return getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
+    const n = next && next.trim() ? next.trim() : null
+    const todoId = n ? ensureNextActionTodo(db, id, n, nextTodoId) : null
+    run(db, 'UPDATE projects SET nextAction = ?, nextActionAt = ?, nextActionSize = ?, nextActionTodoId = ? WHERE id = ?', [
+      n, now, n ? size : null, todoId, id
+    ])
+    if (n) run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, 'proxima_acao', n, now])
+    return getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
+  })
 }
 
 // ── Milestones (edição) ──
@@ -3300,15 +3305,16 @@ export async function getProjectCycles(projectId?: number | null): Promise<DbPro
 }
 
 export async function createProjectCycle(projectId: number, name: string, goal: string | null, startDate: string, dueDate: string | null): Promise<DbProjectCycle> {
-  const db = await conexao()
-  const now = new Date().toISOString()
-  run(db, 'INSERT INTO project_cycles (projectId, name, goal, startDate, dueDate, originalDueDate, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-    projectId, name, goal, startDate, dueDate, dueDate, now
-  ])
-  const id = lastInsertId(db)
-  run(db, 'UPDATE projects SET continuous = 1 WHERE id = ?', [projectId])
-  run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [projectId, 'ciclo', `Ciclo "${name}" iniciado${dueDate ? ` (prazo ${dueDate})` : ''}`, now])
-  return getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])!
+  return tx((db) => {
+    const now = new Date().toISOString()
+    run(db, 'INSERT INTO project_cycles (projectId, name, goal, startDate, dueDate, originalDueDate, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      projectId, name, goal, startDate, dueDate, dueDate, now
+    ])
+    const id = lastInsertId(db)
+    run(db, 'UPDATE projects SET continuous = 1 WHERE id = ?', [projectId])
+    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [projectId, 'ciclo', `Ciclo "${name}" iniciado${dueDate ? ` (prazo ${dueDate})` : ''}`, now])
+    return getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])!
+  })
 }
 
 export async function updateProjectCycle(id: number, name: string, goal: string | null, dueDate: string | null): Promise<void> {
@@ -3318,30 +3324,33 @@ export async function updateProjectCycle(id: number, name: string, goal: string 
 
 /** Estende o prazo do ciclo (conta extensões e registra o motivo). */
 export async function extendProjectCycle(id: number, newDueDate: string, reason: string | null): Promise<void> {
-  const db = await conexao()
-  const c = getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
-  if (!c) return
-  run(db, 'UPDATE project_cycles SET dueDate = ?, extensions = extensions + 1, originalDueDate = COALESCE(originalDueDate, ?) WHERE id = ?', [newDueDate, c.dueDate, id])
-  run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [
-    c.projectId, 'ciclo', `Prazo de "${c.name}" estendido ${c.dueDate ?? '—'} → ${newDueDate} (extensão nº ${c.extensions + 1})${reason ? `: ${reason}` : ''}`, new Date().toISOString()
-  ])
+  return tx((db) => {
+    const c = getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
+    if (!c) return
+    run(db, 'UPDATE project_cycles SET dueDate = ?, extensions = extensions + 1, originalDueDate = COALESCE(originalDueDate, ?) WHERE id = ?', [newDueDate, c.dueDate, id])
+    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [
+      c.projectId, 'ciclo', `Prazo de "${c.name}" estendido ${c.dueDate ?? '—'} → ${newDueDate} (extensão nº ${c.extensions + 1})${reason ? `: ${reason}` : ''}`, new Date().toISOString()
+    ])
+  })
 }
 
 export async function closeProjectCycle(id: number, status: 'concluido' | 'cancelado', retrospective: string | null): Promise<void> {
-  const db = await conexao()
-  const c = getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
-  if (!c) return
-  const now = new Date().toISOString()
-  run(db, 'UPDATE project_cycles SET status = ?, closedAt = ?, retrospective = ? WHERE id = ?', [status, now, retrospective, id])
-  run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [
-    c.projectId, 'ciclo', `Ciclo "${c.name}" ${status === 'concluido' ? 'concluído 🎉' : 'cancelado'}`, now
-  ])
+  return tx((db) => {
+    const c = getOne<DbProjectCycle>(db, 'SELECT * FROM project_cycles WHERE id = ?', [id])
+    if (!c) return
+    const now = new Date().toISOString()
+    run(db, 'UPDATE project_cycles SET status = ?, closedAt = ?, retrospective = ? WHERE id = ?', [status, now, retrospective, id])
+    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [
+      c.projectId, 'ciclo', `Ciclo "${c.name}" ${status === 'concluido' ? 'concluído 🎉' : 'cancelado'}`, now
+    ])
+  })
 }
 
 export async function deleteProjectCycle(id: number): Promise<void> {
-  const db = await conexao()
-  run(db, 'UPDATE project_milestones SET cycleId = NULL WHERE cycleId = ?', [id])
-  run(db, 'DELETE FROM project_cycles WHERE id = ?', [id])
+  return tx((db) => {
+    run(db, 'UPDATE project_milestones SET cycleId = NULL WHERE cycleId = ?', [id])
+    run(db, 'DELETE FROM project_cycles WHERE id = ?', [id])
+  })
 }
 
 // ── Base de conhecimento ──
@@ -3362,19 +3371,20 @@ export async function getProjectNotes(projectId: number): Promise<DbProjectNote[
 }
 
 export async function saveProjectNote(note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }): Promise<DbProjectNote> {
-  const db = await conexao()
-  if (note.id) {
-    run(db, 'UPDATE project_notes SET kind = ?, title = ?, body = ?, url = ?, pinned = ? WHERE id = ?', [note.kind, note.title, note.body, note.url, note.pinned ?? 0, note.id])
-    return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [note.id])!
-  }
-  const now = new Date().toISOString()
-  run(db, 'INSERT INTO project_notes (projectId, kind, title, body, url, pinned, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-    note.projectId, note.kind, note.title, note.body, note.url, note.pinned ?? 0, now
-  ])
-  if (note.kind === 'decisao') {
-    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [note.projectId, 'decisao', note.title, now])
-  }
-  return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [lastInsertId(db)])!
+  return tx((db) => {
+    if (note.id) {
+      run(db, 'UPDATE project_notes SET kind = ?, title = ?, body = ?, url = ?, pinned = ? WHERE id = ?', [note.kind, note.title, note.body, note.url, note.pinned ?? 0, note.id])
+      return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [note.id])!
+    }
+    const now = new Date().toISOString()
+    run(db, 'INSERT INTO project_notes (projectId, kind, title, body, url, pinned, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      note.projectId, note.kind, note.title, note.body, note.url, note.pinned ?? 0, now
+    ])
+    if (note.kind === 'decisao') {
+      run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [note.projectId, 'decisao', note.title, now])
+    }
+    return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [lastInsertId(db)])!
+  })
 }
 
 export async function deleteProjectNote(id: number): Promise<void> {
@@ -3384,10 +3394,11 @@ export async function deleteProjectNote(id: number): Promise<void> {
 
 // ── Vínculos (TODOs, tags, tarefas do timer) ──
 export async function linkTodosToProject(todoIds: number[], projectId: number | null, milestoneId: number | null = null): Promise<void> {
-  const db = await conexao()
-  for (const id of todoIds) {
-    run(db, 'UPDATE todos SET projectId = ?, milestoneId = ? WHERE id = ?', [projectId, milestoneId, id])
-  }
+  return tx((db) => {
+    for (const id of todoIds) {
+      run(db, 'UPDATE todos SET projectId = ?, milestoneId = ? WHERE id = ?', [projectId, milestoneId, id])
+    }
+  })
 }
 
 export async function setTodoMilestone(todoId: number, milestoneId: number | null): Promise<void> {
