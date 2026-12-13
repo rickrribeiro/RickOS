@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import type { AiBlock, AiConversation, AiConversationPatch, AiTurn, AiTurnStatus, ConvEffort, ConvListPage, ConvListQuery, ConvPermissionMode, ConvTurnsPage } from '../../shared/aiConversations'
 import { CONV_PAGE_SIZE } from '../../shared/aiConversations'
-import { all, one, exec, type Conexao, conexao, persistirAgora } from '../database/sql'
+import { all, one, exec, type Conexao, conexao, persistirAgora, tx } from '../database/sql'
 
 /** Banco das conversas do Prompt Runner (`ai_conversations` + `ai_conv_turns`). */
 type P = (string | number | null)[]
@@ -334,10 +334,11 @@ export async function markSeen(id: string): Promise<boolean> {
 }
 
 export async function deleteConversation(id: string): Promise<void> {
-  const db = await conexao()
-  exec(db, 'DELETE FROM ai_conv_turns WHERE conversationId = ?', [id])
-  exec(db, 'DELETE FROM ai_conversations WHERE id = ?', [id])
-  persistirAgora()
+  // uma transação: no motor nativo cada comando fora de tx() é confirmado sozinho
+  await tx((db) => {
+    exec(db, 'DELETE FROM ai_conv_turns WHERE conversationId = ?', [id])
+    exec(db, 'DELETE FROM ai_conversations WHERE id = ?', [id])
+  })
 }
 
 export async function listTurns(conversationId: string): Promise<AiTurn[]> {
