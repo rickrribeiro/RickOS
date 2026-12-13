@@ -17,7 +17,7 @@ import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { arquivoDaCapa } from './entretenimento/capas'
 import { loadServerLocale, tt } from './i18n'
-import { autenticado, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { autenticado, CANAIS_SO_LOCAIS, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -104,6 +104,10 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       const args = Array.isArray(req.body?.args) ? [...req.body.args] : []
       // restore `undefined` args (JSON turns them into null) — see src/api/transport.ts
       for (const i of req.body?.undef ?? []) if (Number.isInteger(i) && i >= 0 && i < 64) args[i] = undefined
+      if (CANAIS_SO_LOCAIS.has(req.params.channel) && !requisicaoLocal(req)) {
+        reply.code(403)
+        return { ok: false, error: tt('rpc.operacaoSoLocal') }
+      }
       try {
         const result = await callRpc(req.params.channel, args)
         return { ok: true, result: result === undefined ? null : result }
