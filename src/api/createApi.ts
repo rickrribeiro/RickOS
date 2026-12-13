@@ -1,11 +1,9 @@
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
+import { apisDosModulos } from '../modulos'
 import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBase64, saveFolder } from './files'
 import type { BackupEstado, BackupTentativa, NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
-import type { EntWindowApi } from '../modules/entretenimento/api'
-import { contratoEnt, type EntAtualizado } from '../../shared/entretenimentoContrato'
-import { clienteDe } from './contratos'
 import { LINKS_METHODS, type LinksWindowApi } from '../modules/links/api'
 import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
@@ -48,11 +46,6 @@ function memoryApi(): MemoryWindowApi {
   out.onUpdated = (cb: (p: { kind: string }) => void) => subscribe('memory:updated', (p) => cb(p as { kind: string }))
   out.onJob = (cb: (p: unknown) => void) => subscribe('memory:job', (p) => cb(p))
   return out as unknown as MemoryWindowApi
-}
-
-/** `window.api.ent`: canais `ent:<método>` + evento `ent:updated` (Entretenimento). */
-function entApi(): EntWindowApi {
-  return { ...clienteDe(contratoEnt), onUpdated: (cb) => subscribe('ent:updated', (p) => cb(p as EntAtualizado)) }
 }
 
 /** `window.api.links`: canais `links:<método>` + evento `links:changed` (Links V2). */
@@ -524,7 +517,7 @@ export function createApi() {
     // Central de Mensagens (server/chats/rpc.ts)
     chats: chatsApi(),
     memory: memoryApi(),
-    ent: entApi(),
+    ...apisDosModulos(),
     // Monitoramento de passagens (server/flights/rpc.ts)
     flightMon: {
       list: () => invoke('flightMon:list'),

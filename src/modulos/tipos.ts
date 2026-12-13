@@ -25,6 +25,12 @@ export interface ItemDeNavegacao<P extends string = string> {
   depoisDe?: string
 }
 
+export interface ApiDeModulo<N extends string = string, C = unknown> {
+  nome: N
+  /** Chamada uma vez, ao montar `window.api` (normalmente `clienteDe(contrato)` + eventos SSE). */
+  criar: () => C
+}
+
 export interface ManifestoFront<P extends string = string> extends ManifestoBase {
   paginas: readonly PaginaDeModulo<P>[]
   navegacao?: readonly ItemDeNavegacao<P>[]
@@ -32,8 +38,8 @@ export interface ManifestoFront<P extends string = string> extends ManifestoBase
   traducoes?: { arquivo: string; prefixo: string }
   /** Ícones do pacote que o módulo usa (o pacote padrão precisa tê-los). */
   icones?: readonly IconKey[]
-  /** Namespace de `window.api` que o módulo expõe. */
-  api?: string
+  /** Namespace de `window.api` que o módulo expõe e a fábrica do cliente (o tipo de `window.api.<nome>` sai daqui). */
+  api?: ApiDeModulo
   widgets?: readonly { id: string; componente: ComponentType }[]
 }
 
@@ -41,7 +47,7 @@ export const definirModuloFront = <const P extends string, const M extends Manif
 
 export const identidadesFront = (m: ManifestoFront): Identidades => ({
   pagina: m.paginas.map((p) => p.id),
-  api: m.api ? [m.api] : [],
+  api: m.api ? [m.api.nome] : [],
   traducoes: m.traducoes ? [m.traducoes.arquivo, `prefixo ${m.traducoes.prefixo}`] : [],
   widget: (m.widgets ?? []).map((w) => w.id)
 })

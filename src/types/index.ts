@@ -877,7 +877,8 @@ export interface DesktopBridge {
 declare global {
   interface Window {
     desktop?: DesktopBridge
-    api: {
+    /** Namespaces legados (declarados aqui) + os dos manifestos de módulo (`ApiDosModulos`, src/modulos). */
+    api: import('../modulos').ApiDosModulos & {
       tags: {
         getAll: () => Promise<Tag[]>
         create: (name: string, color: string, isProductive: number) => Promise<Tag>
@@ -1229,7 +1230,6 @@ declare global {
         onAi: (cb: (r: AiSuggestResult) => void) => () => void
       }
       memory: import('../modules/memory/api').MemoryWindowApi
-      ent: import('../modules/entretenimento/api').EntWindowApi
       estudos: import('../modules/estudos/api').EstudosWindowApi
       news: {
         state: () => Promise<import('../../shared/news').NewsState>

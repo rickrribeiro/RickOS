@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { montarRegistro } from '../../shared/modulos/registro'
 import { paginaPreguicosa } from '../components/PaginaPreguicosa'
-import { identidadesFront, type ItemDeNavegacao, type ManifestoFront } from './tipos'
+import { identidadesFront, type ApiDeModulo, type ItemDeNavegacao, type ManifestoFront } from './tipos'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
 
 /**
@@ -28,3 +28,16 @@ export const paginasDosModulos = (): Record<PaginaDeModulos, ComponentType> =>
   Object.fromEntries(MODULOS_FRONT.flatMap((m) => m.paginas.map((p) => [p.id, paginaPreguicosa(p.carregar)]))) as unknown as Record<PaginaDeModulos, ComponentType>
 
 export const navegacaoDosModulos = (): ItemDeNavegacao[] => MODULOS_FRONT.flatMap((m) => m.navegacao ?? [])
+
+type ComApi = Extract<(typeof MANIFESTOS_FRONT)[number], { api: ApiDeModulo }>
+
+/** Namespaces de `window.api` que vêm dos manifestos (entram em `Window['api']`, src/types/index.ts). */
+export type ApiDosModulos = { [M in ComApi as M['api']['nome']]: ReturnType<M['api']['criar']> }
+
+/** Clientes dos módulos, para `createApi` espalhar em `window.api`. */
+export const apisDosModulos = (): ApiDosModulos =>
+  Object.fromEntries(MODULOS_FRONT.flatMap((m) => (m.api ? [[m.api.nome, m.api.criar()]] : []))) as ApiDosModulos
+
+/** Garantia de tipo: cada `window.api.<nome>` dos manifestos é tipado (não `any`/`unknown`). */
+const _apisTipadas: unknown extends ApiDosModulos[keyof ApiDosModulos] ? never : true = true
+void _apisTipadas
