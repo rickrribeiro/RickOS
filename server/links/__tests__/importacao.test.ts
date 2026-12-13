@@ -122,14 +122,19 @@ describe('confirmação', () => {
     const p = await imp.previaDeTexto('https://example.com/f1')
     const id = req()
     const arq = db.dbFilePath()
-    fs.chmodSync(arq, 0o444)
+    const antes = fs.readFileSync(arq)
+    // gravação atômica: o temporário nasce na pasta do banco; pasta sem escrita = falha real (EACCES)
+    fs.chmodSync(path.dirname(arq), 0o500)
     try {
-      await assert.rejects(imp.aplicar(p.id, { reqId: id, destino: 'inbox' }), /EACCES|permission/i)
+      await assert.rejects(imp.aplicar(p.id, { reqId: id, destino: 'inbox' }), /Persistência interrompida.*EACCES/)
     } finally {
-      fs.chmodSync(arq, 0o644)
+      fs.chmodSync(path.dirname(arq), 0o700)
     }
+    assert.deepEqual(fs.readFileSync(arq), antes, 'o arquivo anterior ficou intacto')
+    // fail-stop: nada roda até a recuperação explícita, que volta ao último estado gravado
+    await assert.rejects(db.getDb(), /Persistência interrompida/)
+    db.recarregarDoArquivo()
     const r = ok(await imp.aplicar(p.id, { reqId: id, destino: 'inbox' }))
-    assert.equal(r.repetida, true)
     assert.equal(r.criados, 1)
     // está no arquivo de verdade
     const initSqlJs = (await import('sql.js')).default

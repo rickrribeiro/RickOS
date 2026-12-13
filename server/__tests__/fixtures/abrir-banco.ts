@@ -2,6 +2,7 @@
 // runner marca o filho com NODE_TEST_CONTEXT) e, conforme o modo, segura aberto ou fecha.
 //   segurar      abre, grava uma linha e espera SIGTERM/SIGINT (encerramento controlado pelo servidor real não entra aqui)
 //   abrir-e-sair abre, grava e fecha
+//   martelar     abre e grava sem parar (para kill -9 no meio de gravações)
 import { closeDb, getDb, saveDb } from '../../database/db'
 
 const modo = process.argv[2] ?? 'abrir-e-sair'
@@ -11,7 +12,17 @@ getDb()
     db.run('INSERT INTO fixture_trava (v) VALUES (?)', [`pid ${process.pid}`])
     saveDb()
     process.stdout.write('ABERTO\n')
-    if (modo === 'segurar') {
+    if (modo === 'martelar') {
+      let i = 0
+      const passo = (): void => {
+        for (let k = 0; k < 20; k++) {
+          db.run('INSERT INTO fixture_trava (v) VALUES (?)', [`linha ${i++} ${'x'.repeat(200)}`])
+          saveDb()
+        }
+        setImmediate(passo)
+      }
+      passo()
+    } else if (modo === 'segurar') {
       const fim = (): void => {
         closeDb()
         process.exit(0)

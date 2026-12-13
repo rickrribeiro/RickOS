@@ -317,15 +317,19 @@ describe('lote (LK-107)', () => {
 
 describe('persistência', () => {
   it('falha do saveDb chega ao chamador (nada é dado como salvo)', async () => {
-    const { dbFilePath } = await import('../../database/db')
+    const { dbFilePath, recarregarDoArquivo } = await import('../../database/db')
     await repo.criar({ url: 'https://example.com/antes' })
     const arq = dbFilePath()
-    fs.chmodSync(arq, 0o444) // gravação do arquivo falha
+    fs.chmodSync(path.dirname(arq), 0o500) // pasta sem escrita: o temporário da gravação atômica falha
     try {
-      await assert.rejects(repo.criar({ url: 'https://example.com/depois' }), /EACCES|permission|read-only/i)
+      await assert.rejects(repo.criar({ url: 'https://example.com/depois' }), /Persistência interrompida.*EACCES/)
     } finally {
-      fs.chmodSync(arq, 0o644)
+      fs.chmodSync(path.dirname(arq), 0o700)
+      recarregarDoArquivo() // recuperação explícita (fail-stop)
     }
+    const { getDb } = await import('../../database/db')
+    const n = (await getDb()).exec("SELECT count(*) FROM links WHERE url = 'https://example.com/depois'")[0].values[0][0]
+    assert.equal(n, 0, 'a criação que falhou não ficou valendo')
   })
 })
 

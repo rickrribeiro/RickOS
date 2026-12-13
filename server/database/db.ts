@@ -2,6 +2,7 @@ import initSqlJs, { Database } from 'sql.js'
 import { dataDir } from '../config'
 import path from 'path'
 import fs from 'fs'
+import crypto from 'crypto'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
@@ -824,6 +825,7 @@ async function openDb(): Promise<Database> {
 function abrirComTrava(SQL: Awaited<ReturnType<typeof initSqlJs>>): Database {
   const existia = fs.existsSync(dbPath)
   const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+  ultimaMarca = marca(dbPath) // o que foi lido: mudança por fora até a 1ª gravação também é divergência
   integridadeMarcada = lerMarca(fresh, MARCA_INTEGRIDADE)
   marcarPlanejamento(lerMarca(fresh, MARCA_PLANEJAMENTO))
 
@@ -965,21 +967,22 @@ function emTransacao(database: Database): boolean {
 
 export function saveDb(): void {
   if (!db || !dbPath) return
-  if (integridadeReferencial()) return salvarProtegido(db, dbPath)
-  const data = db.export()
-  configurarConexao(db)
-  fs.writeFileSync(dbPath, Buffer.from(data))
+  salvarProtegido(db, dbPath)
 }
 
-// ── Persistência protegida (RICKOS_INTEGRIDADE_REFERENCIAL=1) ─────────────────
+// ── Persistência protegida (sempre; independe da integridade referencial) ─────
 //
-// O banco vive em memória (sql.js) e é gravado inteiro a cada save. Com a integridade ligada:
+// O banco vive em memória (sql.js) e é gravado inteiro a cada save. Sempre (desde a Fase 1, com ou sem a
+// integridade referencial — esta só decide as FKs):
 // 1. transação aberta → recusa (o export a descartaria);
 // 2. a configuração da conexão é reaplicada depois do export MESMO se a gravação falhar (try/finally);
-// 3. gravação atômica: arquivo temporário + fsync + rename (um arquivo truncado nunca substitui o bom);
-// 4. um único processo escritor: `<banco>.lock` com o pid; outro processo vivo → recusa abrir;
-// 5. divergência: se o arquivo mudou fora deste processo desde a última gravação (outro escritor,
+// 3. gravação atômica: temporário exclusivo (600) na mesma pasta + escrita completa + fsync + rename + fsync da
+//    pasta (um arquivo truncado nunca substitui o bom; ver escreverAtomico);
+// 4. um único processo escritor: trava `<banco>.lock` (server/database/trava.ts), conferida a cada gravação;
+// 5. divergência: se o arquivo mudou fora deste processo desde a última leitura/gravação (outro escritor,
 //    restauração manual), NÃO sobrescreve — falha alto e mantém o que está em memória.
+// Qualquer falha é fail-stop: a operação não é confirmada, nenhuma leitura/gravação seguinte acontece e o
+// encerramento não grava nada (ver falhaPersistencia).
 
 interface MarcaArquivo {
   ino: number
@@ -1042,27 +1045,72 @@ function salvarProtegido(database: Database, arquivo: string): void {
   }
 }
 
-function escreverAtomico(arquivo: string, data: Uint8Array): void {
-  const tmp = `${arquivo}.tmp-${process.pid}`
-  const fd = fs.openSync(tmp, 'w', 0o600)
+/** Etapas da gravação, para injetar falhas nos testes e para dizer na mensagem onde a falha ocorreu. */
+export type EtapaGravacao = 'criar-temporario' | 'escrever' | 'fsync' | 'rename' | 'fsync-pasta'
+let falhaInjetada: { etapa: EtapaGravacao; codigo: string } | null = null
+/** Só testes: a próxima gravação falha na etapa indicada com o código de erro dado (ENOSPC, EIO, EACCES…). */
+export function injetarFalhaDeGravacao(f: { etapa: EtapaGravacao; codigo: string } | null): void {
+  falhaInjetada = f
+}
+const talvezFalhe = (etapa: EtapaGravacao): void => {
+  if (falhaInjetada?.etapa !== etapa) return
+  const e = Object.assign(new Error(`${falhaInjetada.codigo}: falha injetada (${etapa})`), { code: falhaInjetada.codigo })
+  falhaInjetada = null
+  throw e
+}
+const codigoDe = (e: unknown): string => (e as NodeJS.ErrnoException)?.code ?? 'erro'
+
+/**
+ * Grava `data` em `arquivo` de forma atômica. Antes da troca (criar/escrever/fsync/rename), uma falha deixa o
+ * arquivo anterior INTACTO e remove só o temporário desta operação. Depois da troca, a falha do fsync da pasta
+ * deixa o arquivo novo no lugar, mas com durabilidade indeterminada (pode não sobreviver a uma queda de
+ * energia) — a mensagem diz qual dos dois casos ocorreu. Nunca há fallback para gravação não atômica.
+ *
+ * Limite conhecido: no macOS o fsync() não força o cache do disco (F_FULLFSYNC não é exposto pelo Node).
+ */
+export function escreverAtomico(arquivo: string, data: Uint8Array): void {
+  // temporário exclusivo desta operação, na MESMA pasta (mesmo sistema de arquivos → rename atômico), 600 desde a criação
+  const tmp = `${arquivo}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`
+  let etapa: EtapaGravacao = 'criar-temporario'
+  let fd: number | null = null
   try {
-    fs.writeSync(fd, data)
+    talvezFalhe(etapa)
+    fd = fs.openSync(tmp, 'wx', 0o600)
+    etapa = 'escrever'
+    talvezFalhe(etapa)
+    for (let feito = 0; feito < data.length; ) feito += fs.writeSync(fd, data, feito, data.length - feito)
+    etapa = 'fsync'
+    talvezFalhe(etapa)
     fs.fsyncSync(fd)
-  } finally {
     fs.closeSync(fd)
-  }
-  try {
+    fd = null
+    etapa = 'rename'
+    talvezFalhe(etapa)
     fs.renameSync(tmp, arquivo)
   } catch (e) {
-    fs.rmSync(tmp, { force: true })
-    throw e
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd)
+      } catch {
+        /* já fechado */
+      }
+    }
+    if (etapa !== 'criar-temporario') fs.rmSync(tmp, { force: true }) // só o NOSSO temporário
+    throw new Error(`gravação falhou em "${etapa}" (${codigoDe(e)}) antes da troca; o arquivo anterior ficou intacto`)
   }
+  etapa = 'fsync-pasta'
   try {
+    talvezFalhe(etapa)
     const dir = fs.openSync(path.dirname(arquivo), 'r')
-    fs.fsyncSync(dir)
-    fs.closeSync(dir)
-  } catch {
-    /* fsync de diretório não é suportado em todo sistema */
+    try {
+      fs.fsyncSync(dir)
+    } finally {
+      fs.closeSync(dir)
+    }
+  } catch (e) {
+    // fsync de pasta não suportado neste sistema de arquivos: não é falha de durabilidade conhecida
+    if (['EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'EISDIR'].includes(codigoDe(e))) return
+    throw new Error(`o arquivo novo já substituiu o anterior, mas a sincronização da pasta falhou (${codigoDe(e)}): durabilidade indeterminada`)
   }
 }
 
