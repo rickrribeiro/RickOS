@@ -45,6 +45,18 @@ domínio com papel transversal por desenho (só se integra por política, `docs/
 6. **Hubs legados** só diminuem (ratchet): código novo de domínio não entra em `rpc.ts`, `queries.ts`,
    `types/index.ts`, `createApi.ts`; usa os contratos e o manifesto do módulo.
 7. **Testes** (`__tests__/`, `*.test.ts`) podem importar o que precisarem.
+8. **Como os imports são lidos** (`scripts/arquitetura/grafo.ts`): resolução do próprio compilador
+   (`ts.resolveModuleName`) com o tsconfig de cada lado (`tsconfig.web.json` para `src/`, `tsconfig.node.json` para
+   o resto), então aliases de `paths`, `index`, extensão `.js` e reexports valem como no `tsc`. Reexport
+   (`export … from`) é aresta do arquivo que reexporta: um barril que expõe interno de outro domínio viola no
+   próprio barril. **Tipo e valor:** as regras de fronteira valem para os dois (`import type`, `export type … from`
+   e `import('…').T` não contornam nada); só os **ciclos** consideram apenas imports de valor, porque tipo some no
+   build. `import x = require('…')` conta como valor.
+9. **Limitações:** import local que o compilador não resolve é violação (`import-nao-resolvido`; asset como `.css`
+   só precisa existir). `import()`/`require()` com alvo que não é texto literal é invisível ao grafo: é violação
+   (`import-indeterminado`) fora de testes; em testes é permitido e não entra nas regras. Carregamento por outros
+   meios (caminho montado em tempo de execução para `fs`, `spawn` de outro processo, `new Worker(url)`) não é
+   import e não é verificado.
 
 ## Contratos
 

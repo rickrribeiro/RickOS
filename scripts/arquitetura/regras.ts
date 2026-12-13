@@ -6,7 +6,7 @@
  * Uma violação vira uma chave estável "regra | de -> para" (sem número de linha: mover código não muda a
  * baseline). A baseline do legado (`baseline-violacoes.json`) só pode diminuir: ver `ratchet.ts`.
  */
-import { ciclos, type Aresta } from './grafo'
+import { ciclos, INDETERMINADO, NAO_RESOLVIDO, type Aresta } from './grafo'
 import { moduloDe, type Modulo } from './mapa'
 
 export type Regra =
@@ -19,6 +19,8 @@ export type Regra =
   | 'electron-fora-do-shell'
   | 'ciclo-de-arquivos' // ciclo de imports de valor entre arquivos
   | 'ciclo-de-modulos' // ciclo entre módulos (fora shell e hubs)
+  | 'import-nao-resolvido' // especificador local (relativo ou alias) que o compilador não resolve
+  | 'import-indeterminado' // import()/require() com alvo não literal: invisível às regras (só em testes)
 
 export interface Violacao {
   regra: Regra
@@ -50,6 +52,11 @@ export function avaliar(arquivos: string[], arestas: Aresta[]): Violacao[] {
   const out: Violacao[] = []
   for (const f of arquivos) if (!moduloDe(f)) out.push({ regra: 'sem-dono', de: f, para: '-' })
   for (const a of arestas) {
+    if (a.para === NAO_RESOLVIDO || a.para === INDETERMINADO) {
+      // dependência que as regras não enxergam: não pode existir fora de testes (scripts incluídos)
+      if (!ehTeste(a.de)) out.push({ regra: a.para === NAO_RESOLVIDO ? 'import-nao-resolvido' : 'import-indeterminado', de: a.de, para: a.para === NAO_RESOLVIDO ? a.especificador : '-', linha: a.linha })
+      continue
+    }
     if (isento(a.de)) continue
     if (a.para === 'pkg:electron') {
       if (!a.de.startsWith('electron/')) out.push({ regra: 'electron-fora-do-shell', de: a.de, para: a.para, linha: a.linha })

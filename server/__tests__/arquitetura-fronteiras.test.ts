@@ -45,7 +45,7 @@ describe('arquitetura · violações plantadas são bloqueadas', () => {
         fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true })
         fs.writeFileSync(path.join(dir, f), src)
       }
-      const lista = Object.keys(arquivos).sort()
+      const lista = Object.keys(arquivos).filter((f) => /\.tsx?$/.test(f)).sort()
       return avaliar(lista, construirGrafo(dir, lista)).map((v) => v.regra)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -65,6 +65,28 @@ describe('arquitetura · violações plantadas são bloqueadas', () => {
     ['ciclo só de tipos (permitido)', { 'server/links/a.ts': "import type { B } from './b'\nexport type A = B\n", 'server/links/b.ts': "import type { A } from './a'\nexport type B = A\n" }, null],
     ['ciclo entre módulos (via APIs públicas)', { 'server/links/publico.ts': "import { b } from '../estudos/publico'\nexport const a = b\n", 'server/estudos/publico.ts': "import { a } from '../links/publico'\nexport const b = a\n" }, 'ciclo-de-modulos'],
     ['arquivo sem dono no mapa', { 'server/novoDominioSemMapa.ts': 'export const a = 1\n' }, 'sem-dono'],
+    // resolução real (compilador): aliases do tsconfig, reexports, tipos, require, não resolvidos, dinâmicos
+    [
+      'alias declarado no tsconfig (paths) resolve como no tsc',
+      {
+        'tsconfig.web.json': JSON.stringify({ compilerOptions: { module: 'ESNext', moduleResolution: 'bundler', baseUrl: '.', paths: { '#app/*': ['src/*'] } } }),
+        'src/modules/links/A.tsx': "import B from '#app/modules/estudos/components/B'\n",
+        'src/modules/estudos/components/B.tsx': 'export default 1\n'
+      },
+      'interno-de-outro-dominio'
+    ],
+    ['import com extensão .js resolve para o .ts', { 'server/links/x.ts': "import { a } from '../estudos/repo.js'\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
+    ['barril que reexporta interno de outro domínio é violação no barril', { 'server/links/indice.ts': "export * from '../estudos/repo'\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
+    ['import type não contorna fronteira', { 'server/links/x.ts': "import type { A } from '../estudos/repo'\nexport type B = A\n", 'server/estudos/repo.ts': 'export type A = 1\n' }, 'interno-de-outro-dominio'],
+    ['export type … from não contorna fronteira', { 'server/links/x.ts': "export type { A } from '../estudos/repo'\n", 'server/estudos/repo.ts': 'export type A = 1\n' }, 'interno-de-outro-dominio'],
+    ['tipo via import("…") não contorna fronteira', { 'server/links/x.ts': "export type B = import('../estudos/repo').A\n", 'server/estudos/repo.ts': 'export type A = 1\n' }, 'interno-de-outro-dominio'],
+    ['import = require(…) conta', { 'server/links/x.ts': "import r = require('../estudos/repo')\nexport const b = r\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
+    ['import local que o compilador não resolve', { 'server/links/x.ts': "import { a } from './naoExiste'\nexport const b = a\n" }, 'import-nao-resolvido'],
+    ['css local inexistente', { 'src/modules/links/A.tsx': "import './nao-existe.css'\n" }, 'import-nao-resolvido'],
+    ['css local existente (permitido)', { 'src/modules/links/A.tsx': "import './a.css'\n", 'src/modules/links/a.css': '' }, null],
+    ['import() com alvo não literal fora de teste', { 'server/links/x.ts': "const m = './y'\nexport const c = () => import(m)\n" }, 'import-indeterminado'],
+    ['require() com alvo não literal num script', { 'scripts/x.ts': "const m = './y'\nexport const c = () => require(m)\n" }, 'import-indeterminado'],
+    ['import() não literal em teste (permitido: limitação documentada)', { 'server/links/__tests__/x.test.ts': "const m = './y'\nexport const c = () => import(m)\n" }, null],
     ['teste pode importar qualquer coisa', { 'server/links/__tests__/x.test.ts': "import { a } from '../../estudos/repo'\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, null],
   ]
   for (const [nome, arquivos, esperado] of casos) {
