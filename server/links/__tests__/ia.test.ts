@@ -34,8 +34,9 @@ before(async () => {
   ev.subscribe((canal, payload) => eventos.push({ canal, payload }))
 })
 beforeEach(async () => {
-  const d = await camadaSql.conexao()
-  for (const t of ['link_ai_proposals', 'link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_ai_proposals', 'link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+  })
   pedidos = []
   eventos.length = 0
   responder = async (r) => {

@@ -25,24 +25,25 @@ export async function contarChamadas(responder: (prompt: string) => string = () 
 
 /** Limpa todas as tabelas de Estudos (entre testes). */
 export async function resetStudies(): Promise<void> {
-  const { conexao: getDb } = await import('../../database/sql')
-  const db = await getDb()
-  for (const t of [
-    'study_attempts',
-    'study_questions',
-    'study_checkpoints',
-    'study_sources',
-    'study_review_log',
-    'study_card_states',
-    'study_flashcards',
-    'study_notes',
-    'study_nodes',
-    'study_quiz_attempts',
-    'study_topics'
-  ]) {
-    try {
-      db.run(`DELETE FROM ${t}`)
-    } catch { /* tabela de etapa futura */ }
-  }
-  db.run("DELETE FROM settings WHERE key LIKE 'study_%'")
+  const { tx } = await import('../../database/sql')
+  await tx((db) => {
+    for (const t of [
+      'study_attempts',
+      'study_questions',
+      'study_checkpoints',
+      'study_sources',
+      'study_review_log',
+      'study_card_states',
+      'study_flashcards',
+      'study_notes',
+      'study_nodes',
+      'study_quiz_attempts',
+      'study_topics'
+    ]) {
+      try {
+        db.run(`DELETE FROM ${t}`)
+      } catch { /* tabela de etapa futura */ }
+    }
+    db.run("DELETE FROM settings WHERE key LIKE 'study_%'")
+  })
 }

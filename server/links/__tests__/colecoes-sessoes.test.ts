@@ -21,8 +21,9 @@ before(async () => {
   db = await import('../../database/db')
 })
 beforeEach(async () => {
-  const d = await camadaSql.conexao()
-  for (const t of ['link_session_items', 'link_sessions', 'link_collection_items', 'link_collections', 'links']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_session_items', 'link_sessions', 'link_collection_items', 'link_collections', 'links']) d.run(`DELETE FROM ${t}`)
+  })
 })
 
 describe('coleções', () => {

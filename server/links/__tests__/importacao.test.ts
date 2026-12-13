@@ -25,8 +25,9 @@ before(async () => {
   motores.definirMotorDeTeste(() => ({ id: 'codex', async executar() { chamadasIa++; return '{}' } }))
 })
 beforeEach(async () => {
-  const d = await camadaSql.conexao()
-  for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
+  })
 })
 
 type Resultado = Awaited<ReturnType<typeof imp.aplicar>>
@@ -191,8 +192,9 @@ describe('formatos e grupos', () => {
     ok(await imp.aplicar(p1.id, { reqId: req(), destino: 'inbox' }))
     assert.equal((await repo.listarCategorias()).length, 0, 'sem restaurar: nada criado')
     assert.ok((await repo.listar({ arquivados: 'todos' })).itens.every((l) => l.purpose === 'inbox' && !l.archivedAt))
-    const d = await camadaSql.conexao()
-    for (const t of ['link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+    await camadaSql.tx((d) => {
+      for (const t of ['link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+    })
     const p2 = await imp.previaDeTexto(fx('amostra-rickos.json'))
     ok(await imp.aplicar(p2.id, { reqId: req(), destino: 'inbox', restaurarJson: true }))
     const todos = await repo.listar({ arquivados: 'todos' }, 'titulo')

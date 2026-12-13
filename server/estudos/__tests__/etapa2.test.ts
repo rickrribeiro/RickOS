@@ -222,8 +222,9 @@ describe('restauração em instalação vazia', () => {
     const fwd = before.find((c) => c.front === '明天几点见面？')!.states.find((s) => s.direction === 'forward')!
     // "instalação vazia": apaga tudo de Estudos e os arquivos de anexo
     const { conexao: getDb } = await import('../../database/sql')
-    const db = await getDb()
-    for (const t of ['study_attempts', 'study_questions', 'study_checkpoints', 'study_sources', 'study_review_log', 'study_card_states', 'study_flashcards', 'study_notes', 'study_nodes', 'study_origins', 'study_topics', 'study_attachments']) db.run(`DELETE FROM ${t}`)
+    await (await import('../../database/sql')).tx((db) => {
+      for (const t of ['study_attempts', 'study_questions', 'study_checkpoints', 'study_sources', 'study_review_log', 'study_card_states', 'study_flashcards', 'study_notes', 'study_nodes', 'study_origins', 'study_topics', 'study_attachments']) db.run(`DELETE FROM ${t}`)
+    })
     fs.rmSync(att.attachmentsDir(), { recursive: true, force: true })
     assert.equal((await repo.getLibrary()).length, 0)
 
@@ -237,7 +238,7 @@ describe('restauração em instalação vazia', () => {
     const fwd2 = cards.find((c) => c.front === '明天几点见面？')!.states.find((s) => s.direction === 'forward')!
     assert.deepEqual([fwd2.easeFactor, fwd2.intervalDays, fwd2.repetitions, fwd2.nextReviewAt], [fwd.easeFactor, fwd.intervalDays, fwd.repetitions, fwd.nextReviewAt])
     assert.equal(cards.find((c) => c.front === '明天几点见面？')!.states.length, 2)
-    const logs = Object.values(db.one('SELECT COUNT(*) FROM study_review_log') ?? {})[0]
+    const logs = Object.values((await (await import('../../database/sql')).conexao()).one('SELECT COUNT(*) FROM study_review_log') ?? {})[0]
     assert.equal(logs, 1)
     const { getAllStudyNotes } = await import('../../database/queries')
     const aula = (await getAllStudyNotes()).find((n) => n.content.includes('明天几点见面'))!

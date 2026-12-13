@@ -130,9 +130,10 @@ describe('briefing do estudo guiado × Memória Pessoal', () => {
     await repo.addRelation(OWNER, ids.nunca, ids.tf, 'CONTRADICTS')
     await mem('velho', 'educacao', 'Estou estudando Terraform 0.11 pelo curso da empresa.', 'LEARNING', 'Curso de Terraform')
     await mem('hip', 'aprendizados', 'Talvez eu já domine módulos de Terraform.', 'INFERENCE', 'Terraform (inferido)')
-    const db = await camadaSql.conexao()
-    db.run(`UPDATE memories SET stability = 'evolving', updatedAt = '2023-01-10T00:00:00.000Z' WHERE id = ${ids.velho}`)
-    db.run(`UPDATE memories SET reliability = 'inferred', confirmedAt = '2026-11-01T00:00:00.000Z' WHERE id = ${ids.hip}`)
+    await camadaSql.tx((db) => {
+      db.run(`UPDATE memories SET stability = 'evolving', updatedAt = '2023-01-10T00:00:00.000Z' WHERE id = ${ids.velho}`)
+      db.run(`UPDATE memories SET reliability = 'inferred', confirmedAt = '2026-11-01T00:00:00.000Z' WHERE id = ${ids.hip}`)
+    })
     const r = await br.buscarBriefing(pedido('Terraform', 'Revisar planos'))
     const s = (k: string) => r.sugestoes.find((x) => x.origem[0].id === ids[k])!
     assert.match(s('tf').confirmar ?? '', /Conflita/)

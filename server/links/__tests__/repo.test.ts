@@ -17,8 +17,9 @@ before(async () => {
 })
 
 beforeEach(async () => {
-  const db = await getDb()
-  for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'projects']) db.run(`DELETE FROM ${t}`)
+  await (await import('../../database/sql')).tx((db) => {
+    for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'projects']) db.run(`DELETE FROM ${t}`)
+  })
   repo.definirRelogio(null)
 })
 

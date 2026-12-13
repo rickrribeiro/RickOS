@@ -35,8 +35,9 @@ before(async () => {
   }))
 })
 beforeEach(async () => {
-  const d = await camadaSql.conexao()
-  for (const t of ['link_enrichment', 'link_study', 'link_todos', 'link_tag_map', 'link_tags', 'links']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_enrichment', 'link_study', 'link_todos', 'link_tag_map', 'link_tags', 'links']) d.run(`DELETE FROM ${t}`)
+  })
   pedidos = []
   buscas = []
   enr.definirBuscadorDeTexto(async (url) => {
