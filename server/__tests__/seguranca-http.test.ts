@@ -133,6 +133,11 @@ describe('segurança HTTP · negativos', () => {
     assert.equal(capa.status, 200)
     assert.equal(capa.headers['content-type'], 'image/png')
     assert.equal(capa.headers['content-security-policy'], "default-src 'none'")
+    // argumento recusado pelo contrato: 400 (erro do cliente), com a mensagem; canal inexistente: 404
+    const invalido = await rpc('ent:obter', bearer(), ['x'])
+    assert.equal(invalido.status, 400)
+    assert.match(invalido.body, /ent:obter/)
+    assert.equal((await rpc('ent:naoExiste', bearer(), [])).status, 404)
   })
 
   it('token inválido, token em query string e sessão expirada → 401 (e a chave nunca vai para o log)', async () => {

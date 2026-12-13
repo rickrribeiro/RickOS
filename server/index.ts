@@ -8,7 +8,7 @@ import { conexao } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
-import { canalSoLocal } from './contratos'
+import { canalSoLocal, ErroDeContrato } from './contratos'
 import { modulosDoServidor } from './modulos'
 import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
 import { recuperarEstudosNoBoot } from './estudos/rpc'
@@ -130,7 +130,8 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
         const result = await callRpc(req.params.channel, args)
         return { ok: true, result: result === undefined ? null : result }
       } catch (e) {
-        reply.code(handlers.has(req.params.channel) ? 500 : 404)
+        // argumento recusado pelo contrato é erro do cliente (400), não do servidor
+        reply.code(e instanceof ErroDeContrato ? 400 : handlers.has(req.params.channel) ? 500 : 404)
         return { ok: false, error: e instanceof Error ? e.message : String(e) }
       }
     }
