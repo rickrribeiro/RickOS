@@ -629,8 +629,8 @@ export function parseChromeStatus(ps: string): ChromeStatus {
 function saveRaw(runId: number, session: number, raw: string): void {
   try {
     const dir = path.join(dataDir(), 'logs', 'passagens-chrome')
-    fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(dir, `run${runId}-s${session}.txt`), raw)
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    fs.writeFileSync(path.join(dir, `run${runId}-s${session}.txt`), raw, { mode: 0o600 })
     const files = fs.readdirSync(dir).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((x, y) => y.t - x.t)
     for (const { f } of files.slice(40)) fs.rmSync(path.join(dir, f), { force: true })
   } catch {

@@ -8,6 +8,7 @@ import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../links/migracao'
+import { endurecerPermissoes } from '../permissoes'
 import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
 
 let db: Database | null = null
@@ -821,6 +822,7 @@ async function openDb(): Promise<Database> {
   const jaDetinha = detemTrava(dbPath)
   adquirirTrava(dbPath)
   ultimaMarca = null
+  endurecerPermissoes(path.dirname(dbPath)) // só o dono lê banco, chave, sessões, cópias e logs
   try {
     return abrirComTrava(SQL)
   } catch (e) {
