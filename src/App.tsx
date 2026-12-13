@@ -32,6 +32,7 @@ import { WorktreesPage } from './modules/projects/pages/WorktreesPage'
 import { HabitsPage } from './modules/habits/pages/HabitsPage'
 import { MemoryPage } from './modules/memory/pages/MemoryPage'
 import { EntretenimentoPage } from './modules/entretenimento/pages/EntretenimentoPage'
+import { paginasDosModulos } from './modulos'
 import { QuickCapture } from './modules/inbox/components/QuickCapture'
 import {
   FinanceDashboardPage,
@@ -50,7 +51,7 @@ import { PromptRunnerPage } from './modules/ai/pages/PromptRunnerPage'
 import { RunnerNavBadge, RunnerWatcher } from './modules/ai/components/runner/RunnerAttention'
 import { HistoryPage } from './modules/ai/pages/HistoryPage'
 import { JarvisPage } from './modules/jarvis/pages/JarvisPage'
-import { Page } from './types'
+import type { Page, PaginaLegada } from './types'
 import { NotificationBell, UnreadDot } from './components/NotificationBell'
 import { QUICK_NAV_KEYS, groupLabel, itemLabel, lastTab, quickNavTarget, rememberTab, tabGroupOf, visibleNavGroups } from './navigation'
 import { t } from './i18n'
@@ -58,7 +59,7 @@ import { useModuleStore } from './store/moduleStore'
 import { useNavStyleStore } from './store/navStyleStore'
 import { Icon } from './icons/Icon'
 
-const PAGES: Record<Page, React.ComponentType> = {
+const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   timeline: TimelinePage,
   calendar: CalendarPage,
   tasks: TasksListPage,
@@ -102,6 +103,9 @@ const PAGES: Record<Page, React.ComponentType> = {
   settings: SettingsPage,
   links: LinksPage
 }
+
+/** Todas as páginas: as legadas acima + as dos módulos com manifesto (src/modulos). */
+const PAGES: Record<Page, React.ComponentType> = { ...PAGINAS_LEGADAS, ...paginasDosModulos() }
 
 const COLLAPSED_KEY = 'rickos:collapsedGroups'
 const SIDEBAR_HIDDEN_KEY = 'rickos:sidebarHidden'

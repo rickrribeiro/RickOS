@@ -233,6 +233,7 @@ import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
 import { registerEntretenimentoRpc } from './entretenimento/rpc'
+import { modulosDoServidor } from './modulos'
 import { registerLinksRpc } from './links/rpc'
 import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
@@ -416,8 +417,10 @@ const timersDoAgendador: NodeJS.Timeout[] = []
 const agendar = (fn: () => void, ms: number): void => void timersDoAgendador.push(setTimeout(() => emUnidade('tarefa do agendador', fn), ms))
 const repetir = (fn: () => void, ms: number): void => void timersDoAgendador.push(setInterval(() => emUnidade('tarefa do agendador', fn), ms))
 /** Para os motores de fundo (regras, agentes, sincronizações, mensagens). Chamado pelo encerramento do servidor. */
+const desligarJobsDosModulos: (() => void)[] = []
 export function stopScheduler(): void {
   for (const t of timersDoAgendador.splice(0)) clearTimeout(t)
+  for (const d of desligarJobsDosModulos.splice(0)) d()
   stopChatsEngine()
   schedulerStarted = false
 }
@@ -425,6 +428,8 @@ export function stopScheduler(): void {
 export function startScheduler(): void {
   if (schedulerStarted) return
   schedulerStarted = true
+  // jobs declarados nos manifestos dos módulos (server/modulos.ts)
+  for (const m of modulosDoServidor()) for (const j of m.jobs ?? []) desligarJobsDosModulos.push(j.iniciar())
   // Rules engine: evaluate every minute.
   agendar(() => void evaluateRules(), 15000)
   repetir(() => void evaluateRules(), 60 * 1000)
@@ -1170,6 +1175,8 @@ registerChatRpc((channel, fn) => ipcMain.handle(channel, fn))
 registerMemoryRpc((channel, fn) => ipcMain.handle(channel, fn))
 // Entretenimento: canais `ent:*` (server/entretenimento/rpc.ts).
 registerEntretenimentoRpc((channel, fn) => ipcMain.handle(channel, fn))
+// Módulos com manifesto (server/modulos.ts): contratos e handlers de cada um.
+for (const m of modulosDoServidor()) m.registrarRpc?.((channel, fn) => ipcMain.handle(channel, fn))
 registerEstudosRpc((channel, fn) => ipcMain.handle(channel, fn))
 registerChatgptRpc((channel, fn) => ipcMain.handle(channel, fn))
 

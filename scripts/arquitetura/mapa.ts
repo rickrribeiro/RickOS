@@ -22,7 +22,7 @@ export interface Modulo {
 
 export const MODULOS: Modulo[] = [
   // ── shell ──
-  { id: 'shell', categoria: 'shell', caminhos: ['server/index.ts', 'server/main.ts', 'src/App.tsx', 'src/main.tsx', 'src/navigation.ts', 'electron/', 'index.html', 'src/vite-env.d.ts', 'src/modulos/'] },
+  { id: 'shell', categoria: 'shell', caminhos: ['server/index.ts', 'server/main.ts', 'src/App.tsx', 'src/main.tsx', 'src/navigation.ts', 'electron/', 'index.html', 'src/vite-env.d.ts', 'src/modulos/', 'server/modulos.ts'] },
   // ── hubs legados (um dono só, "legado"; o ratchet mede quanto ainda passa por eles) ──
   { id: 'hub:rpc', categoria: 'hub', caminhos: ['server/rpc.ts'] },
   { id: 'hub:queries', categoria: 'hub', caminhos: ['server/database/queries.ts'] },
@@ -33,7 +33,7 @@ export const MODULOS: Modulo[] = [
   // ── plataforma ──
   { id: 'plataforma:banco', categoria: 'plataforma', caminhos: ['server/database/'] },
   { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
-  { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'server/contratos.ts', 'src/api/contratos.ts'] },
+  { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
   { id: 'plataforma:i18n', categoria: 'plataforma', caminhos: ['server/i18n/', 'src/i18n/', 'shared/i18n.ts'] },
   { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts'] },
   { id: 'plataforma:front', categoria: 'plataforma', caminhos: ['src/api/', 'src/components/', 'src/icons/', 'src/store/', 'src/styles/', 'src/utils/', 'src/index.css', 'src/modules/_shared/'] },

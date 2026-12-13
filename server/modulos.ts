@@ -1,0 +1,17 @@
+import { identidadesServidor, type ManifestoServidor } from './manifesto'
+import { montarRegistro } from '../shared/modulos/registro'
+
+/**
+ * Raiz de composição dos módulos do servidor (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
+ * alfabética: duas sessões que acrescentam módulos diferentes mexem em linhas diferentes. O teste
+ * `arquitetura-manifestos` falha se um `server/<modulo>/manifesto.ts` existir e não estiver aqui.
+ */
+export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
+]
+
+let registro: ManifestoServidor[] | null = null
+
+/** Manifestos validados, em ordem de registro. Inválido: lança ErroDeRegistro (o servidor não sobe). */
+export function modulosDoServidor(): ManifestoServidor[] {
+  return (registro ??= montarRegistro(MANIFESTOS_SERVIDOR, identidadesServidor))
+}

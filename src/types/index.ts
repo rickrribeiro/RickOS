@@ -794,7 +794,8 @@ export interface Goal {
 }
 export type StudyIoResult = { ok: boolean; topicId?: number; message?: string; error?: string }
 
-export type Page =
+/** Páginas ainda registradas à mão (App.tsx `PAGINAS_LEGADAS`); as de módulos com manifesto vêm de src/modulos. */
+export type PaginaLegada =
   // Time Tracker (existente)
   | 'timeline'
   | 'calendar'
@@ -849,6 +850,8 @@ export type Page =
   // Configurações
   | 'settings'
   | 'links'
+
+export type Page = PaginaLegada | import('../modulos').PaginaDeModulos
 
 /**
  * Native bridge — only present inside the Electron app (see electron/preload).

@@ -1,6 +1,8 @@
 import { Page } from './types'
 import { IconKey } from './icons/packs'
 import { t, type MessageKey } from './i18n'
+import { navegacaoDosModulos } from './modulos'
+import { encaixarNavegacao } from '../shared/modulos/registro'
 
 /** Sidebar: grupos (módulos) e páginas. Cada grupo pode ser ocultado em Configurações → Módulos. */
 export interface NavItem {
@@ -18,7 +20,7 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+const GRUPOS_BASE: NavGroup[] = [
   { key: '', labelKey: null, items: [{ id: 'home', labelKey: 'nav.page.home', icon: 'home' }] },
   {
     key: 'Time Tracker',
@@ -123,6 +125,15 @@ export const NAV_GROUPS: NavGroup[] = [
   { key: '', labelKey: null, items: [{ id: 'settings', labelKey: 'nav.page.settings', icon: 'settings' }] },
   { key: '', labelKey: null, items: [{ id: 'links', labelKey: 'nav.page.links', icon: 'links' }] }
 ]
+
+/**
+ * Sidebar final: os grupos acima + os itens declarados nos manifestos dos módulos (src/modulos), cada um no seu
+ * grupo, depois de `depoisDe` ou no fim. Grupo ou âncora inexistente: erro no carregamento (não some calado).
+ */
+export const NAV_GROUPS: NavGroup[] = encaixarNavegacao(
+  GRUPOS_BASE,
+  navegacaoDosModulos().map((n) => ({ grupo: n.grupo, depoisDe: n.depoisDe, item: { id: n.pagina as Page, labelKey: n.labelKey, icon: n.icon } }))
+)
 
 /** Chave estável do grupo (a `key`, ou o id da página para itens soltos). */
 export function groupKey(g: NavGroup): string {
