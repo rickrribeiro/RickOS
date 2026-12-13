@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { before, describe, it } from 'node:test'
 import { inventario, violacoesDeCanais, type Canais } from '../../scripts/arquitetura/canais'
-import { canal, definirContrato, retorno, v, validarArgs, type ClienteDe } from '../../shared/contratos/rpc'
+import { canal, CLASSIFICACAO_DOS_METADADOS, definirContrato, retorno, v, validarArgs, type ClienteDe } from '../../shared/contratos/rpc'
 import { contratoEnt } from '../../shared/entretenimentoContrato'
 
 /**
@@ -76,8 +76,8 @@ describe('arquitetura · contratos públicos', () => {
   })
 
   it('definirContrato recusa definições incoerentes (violações plantadas)', () => {
-    const leitura = { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 1 } as const
-    const escrita = { sensibilidade: 'pessoal', efeitos: ['banco'], aprovacaoHumana: false, duracaoTipicaMs: 1 } as const
+    const leitura = { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 1, conteudo: 'proprio' } as const
+    const escrita = { sensibilidade: 'pessoal', efeitos: ['banco'], aprovacaoHumana: false, duracaoTipicaMs: 1, conteudo: 'proprio' } as const
     const c = (d: Parameters<typeof canal>[0]) => () => definirContrato('teste', { x: d })
     assert.throws(c({ tipo: 'consulta', args: [], retorno: retorno(), agente: escrita, descricao: '' }), /consulta não declara efeitos/)
     assert.throws(c({ tipo: 'comando', args: [], retorno: retorno(), agente: leitura, descricao: '' }), /comando sem efeitos/)
@@ -89,6 +89,23 @@ describe('arquitetura · contratos públicos', () => {
   it('o contrato ent é coerente: comandos destrutivos e IA pedem aprovação humana', () => {
     for (const k of ['excluir', 'excluirFranquia', 'importar', 'verificar'] as const) assert.equal(contratoEnt.canais[k].agente.aprovacaoHumana, true, k)
     assert.deepEqual(Object.entries(contratoEnt.canais).filter(([, d]) => d.agente.efeitos.includes('ia')).map(([k]) => k), ['verificar'])
+  })
+
+  it('conteúdo externo/não confiável declarado: no ent, só o que vem do Radar (web/IA) e a prévia do arquivo importado', () => {
+    assert.deepEqual(Object.entries(contratoEnt.canais).filter(([, d]) => d.agente.conteudo === 'externo').map(([k]) => k).sort(), ['importarPrevia', 'novidades', 'radarEstado'])
+  })
+
+  it('todo campo usado nos contratos está classificado (verificado × declarativo × reservado)', () => {
+    const usados = new Set<string>()
+    for (const d of Object.values(contratoEnt.canais)) {
+      for (const k of Object.keys(d)) if (k !== 'agente') usados.add(k)
+      for (const k of Object.keys(d.agente)) usados.add(`agente.${k}`)
+    }
+    const classificados = new Set(Object.keys(CLASSIFICACAO_DOS_METADADOS))
+    assert.deepEqual([...usados].filter((k) => !classificados.has(k)), [])
+    // só o que é imposto ou testado é 'verificado', e diz onde
+    for (const [k, c] of Object.entries(CLASSIFICACAO_DOS_METADADOS)) if (c.classe === 'verificado') assert.ok(c.como.length > 10, k)
+    assert.equal(CLASSIFICACAO_DOS_METADADOS['agente.aprovacaoHumana'].classe, 'reservado', 'aprovação humana não é imposta por ninguém ainda')
   })
 
   it('nenhuma inconsistência nova de canais (baseline só diminui)', () => {

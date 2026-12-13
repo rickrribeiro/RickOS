@@ -13,9 +13,11 @@ import type { EscopoRadar, EstadoRadar, NovidadeRadar, PlanoRadar } from './entr
 const BASE64_CAPA = Math.ceil((5 * 1024 * 1024 * 4) / 3) + 16
 const CSV = 2 * 1024 * 1024
 
-const leitura = { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 300 } as const
+const leitura = { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 300, conteudo: 'proprio' } as const
+/** Devolve o que veio da web/IA (Radar) ou de um arquivo importado, sem revisão do usuário: não confiável. */
+const leituraExterna = { ...leitura, conteudo: 'externo' } as const
 const escrita = (reversivel: 'sim' | 'parcial' | 'nao', extra: { aprovacaoHumana?: boolean; efeitos?: ('banco' | 'arquivo' | 'rede' | 'ia')[]; duracaoTipicaMs?: number } = {}) =>
-  ({ sensibilidade: 'pessoal', efeitos: extra.efeitos ?? ['banco'], reversivel, aprovacaoHumana: extra.aprovacaoHumana ?? false, duracaoTipicaMs: extra.duracaoTipicaMs ?? 300 }) as const
+  ({ sensibilidade: 'pessoal', efeitos: extra.efeitos ?? ['banco'], reversivel, aprovacaoHumana: extra.aprovacaoHumana ?? false, duracaoTipicaMs: extra.duracaoTipicaMs ?? 300, conteudo: 'proprio' }) as const
 
 const filtro = v.opcional(v.objeto<FiltroHistorico>())
 const obraInput = v.objeto<ObraInput>({ titulo: 'string', tipo: 'string' })
@@ -53,15 +55,15 @@ export const contratoEnt = definirContrato('ent', {
   removerCapa: canal({ tipo: 'comando', args: [alvoCapa, v.id()], retorno: retorno<void>(), agente: escrita('nao', { efeitos: ['banco', 'arquivo'] }), descricao: 'Remove a capa.' }),
 
   // Radar: só `verificar` chama IA (Gemini), sempre por clique
-  radarEstado: canal({ tipo: 'consulta', args: [], retorno: retorno<EstadoRadar>(), agente: leitura, descricao: 'Estado do Radar (local).' }),
+  radarEstado: canal({ tipo: 'consulta', args: [], retorno: retorno<EstadoRadar>(), agente: leituraExterna, descricao: 'Estado do Radar (local).' }),
   radarPlano: canal({ tipo: 'consulta', args: [escopo], retorno: retorno<PlanoRadar>(), agente: leitura, descricao: 'O que uma verificação consultaria (local, sem IA).' }),
   verificar: canal({ tipo: 'comando', args: [escopo, v.reqId()], retorno: retorno<PlanoRadar & { execucao: string }>(), agente: escrita('parcial', { aprovacaoHumana: true, efeitos: ['banco', 'rede', 'ia'], duracaoTipicaMs: 60_000 }), descricao: 'Consulta o Gemini por novidades das obras do escopo.' }),
-  novidades: canal({ tipo: 'consulta', args: [v.opcional(v.objeto<{ dispensadas?: boolean }>({ dispensadas: 'boolean' }))], retorno: retorno<NovidadeRadar[]>(), agente: leitura, descricao: 'Novidades encontradas pelo Radar.' }),
+  novidades: canal({ tipo: 'consulta', args: [v.opcional(v.objeto<{ dispensadas?: boolean }>({ dispensadas: 'boolean' }))], retorno: retorno<NovidadeRadar[]>(), agente: leituraExterna, descricao: 'Novidades encontradas pelo Radar.' }),
   marcarNovidade: canal({ tipo: 'comando', args: [v.id(), v.um(['nova', 'vista', 'dispensada'] as const)], retorno: retorno<void>(), agente: escrita('sim'), descricao: 'Marca uma novidade.' }),
   adicionarRelacionada: canal({ tipo: 'comando', args: [v.id(), obraInput, v.reqId()], retorno: retorno<ObraResumo>(), agente: escrita('sim'), descricao: 'Cadastra uma obra sugerida pelo Radar.' }),
 
   // importação CSV: a prévia só lê; importar grava após confirmação, numa transação, com backup antes
-  importarPrevia: canal({ tipo: 'consulta', args: [v.texto(CSV), v.opcional(v.objeto<Record<number, EdicaoLinha>>()), v.opcional(v.objeto<Record<number, AcaoLinha>>())], retorno: retorno<PreviaImportacao>(), agente: { ...leitura, duracaoTipicaMs: 2000 }, descricao: 'Prévia da importação (não grava).' }),
+  importarPrevia: canal({ tipo: 'consulta', args: [v.texto(CSV), v.opcional(v.objeto<Record<number, EdicaoLinha>>()), v.opcional(v.objeto<Record<number, AcaoLinha>>())], retorno: retorno<PreviaImportacao>(), agente: { ...leituraExterna, duracaoTipicaMs: 2000 }, descricao: 'Prévia da importação (não grava).' }),
   importar: canal({
     tipo: 'comando',
     args: [v.texto(CSV), v.objeto<Record<number, EdicaoLinha>>(), v.objeto<Record<number, AcaoLinha>>(), v.reqId()],

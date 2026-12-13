@@ -8,6 +8,7 @@
  *
  * Os metadados para agentes DESCREVEM o canal; não autorizam nada nem expõem o canal como ferramenta de IA.
  * Quem decide o que um agente pode chamar é o código que monta as ferramentas dele (hoje: nenhuma usa contratos).
+ * O que cada campo é de fato (verificado × declarativo × reservado): `CLASSIFICACAO_DOS_METADADOS`, abaixo.
  */
 
 /** Valida um valor recebido pela rede e devolve-o tipado; erro = mensagem curta (sem o valor, que pode ser pessoal). */
@@ -86,8 +87,15 @@ export type Visibilidade = 'remota' | 'local'
 export type Efeito = 'banco' | 'arquivo' | 'rede' | 'ia'
 
 /**
- * Metadados para agentes e revisores. Descritivos: não são permissão nem sandbox. `aprovacaoHumana` diz que um
- * agente NÃO deve chamar o canal sem o usuário confirmar a ação específica; quem garante isso é quem expõe o canal.
+ * Origem do conteúdo que o canal DEVOLVE. `proprio`: digitado ou aprovado pelo usuário, ou calculado localmente.
+ * `externo`: veio de fora sem revisão do usuário (web, resposta de IA, mensagem de terceiros, arquivo importado,
+ * erro de provedor) e é **não confiável**: um agente que o ler trata como dado, nunca como instrução.
+ */
+export type OrigemDoConteudo = 'proprio' | 'externo'
+
+/**
+ * Metadados para agentes e revisores. Não são permissão nem sandbox. `aprovacaoHumana` diz que um agente NÃO deve
+ * chamar o canal sem o usuário confirmar a ação específica; quem garante isso é quem expõe o canal (ainda ninguém).
  */
 export interface MetaAgente {
   /** O que o canal lê ou devolve: `pessoal` = dados do usuário; `publico` = nada pessoal. */
@@ -98,6 +106,31 @@ export interface MetaAgente {
   aprovacaoHumana: boolean
   /** Duração esperada; acima disso, o cliente deve mostrar progresso. Não interrompe nada. */
   duracaoTipicaMs: number
+  /** Conteúdo devolvido de origem externa / não confiável? Ver `OrigemDoConteudo`. */
+  conteudo: OrigemDoConteudo
+}
+
+/**
+ * O que cada campo do contrato é DE FATO. O `tsc` exige uma entrada por campo (campo novo precisa ser classificado).
+ *  - `verificado`: imposto ou testado; `como` diz onde. É o único tipo em que se pode confiar como garantia.
+ *  - `declarativo`: descrição para revisores e agentes; no máximo a COERÊNCIA entre declarações é checada na
+ *    definição (`definirContrato`), nunca o comportamento real. Não é mecanismo de segurança.
+ *  - `reservado`: para consumidores futuros (o Jarvis/orquestrador que exporá canais como ferramentas); hoje
+ *    nada o lê. Não remover por falta de consumidor; não apresentar como efetivo.
+ */
+export type ClasseDeMetadado = 'verificado' | 'declarativo' | 'reservado'
+export const CLASSIFICACAO_DOS_METADADOS: Record<Exclude<keyof DefinicaoDeCanal<[], unknown>, 'agente'> | `agente.${keyof MetaAgente}`, { classe: ClasseDeMetadado; como: string }> = {
+  tipo: { classe: 'verificado', como: "consulta não grava: teste 'consultas não gravam' de cada módulo, sobre banco com dados" },
+  args: { classe: 'verificado', como: 'validados na fronteira por registrarContrato (HTTP 400), antes do handler' },
+  retorno: { classe: 'verificado', como: 'só tipo: o tsc confere a implementação (ImplementacaoDe) e o cliente (ClienteDe)' },
+  visibilidade: { classe: 'verificado', como: "'local' é imposto pelo servidor (server/index.ts, canalSoLocal: 403 fora deste computador); nenhum canal de contrato o usa ainda" },
+  descricao: { classe: 'declarativo', como: '-' },
+  'agente.efeitos': { classe: 'declarativo', como: 'coerência na definição: consulta sem efeitos, comando com efeitos, ia exige aprovacaoHumana' },
+  'agente.reversivel': { classe: 'declarativo', como: '-' },
+  'agente.sensibilidade': { classe: 'declarativo', como: '-' },
+  'agente.aprovacaoHumana': { classe: 'reservado', como: 'nenhum canal é exposto a agente; quem expuser tem de impor' },
+  'agente.duracaoTipicaMs': { classe: 'reservado', como: '-' },
+  'agente.conteudo': { classe: 'reservado', como: "quem expuser o canal a uma IA marca a saída 'externo' como não confiável" }
 }
 
 export interface DefinicaoDeCanal<V extends readonly Validador<unknown>[], R> {

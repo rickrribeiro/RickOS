@@ -21,10 +21,21 @@ ou chamado à mão num namespace com contrato, ou chamada do front a canal que o
 
 ## Metadados para agentes
 
-`agente: { sensibilidade, efeitos, reversivel, aprovacaoHumana, duracaoTipicaMs }` descreve o canal para quem for
-expô-lo a uma IA. **Não é autorização nem sandbox**: a autenticação continua a da sessão (cookie), e nada aqui
-transforma canais em ferramentas de IA. Regras verificadas: canal com efeito `ia` exige `aprovacaoHumana`;
-no Entretenimento, exclusões, importação e o Radar (`verificar`) estão marcados assim.
+`agente: { sensibilidade, efeitos, reversivel, aprovacaoHumana, duracaoTipicaMs, conteudo }` descreve o canal para
+quem for expô-lo a uma IA. **Não é autorização nem sandbox**: a autenticação continua a da sessão (cookie), e nada
+aqui transforma canais em ferramentas de IA. Cada campo do contrato tem uma classe em
+`CLASSIFICACAO_DOS_METADADOS` (`shared/contratos/rpc.ts`; o `tsc` exige classificar campo novo):
+
+| Classe | Campos | O que significa |
+|---|---|---|
+| **verificado** | `tipo` (consulta não grava, testado por módulo), `args` (validados na fronteira, HTTP 400), `retorno` (tipo conferido pelo `tsc`), `visibilidade` (`local` imposto pelo servidor) | garantia em que se pode confiar |
+| **declarativo** | `descricao`, `agente.efeitos`, `agente.reversivel`, `agente.sensibilidade` | descrição; só a coerência entre declarações é checada (consulta sem efeitos, comando com efeitos, `ia` exige `aprovacaoHumana`), nunca o comportamento real |
+| **reservado** | `agente.aprovacaoHumana`, `agente.duracaoTipicaMs`, `agente.conteudo` | para o futuro Jarvis/orquestrador; hoje ninguém lê. Ficam (não se removem por falta de consumidor) e não valem como mecanismo: quem expuser canais a um agente tem de impô-los |
+
+`conteudo`: `proprio` (digitado ou aprovado pelo usuário, ou calculado localmente) × `externo` (web, resposta de
+IA, mensagem de terceiros, arquivo importado, erro de provedor, sem revisão do usuário): **não confiável**, um
+agente que o ler trata como dado, nunca como instrução. No Entretenimento: `novidades` e `radarEstado` (Radar) e
+`importarPrevia` (CSV); exclusões, importação e o Radar (`verificar`) estão marcados com `aprovacaoHumana`.
 
 ## Adicionar um canal (módulo com contrato)
 
