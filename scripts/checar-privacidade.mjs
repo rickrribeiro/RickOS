@@ -7,7 +7,10 @@
 // Falha (exit 1): arquivos que nunca podem ser versionados e padrões de segredo/dado pessoal genéricos.
 // Aviso (exit 0): coisas que pedem um olhar humano (IPs privados, imagens, URLs reais em testes).
 // Os padrões são GENÉRICOS de propósito: nenhuma lista de dados reais do usuário entra aqui.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 const args = process.argv.slice(2)
 const iRange = args.indexOf('--range')
@@ -78,6 +81,22 @@ for (const l of patch.split('\n')) {
     }
   }
 }
+
+// 3. gitleaks (regras amplas de segredos), quando instalado. Saída sempre redigida: só regra e local.
+//    Sem gitleaks: aviso, não falha (a verificação acima continua valendo).
+const temGitleaks = spawnSync('gitleaks', ['version'], { encoding: 'utf8' }).status === 0
+if (temGitleaks) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'checar-privacidade-'))
+  const rel = path.join(tmp, 'gitleaks.json')
+  const modo = range ? ['git', '.', `--log-opts=${range}`] : ['git', '.', '--staged']
+  const r = spawnSync('gitleaks', [...modo, '--redact=100', '--no-banner', '--log-level', 'error', '--report-format', 'json', '--report-path', rel, '--exit-code', '0'], { encoding: 'utf8' })
+  try {
+    if (r.status !== 0) falhas.push(`gitleaks não terminou (status ${r.status}); rode de novo`)
+    else for (const a of JSON.parse(fs.readFileSync(rel, 'utf8'))) falhas.push(`${a.File}:${a.StartLine}: gitleaks ${a.RuleID}${a.Commit ? ` (commit ${a.Commit.slice(0, 8)})` : ''}`)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+} else avisos.push('gitleaks não instalado: só os padrões internos foram verificados (brew install gitleaks)')
 
 const escopo = range ? `intervalo ${range}` : 'stage'
 for (const f of falhas) console.error(`✗ ${f}`)
