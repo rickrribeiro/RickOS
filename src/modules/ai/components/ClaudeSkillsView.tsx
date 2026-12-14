@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { ClaudeSkillInfo } from '../../../../shared/aiConversations'
 import { useUIStore } from '../../../store/uiStore'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { useSkillStore } from '../store/skillStore'
 import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t } from '../../../i18n'

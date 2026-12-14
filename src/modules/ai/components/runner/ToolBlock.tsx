@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import type { AiBlock, AiPromptResponse, AiQuestion } from '../../../../../shared/aiConversations'
-import { renderMarkdown } from '../../../estudos/markdown'
+import { renderMarkdown } from '../../../../components/markdown'
 import { t as tr } from '../../../../i18n'
 
 type ToolBlockData = Extract<AiBlock, { type: 'tool' }>

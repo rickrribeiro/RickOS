@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { countsInTotals } from '../../../../shared/finance'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/dates'
 import { projectsDigest } from '../../projects/components/ProjectsReviewPanel'
 import { LAST_REVIEW_KEY } from '../../projects/lib/constants'

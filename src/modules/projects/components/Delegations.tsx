@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { DelegationReview, Project, ProjectDelegation } from '../../../types'
 import { useProjectStore } from '../store/projectStore'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { timeAgo } from '../../../utils/dates'
 import { copyText, shortPath } from '../git'
 import { useUIStore } from '../../../store/uiStore'

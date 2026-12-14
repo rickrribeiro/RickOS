@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import type { AiPromptResponse, AiTurn } from '../../../../../shared/aiConversations'
-import { renderMarkdown } from '../../../estudos/markdown'
+import { renderMarkdown } from '../../../../components/markdown'
 import { ToolBlock } from './ToolBlock'
 import { t, getLocale } from '../../../../i18n'
 

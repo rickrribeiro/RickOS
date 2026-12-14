@@ -13,7 +13,7 @@ import {
 } from '../types'
 import { SortMode } from '../services/searchStays'
 import { formatMoney } from '../../finance/util'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { t as tr } from '../../../i18n'
 
 const CURRENCIES = ['BRL', 'JPY', 'USD', 'EUR']
