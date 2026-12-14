@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback } from 'react'
+import { FalhasEmSegundoPlano } from './components/FalhasEmSegundoPlano'
 import { useUIStore } from './store/uiStore'
 import { useTaskStore } from './modules/timetracker/store/taskStore'
 import { useTagStore } from './modules/timetracker/store/tagStore'
@@ -270,6 +271,7 @@ export default function App(): React.ReactElement {
           </svg>
         </button>
       )}
+      <FalhasEmSegundoPlano />
       <button className="mobile-menu-btn" onClick={() => setNavOpen((v) => !v)} aria-label={t('shell.openMenu')}>
         ☰
         <UnreadDot />

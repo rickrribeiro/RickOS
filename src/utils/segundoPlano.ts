@@ -1,0 +1,65 @@
+import { create } from 'zustand'
+
+/**
+ * Operações disparadas sem `await` na interface (recarregar uma lista, salvar em segundo plano, um clique que chama a
+ * store). Uma falha nelas não pode sumir em silêncio: `emSegundoPlano` registra no console e mostra um aviso curto
+ * (FalhasEmSegundoPlano, no shell). Sem rede o aviso não aparece: a reconexão já é sinalizada pelo transporte.
+ * Rejeições que escapam sem passar por aqui caem no mesmo aviso (`instalarCapturaGlobal`).
+ */
+export interface FalhaEmSegundoPlano {
+  id: number
+  mensagem: string
+  vezes: number
+}
+
+interface Estado {
+  falhas: FalhaEmSegundoPlano[]
+  dispensar: (id: number) => void
+}
+
+const VISIVEL_MS = 8_000
+const MAXIMO = 3
+let proximo = 1
+
+export const useFalhasEmSegundoPlano = create<Estado>((set) => ({
+  falhas: [],
+  dispensar: (id) => set((s) => ({ falhas: s.falhas.filter((f) => f.id !== id) }))
+}))
+
+function mensagemDe(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (typeof e === 'string') return e
+  return String(e)
+}
+
+/** Mostra (agrupando a mesma mensagem) e some sozinho. */
+export function reportarFalha(e: unknown): void {
+  console.error('[segundo plano]', e)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  const mensagem = mensagemDe(e).slice(0, 300) || '—'
+  const { falhas } = useFalhasEmSegundoPlano.getState()
+  const igual = falhas.find((f) => f.mensagem === mensagem)
+  if (igual) {
+    useFalhasEmSegundoPlano.setState({ falhas: falhas.map((f) => (f === igual ? { ...f, vezes: f.vezes + 1 } : f)) })
+    return
+  }
+  const id = proximo++
+  useFalhasEmSegundoPlano.setState({ falhas: [...falhas, { id, mensagem, vezes: 1 }].slice(-MAXIMO) })
+  setTimeout(() => useFalhasEmSegundoPlano.getState().dispensar(id), VISIVEL_MS)
+}
+
+/** Dispara sem esperar, com a falha tratada (aviso + console). Aceita o retorno de qualquer função (promise ou não). */
+export function emSegundoPlano(p: unknown): void {
+  if (p && typeof (p as Promise<unknown>).then === 'function') (p as Promise<unknown>).then(undefined, reportarFalha)
+}
+
+let instalada = false
+/** Rejeição não tratada em qualquer lugar do front cai no mesmo aviso (uma vez por carga da página). */
+export function instalarCapturaGlobal(): void {
+  if (instalada || typeof window === 'undefined') return
+  instalada = true
+  window.addEventListener('unhandledrejection', (ev) => {
+    ev.preventDefault()
+    reportarFalha(ev.reason)
+  })
+}

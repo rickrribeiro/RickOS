@@ -3616,3 +3616,8 @@ details.plan-module[open] > summary::before { content: '▾'; }
   margin: 0;
   color: var(--text-primary);
 }
+
+/* Avisos de falhas em segundo plano (src/components/FalhasEmSegundoPlano.tsx) */
+.falhas-segundo-plano { position: fixed; right: 16px; bottom: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+.falha-segundo-plano { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--danger); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 13px; }
+.falha-segundo-plano span { flex: 1; overflow-wrap: anywhere; }

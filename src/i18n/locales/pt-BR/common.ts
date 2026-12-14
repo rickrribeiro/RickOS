@@ -6,6 +6,7 @@ export const common = {
   'common.delete': 'Excluir',
   'common.edit': 'Editar',
   'common.close': 'Fechar',
+  'common.falhaEmSegundoPlano': 'Algo falhou em segundo plano:',
   'common.add': 'Adicionar',
   'common.create': 'Criar',
   'common.search': 'Buscar',
