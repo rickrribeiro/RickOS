@@ -16,48 +16,19 @@
  * de falha nem de sucesso.
  */
 
+import { MOTORES, FONTES, type Fonte, type MetaDoEvento, type Motor, type OrigemDaSessao } from '../telemetriaDeAgentes'
+
+export { FONTES, MOTORES, ORIGENS_DE_SESSAO, TIPOS_DE_EVENTO, type Fonte, type MetaDoEvento, type Motor, type OrigemDaSessao, type TipoDeEvento } from '../telemetriaDeAgentes'
+
 export const VERSAO_DO_ENVELOPE = 1
-
-export const MOTORES = ['claude', 'codex'] as const
-export type Motor = (typeof MOTORES)[number]
-
-/** Quem produziu o evento. */
-export const FONTES = ['hook', 'exec-json', 'prompt-runner', 'delegacao'] as const
-export type Fonte = (typeof FONTES)[number]
-
-/**
- * O que o rickOS sabe e pode fazer com a sessão:
- *   externa       observada por hooks; o rickOS não inicia nem controla
- *   gerenciada    iniciada pelo rickOS (codex exec, delegação); ele pode cancelar, não conversar
- *   controlavel   Prompt Runner: o rickOS entrega mensagens e respostas pelo fluxo nativo de permissões/perguntas
- */
-export const ORIGENS_DE_SESSAO = ['externa', 'gerenciada', 'controlavel'] as const
-export type OrigemDaSessao = (typeof ORIGENS_DE_SESSAO)[number]
 
 /** Estados observacionais. `aguardando-decisao` e `validando` são derivados na leitura (decisões, resultados). */
 export const ESTADOS_DE_SESSAO = ['ativa', 'executando', 'aguardando-interacao', 'aguardando-decisao', 'validando', 'ociosa', 'concluida', 'falhou', 'interrompida', 'desconhecido'] as const
 export type EstadoDaSessao = (typeof ESTADOS_DE_SESSAO)[number]
 
-/** Tipos neutros de evento. Os adaptadores de cada fornecedor traduzem para estes; tipo desconhecido é aceito e não muda estado. */
-export const TIPOS_DE_EVENTO = [
-  'sessao.inicio',
-  'sessao.fim',
-  'turno.inicio',
-  'turno.fim',
-  'turno.falhou',
-  'turno.interrompido',
-  'interacao.pedida',
-  'subagente.inicio',
-  'subagente.fim'
-] as const
-export type TipoDeEvento = (typeof TIPOS_DE_EVENTO)[number]
-
 // ── Envelope ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const LIMITES_DO_ENVELOPE = { bytes: 4096, id: 128, sessao: 128, tipo: 64, tarefa: 200, workspace: 1024, chavesMeta: 12, chaveMeta: 40, valorMeta: 200, futuroMs: 5 * 60_000 } as const
-
-/** Metadado mínimo: só escalares curtos. Nunca prompt, argumento de ferramenta, resposta ou transcrição. */
-export type MetaDoEvento = Record<string, string | number | boolean | null>
 
 export interface EnvelopeDeEvento {
   v: typeof VERSAO_DO_ENVELOPE

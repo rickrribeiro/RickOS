@@ -5,6 +5,8 @@ import { getSetting, recordAiUsage } from '../../database/queries'
 import { ambienteDoAgente, ErroDeCli, resolverCli } from '../cliDoAgente'
 import { executarPrograma, FalhaDePrograma, iniciarPrograma } from '../../processos'
 import type { ExecucaoIa, MotorExecutor } from './tipos'
+import { eventoDoCodexExec } from '../../../shared/telemetriaDeAgentes'
+import { emitirTelemetria } from '../telemetria'
 
 /**
  * Codex CLI (`codex exec --json`, prompt via stdin). Eventos JSONL:
@@ -56,7 +58,16 @@ export const motorCodex: MotorExecutor = {
     }
     const child = proc.child
     return new Promise<string>((resolve, reject) => {
-      req.registerChild?.(() => proc.encerrar())
+      let cancelado = false
+      req.registerChild?.(() => {
+        cancelado = true
+        proc.encerrar()
+      })
+      // telemetria mínima da execução gerenciada (Central de Decisões): só tipo e id da thread, nunca o JSONL
+      let thread: string | null = null
+      const observar = (tipo: string): void => {
+        if (thread) emitirTelemetria({ fonte: 'exec-json', motor: 'codex', sessao: thread, tipo, origem: 'gerenciada', projeto: req.usage?.projectId ?? null, workspace: cwd ?? null, meta: { validado: false } })
+      }
       let buf = ''
       let stderr = ''
       let ultima = ''
@@ -72,6 +83,9 @@ export const motorCodex: MotorExecutor = {
         } catch {
           return
         }
+        const obs = eventoDoCodexExec(ev)
+        if (obs?.thread && !thread && /^[A-Za-z0-9._:@-]{1,128}$/.test(obs.thread)) thread = obs.thread
+        if (obs) observar(obs.tipo)
         if (ev.type === 'item.completed' && ev.item?.type === 'agent_message' && ev.item.text) {
           ultima = ev.item.text
           req.onChunk?.((textoTotal ? '\n\n' : '') + ev.item.text)
@@ -114,6 +128,10 @@ export const motorCodex: MotorExecutor = {
         limpar()
         if (terminou) return
         terminou = true
+        // `codex exec` é uma sessão de um turno: o processo terminou, a sessão terminou (interrupção ≠ sucesso)
+        if (cancelado || esgotou) observar('turno.interrompido')
+        else if (code !== 0 && !ultima && !erro) observar('turno.falhou')
+        observar('sessao.fim')
         if (esgotou) return reject(new Error(`Codex não respondeu em ${Math.round(timeout / 1000)} s.`))
         if (buf) linha(buf)
         if (erro) return reject(new Error(erro))

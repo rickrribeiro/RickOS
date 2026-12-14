@@ -19,3 +19,12 @@ export interface BranchEscaneada {
 export async function branchesEscaneadas(maxIdadeMs = 30 * 60 * 1000): Promise<BranchEscaneada[]> {
   return (await cachedScan(maxIdadeMs)).branches.map((b) => ({ status: b.status, idleDays: b.idleDays, repoName: b.repoName }))
 }
+
+/**
+ * Projeto dono de uma pasta de trabalho (cwd de uma sessão de agente): pasta do projeto igual/ancestral ou repositório
+ * principal de um worktree. Só o id; null se nenhuma pasta cadastrada casa.
+ */
+export async function projetoDaPasta(cwd: string): Promise<number | null> {
+  const { projectForDir } = await import('../services/claudeHook')
+  return (await projectForDir(cwd))?.id ?? null
+}

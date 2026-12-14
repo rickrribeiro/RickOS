@@ -7,6 +7,7 @@
  * chatgpt:estado / chatgpt:run / chatgpt:delta (Sign in with ChatGPT: conexão, execuções e texto ao vivo; nunca tokens).
  * links:changed (Links V2: algum link, tag ou categoria mudou; payload vazio, o cliente recarrega),
  * links:ia (Links V2: progresso de uma classificação por IA pedida pelo usuário; só contagens).
+ * decisoes:update (Central de Decisões: sessão, decisão ou resultado mudou; só tipo e id, o cliente recarrega).
  */
 export type EventListener = (channel: string, payload: unknown) => void
 

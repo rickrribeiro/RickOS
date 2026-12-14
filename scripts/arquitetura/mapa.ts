@@ -38,7 +38,7 @@ export const MODULOS: Modulo[] = [
   { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/confirmacaoLocal.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
   { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
   { id: 'plataforma:i18n', categoria: 'plataforma', caminhos: ['server/i18n/', 'src/i18n/', 'shared/i18n.ts'] },
-  { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts'] },
+  { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts', 'shared/telemetriaDeAgentes.ts'] },
   { id: 'plataforma:front', categoria: 'plataforma', caminhos: ['src/api/', 'src/components/', 'src/icons/', 'src/store/', 'src/styles/', 'src/utils/', 'src/index.css', 'src/modules/_shared/', 'shared/recargaDeChunk.ts'] },
   { id: 'plataforma:ferramentas', categoria: 'plataforma', caminhos: ['scripts/', 'experiments/'] },
   // ── domínios ──

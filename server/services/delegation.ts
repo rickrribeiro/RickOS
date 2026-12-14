@@ -9,7 +9,20 @@ import { repoTargets, localTargets, isWorkspace } from './projectRepos'
 import { createWorkspaceWorktree, readWorkspaceManifest, removeWorkspaceWorktree } from '../aiconv/git'
 import { tt } from '../i18n'
 import { CaminhoRecusado, comCaminhoTraduzido, pastaDoProjeto, traduzirRecusa } from '../projetos/caminhos'
-import { executarChamada } from '../ia/gateway'
+import { executarChamada, resolverExecucao } from '../ia/gateway'
+import { emitirTelemetria } from '../ia/telemetria'
+
+/** Telemetria da delegação (Central de Decisões): sessão gerenciada `delegacao-<id>`; só tipo, projeto, tarefa. */
+async function observarDelegacao(d: { id: number; projectId: number; action: string; worktreePath: string }, tipos: string[]): Promise<void> {
+  try {
+    const { motor: m } = await resolverExecucao('projetos.delegacao')
+    const motor = m === 'claude-code' ? 'claude' : m === 'codex' ? 'codex' : null
+    if (!motor) return
+    for (const tipo of tipos) emitirTelemetria({ fonte: 'delegacao', motor, sessao: `delegacao-${d.id}`, tipo, origem: 'gerenciada', delegacaoId: d.id, projeto: d.projectId, workspace: d.worktreePath, tarefa: d.action.slice(0, 200) })
+  } catch {
+    // observar nunca atrapalha a delegação
+  }
+}
 
 /**
  * "🤖 Delegar": a próxima ação do projeto é executada pelo Claude num worktree
@@ -58,7 +71,10 @@ export async function tempoMaximoDaDelegacao(): Promise<number> {
 /** Ao subir o servidor: execuções interrompidas não voltam sozinhas. */
 export async function recoverDelegations(): Promise<void> {
   for (const d of await getDelegations(null)) {
-    if (d.status === 'rodando') await updateDelegation(d.id, { status: 'erro', error: 'O servidor reiniciou durante a execução.', finishedAt: new Date().toISOString() })
+    if (d.status === 'rodando') {
+      await updateDelegation(d.id, { status: 'erro', error: 'O servidor reiniciou durante a execução.', finishedAt: new Date().toISOString() })
+      await observarDelegacao(d, ['turno.interrompido', 'sessao.fim'])
+    }
   }
 }
 
@@ -103,6 +119,7 @@ export async function delegateNextAction(projectId: number, action: string | nul
   const d = await createDelegation({ projectId, action: task, instructions: instructions?.trim() || null, repoPath: top, branch, worktreePath: wtDir, baseRef: workspace ? null : base })
   await addProjectEvent(projectId, 'delegacao', `🤖 Delegada ao Claude: ${task} (${branch})`)
   changed(projectId)
+  await observarDelegacao(d, ['sessao.inicio', 'turno.inicio'])
 
   const params = {
     projeto: p,
@@ -129,7 +146,8 @@ export async function delegateNextAction(projectId: number, action: string | nul
     .then(async (out) => {
       kills.delete(d.id)
       const cur = await getDelegation(d.id)
-      if (cur?.status === 'cancelada') return
+      if (cur?.status === 'cancelada') return void (await observarDelegacao(d, ['turno.interrompido', 'sessao.fim']))
+      await observarDelegacao(d, ['turno.fim', 'sessao.fim'])
       await updateDelegation(d.id, { status: 'pronta', output: out, finishedAt: new Date().toISOString() })
       await addProjectEvent(projectId, 'delegacao', `🤖 Delegação pronta para revisão: ${task}`)
       void notify({ title: tt('services.delegacaoPronta', { name: p.name }), body: task, source: 'ia', page: 'projects' })
@@ -138,7 +156,8 @@ export async function delegateNextAction(projectId: number, action: string | nul
     .catch(async (e) => {
       kills.delete(d.id)
       const cur = await getDelegation(d.id)
-      if (cur?.status === 'cancelada') return
+      if (cur?.status === 'cancelada') return void (await observarDelegacao(d, ['turno.interrompido', 'sessao.fim']))
+      await observarDelegacao(d, ['turno.falhou', 'sessao.fim'])
       await updateDelegation(d.id, { status: 'erro', error: e instanceof Error ? e.message : String(e), finishedAt: new Date().toISOString() })
       void notify({ title: tt('services.delegacaoFalhou', { name: p.name }), body: task, source: 'ia', page: 'projects' })
       changed(projectId)

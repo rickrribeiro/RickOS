@@ -7,6 +7,7 @@ import type { AiBlock, AiConversation, AiImageInput, AiPromptResponse, AiQueuedM
 import { broadcast } from '../events'
 import { recordAiUsage } from '../database/queries'
 import { escritasIndependentes } from '../database/autocommit'
+import { emitirTelemetria } from '../ia/telemetria'
 import { usageFromResult, type ResultEvent } from '../services/claude'
 import { ambienteDoAgente, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
 import { confirmadoLocalmente } from '../confirmacaoLocal'
@@ -72,6 +73,8 @@ interface LiveRun {
   compacted: boolean
   emitTimer: NodeJS.Timeout | null
   killTimer: NodeJS.Timeout | null
+  /** Sessão do Claude vista no init deste turno (telemetria da Central de Decisões; null antes do init). */
+  sessaoObservada: { sessao: string; projeto: number | null; workspace: string | null } | null
 }
 
 const live = new Map<string, LiveRun>()
@@ -328,7 +331,8 @@ async function startTurn(conversationId: string, message: AiQueuedMessage): Prom
     contextWindow: 0,
     compacted: false,
     emitTimer: null,
-    killTimer: null
+    killTimer: null,
+    sessaoObservada: null
   }
   live.set(conversationId, run)
   emitTurn(run, true)
@@ -482,6 +486,13 @@ function wireChild(run: LiveRun, conv: AiConversation): void {
   })
 }
 
+/** Telemetria mínima (tipo, sessão, projeto): nunca prompt, resposta ou ferramenta. */
+function observar(run: LiveRun, conversaId: string, tipo: string): void {
+  const s = run.sessaoObservada
+  if (!s) return
+  emitirTelemetria({ fonte: 'prompt-runner', motor: 'claude', sessao: s.sessao, tipo, origem: 'controlavel', conversaId, projeto: s.projeto, workspace: s.workspace, turno: String(run.turn.id ?? '') || null })
+}
+
 function lastLive(turn: AiTurn, type: 'text' | 'thinking'): Extract<AiBlock, { type: 'text' | 'thinking' }> | undefined {
   for (let i = turn.blocks.length - 1; i >= 0; i--) {
     const b = turn.blocks[i]
@@ -497,6 +508,11 @@ function handleEvent(run: LiveRun, conv: AiConversation, evt: StreamEvent): void
 
   if (evt.type === 'system' && evt.subtype === 'init') {
     if (evt.model) run.mainModel = evt.model
+    const sessao = evt.session_id || conv.sessionId
+    if (sessao && !run.sessaoObservada) {
+      run.sessaoObservada = { sessao, projeto: conv.projectId, workspace: conv.cwd }
+      observar(run, conv.id, 'turno.inicio')
+    }
     if (Array.isArray(evt.slash_commands)) {
       slashByConv.set(conv.id, evt.slash_commands)
       slashByDir.set(dirKey(conv.cwd, conv.configDir), evt.slash_commands)
@@ -581,6 +597,7 @@ function handleEvent(run: LiveRun, conv: AiConversation, evt: StreamEvent): void
       block = { type: 'tool', id: toolUseId, name: req.tool_name || 'tool', input: req.input ?? {} }
       turn.blocks.push(block)
     }
+    observar(run, conv.id, 'interacao.pedida')
     block.permission = {
       requestId: evt.request_id,
       status: 'pending',
@@ -656,6 +673,8 @@ async function finishTurn(run: LiveRun, error: string | null): Promise<void> {
   } else turn.status = 'done'
   if (!turn.durationMs) turn.durationMs = Date.now() - run.startedAt
   live.delete(run.conversationId)
+  // interrupção não é sucesso; fim de turno deixa a sessão ociosa (a conversa continua com --resume)
+  observar(run, run.conversationId, turn.status === 'cancelled' ? 'turno.interrompido' : turn.status === 'error' ? 'turno.falhou' : 'turno.fim')
   try {
     await repo.saveTurn(turn)
     const cw = run.contextWindow

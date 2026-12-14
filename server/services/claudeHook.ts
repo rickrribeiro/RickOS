@@ -11,6 +11,7 @@ import { getProjects, getProject, patchProject, addProjectEvent, DbProject } fro
 import { gitQuiet } from './gitscan'
 import { broadcast } from '../events'
 import { executarChamada } from '../ia/gateway'
+import { emitirTelemetria } from '../ia/telemetria'
 
 /**
  * "Onde parei" automático: um hook SessionEnd do Claude Code (global, em
@@ -311,6 +312,8 @@ const SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function handleClaudeSession(payload: SessionPayload): Promise<{ accepted: boolean; project: string | null; reason?: string }> {
   if (!payload?.cwd) return { accepted: false, project: null, reason: 'sem cwd' }
   if (!payload.sessionId || !SESSAO.test(payload.sessionId)) return { accepted: false, project: null, reason: 'sessão inválida' }
+  // o mesmo SessionEnd alimenta a Central de Decisões (fim de sessão observado), independente do "onde parei"
+  emitirTelemetria({ fonte: 'hook', motor: 'claude', sessao: payload.sessionId, tipo: 'sessao.fim', origem: 'externa', workspace: payload.cwd, id: `sessionend-${payload.sessionId}-${Math.floor(Date.now() / 60_000)}`, meta: { reason: typeof payload.reason === 'string' ? payload.reason.slice(0, 40) : null, validado: false } })
   if ((await getSetting(AUTO_WHERE_KEY)) === '0') return { accepted: false, project: null, reason: 'desligado' }
   const project = await projectForDir(payload.cwd)
   if (!project) return { accepted: false, project: null, reason: 'pasta não pertence a nenhum projeto' }

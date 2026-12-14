@@ -1,4 +1,6 @@
-import type { Motor, TipoDeEvento } from './modelo'
+import type { MapeamentoDeEvento, Motor, TipoDeEvento } from '../telemetriaDeAgentes'
+
+export { eventoDoCodexExec, type MapeamentoDeEvento } from '../telemetriaDeAgentes'
 
 /**
  * Adaptadores de fornecedor → tipo neutro de evento (Fase 6B.4 e 6B.5). Puros e tolerantes: campo ausente ou
@@ -8,12 +10,6 @@ import type { Motor, TipoDeEvento } from './modelo'
  * fixtures dos testes também. A validação empírica é feita pelo usuário com `scripts/decisoes/capturar-payloads.mjs`
  * (repositório temporário, hooks de projeto, saída sanitizada); até lá, cada evento tem `validado: false`.
  */
-
-export interface MapeamentoDeEvento {
-  tipo: TipoDeEvento
-  /** false = derivado da documentação; vira true só depois de conferido com payload real capturado. */
-  validado: boolean
-}
 
 /**
  * Campos do payload de hook que podem sair do processo do agente. NADA de prompt, mensagem, argumento/saída de
@@ -69,25 +65,3 @@ export function eventoDoHook(motor: Motor, p: PayloadDeHook): MapeamentoDeEvento
 
 /** Eventos de hook que o adaptador conhece (para o script de captura e o relatório). */
 export const EVENTOS_DE_HOOK: Record<Motor, readonly string[]> = { claude: Object.keys(CLAUDE), codex: Object.keys(CODEX) }
-
-/**
- * `codex exec --json` (execuções gerenciadas): uma linha JSONL por evento. Só o TIPO e o id da thread são lidos;
- * o JSONL bruto nunca é guardado. `item.*` (mensagens, comandos, arquivos) é ignorado de propósito.
- */
-export function eventoDoCodexExec(linha: unknown): (MapeamentoDeEvento & { thread?: string }) | null {
-  if (!linha || typeof linha !== 'object') return null
-  const e = linha as { type?: unknown; thread_id?: unknown }
-  switch (e.type) {
-    case 'thread.started':
-      return typeof e.thread_id === 'string' ? { ...naoValidado('sessao.inicio'), thread: e.thread_id } : naoValidado('sessao.inicio')
-    case 'turn.started':
-      return naoValidado('turno.inicio')
-    case 'turn.completed':
-      return naoValidado('turno.fim')
-    case 'turn.failed':
-    case 'error':
-      return naoValidado('turno.falhou')
-    default:
-      return null
-  }
-}
