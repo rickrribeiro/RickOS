@@ -21,6 +21,7 @@ import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { loadServerLocale, tt } from './i18n'
 import { autenticado, CANAIS_SO_LOCAIS, comOrigem, credencialDe, OperacaoSoLocal, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { registrarErro, registrarFalhaDeRpc } from './erros/publico'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -39,9 +40,24 @@ export interface StartedServer {
  *  GET  /api/health
  *  /*                       the built web front (when staticDir exists)
  */
+let observandoProcesso = false
+/**
+ * Exceção e rejeição não tratadas vão para o log de erros (Fase 7.1). `uncaughtExceptionMonitor` só observa: o
+ * comportamento do processo (encerrar) continua o mesmo de antes.
+ */
+function observarFalhasDoProcesso(): void {
+  if (observandoProcesso) return
+  observandoProcesso = true
+  process.on('uncaughtExceptionMonitor', (e, origem) => {
+    const operacao = origem === 'unhandledRejection' ? 'rejeicao-nao-tratada' : 'excecao-nao-tratada'
+    registrarErro({ origem: 'backend', modulo: 'servidor', operacao, categoria: 'excecao-nao-tratada' }, e)
+  })
+}
+
 export async function startServer(overrides: Partial<ServerConfig> = {}, opts: { origensExtras?: string[]; /** só testes: não liga os timers do agendador */ semAgendador?: boolean } = {}): Promise<StartedServer> {
   setConfig(overrides)
   const cfg = getConfig()
+  observarFalhasDoProcesso()
   await prepararMigracoesDeModulos() // nível de schema deste build (/api/health) antes de qualquer requisição
   // Stable: só artefato de release (nada de tsx/watch/checkout), antes de tocar em qualquer dado
   if (ambiente() === 'stable') exigirArtefatoDeRelease()
@@ -137,6 +153,9 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
         }
         // argumento recusado pelo contrato é erro do cliente (400), não do servidor
         reply.code(e instanceof ErroDeContrato ? 400 : handlers.has(req.params.channel) ? 500 : 404)
+        // só canal existente e falha com cara de defeito (server/erros/classificar.ts); validação não vira bug
+        if (handlers.has(req.params.channel) && registrarFalhaDeRpc(e))
+          registrarErro({ origem: 'backend', modulo: req.params.channel.split(':')[0].toLowerCase(), operacao: req.params.channel, categoria: 'excecao' }, e)
         return { ok: false, error: e instanceof Error ? e.message : String(e) }
       }
     }

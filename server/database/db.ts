@@ -13,6 +13,7 @@ import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava }
 import { exigirPastaNaoSincronizada } from './pastaSincronizada'
 import * as nativo from './nativo'
 import { aplicarMigracoesDeModulos, migracoesDeModulos, passoDeMigracaoLegada, prepararMigracoesDeModulos } from './migracoesDeModulos'
+import { registrarErro } from '../erros/registro'
 
 /** sql.js (em memória, arquivo inteiro a cada gravação) ou node:sqlite (nativo, WAL). Ver motorDoBanco(). */
 export type MotorBanco = 'sqljs' | 'nativo'
@@ -1290,6 +1291,7 @@ export function falhaNativa(e: unknown, momento: MomentoNativo): unknown {
         : 'a transação foi desfeita; nada desta operação foi gravado'
   falhaPersistencia = `${nativo.nomeDoErro(e)} (${momento}): ${efeito}`
   console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+  registrarErro({ origem: 'backend', modulo: 'banco', operacao: `persistencia.${momento}`, categoria: 'persistencia' }, e)
   return erroDePersistencia()
 }
 
@@ -1331,6 +1333,7 @@ export function exigirGravavel(): void {
   } catch (e) {
     falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, '')
     console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+    registrarErro({ origem: 'backend', modulo: 'banco', operacao: 'persistencia.gravar', categoria: 'persistencia' }, e)
     throw erroDePersistencia()
   }
 }
@@ -1455,6 +1458,7 @@ function salvarProtegido(database: Database, arquivo: string): void {
   } catch (e) {
     falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, '')
     console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+    registrarErro({ origem: 'backend', modulo: 'banco', operacao: 'persistencia.gravar', categoria: 'persistencia' }, e)
     throw erroDePersistencia()
   }
 }

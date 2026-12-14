@@ -15,6 +15,18 @@ export function serverBase(): string {
   return ''
 }
 
+/**
+ * Erros que o SERVIDOR devolveu (validação, regra de negócio ou falha já registrada lá): o log de erros do front
+ * não os registra de novo (Fase 7.1). WeakSet em vez de subclasse: o erro continua exatamente o mesmo `Error`.
+ */
+const errosDoServidor = new WeakSet<object>()
+export const veioDoServidor = (e: unknown): boolean => !!e && typeof e === 'object' && errosDoServidor.has(e)
+function doServidor(mensagem: string): Error {
+  const e = new Error(mensagem)
+  errosDoServidor.add(e)
+  return e
+}
+
 /** Fired when the server rejects the session, so the app can show the login screen. */
 export const UNAUTHORIZED_EVENT = 'rickos:unauthorized'
 
@@ -65,10 +77,10 @@ export async function invoke<T = unknown>(channel: string, ...args: unknown[]): 
   })
   if (res.status === 401) {
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
-    throw new Error(t('api.naoAutorizado'))
+    throw doServidor(t('api.naoAutorizado'))
   }
   const json = (await res.json()) as { ok: boolean; result?: T; error?: string }
-  if (!json.ok) throw new Error(json.error || t('api.falhaEm', { channel }))
+  if (!json.ok) throw doServidor(json.error || t('api.falhaEm', { channel }))
   return json.result as T
 }
 

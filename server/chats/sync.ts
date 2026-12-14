@@ -10,6 +10,7 @@ import { activeProvider, changed, getSummary, invalidateMessages, scanChat } fro
 import type { ChatProvider, ProviderEvent, RemoteChat } from './providers/types'
 import { ProviderAuthError, ProviderUnavailableError } from './providers/types'
 import { tt } from '../i18n'
+import { registrarErro, registrarFalhaOperacional } from '../erros/publico'
 
 /**
  * Sincronização: eventos em tempo real quando disponíveis, polling como fallback.
@@ -202,6 +203,8 @@ async function doSync(full: boolean): Promise<void> {
     void notifyImportant(changedIds).catch(() => undefined)
   } catch (e) {
     status.progress = null
+    // provedor fora do ar ou sessão expirada é condição esperada (a tela da Central já mostra)
+    if (!(e instanceof ProviderUnavailableError || e instanceof ProviderAuthError) && registrarFalhaOperacional(e)) registrarErro({ origem: 'integracao', modulo: 'mensagens', operacao: 'chats.sync', categoria: 'falha-de-integracao' }, e)
     await finishErr(e)
     throw e
   }

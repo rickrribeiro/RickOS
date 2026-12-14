@@ -3,6 +3,8 @@ import { getSetting, setSetting } from './configuracoes'
 import { emUnidade } from './database/autocommit'
 import type { DesfechoDoJob, EstadoDoJob } from '../shared/modulos/jobs'
 import type { JobDeModulo } from './manifesto'
+import { registrarErro } from './erros/registro'
+import { registrarFalhaOperacional } from './erros/classificar'
 
 /**
  * Invólucro dos jobs periódicos dos manifestos (plataforma; Fase 6E.5, docs/operacao/confiabilidade.md). Um lugar só
@@ -155,6 +157,8 @@ export function jobPeriodico(id: string, descricao: string, primeiroMs: number, 
             () => registrarFim('sucesso', inicio),
             (e) => {
               console.error(`[${id}]`, e instanceof Error ? e.message : e)
+              // log de erros (Fase 7.1): rede fora e cancelamento são condição esperada, não bug
+              if (registrarFalhaOperacional(e)) registrarErro({ origem: 'job', modulo: id.split('.')[0].toLowerCase(), operacao: id, categoria: 'falha-de-job' }, e)
               return registrarFim('falha', inicio, e)
             }
           )

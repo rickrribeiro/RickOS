@@ -9,6 +9,7 @@ import { nomeDaCategoria, orcamentosDoMes, transacoesDoMes } from '../financas/p
 import { criarNoInbox } from './inbox'
 import { getRules, setRuleFired } from './repo'
 import type { PortasDasAutomacoes } from './portas'
+import { registrarErro, registrarFalhaOperacional } from '../erros/publico'
 
 /**
  * Motor de regras (job `automacoes.regras`): a cada minuto avalia as regras ligadas e, quando uma dispara,
@@ -73,6 +74,7 @@ export async function avaliarRegras(p: PortasDasAutomacoes, agora: Date = new Da
       // o erro de uma regra não impede as outras
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300)
       console.error(`[automacoes] regra ${r.id} (${r.type}) falhou: ${msg}`)
+      if (registrarFalhaOperacional(e)) registrarErro({ origem: 'job', modulo: 'automacoes', operacao: `regra.${r.type}`, categoria: 'falha-de-regra' }, e)
       if (erros[r.id] !== msg) {
         erros[r.id] = msg
         notificar(tt('automacoes.regraFalhouTitulo'), tt('automacoes.regraFalhouCorpo', { erro: msg }), 'automations')

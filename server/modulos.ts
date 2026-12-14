@@ -5,6 +5,7 @@ import { manifesto as automacoes } from './automacoes/manifesto'
 import { manifesto as calendario } from './calendario/manifesto'
 import { manifesto as decisoes } from './decisoes/manifesto'
 import { manifesto as entretenimento } from './entretenimento/manifesto'
+import { manifesto as erros } from './erros/manifesto'
 import { manifesto as estudos } from './estudos/manifesto'
 import { manifesto as financas } from './financas/manifesto'
 import { manifesto as habitos } from './habitos/manifesto'
@@ -26,6 +27,7 @@ export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
   calendario,
   decisoes,
   entretenimento,
+  erros,
   estudos,
   financas,
   habitos,

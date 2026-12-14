@@ -7,7 +7,8 @@ import { subscribe } from './api/transport'
 import { applySkin } from './styles/skin'
 import { useLocaleStore } from './i18n'
 import { playNotificationSound, wireNotificationSoundUnlock } from './utils/notificationSound'
-import { instalarCapturaGlobal } from './utils/segundoPlano'
+import { definirRegistroNoLog, instalarCapturaGlobal } from './utils/segundoPlano'
+import { registrarFalhaDoFront } from './utils/registroDeErros'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './index.css'
@@ -21,6 +22,7 @@ window.api = createApi() as unknown as Window['api']
 
 applySkin()
 wireNotificationSoundUnlock()
+definirRegistroNoLog(registrarFalhaDoFront)
 instalarCapturaGlobal()
 
 /** Só depois de haver sessão: eventos do servidor (SSE) e o idioma salvo no servidor. */
