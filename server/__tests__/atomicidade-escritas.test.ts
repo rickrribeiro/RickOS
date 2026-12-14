@@ -509,3 +509,22 @@ describe('fusão de projetos · comportamento atual registrado (Fase 5, não cor
     assert.equal(await sql.ler((c) => c.one<{ n: number }>('SELECT COUNT(*) AS n FROM projects WHERE id = ?', [antigo.id])!.n), 0)
   })
 })
+
+describe('próxima ação pelo patch · comportamento atual registrado (Fase 5, não corrigido)', () => {
+  it('patchProject com linkTodo grava tarefa, projeto e histórico em autocommits separados (o detector acusa)', async () => {
+    // BUG registrado: patchProject cria/aponta a tarefa da próxima ação (todos), atualiza o projeto e grava o
+    // histórico (project_events) com `run` separados, sem tx(): uma interrupção no meio deixa parte gravada. Em
+    // produção o detector está desligado e a operação segue; em teste ele para na segunda escrita. Correção
+    // sugerida (Fase 6 ou ao mover Projetos com contrato): envolver as escritas numa tx() síncrona.
+    const ac = await import('../database/autocommit')
+    const p = await projeto()
+    await assert.rejects(q.patchProject(p.id, { nextAction: 'passo sintético' }, { linkTodo: true }), ac.ErroDeAutocommit)
+    ac.definirModoDoDetector('desligado')
+    try {
+      const r = await q.patchProject(p.id, { nextAction: 'passo sintético 2' }, { linkTodo: true })
+      assert.ok(r.nextActionTodoId, 'como em produção: conclui e vincula a tarefa')
+    } finally {
+      ac.definirModoDoDetector(null)
+    }
+  })
+})
