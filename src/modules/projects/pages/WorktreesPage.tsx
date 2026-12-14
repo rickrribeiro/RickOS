@@ -12,7 +12,7 @@ import {
   buildContinuePrompt,
   openInPromptRunner
 } from '../git'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import '../worktrees.css'
 import { t as tr, getLocale } from '../../../i18n'
 

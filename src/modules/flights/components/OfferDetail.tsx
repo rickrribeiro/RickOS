@@ -1,7 +1,7 @@
 import React from 'react'
 import type { OfferView, Slice } from '../../../../shared/flights'
 import { fmtMinutes, formatMoney } from '../../../../shared/flights'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { fmtLocal, VerificationBadge } from './ui'
 import { t, getLocale } from '../../../i18n'
 

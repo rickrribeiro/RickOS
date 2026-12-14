@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import type { ProviderStatus } from '../../../../shared/flights'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { errMsg, useFlightStore } from '../store/flightStore'
 import { Modal } from './Modal'
 import { t } from '../../../i18n'

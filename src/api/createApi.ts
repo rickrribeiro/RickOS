@@ -13,7 +13,6 @@ import type { NewsConfig, NewsDigest, NewsState } from '../../shared/news'
 import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../shared/chatgpt'
 import type { AiConvUpdate } from '../../shared/aiConversations'
 import { t } from '../i18n'
-import { podeAbrir } from '../../shared/links/url'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
 
 /** `window.api.chats`: cada método vira o canal `chats:<método>` + assinaturas de eventos SSE. */
@@ -59,34 +58,9 @@ function linksApi(): LinksWindowApi {
   return out as unknown as LinksWindowApi
 }
 
-/**
- * Abre uma URL fora do app: navegador do sistema no desktop, nova aba na web. Só esquema explícito
- * http/https/mailto (o processo principal do Electron aplica a mesma regra); `javascript:`, `data:` etc. nunca.
- * Devolve `false` quando o pedido não pôde ser feito de forma detectável (URL recusada, pop-up bloqueado).
- */
-export function openExternal(url: string): boolean {
-  if (!podeAbrir(url, ['mailto'])) return false
-  if (window.desktop) {
-    window.desktop.openExternal(url)
-    return true
-  }
-  if (/^mailto:/i.test(url)) {
-    window.location.href = url
-    return true
-  }
-  // 'noopener' faria window.open devolver sempre null (bloqueio indetectável): abre em branco, corta o
-  // opener antes de navegar e então carrega a URL.
-  const w = window.open('about:blank', '_blank')
-  if (!w) return false
-  try {
-    w.opener = null
-    w.location.replace(url)
-    return true
-  } catch {
-    w.close()
-    return false
-  }
-}
+// openExternal mora em src/modules/links/abrirExterno.ts (Links é dono das regras de URL); reexportado aqui.
+export { openExternal } from '../modules/links/abrirExterno'
+import { openExternal } from '../modules/links/abrirExterno'
 
 async function exportFile(channel: string, id: string | number): Promise<boolean> {
   const f = await invoke<ExportFile | null>(channel, id)

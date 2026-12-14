@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../../../shared/chatgpt'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { fmtNumber, t } from '../../../i18n'
 
 type Run = MetaExecucaoChatgpt & { texto: string }

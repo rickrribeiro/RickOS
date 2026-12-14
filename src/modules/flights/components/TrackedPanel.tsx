@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { MonitorSummary, SkyPick, TrackedCombo, TrackedView } from '../../../../shared/flights'
 import { formatMoney } from '../../../../shared/flights'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { errMsg } from '../store/flightStore'
 import { LineChart } from './Panels'
 import { rel } from './ui'
