@@ -11,10 +11,10 @@ import * as nativo from '../database/nativo'
 /**
  * Invariante da reversão de motor (Fase 3; docs/operacao/migracoes-por-modulo.md), com o 341ee46 DE VERDADE
  * (degrau 1, sql.js, abre até v53), extraído com `git archive` numa pasta temporária:
- *  - a HEAD abrir um banco v53 deixa a mesma versão e o mesmo fingerprint de schema; `motor-banco reverter
- *    --schema-maximo 53` e o 341ee46 continuam funcionando;
- *  - depois de uma migração por módulo, o 341ee46 recusa o arquivo SEM tocá-lo, a reversão recusa, e a cópia
- *    pré-migração é o caminho de volta.
+ *  - a plataforma da HEAD SEM migração de módulo abre um banco v53 e deixa a mesma versão e o mesmo fingerprint de
+ *    schema; `motor-banco reverter --schema-maximo 53` e o 341ee46 continuam funcionando;
+ *  - a HEAD com as migrações de módulo DESTE build (desde decisoes:0001-observacao, Fase 6B) leva o banco acima de
+ *    v53: o 341ee46 recusa o arquivo SEM tocá-lo, a reversão recusa, e a cópia pré-migração é o caminho de volta.
  * Pulado se o commit não está no clone (ex.: clone raso).
  */
 const ROOT = path.resolve(__dirname, '../..')
@@ -41,7 +41,8 @@ function rodar(cwd: string, dados: string, codigo: string, env: Record<string, s
 }
 
 const ABRIR_E_FECHAR = `const db = require('./server/database/db'); db.getDb().then(() => { db.closeDb(); console.log('aberto') }, (e) => { console.error(String(e && e.message)); process.exit(3) })`
-const ABRIR_HEAD_COM_MIGRACAO = `const m = require('./server/database/migracoesDeModulos'); m.usarMigracoesDeModulos([{ modulo: 'teste', migracoes: [{ id: '0001-tabela', descricao: 'sintética', sql: ['CREATE TABLE teste_reversao (x INTEGER)'] }] }]); ${ABRIR_E_FECHAR}`
+/** A plataforma sem nenhuma migração de módulo (ativação preguiçosa): o que o 341ee46 consegue reabrir. */
+const ABRIR_HEAD_SEM_MIGRACOES = `require('./server/database/migracoesDeModulos').usarMigracoesDeModulos([]); ${ABRIR_E_FECHAR}`
 
 function reverter(dados: string, max: number): Execucao {
   const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/motor-banco.ts', 'reverter', '--dados', dados, '--schema-maximo', String(max)], { cwd: ROOT, encoding: 'utf8', timeout: 120_000, env: { ...process.env, RICKOS_ENV: 'development' } })
@@ -84,8 +85,8 @@ describe(`reversão de motor: HEAD × ${DEGRAU1} real`, { skip: !temCommit && `$
     assert.equal(v53.versao, 53)
   })
 
-  it('a HEAD abre o banco v53 e deixa a mesma versão e o mesmo fingerprint de schema', () => {
-    const r = rodar(ROOT, dados(), ABRIR_E_FECHAR)
+  it('a plataforma da HEAD sem migração de módulo abre o banco v53 e deixa a mesma versão e o mesmo fingerprint de schema', () => {
+    const r = rodar(ROOT, dados(), ABRIR_HEAD_SEM_MIGRACOES)
     assert.ok(r.ok, r.saida)
     assert.deepEqual(ler(dados()), v53)
   })
@@ -98,19 +99,20 @@ describe(`reversão de motor: HEAD × ${DEGRAU1} real`, { skip: !temCommit && `$
     assert.deepEqual(ler(dados()), v53)
   })
 
-  it(`depois de uma migração por módulo: ${DEGRAU1} recusa sem tocar no arquivo; a reversão recusa; a cópia pré-migração volta`, () => {
-    const r = rodar(ROOT, dados(), ABRIR_HEAD_COM_MIGRACAO)
+  it(`com as migrações de módulo deste build: ${DEGRAU1} recusa sem tocar no arquivo; a reversão recusa; a cópia pré-migração volta`, () => {
+    const r = rodar(ROOT, dados(), ABRIR_E_FECHAR)
     assert.ok(r.ok, r.saida)
     assert.match(r.saida, /primeira migração por módulo/)
-    assert.equal(ler(dados()).versao, 54)
-    const copia = fs.readdirSync(dados()).find((f) => f.startsWith('pre-migracao-v53-v54-'))
+    const alvo = ler(dados()).versao
+    assert.ok(alvo > 53, `nível ${alvo}`)
+    const copia = fs.readdirSync(dados()).find((f) => f.startsWith(`pre-migracao-v53-v${alvo}-`))
     assert.ok(copia, 'cópia pré-migração')
 
     // o motor nativo da HEAD deixa o arquivo em WAL; a foto inclui -wal/-shm se existirem
     const antes = fotoDaPasta(dados())
     const recusa = rodar(antigo, dados(), ABRIR_E_FECHAR, { RICKOS_MOTOR_BANCO: '' })
     assert.ok(!recusa.ok)
-    assert.match(recusa.saida, /schema v54, mais novo que o deste build \(v53\)/)
+    assert.match(recusa.saida, new RegExp(`schema v${alvo}, mais novo que o deste build \\(v53\\)`))
     assert.deepEqual(fotoDaPasta(dados()), antes, `${DEGRAU1} não pode criar, mudar nem apagar arquivo nenhum`)
 
     const rv = reverter(dados(), 53)

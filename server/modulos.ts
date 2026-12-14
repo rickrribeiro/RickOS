@@ -2,6 +2,7 @@ import { identidadesServidor, type ManifestoServidor } from './manifesto'
 import { montarRegistro } from '../shared/modulos/registro'
 import { manifesto as agentes } from './agentes/manifesto'
 import { manifesto as automacoes } from './automacoes/manifesto'
+import { manifesto as decisoes } from './decisoes/manifesto'
 import { manifesto as entretenimento } from './entretenimento/manifesto'
 import { manifesto as financas } from './financas/manifesto'
 import { manifesto as habitos } from './habitos/manifesto'
@@ -18,6 +19,7 @@ import { manifesto as timetracker } from './timetracker/manifesto'
 export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
   agentes,
   automacoes,
+  decisoes,
   entretenimento,
   financas,
   habitos,
