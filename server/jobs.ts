@@ -1,6 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import { getSetting, setSetting } from './configuracoes'
 import { emUnidade } from './database/autocommit'
+import type { DesfechoDoJob, EstadoDoJob } from '../shared/modulos/jobs'
 import type { JobDeModulo } from './manifesto'
 
 /**
@@ -22,26 +23,7 @@ import type { JobDeModulo } from './manifesto'
  * (em curso, última duração, disparos ignorados) é do processo.
  */
 
-export type DesfechoDoJob = 'sucesso' | 'falha'
-
-export interface EstadoDoJob {
-  id: string
-  descricao: string
-  intervaloMs: number
-  /** Ligado neste processo. */
-  ligado: boolean
-  emCurso: boolean
-  inicioEm: string | null
-  fimEm: string | null
-  desfecho: DesfechoDoJob | null
-  duracaoMs: number | null
-  falhasSeguidas: number
-  ultimoSucessoEm: string | null
-  ultimaFalha: { em: string; mensagem: string } | null
-  /** Próximo disparo do timer (não é a próxima execução de um agendamento: o tick decide). */
-  proximaVerificacaoEm: string | null
-  disparosIgnorados: number
-}
+export type { DesfechoDoJob, EstadoDoJob }
 
 /** O que sobrevive ao reinício. */
 type Persistido = Pick<EstadoDoJob, 'fimEm' | 'desfecho' | 'falhasSeguidas' | 'ultimoSucessoEm' | 'ultimaFalha'>

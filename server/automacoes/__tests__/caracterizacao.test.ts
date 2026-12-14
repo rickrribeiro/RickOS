@@ -42,4 +42,14 @@ describe('automações · caracterização pelos canais', () => {
     await rpc('jobs:delete', j.id)
     assert.ok(!(await rpc('jobs:getAll')).some((x: { id: number }) => x.id === j.id))
   })
+
+  it('jobs:saude lista os jobs dos manifestos sem conteúdo; jobs:runNow de agendamento inexistente não chama nada', async () => {
+    const saude: { id: string; descricao: string; desfecho: string | null; falhasSeguidas: number }[] = await rpc('jobs:saude')
+    for (const id of ['automacoes.regras', 'automacoes.agendados', 'decisoes.retencao']) assert.ok(saude.some((e) => e.id === id), id)
+    assert.deepEqual(Object.keys(saude[0]).sort(), [
+      'descricao', 'desfecho', 'disparosIgnorados', 'duracaoMs', 'emCurso', 'falhasSeguidas', 'fimEm', 'id', 'inicioEm', 'intervaloMs', 'ligado', 'proximaVerificacaoEm', 'ultimaFalha', 'ultimoSucessoEm'
+    ])
+    // só o caso inexistente: com um agendamento real, o canal chamaria a IA de verdade
+    assert.deepEqual(await rpc('jobs:runNow', 999_999), { ok: false, motivo: 'inexistente' })
+  })
 })
