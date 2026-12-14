@@ -187,7 +187,7 @@ export const CLASSIFICACAO_DOS_METADADOS: Record<Exclude<keyof DefinicaoDeCanal<
   tipo: { classe: 'verificado', como: "consulta não grava: teste 'consultas não gravam' de cada módulo, sobre banco com dados" },
   args: { classe: 'verificado', como: 'validados na fronteira por registrarContrato (HTTP 400), antes do handler' },
   retorno: { classe: 'verificado', como: 'só tipo: o tsc confere a implementação (ImplementacaoDe) e o cliente (ClienteDe)' },
-  visibilidade: { classe: 'verificado', como: "'local' é imposto pelo servidor (server/index.ts, canalSoLocal: 403 fora deste computador); nenhum canal de contrato o usa ainda" },
+  visibilidade: { classe: 'verificado', como: "'local' é imposto pelo servidor (server/index.ts, canalSoLocal: 403 fora deste computador, mesmo autenticado); usado pelos canais de Projetos com efeito no host (Fase 6A.3)" },
   descricao: { classe: 'declarativo', como: '-' },
   'agente.efeitos': { classe: 'declarativo', como: 'coerência na definição: consulta sem efeitos, comando com efeitos, ia exige aprovacaoHumana' },
   'agente.reversivel': { classe: 'declarativo', como: '-' },

@@ -81,6 +81,14 @@ const arquivoDoRepositorio = { sensibilidade: 'pessoal', efeitos: ['arquivo'], r
 /** Roda git/gh que muda o repositório ou sai para o GitHub. */
 const gitQueMuda = { sensibilidade: 'pessoal', efeitos: ['processo'], reversivel: 'nao', aprovacaoHumana: true, duracaoTipicaMs: 10_000, conteudo: 'externo' } as const
 /** Chama IA (Claude Code CLI pelo gateway): sai do computador e grava o uso. */
+/**
+ * POLÍTICA EFETIVA (Fase 6A.3), imposta pelo servidor (403 fora deste computador, `server/index.ts`): canal com
+ * efeito no host — comando que escreve arquivo ou roda processo, ou comando de git, hooks, processos ou delegações com efeito fora do banco —
+ * é `visibilidade: 'local'`; também `detectRepos` (lista pastas no cadastro) e `draftPrompt` (agente com ferramentas
+ * de leitura na pasta do projeto). Ficam remotos as consultas (inclusive leituras de git dos repositórios
+ * cadastrados), a IA de texto sem ferramentas e a agenda. O teste de contrato de Projetos falha se um canal novo
+ * com esses efeitos não for local.
+ */
 const ia = { sensibilidade: 'pessoal', efeitos: ['ia', 'banco'], reversivel: 'sim', aprovacaoHumana: true, duracaoTipicaMs: 60_000, conteudo: 'externo' } as const
 
 /** Responsabilidade de cada canal (organização e revisão; declarativo). O `tsc` exige uma entrada por canal. */
@@ -100,7 +108,7 @@ export const contratoProjects = definirContrato('projects', {
   commits: canal({ tipo: 'consulta', args: [v.id(), LIMITE], retorno: retorno<ProjectCommit[]>(), agente: leituraDoRepositorio, descricao: 'Commits recentes dos repositórios do projeto (git log).' }),
   roadmap: canal({ tipo: 'consulta', args: [v.id()], retorno: retorno<{ path: string | null; exists: boolean; content: string }>(), agente: leituraDoRepositorio, descricao: 'Conteúdo do ROADMAP_RICKOS.md do repositório.' }),
   suggestions: canal({ tipo: 'consulta', args: [], retorno: retorno<ProjectSuggestionsResult>(), agente: leituraDoRepositorio, descricao: 'Pastas da pasta de projetos (setting projects_root) ainda não cadastradas, com README/package.json.' }),
-  detectRepos: canal({ tipo: 'consulta', args: [v.texto(CAMINHO)], retorno: retorno<{ rootIsRepo: boolean; repos: ProjectRepoInput[] }>(), agente: { ...leituraDoRepositorio, aprovacaoHumana: true }, descricao: 'Repositórios git dentro de uma pasta (2 níveis) e a URL de origem. A pasta não é conferida contra os projetos.' }),
+  detectRepos: canal({ visibilidade: 'local', tipo: 'consulta', args: [v.texto(CAMINHO)], retorno: retorno<{ rootIsRepo: boolean; repos: ProjectRepoInput[] }>(), agente: { ...leituraDoRepositorio, aprovacaoHumana: true }, descricao: 'Repositórios git dentro de uma pasta (2 níveis) e a URL de origem. A pasta não é conferida contra os projetos.' }),
   hookStatus: canal({ tipo: 'consulta', args: [], retorno: retorno<ClaudeHookStatus>(), agente: leitura, descricao: 'Se o hook SessionEnd do Claude Code está instalado e ligado (lê ~/.claude/settings.json).' }),
   // persistência
   create: canal({
@@ -158,26 +166,26 @@ export const contratoProjects = definirContrato('projects', {
     descricao: 'Dias e horário de trabalho no projeto; com sincronização, cria/atualiza/apaga o evento recorrente no Google Agenda.'
   }),
   // arquivos do repositório
-  roadmapSet: canal({ tipo: 'comando', args: [v.id(), v.inteiro(0), v.texto(TEXTO), v.um(MARCAS)], retorno: retorno<{ content: string }>(), agente: arquivoDoRepositorio, descricao: 'Marca um item do ROADMAP_RICKOS.md (a linha tem de conter o texto esperado).' }),
-  roadmapCreate: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<{ content: string }>(), agente: arquivoDoRepositorio, descricao: 'Cria o ROADMAP_RICKOS.md a partir do modelo (devolve o existente, se houver).' }),
-  roadmapSetMany: canal({
+  roadmapSet: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id(), v.inteiro(0), v.texto(TEXTO), v.um(MARCAS)], retorno: retorno<{ content: string }>(), agente: arquivoDoRepositorio, descricao: 'Marca um item do ROADMAP_RICKOS.md (a linha tem de conter o texto esperado).' }),
+  roadmapCreate: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id()], retorno: retorno<{ content: string }>(), agente: arquivoDoRepositorio, descricao: 'Cria o ROADMAP_RICKOS.md a partir do modelo (devolve o existente, se houver).' }),
+  roadmapSetMany: canal({ visibilidade: 'local',
     tipo: 'comando',
     args: [v.id(), v.lista(v.objetoCom({ line: v.inteiro(0), expected: v.texto(TEXTO) }), 10_000), v.um(MARCAS)],
     retorno: retorno<{ content: string }>(),
     agente: arquivoDoRepositorio,
     descricao: 'Marca vários itens do ROADMAP_RICKOS.md de uma vez.'
   }),
-  roadmapNumber: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<{ content: string; added: number }>(), agente: arquivoDoRepositorio, descricao: 'Numera (#N) os itens do ROADMAP_RICKOS.md que ainda não têm número.' }),
+  roadmapNumber: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id()], retorno: retorno<{ content: string; added: number }>(), agente: arquivoDoRepositorio, descricao: 'Numera (#N) os itens do ROADMAP_RICKOS.md que ainda não têm número.' }),
   // hooks do Claude Code
-  claudeSession: canal({
+  claudeSession: canal({ visibilidade: 'local',
     tipo: 'comando',
     args: [v.objetoCom({}, { cwd: v.texto(CAMINHO), transcriptPath: v.texto(CAMINHO), sessionId: v.texto(NOME), reason: v.anulavel(v.texto(NOME)) })],
     retorno: retorno<{ accepted: boolean; project: string | null; reason?: string }>(),
     agente: { ...ia, efeitos: ['ia', 'banco', 'processo'], duracaoTipicaMs: 100 },
     descricao: 'Chamado pelo hook SessionEnd do Claude Code: se a pasta é de um projeto, resume a sessão em segundo plano (IA) e preenche "onde parei". Responde na hora.'
   }),
-  hookInstall: canal({ tipo: 'comando', args: [], retorno: retorno<ClaudeHookStatus>(), agente: { ...exclusao, efeitos: ['arquivo', 'banco'], reversivel: 'parcial' }, descricao: 'Instala o hook: grava o script e a chave do hook na pasta de dados e acrescenta a entrada em ~/.claude/settings.json (com cópia).' }),
-  hookUninstall: canal({ tipo: 'comando', args: [], retorno: retorno<ClaudeHookStatus>(), agente: { ...exclusao, efeitos: ['arquivo'], reversivel: 'parcial' }, descricao: 'Tira a entrada de ~/.claude/settings.json e apaga o script.' }),
+  hookInstall: canal({ visibilidade: 'local', tipo: 'comando', args: [], retorno: retorno<ClaudeHookStatus>(), agente: { ...exclusao, efeitos: ['arquivo', 'banco'], reversivel: 'parcial' }, descricao: 'Instala o hook: grava o script e a chave do hook na pasta de dados e acrescenta a entrada em ~/.claude/settings.json (com cópia).' }),
+  hookUninstall: canal({ visibilidade: 'local', tipo: 'comando', args: [], retorno: retorno<ClaudeHookStatus>(), agente: { ...exclusao, efeitos: ['arquivo'], reversivel: 'parcial' }, descricao: 'Tira a entrada de ~/.claude/settings.json e apaga o script.' }),
   hookConfig: canal({ tipo: 'comando', args: [v.booleano(), v.anulavel(v.texto(NOME))], retorno: retorno<ClaudeHookStatus>(), agente: escrita, descricao: 'Liga/desliga o "onde parei" automático e escolhe o modelo do resumo.' })
 })
 
@@ -203,18 +211,18 @@ export const contratoCycles = definirContrato('cycles', {
 export const contratoDelegations = definirContrato('delegations', {
   getAll: canal({ tipo: 'consulta', args: [opcionalOuNada(v.id())], retorno: retorno<ProjectDelegation[]>(), agente: leituraExterna, descricao: 'Delegações (de um projeto ou de todas), com a saída do Claude.' }),
   review: canal({ tipo: 'consulta', args: [v.id()], retorno: retorno<DelegationReview>(), agente: leituraDoRepositorio, descricao: 'Commits, diff e arquivos não commitados do worktree da delegação (git, só leitura).' }),
-  start: canal({
+  start: canal({ visibilidade: 'local',
     tipo: 'comando',
     args: [v.id(), textoOuNada, textoOuNada],
     retorno: retorno<ProjectDelegation>(),
     agente: { ...ia, efeitos: ['ia', 'banco', 'processo', 'arquivo'], reversivel: 'parcial', duracaoTipicaMs: 1_000 },
     descricao: 'Delega a próxima ação ao Claude (projetos.delegacao): cria worktree e branch ao lado do repositório e roda o Claude nele em segundo plano (pode editar e commitar no worktree). Responde com a delegação criada.'
   }),
-  draftPrompt: canal({ tipo: 'comando', args: [v.id(), textoOuNada, textoOuNada], retorno: retorno<string>(), agente: ia, descricao: 'O Claude lê o repositório (só leitura) e devolve um prompt de delegação (projetos.montarDelegacao). Nada é executado.' }),
-  cancel: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: { ...escrita, efeitos: ['banco', 'processo'], reversivel: 'nao' }, descricao: 'Interrompe o Claude da delegação e a marca cancelada.' }),
-  discard: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: { ...gitQueMuda, efeitos: ['processo', 'arquivo', 'banco'] }, descricao: 'Descarta: remove o worktree (forçado) e apaga a branch.' }),
+  draftPrompt: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id(), textoOuNada, textoOuNada], retorno: retorno<string>(), agente: ia, descricao: 'O Claude lê o repositório (só leitura) e devolve um prompt de delegação (projetos.montarDelegacao). Nada é executado.' }),
+  cancel: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: { ...escrita, efeitos: ['banco', 'processo'], reversivel: 'nao' }, descricao: 'Interrompe o Claude da delegação e a marca cancelada.' }),
+  discard: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: { ...gitQueMuda, efeitos: ['processo', 'arquivo', 'banco'] }, descricao: 'Descarta: remove o worktree (forçado) e apaga a branch.' }),
   accept: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: escrita, descricao: 'Marca a delegação como aceita (o merge é do usuário).' }),
-  pr: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<{ url: string }>(), agente: { ...gitQueMuda, efeitos: ['processo', 'rede', 'banco'] }, descricao: 'Envia a branch (git push) e abre o PR no GitHub (gh pr create).' })
+  pr: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id()], retorno: retorno<{ url: string }>(), agente: { ...gitQueMuda, efeitos: ['processo', 'rede', 'banco'] }, descricao: 'Envia a branch (git push) e abre o PR no GitHub (gh pr create).' })
 })
 
 export const contratoProjectNotes = definirContrato('projectNotes', {
@@ -231,27 +239,27 @@ export const contratoProjectNotes = definirContrato('projectNotes', {
 
 export const contratoGithub = definirContrato('github', {
   getIssues: canal({ tipo: 'consulta', args: [], retorno: retorno<GithubIssue[]>(), agente: leituraExterna, descricao: 'Issues espelhadas do GitHub e as locais.' }),
-  sync: canal({ tipo: 'comando', args: [], retorno: retorno<number>(), agente: { ...escrita, efeitos: ['rede', 'banco', 'processo'], reversivel: 'parcial', duracaoTipicaMs: 15_000, conteudo: 'externo' }, descricao: 'Sincroniza as issues dos repositórios dos projetos (API do GitHub ou gh; substitui as espelhadas, sincronizar de novo refaz) e grava a hora.' }),
+  sync: canal({ visibilidade: 'local', tipo: 'comando', args: [], retorno: retorno<number>(), agente: { ...escrita, efeitos: ['rede', 'banco', 'processo'], reversivel: 'parcial', duracaoTipicaMs: 15_000, conteudo: 'externo' }, descricao: 'Sincroniza as issues dos repositórios dos projetos (API do GitHub ou gh; substitui as espelhadas, sincronizar de novo refaz) e grava a hora.' }),
   createLocal: canal({ tipo: 'comando', args: [v.texto(NOME), v.texto(NOME), textoOuNada], retorno: retorno<GithubIssue>(), agente: escrita, descricao: 'Cria uma issue local (ainda não enviada ao GitHub).' }),
   deleteIssue: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: exclusao, descricao: 'Apaga a issue do banco (local ou espelhada; nada muda no GitHub).' }),
-  createOnGithub: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<GithubIssue>(), agente: { ...ia, efeitos: ['ia', 'rede', 'processo', 'banco'], reversivel: 'nao' }, descricao: 'Cria no GitHub uma issue local, pelo Claude com gh (github.criarIssue).' })
+  createOnGithub: canal({ visibilidade: 'local', tipo: 'comando', args: [v.id()], retorno: retorno<GithubIssue>(), agente: { ...ia, efeitos: ['ia', 'rede', 'processo', 'banco'], reversivel: 'nao' }, descricao: 'Cria no GitHub uma issue local, pelo Claude com gh (github.criarIssue).' })
 })
 
 export const contratoGit = definirContrato('git', {
   details: canal({ tipo: 'consulta', args: [v.texto(CAMINHO), v.anulavel(v.texto(NOME)), v.anulavel(v.texto(CAMINHO))], retorno: retorno<GitBranchDetails>(), agente: leituraDoRepositorio, descricao: 'Commits, arquivos e diff de uma branch (o repositório tem de estar no último scan).' }),
-  scan: canal({
+  scan: canal({ visibilidade: 'local',
     tipo: 'comando',
     args: [v.opcional(v.objetoCom({}, { prs: v.booleano(), refreshPrs: v.booleano() }))],
     retorno: retorno<GitScan>(),
     agente: { ...leituraDoRepositorio, efeitos: ['rede'], reversivel: 'sim', duracaoTipicaMs: 10_000 },
     descricao: 'Varre repositórios, worktrees e branches (git, só leitura) e, salvo prs: false, consulta os PRs no GitHub (gh). Nada é gravado.'
   }),
-  summary: canal({ tipo: 'comando', args: [], retorno: retorno<GitScan>(), agente: { ...leituraDoRepositorio, efeitos: ['rede'], reversivel: 'sim', duracaoTipicaMs: 10_000 }, descricao: 'O último scan (até 10 min) ou um novo, com PRs.' }),
-  prune: canal({ tipo: 'comando', args: [v.texto(CAMINHO)], retorno: retorno<string>(), agente: gitQueMuda, descricao: 'git worktree prune no repositório (tem de estar no scan).' }),
-  fetch: canal({ tipo: 'comando', args: [v.texto(CAMINHO)], retorno: retorno<string>(), agente: { ...gitQueMuda, efeitos: ['processo', 'rede'], reversivel: 'sim', aprovacaoHumana: false }, descricao: 'git fetch --all --prune no repositório (tem de estar no scan).' }),
-  deleteBranch: canal({ tipo: 'comando', args: [v.texto(CAMINHO), v.texto(NOME)], retorno: retorno<string>(), agente: { ...gitQueMuda, efeitos: ['processo', 'arquivo'] }, descricao: 'Apaga uma branch já integrada (e o worktree dela). Repositório e branch têm de estar no scan.' }),
-  createPr: canal({ tipo: 'comando', args: [v.texto(CAMINHO), v.texto(NOME)], retorno: retorno<{ url: string }>(), agente: { ...gitQueMuda, efeitos: ['processo', 'rede'] }, descricao: 'Envia a branch e abre o PR (gh pr create --fill).' }),
-  openPath: canal({ tipo: 'comando', args: [v.texto(CAMINHO), v.um(APPS)], retorno: retorno<void>(), agente: { ...gitQueMuda, reversivel: 'sim', aprovacaoHumana: false, duracaoTipicaMs: 1_000, conteudo: 'proprio' }, descricao: 'Abre a pasta (repositório ou worktree do scan) no VS Code, no Finder ou no Terminal deste computador.' })
+  summary: canal({ visibilidade: 'local', tipo: 'comando', args: [], retorno: retorno<GitScan>(), agente: { ...leituraDoRepositorio, efeitos: ['rede'], reversivel: 'sim', duracaoTipicaMs: 10_000 }, descricao: 'O último scan (até 10 min) ou um novo, com PRs.' }),
+  prune: canal({ visibilidade: 'local', tipo: 'comando', args: [v.texto(CAMINHO)], retorno: retorno<string>(), agente: gitQueMuda, descricao: 'git worktree prune no repositório (tem de estar no scan).' }),
+  fetch: canal({ visibilidade: 'local', tipo: 'comando', args: [v.texto(CAMINHO)], retorno: retorno<string>(), agente: { ...gitQueMuda, efeitos: ['processo', 'rede'], reversivel: 'sim', aprovacaoHumana: false }, descricao: 'git fetch --all --prune no repositório (tem de estar no scan).' }),
+  deleteBranch: canal({ visibilidade: 'local', tipo: 'comando', args: [v.texto(CAMINHO), v.texto(NOME)], retorno: retorno<string>(), agente: { ...gitQueMuda, efeitos: ['processo', 'arquivo'] }, descricao: 'Apaga uma branch já integrada (e o worktree dela). Repositório e branch têm de estar no scan.' }),
+  createPr: canal({ visibilidade: 'local', tipo: 'comando', args: [v.texto(CAMINHO), v.texto(NOME)], retorno: retorno<{ url: string }>(), agente: { ...gitQueMuda, efeitos: ['processo', 'rede'] }, descricao: 'Envia a branch e abre o PR (gh pr create --fill).' }),
+  openPath: canal({ visibilidade: 'local', tipo: 'comando', args: [v.texto(CAMINHO), v.um(APPS)], retorno: retorno<void>(), agente: { ...gitQueMuda, reversivel: 'sim', aprovacaoHumana: false, duracaoTipicaMs: 1_000, conteudo: 'proprio' }, descricao: 'Abre a pasta (repositório ou worktree do scan) no VS Code, no Finder ou no Terminal deste computador.' })
 })
 
 export const CONTRATOS_DE_PROJETOS = [contratoProjects, contratoMilestones, contratoCycles, contratoDelegations, contratoProjectNotes, contratoGithub, contratoGit] as const

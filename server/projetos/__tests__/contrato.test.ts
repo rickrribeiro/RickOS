@@ -60,8 +60,20 @@ describe('projetos · contrato', () => {
     assert.equal(canais.length, 76)
   })
 
-  it('permissões preservadas: nenhum canal ficou só local, e os de risco pedem aprovação humana (declarativo)', () => {
-    assert.deepEqual(canais.filter(([, d]) => d.visibilidade === 'local').map(([k]) => k), [], 'mudar visibilidade é decisão do usuário, não do contrato')
+  it('política 6A.3: todo canal com efeito no host (arquivo, processo, git, hooks, delegações) é só local', () => {
+    const hospedeiro = new Set(['git', 'hooks', 'processos', 'delegacoes'])
+    const devemSerLocais = canais
+      // comando com efeito fora do banco (só marcar no banco, como delegations:accept, continua remoto)
+      .filter(([k, d]) => (d.tipo === 'comando' && d.agente.efeitos.some((e: string) => e !== 'banco') && (hospedeiro.has(RESPONSABILIDADE[k as keyof typeof RESPONSABILIDADE]) || d.agente.efeitos.some((e: string) => e === 'arquivo' || e === 'processo'))) || k === 'projects:detectRepos' || k === 'delegations:draftPrompt')
+      .map(([k]) => k)
+    const locais: string[] = canais.filter(([, d]) => d.visibilidade === 'local').map(([k]) => k)
+    assert.deepEqual(locais.sort(), devemSerLocais.sort())
+    assert.equal(locais.length, 22)
+    // consultas (inclusive leituras de git dos repositórios cadastrados) e IA de texto continuam remotas
+    for (const k of ['projects:getAll', 'projects:roadmap', 'projects:commits', 'projects:hookStatus', 'git:details', 'cycles:changelog', 'github:getIssues']) assert.ok(!locais.includes(k), k)
+  })
+
+  it('os de risco pedem aprovação humana (declarativo)', () => {
     const risco = canais.filter(([, d]) => d.agente.efeitos.some((e: string) => e === 'ia' || e === 'arquivo' || (e === 'processo' && d.agente.reversivel === 'nao'))).map(([k, d]) => [k, d.agente.aprovacaoHumana])
     // delegations:cancel só interrompe um agente que já roda: parar não pede confirmação
     const semAprovacao = risco.filter(([k, a]) => !a && !String(k).startsWith('projects:roadmap') && k !== 'delegations:cancel')

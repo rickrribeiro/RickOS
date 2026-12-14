@@ -10,7 +10,7 @@ Dele saem:
 | tipo do retorno | `retorno<T>()` |
 | consulta × comando | `tipo`; consulta não declara efeitos, comando declara (`definirContrato` recusa o contrário) |
 | validação em tempo de execução | `validarArgs`: aridade, tipo, inteiro positivo, tamanho, enum de texto (`v.um`) ou de número (`v.umNumero`), objeto com campos obrigatórios/opcionais (`v.objetoCom`; chaves extras passam); mensagem diz a posição e o campo, nunca o valor |
-| visibilidade | `remota` (padrão: qualquer cliente autenticado) ou `local` (só deste computador, como `CANAIS_SO_LOCAIS`) |
+| visibilidade | `remota` (padrão: qualquer cliente autenticado) ou `local` (só deste computador, como `CANAIS_SO_LOCAIS`; 403 por proxy ou rede, mesmo autenticado). Em Projetos, todo comando com efeito no host fora do banco (arquivo, processo, git, hooks, delegações) é `local` (Fase 6A.3; o teste de contrato confere) |
 | registro no servidor | `registrarContrato(handle, contrato, impl)` (`server/contratos.ts`); faltar implementação = erro de tipo |
 | cliente do front | `clienteDe(contrato)` (`src/api/contratos.ts`); `window.api.<ns>` tipado sem lista de métodos à mão |
 

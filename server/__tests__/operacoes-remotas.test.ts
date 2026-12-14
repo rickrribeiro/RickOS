@@ -14,6 +14,8 @@ import { requisicaoLocal } from '../seguranca'
 
 const sha = (b: Uint8Array): string => crypto.createHash('sha256').update(b).digest('hex')
 setConfig({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-remoto-')) })
+// HOME temporário: se a guarda falhasse, hookInstall gravaria em ~/.claude (aqui, no temporário)
+process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-remoto-home-'))
 
 describe('operações destrutivas remotas', () => {
   it('local = socket loopback e nenhum cabeçalho de proxy', () => {
@@ -24,7 +26,7 @@ describe('operações destrutivas remotas', () => {
     assert.equal(requisicaoLocal({ socket: { remoteAddress: '127.0.0.1' }, headers: { forwarded: 'for=10.0.0.1' } }), false)
   })
 
-  it('HTTP: importar/restaurar/zerar finanças por proxy ou remoto → 403, mesmo autenticado; Drive suspenso', async () => {
+  it('HTTP: importar/restaurar/zerar finanças e os canais de Projetos com efeito no host, por proxy ou remoto → 403, mesmo autenticado; Drive suspenso', async () => {
     const porta = await new Promise<number>((res) => {
       const s = net.createServer().listen(0, '127.0.0.1', () => {
         const p = (s.address() as net.AddressInfo).port
@@ -58,6 +60,23 @@ describe('operações destrutivas remotas', () => {
       const drive = JSON.parse((await chamar('app:exportDbToDrive', ['x@example.com'])).body) as { result: { ok: boolean; error: string } }
       assert.equal(drive.result.ok, false)
       assert.match(drive.result.error, /suspenso/)
+
+      // 6A.3: canais de Projetos com efeito no host (arquivo, processo, git, hooks, delegações) só deste computador
+      const { CONTRATOS_DE_PROJETOS } = await import('../../shared/projetosContrato')
+      const locais = CONTRATOS_DE_PROJETOS.flatMap((c) => Object.entries(c.canais).filter(([, d]) => d.visibilidade === 'local').map(([k]) => `${c.ns}:${k}`))
+      assert.equal(locais.length, 22)
+      for (const canal of locais) {
+        const r = await chamar(canal, [], { 'x-forwarded-for': '203.0.113.9' })
+        assert.equal(r.status, 403, canal)
+        assert.match(r.body, /só pode ser feita no computador/, canal)
+      }
+      assert.equal(fs.existsSync(path.join(process.env.HOME!, '.claude')), false, 'hookInstall não rodou')
+      const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-remoto-repos-'))
+      const daqui = await chamar('projects:detectRepos', [pasta])
+      assert.equal(daqui.status, 200, 'deste computador o canal local funciona')
+      assert.deepEqual((JSON.parse(daqui.body) as { result: { repos: unknown[] } }).result.repos, [])
+      // consulta de Projetos continua remota
+      assert.equal((await chamar('projects:getAll', [], { 'x-forwarded-for': '203.0.113.9' })).status, 200)
     } finally {
       await srv.close()
     }
