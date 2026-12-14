@@ -1,6 +1,6 @@
 import { getSetting, setSetting } from '../database/queries'
 import { replaceGithubIssues, upsertGithubIssues, getGithubIssues, markIssueOnGithub, DbGithubIssue } from '../projetos/issues'
-import { spawn } from 'child_process'
+import { ambienteMinimo, executarPrograma, FalhaDePrograma } from '../processos'
 import os from 'os'
 import path from 'path'
 import { decodeSecret } from './secrets'
@@ -17,27 +17,26 @@ function ghPath(): string {
   return [process.env.PATH || '', ...extra].join(path.delimiter)
 }
 
-/** Run `gh <args>` using the machine's authenticated GitHub CLI; returns stdout. */
-function runGh(args: string[]): Promise<string> {
-  const attempt = (viaShell: boolean): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const env = { ...process.env, PATH: ghPath() }
-      const child = viaShell
-        ? spawn(process.env.SHELL || '/bin/zsh', ['-ilc', `gh ${args.map((a) => `'${a.replace(/'/g, `'\\''`)}'`).join(' ')}`], { env })
-        : spawn('gh', args, { env })
-      let out = ''
-      let err = ''
-      child.stdout.on('data', (d) => (out += d.toString()))
-      child.stderr.on('data', (d) => (err += d.toString()))
-      child.on('error', (e: NodeJS.ErrnoException) => reject(e))
-      child.on('close', (code) =>
-        code === 0 ? resolve(out) : reject(new Error(err.trim() || tt('services.ghSaiuComCodigo', { code })))
-      )
+/** Variáveis que o próprio `gh` usa (autenticação, host, configuração, proxy, certificados); nenhuma outra é herdada. */
+const AMBIENTE_DO_GH = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'SSL_CERT_FILE', 'SSL_CERT_DIR']
+
+/**
+ * Roda `gh <args>` (CLI do GitHub já autenticado na máquina): programa e argumentos estruturados, sem shell, ambiente
+ * mínimo, pasta fixa e timeout. Sem `gh` no PATH ampliado, falha (o antigo fallback `$SHELL -ilc` saiu: rodava os
+ * scripts de inicialização do shell do usuário e montava a linha de comando como texto).
+ */
+async function runGh(args: string[]): Promise<string> {
+  try {
+    const { stdout } = await executarPrograma('gh', args, {
+      cwd: os.homedir(),
+      timeoutMs: 120_000,
+      env: ambienteMinimo({ PATH: ghPath(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' }, AMBIENTE_DO_GH)
     })
-  return attempt(false).catch((e: NodeJS.ErrnoException) => {
-    if (e?.code === 'ENOENT') return attempt(true)
+    return stdout
+  } catch (e) {
+    if (e instanceof FalhaDePrograma && e.tipo === 'codigo') throw new Error(e.stderr.trim() || tt('services.ghSaiuComCodigo', { code: e.codigo }))
     throw e
-  })
+  }
 }
 
 interface GithubApiIssue {
@@ -140,7 +139,7 @@ async function fetchIssuesViaGh(query: string): Promise<GithubApiIssue[]> {
     out = await runGh(['api', query, '--paginate'])
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
+    if (e instanceof FalhaDePrograma && e.tipo === 'nao-encontrado') {
       throw new Error(tt('services.ghGithubCliNaoEncontrado'))
     }
     throw new Error(tt('services.falhaNoGh', { msg }))
