@@ -33,20 +33,20 @@ npm run screenshots                      # prints desktop×celular×skins em doc
 Desktop e web/celular (PWA) são **dois clientes do mesmo servidor e do mesmo banco**.
 
 ```
-UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
+UI React → store Zustand → window.api.<ns>.<ação>()   clienteDe(contrato) no manifesto do front (legado: src/api/createApi.ts)
          → POST /api/rpc/<ns>:<ação>                   src/api/transport.ts (fetch + SSE)
-         → ipcMain.handle('<ns>:<ação>')               server/rpc.ts (shim, não é Electron)
-         → funções em server/database/queries.ts       node:sqlite, só o servidor toca no banco
+         → registrarContrato(handle, contrato, impl)   server/<modulo>/rpc.ts via manifesto (legado: ipcMain.handle em server/rpc.ts)
+         → repo do módulo (server/<modulo>/repo.ts)    camada server/database/sql.ts; só o servidor toca no banco
 ```
 
 | Caminho | O que é |
 |---|---|
 | `server/index.ts` | Fastify: `/api/rpc/:canal`, `/api/events` (SSE), export, OAuth Google, estáticos |
-| `server/rpc.ts` | **todos** os handlers RPC + agendador (regras, agentes, sync Google, radar de projetos) |
+| `server/rpc.ts` | hub legado: handlers RPC sem contrato e o agendador legado. Canal novo não entra aqui: vai para o contrato do módulo (`docs/arquitetura/contratos.md`) |
 | `server/database/schema.ts` | `CREATE TABLE IF NOT EXISTS` de tudo |
 | `server/database/db.ts` | carga/persistência do arquivo, `MIGRATIONS` legadas (congeladas em v53), snapshots; migrações por módulo em `migracoesDeModulos.ts` |
 | `server/database/sql.ts` | **camada única de acesso ao banco**: `ler`, `tx`, `conexao`/`gravar`; grava o arquivo antes de retornar (ver `docs/operacao/persistencia.md`) |
-| `server/database/queries.ts` | CRUD; helpers `getAll`/`getOne`/`run` sobre a camada |
+| `server/database/queries.ts` | só reexporta (testes antigos). Função nova fica no repo do módulo dono |
 | `server/services/` | efeitos colaterais: `claude` (CLI), `github`/`gitscan` (`gh`/git), `google`, `pluggy`, `projectHub`, `secrets` |
 | `server/services/projectRepos.ts` | repositórios de um projeto: simples (`localPath` = repo) ou **workspace** (pasta raiz com vários repos em `project_repos`). Código que mexe com git itera `repoTargets()`, nunca `localPath`/`githubRepoUrl` direto |
 | `server/flights/` | monitoramento de passagens: geo, planejador, restrições/ranking, executor de jobs, provedores, IA (ver `docs/passagens.md`) |
@@ -69,7 +69,7 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 | `src/icons/` | pacotes de ícones (Aparência → Ícones): `<Icon name>` resolve no pacote escolhido e cai no padrão (`packs/default.ts`, emojis) quando falta. Chave nova de ícone nasce em `default.ts`; pacote novo = arquivo em `packs/` + entrada em `ICON_PACKS` |
 | `src/i18n/` | i18n do front (pt-BR, en, es): `t('modulo.chave', params)`, dicionários por módulo em `locales/<idioma>/<módulo>.ts`, idioma em `settings.language` (Configurações → Idioma) |
 | `server/i18n/` | i18n dos textos que o servidor manda para a UI (erros, notificações, alertas): `tt('chave', params)` |
-| `src/types/index.ts` | interfaces, union `Page`, tipos de `window.api` e `window.desktop` |
+| `src/types/index.ts` | hub legado: union `Page`, `window.api` dos namespaces sem contrato, `window.desktop`. Tipo de domínio fica em `shared/<modulo>.ts` (o hub só reexporta) |
 | `src/modules/<módulo>/` | `pages/`, `components/`, `store/` de cada área |
 | `src/store/` | stores globais (`uiStore`, `notificationStore`) |
 | `src/styles/` | `skin-devlytics.css`, `responsive.css`, `skin.ts` (`DEFAULT_SKIN`); a skin clássica é `src/index.css` |
@@ -77,19 +77,21 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 ## Receita: nova entidade/feature
 
 1. Tabela nova ou alteração de tabela = migração no manifesto do servidor do módulo dono (`migracoes` em `server/<modulo>/manifesto.ts`; `docs/operacao/migracoes-por-modulo.md`). `MIGRATIONS` central (`db.ts`) está congelada em v53; a primeira migração por módulo fecha a reversão de motor para o 341ee46.
-2. Funções em `queries.ts`.
-3. `ipcMain.handle('<ns>:<ação>', …)` em `server/rpc.ts`.
-4. Método em `src/api/createApi.ts` e tipo em `src/types/index.ts` (`Window.api`).
-5. Store Zustand do módulo → página/componentes.
+2. Funções no repo do módulo (`server/<modulo>/repo.ts`, pela camada `sql.ts`).
+3. Canal: contrato em `shared/<modulo>Contrato.ts` (`definirContrato`, validadores `v.*`), implementação com `registrarContrato` em `server/<modulo>/rpc.ts`, registrada pelo manifesto do servidor (`server/modulos.ts`).
+4. Front: `clienteDe(contrato)` em `src/modules/<modulo>/api.ts`, exposto por `apis` no manifesto do front (`src/modulos/index.ts`). Sem `createApi.ts` nem lista de métodos à mão.
+5. Store Zustand do módulo → página/componentes. Outro módulo usa só o `publico.ts` deste (`server/<modulo>/publico.ts`, `src/modules/<modulo>/publico.ts`).
 6. Página nova: adicione ao union `Page` **e** a `NAV_GROUPS` (`src/navigation.ts`) **e** a `PAGES` (o TS acusa se faltar no `PAGES`).
+7. Namespace com estado gravado antes do contrato: casos em `scripts/estados-legados.ts` + linha no teste (o que já está salvo continua editável).
 
-Molde simples para copiar: `todos` / `habits`.
+Molde para copiar: Entretenimento (`docs/arquitetura/modulo-de-referencia.md`); contrato pequeno: `shared/viagensContrato.ts`.
 
 ## Regras
 
 * **Tudo funciona no desktop e na web/celular.** Nada exclusivo de uma plataforma sem alternativa equivalente na outra.
 * O front **nunca** usa Electron, `ipcRenderer`, `fs`, `child_process` nem Node. Tudo passa por `window.api`.
-* Recurso nativo: `window.desktop?.x ?? <fallback web>` (exemplo: `openExternal` em `createApi.ts`).
+* Recurso nativo: `window.desktop?.x ?? <fallback web>` (exemplo: `openExternal` em `src/modules/links/abrirExterno.ts`).
+* Promessa sem `await` no front: `emSegundoPlano(p)` (`src/utils/segundoPlano.ts`), que mostra a falha ao usuário; nunca `void p`. O lint roda com `--max-warnings 0` e os dois tsconfigs têm `noUnusedLocals`.
 * Arquivos: download/upload via `src/api/files.ts`, nunca diálogos nativos.
 * Efeitos colaterais (CLI, rede, arquivos) ficam em `server/`, que não importa nada de Electron.
 * Servidor → clientes: `broadcast()` no servidor + `subscribe()` de `src/api/transport.ts`. Os canais estão listados em `server/events.ts`.
@@ -176,7 +178,8 @@ App pessoal de um usuário só: o processo tem que ser proporcional. Priorize en
 * `docs/ia.md`: catálogo detalhado de features para brainstorm. Pode estar desatualizado; o código manda.
 * `docs/estudos.md`: módulo Estudos (arquitetura, Codex, repositório/Sincronizar, cenários, revisão dos prompts).
 * `docs/studies/LEARNING-ENGINE.md`: Estudo guiado (arquitetura, contratos, prompts congelados em `shared/prompts/estudos/v2/fontes/`, planejamento por fases); `docs/studies/HISTORICO-BENCHMARKS.md`: síntese das avaliações e uso do laboratório.
-* `docs/operacao/`: **Stable/Development, release, promoção e rollback** (`stable.md`), **backup e recuperação** (`backup.md`), **proteção contra agentes** (`agentes.md`).
+* `docs/operacao/`: **Stable/Development, release, promoção e rollback** (`stable.md`), **backup e recuperação** (`backup.md`), **proteção contra agentes** (`agentes.md`), jobs e pendências (`confiabilidade.md`), o que cresce no disco (`armazenamento.md`).
+* `docs/arquitetura/`: monólito modular, contratos, propriedade de dados, harness de agentes; fases e roadmap em `fases.md`.
 * `docs/banco-integridade-e-operacao.md`: integridade referencial, migrações (cópia automática), reparo de órfãos, transferência de tópico, backup e recuperação.
 * `docs/entretenimento.md`: módulo Entretenimento (modelo de dados, regras de progresso/ciclos/consumo, Visão geral, Livros, Histórico e estatísticas, Radar, limitações do Gemini).
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.

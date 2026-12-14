@@ -4,7 +4,7 @@ Um processo servidor (Fastify + banco SQLite único), dois clientes (Electron e 
 **fatias verticais**: cada domínio tem seu servidor (`server/<dom>/`), suas regras puras e tipos (`shared/<dom>*`)
 e seu front (`src/modules/<dom>/`). Não é reescrita: este documento formaliza o que os módulos maduros
 (Entretenimento, Links, Memória, Passagens, Mensagens, Estudos) já fazem e põe regras verificáveis em cima.
-Decisões: `decisoes.md` (ADR-A*).
+Decisões: `decisoes.md` (ADR-A*). Fases e roadmap: `fases.md`.
 
 ## Categorias
 
