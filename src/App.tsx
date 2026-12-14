@@ -7,7 +7,7 @@ import { useFlightStore } from './modules/flights/store/flightStore'
 import { SaveContextModal } from './modules/projects/components/SaveContextModal'
 import { paginasDosModulos } from './modulos'
 import { QuickCapture } from './modules/inbox/components/QuickCapture'
-import { RunnerNavBadge, RunnerWatcher } from './modules/ai/components/runner/RunnerAttention'
+import { RunnerNavBadge, RunnerWatcher } from './modules/promptRunner/publico'
 import type { Page, PaginaLegada } from './types'
 import { NotificationBell, UnreadDot } from './components/NotificationBell'
 import { QUICK_NAV_KEYS, groupLabel, itemLabel, lastTab, quickNavTarget, rememberTab, tabGroupOf, visibleNavGroups } from './navigation'
@@ -43,7 +43,6 @@ const WorktreesPage = paginaPreguicosa(() => import('./modules/projects/pages/Wo
 const MemoryPage = paginaPreguicosa(() => import('./modules/memory/pages/MemoryPage').then((m) => m.MemoryPage))
 const SettingsPage = paginaPreguicosa(() => import('./modules/settings/pages/SettingsPage').then((m) => m.SettingsPage))
 const LinksPage = paginaPreguicosa(() => import('./modules/links/pages/LinksPage').then((m) => m.LinksPage))
-const PromptRunnerPage = paginaPreguicosa(() => import('./modules/ai/pages/PromptRunnerPage').then((m) => m.PromptRunnerPage))
 const JarvisPage = paginaPreguicosa(() => import('./modules/jarvis/pages/JarvisPage').then((m) => m.JarvisPage))
 const FinanceDashboardPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.FinanceDashboardPage))
 const TransactionsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.TransactionsPage))
@@ -86,7 +85,6 @@ const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   'flight-monitor': FlightMonitorPage,
   destinations: DestinationsPage,
   itinerary: ItineraryPage,
-  'ai-runner': PromptRunnerPage,
   jarvis: JarvisPage,
   settings: SettingsPage,
   links: LinksPage

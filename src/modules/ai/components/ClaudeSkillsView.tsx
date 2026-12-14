@@ -5,6 +5,7 @@ import { renderMarkdown } from '../../../components/markdown'
 import { useSkillStore } from '../store/skillStore'
 import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t } from '../../../i18n'
+import '../skills.css'
 
 /** Corpo do arquivo sem o frontmatter (para copiar como skill do rickOS / pré-visualizar). */
 function stripFrontmatter(text: string): string {

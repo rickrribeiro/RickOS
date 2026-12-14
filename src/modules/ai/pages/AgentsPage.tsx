@@ -3,7 +3,7 @@ import type { Agent } from '../../../../shared/agentes'
 import { useAgentStore, useProjetosDosAgentes } from '../store/agentStore'
 import { useSkillStore, parseTags } from '../store/skillStore'
 import { t as tr } from '../../../i18n'
-import '../runner.css'
+import '../skills.css'
 
 interface FormState {
   name: string

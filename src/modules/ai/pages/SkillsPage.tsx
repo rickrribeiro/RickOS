@@ -3,6 +3,7 @@ import type { Skill } from '../../../../shared/agentes'
 import { useSkillStore, parseTags } from '../store/skillStore'
 import { ClaudeSkillsView } from '../components/ClaudeSkillsView'
 import { t as tr } from '../../../i18n'
+import '../skills.css'
 
 const TAB_KEY = 'rickos:skillsTab'
 

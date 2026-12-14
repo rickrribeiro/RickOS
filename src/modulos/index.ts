@@ -6,6 +6,7 @@ import { manifesto as agentes } from '../modules/ai/manifesto'
 import { manifesto as automacoes } from '../modules/automations/manifesto'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
 import { manifesto as habitos } from '../modules/habits/manifesto'
+import { manifesto as promptRunner } from '../modules/promptRunner/manifesto'
 import { manifesto as tarefas } from '../modules/todo/manifesto'
 import { manifesto as timetracker } from '../modules/timetracker/manifesto'
 
@@ -19,6 +20,7 @@ export const MANIFESTOS_FRONT = [
   automacoes,
   entretenimento,
   habitos,
+  promptRunner,
   tarefas,
   timetracker,
 ] as const

@@ -286,17 +286,6 @@
 .cv-slash-desc { color: var(--text-secondary); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cv-slash-src { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
 
-/* tela de Skills: abas e skills do Claude Code */
-.cc-skill-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.cc-skill-tabs button { background: none; border: none; padding: 6px 12px; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
-.cc-skill-tabs button.active { background: var(--accent-dim); color: var(--text-primary); font-weight: 600; }
-.cc-skill-group { font-size: 14px; font-weight: 700; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
-.cc-skill-group span { font-size: 11px; font-weight: 600; color: var(--text-muted); background: var(--bg-tertiary); border-radius: 9px; padding: 0 7px; }
-.cc-skill-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.cc-skill-modal { width: 820px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
-.cc-skill-modal-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cc-skill-preview { flex: 1; min-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 14px; background: var(--bg-primary); user-select: text; }
-.cc-skill-editor { flex: 1; min-height: 360px; width: 100%; resize: vertical; font-family: 'SF Mono', 'Fira Code', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5; }
 
 /* ── Celular: um painel por vez ── */
 @media (max-width: 899px) {

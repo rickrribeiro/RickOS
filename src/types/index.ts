@@ -657,7 +657,6 @@ export type PaginaLegada =
   // Jarvis
   | 'jarvis'
   // IA
-  | 'ai-runner'
   // Configurações
   | 'settings'
   | 'links'

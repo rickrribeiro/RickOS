@@ -110,9 +110,7 @@ const GRUPOS_BASE: NavGroup[] = [
     key: 'IA',
     labelKey: 'nav.group.ai',
     groupIcon: 'ai',
-    items: [
-      { id: 'ai-runner', labelKey: 'nav.page.ai-runner', icon: 'runner' }
-    ]
+    items: [] // Agentes (agentes) e Prompt Runner (promptRunner) vêm dos manifestos
   },
   { key: '', labelKey: null, items: [{ id: 'jarvis', labelKey: 'nav.page.jarvis', icon: 'jarvis' }] },
   { key: '', labelKey: null, items: [{ id: 'settings', labelKey: 'nav.page.settings', icon: 'settings' }] },
