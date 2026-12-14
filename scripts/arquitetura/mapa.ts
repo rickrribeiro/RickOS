@@ -22,7 +22,7 @@ export interface Modulo {
 
 export const MODULOS: Modulo[] = [
   // ── shell ──
-  { id: 'shell', categoria: 'shell', caminhos: ['server/index.ts', 'server/main.ts', 'src/App.tsx', 'src/main.tsx', 'src/navigation.ts', 'electron/', 'index.html', 'src/vite-env.d.ts', 'src/modulos/', 'server/modulos.ts'] },
+  { id: 'shell', categoria: 'shell', caminhos: ['server/index.ts', 'server/main.ts', 'src/App.tsx', 'src/main.tsx', 'src/iniciar.tsx', 'src/navigation.ts', 'electron/', 'index.html', 'src/vite-env.d.ts', 'src/modulos/', 'server/modulos.ts'] },
   // ── hubs legados (um dono só, "legado"; o ratchet mede quanto ainda passa por eles) ──
   { id: 'hub:rpc', categoria: 'hub', caminhos: ['server/rpc.ts'] },
   { id: 'hub:queries', categoria: 'hub', caminhos: ['server/database/queries.ts'] },
