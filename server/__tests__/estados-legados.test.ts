@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after, describe, it } from 'node:test'
+import { setConfig } from '../config'
+import * as dbm from '../database/db'
+import { ESTADOS_LEGADOS, contarEstadosLegados } from '../../scripts/estados-legados'
+
+/** O levantamento do runbook acha cada estado legado no schema real (uma coluna errada viraria 0 em silêncio). */
+describe('estados legados recusados pelos contratos da Fase 4', () => {
+  after(() => dbm.closeDb())
+
+  it('banco novo: tudo zero; banco com um caso de cada: cada contagem > 0', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-legados-'))
+    setConfig({ dataDir: dir })
+    await dbm.getDb()
+    dbm.closeDb()
+    assert.ok(Object.values(contarEstadosLegados(path.join(dir, 'timetracker.db'))).every((n) => n === 0))
+
+    const c = await dbm.getDb()
+    const agora = new Date().toISOString()
+    const x = (n: number): string => 'x'.repeat(n)
+    c.run(`INSERT INTO scheduled_jobs (name, prompt, hour, enabled, createdAt) VALUES ('a', 'p', 30, 1, ?), ('b', 'p', 7, 2, ?), (?, 'p', 7, 1, ?)`, [agora, agora, x(501), agora])
+    c.run(`INSERT INTO rules (type, enabled, params, createdAt) VALUES ('due_flashcards', 1, ?, ?)`, [x(4_001), agora])
+    c.run(`INSERT INTO habits (name, frequency, target, active) VALUES ('h', 'daily', 1, 5)`)
+    c.run(`INSERT INTO goals (month, title, kind, target, current, unit, done, createdAt) VALUES ('2026-12', 'g', 'free', 1, 0, ?, 0, ?)`, [x(101), agora])
+    c.run(`INSERT INTO skills (id, name, tags, content, createdAt, updatedAt) VALUES (?, 's', '[]', '', ?, ?), ('s2', 's', '[]', '', ?, ?)`, [x(201), agora, agora, agora, agora])
+    c.run(`UPDATE skills SET description = ? WHERE id = 's2'`, [x(2_001)])
+    c.run(`INSERT INTO agents (id, name, systemPrompt, createdAt, updatedAt, projectId) VALUES ('a1', 'a', '', ?, ?, 0)`, [agora, agora])
+    dbm.closeDb()
+
+    const r = contarEstadosLegados(path.join(dir, 'timetracker.db'))
+    for (const e of ESTADOS_LEGADOS) assert.ok(r[e.id] > 0, `${e.id} não detectado`)
+    assert.equal(r['agendamento-hora-fora-0-23'], 1)
+  })
+})

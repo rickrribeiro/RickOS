@@ -1,0 +1,108 @@
+/**
+ * Estados legados que os contratos da Fase 4 (habitos, agentes, automacoes) recusam quando a interface os reenvia.
+ * Só lê; imprime CONTAGENS (nunca conteúdo). Uso no ensaio sobre a cópia restaurada
+ * (docs/operacao/ativacao-motor-nativo.md):
+ *
+ *   npx tsx scripts/estados-legados.ts --dados <cópia>
+ *
+ * Contagem > 0 não corrompe nada: a linha continua lida e exibida (e o agendamento continua rodando se a hora for
+ * válida), mas editar/ligar/desligar aquele item devolve erro 400 até o valor ser corrigido pela própria interface
+ * (encurtar o texto, escolher a hora) ou, se não der, por SQL na cópia antes de promover.
+ * Tamanhos via length() do SQLite (caracteres); o limite do contrato conta unidades UTF-16 (emoji = 2), então
+ * texto com muitos emojis muito perto do limite pode escapar desta contagem.
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+
+export interface EstadoLegado {
+  id: string
+  /** Canal que passa a recusar ao reenviar a linha. */
+  canal: string
+  /** Efeito para o usuário. */
+  efeito: string
+  sql: string
+}
+
+const naoInt01 = (c: string): string => `(typeof(${c}) <> 'integer' OR ${c} NOT IN (0, 1))`
+const naoNumero = (c: string): string => `typeof(${c}) NOT IN ('integer', 'real')`
+const longo = (c: string, max: number): string => `length(${c}) > ${max}`
+
+export const ESTADOS_LEGADOS: readonly EstadoLegado[] = [
+  {
+    id: 'agendamento-hora-fora-0-23',
+    canal: 'jobs:update',
+    efeito: 'hora fora de 0–23 (ou não inteira): nunca roda (>23) e não dá para editar nem ligar/desligar',
+    sql: `SELECT count(*) FROM scheduled_jobs WHERE typeof(hour) <> 'integer' OR hour < 0 OR hour > 23`
+  },
+  { id: 'agendamento-textos', canal: 'jobs:update', efeito: 'nome > 500 ou prompt > 100000: não dá para editar', sql: `SELECT count(*) FROM scheduled_jobs WHERE ${longo('name', 500)} OR ${longo('prompt', 100_000)}` },
+  { id: 'agendamento-ligado', canal: 'jobs:update', efeito: 'enabled diferente de 0/1', sql: `SELECT count(*) FROM scheduled_jobs WHERE ${naoInt01('enabled')}` },
+  { id: 'regra-campos', canal: 'rules:update', efeito: 'params > 4000 ou enabled diferente de 0/1: não dá para editar', sql: `SELECT count(*) FROM rules WHERE ${longo('params', 4_000)} OR ${naoInt01('enabled')}` },
+  {
+    id: 'habito-campos',
+    canal: 'habits:update',
+    efeito: 'nome > 500, frequência > 32, meta não numérica ou active diferente de 0/1: não dá para editar nem pausar',
+    sql: `SELECT count(*) FROM habits WHERE ${longo('name', 500)} OR ${longo('frequency', 32)} OR ${naoNumero('target')} OR ${naoInt01('active')}`
+  },
+  {
+    id: 'meta-campos',
+    canal: 'goals:update',
+    efeito: 'título > 500, unidade > 100, alvo/atual não numéricos ou done diferente de 0/1: não dá para editar',
+    sql: `SELECT count(*) FROM goals WHERE ${longo('title', 500)} OR ${longo('unit', 100)} OR ${naoNumero('target')} OR ${naoNumero('current')} OR ${naoInt01('done')}`
+  },
+  {
+    id: 'skill-campos',
+    canal: 'skills:update',
+    efeito: 'nome > 500, descrição/categoria > 2000, tags > 20000 ou conteúdo > 1000000: não dá para editar',
+    sql: `SELECT count(*) FROM skills WHERE ${longo('name', 500)} OR ${longo('description', 2_000)} OR ${longo('category', 2_000)} OR ${longo('tags', 20_000)} OR ${longo('content', 1_000_000)}`
+  },
+  {
+    id: 'agente-campos',
+    canal: 'agents:update',
+    efeito: 'nome > 500, descrição/papel > 2000, prompt > 1000000, listas > 20000 ou projeto não positivo: não dá para editar',
+    sql: `SELECT count(*) FROM agents WHERE ${longo('name', 500)} OR ${longo('description', 2_000)} OR ${longo('role', 2_000)} OR ${longo('systemPrompt', 1_000_000)} OR ${longo('defaultSkillIds', 20_000)} OR ${longo('tags', 20_000)} OR (projectId IS NOT NULL AND (typeof(projectId) <> 'integer' OR projectId <= 0))`
+  },
+  { id: 'id-longo', canal: 'skills:*, agents:*', efeito: 'id > 200 caracteres: não dá para editar, favoritar, exportar nem excluir', sql: `SELECT (SELECT count(*) FROM skills WHERE ${longo('id', 200)}) + (SELECT count(*) FROM agents WHERE ${longo('id', 200)})` }
+]
+
+/** Contagem por caso (tabela inexistente = 0: banco antigo sem o módulo). */
+export function contarEstadosLegados(arquivo: string): Record<string, number> {
+  const db = new DatabaseSync(arquivo, { readOnly: true })
+  try {
+    return Object.fromEntries(
+      ESTADOS_LEGADOS.map((e) => {
+        try {
+          return [e.id, Number(Object.values(db.prepare(e.sql).get() ?? {})[0] ?? 0)]
+        } catch (err) {
+          if (/no such (table|column)/.test(String(err))) return [e.id, 0]
+          throw err
+        }
+      })
+    )
+  } finally {
+    db.close()
+  }
+}
+
+const arg = (n: string): string | undefined => {
+  const i = process.argv.indexOf(n)
+  return i >= 0 ? process.argv[i + 1] : undefined
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename ?? '')) {
+  const dadosArg = arg('--dados')
+  if (!dadosArg || !fs.existsSync(path.join(dadosArg, 'timetracker.db'))) {
+    console.error('uso: estados-legados.ts --dados <cópia restaurada com timetracker.db>')
+    process.exit(2)
+  }
+  const dados = fs.realpathSync(dadosArg)
+  const padrao = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'time-tracker') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'time-tracker')
+  if (fs.existsSync(padrao) && fs.realpathSync(padrao) === dados) {
+    console.error('pasta de dados real: rode na cópia restaurada do ensaio')
+    process.exit(2)
+  }
+  const r = contarEstadosLegados(path.join(dados, 'timetracker.db'))
+  for (const e of ESTADOS_LEGADOS) console.log(`${r[e.id] ? 'ATENÇÃO' : 'ok     '} ${String(r[e.id]).padStart(4)}  ${e.id} (${e.canal}): ${e.efeito}`)
+  process.exit(0)
+}

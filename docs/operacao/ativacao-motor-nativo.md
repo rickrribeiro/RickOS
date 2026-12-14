@@ -52,7 +52,12 @@ saem desse checkout e funcionam para as duas revisões.
    3. Suba o release novo sobre a cópia, na porta 4399. Navegue, grave algo e encerre.
    4. Rode `npx tsx scripts/motor-banco.ts verificar --dados <cópia>`. Espere `integridade: ok` e `walPendente: 0`.
    5. Faça um backup da cópia num repositório restic **temporário**, restaure-o e rode `verificar-restauracao`.
-   6. Ensaie a volta:
+   6. Se o release traz os contratos da Fase 4 (hábitos, metas, agentes, skills, regras, agendamentos), rode
+      `npx tsx scripts/estados-legados.ts --dados <cópia>`. Só lê e imprime contagens. Cada `ATENÇÃO` é um item
+      gravado antes que a interface nova recusa ao reenviar (erro 400 ao editar, ligar ou desligar), por exemplo
+      um agendamento com hora fora de 0–23, que nunca rodava. Nada se perde; corrija esses itens na interface
+      depois de promover ou anote-os. Não é motivo para parar.
+   7. Ensaie a volta:
       1. `npx tsx scripts/motor-banco.ts reverter --dados <cópia> --schema-maximo 53`;
       2. suba o release `341ee46` sobre a cópia e confira.
 3. Promova: `node scripts/stable/promover.mjs --instalacao <inst> --release <inst>/releases/<id nativo>`. A primeira
