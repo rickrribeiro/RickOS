@@ -1,5 +1,4 @@
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import { getSetting } from '../database/queries'
 import { getProject, getDelegation, getDelegations, createDelegation, updateDelegation, addProjectEvent, DbProjectDelegation } from '../projetos/repo'
@@ -9,6 +8,7 @@ import { broadcast } from '../events'
 import { repoTargets, localTargets, isWorkspace } from './projectRepos'
 import { createWorkspaceWorktree, readWorkspaceManifest, removeWorkspaceWorktree } from '../aiconv/git'
 import { tt } from '../i18n'
+import { CaminhoRecusado, comCaminhoTraduzido, pastaDoProjeto, traduzirRecusa } from '../projetos/caminhos'
 import { executarChamada } from '../ia/gateway'
 
 /**
@@ -18,10 +18,6 @@ import { executarChamada } from '../ia/gateway'
  */
 
 const kills = new Map<number, () => void>()
-
-function expandHome(p: string): string {
-  return p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p
-}
 
 function slugify(s: string): string {
   return (
@@ -59,7 +55,8 @@ export async function delegateNextAction(projectId: number, action: string | nul
   const task = (action ?? p.nextAction ?? '').trim()
   if (!task) throw new Error(tt('services.definaAProximaAcaoAntes'))
   if (!p.localPath) throw new Error(tt('services.definaOCaminhoLocalDo'))
-  const repo = path.resolve(expandHome(p.localPath))
+  // pasta resolvida de novo (canônica) e conferida antes de qualquer git ou worktree (projetos/caminhos.ts)
+  const repo = comCaminhoTraduzido(() => pastaDoProjeto(p.localPath))
   const targets = await repoTargets(p)
   const workspace = isWorkspace(targets)
 
@@ -147,8 +144,13 @@ export async function draftDelegationPrompt(projectId: number, action: string | 
   if (!p) throw new Error('Projeto não encontrado')
   const task = (action ?? p.nextAction ?? '').trim()
   if (!task) throw new Error('Defina a tarefa antes de montar o prompt.')
-  const dir = p.localPath ? path.resolve(expandHome(p.localPath)) : null
-  const cwd = dir && fs.existsSync(dir) ? dir : undefined
+  let cwd: string | undefined
+  try {
+    cwd = p.localPath ? pastaDoProjeto(p.localPath) : undefined
+  } catch (e) {
+    // pasta que não existe mais: monta o prompt sem pasta (como antes); pasta recusada: erro
+    if (!(e instanceof CaminhoRecusado && e.motivo === 'inexistente')) throw traduzirRecusa(e)
+  }
 
   const params = { projeto: p, tarefa: task, instrucoes: instructions, pasta: cwd ?? null }
 

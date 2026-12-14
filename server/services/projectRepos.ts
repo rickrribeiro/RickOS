@@ -4,6 +4,8 @@ import os from 'os'
 import path from 'path'
 import { getProjects, getProjectRepos, setProjectRepos, projectRefCounts, absorbProject, DbProject, DbProjectRepo } from '../projetos/repo'
 import { tt } from '../i18n'
+import { CaminhoRecusado, diretorioCanonico } from '../arquivosSeguros'
+import { repoDentroDoProjeto, traduzirRecusa, validarPastaDeCadastro } from '../projetos/caminhos'
 
 /**
  * Repositórios de um projeto. Um projeto pode ser:
@@ -40,17 +42,21 @@ export function githubSlug(url: string | null | undefined): string | null {
 export function repoTargetsFrom(p: DbProject, repos: DbProjectRepo[]): RepoTarget[] {
   const root = p.localPath?.trim() ? expandHome(p.localPath.trim()) : null
   const mine = repos.filter((r) => r.projectId === p.id)
+  // Caminhos resolvidos a cada uso (canônicos) e confinados: repositório de workspace fora da pasta do projeto, ou
+  // pasta do projeto recusada (raiz, pasta pessoal, pastas protegidas), não vira alvo local (projetos/caminhos.ts).
   if (mine.length) {
     return mine
       .map((r) => {
         const rel = r.path.trim() || '.'
-        const dir = path.isAbsolute(expandHome(rel)) ? expandHome(rel) : root ? path.join(root, rel) : null
+        const bruto = path.isAbsolute(expandHome(rel)) ? expandHome(rel) : root ? path.join(root, rel) : null
+        const dir = bruto ? repoDentroDoProjeto(root, bruto) : null
         return dir ? { name: r.name, rel, dir, githubRepoUrl: r.githubRepoUrl || null, slug: githubSlug(r.githubRepoUrl) } : null
       })
       .filter((x): x is RepoTarget => !!x)
   }
   if (!root && !p.githubRepoUrl) return []
-  return [{ name: p.name, rel: '.', dir: root ?? '', githubRepoUrl: p.githubRepoUrl || null, slug: githubSlug(p.githubRepoUrl) }]
+  const dir = root ? (repoDentroDoProjeto(null, root) ?? '') : ''
+  return [{ name: p.name, rel: '.', dir, githubRepoUrl: p.githubRepoUrl || null, slug: githubSlug(p.githubRepoUrl) }]
 }
 
 export async function repoTargets(p: DbProject): Promise<RepoTarget[]> {
@@ -94,8 +100,16 @@ export interface DetectedRepo {
  * Não grava nada: o usuário confirma na tela do projeto.
  */
 export async function detectChildRepos(localPath: string): Promise<{ rootIsRepo: boolean; repos: DetectedRepo[] }> {
-  const root = expandHome(localPath.trim())
-  if (!root || !fs.existsSync(root)) throw new Error(tt('services.pastaNaoEncontrada'))
+  // momento do CADASTRO: a pasta tem que ser uma pasta de projeto permitida (nada de "/", da pasta pessoal ou de
+  // pastas protegidas) e existir; só então é listada (2 níveis, nomes e origin)
+  let root: string
+  try {
+    validarPastaDeCadastro(localPath)
+    root = diretorioCanonico(localPath)
+  } catch (e) {
+    if (e instanceof CaminhoRecusado && e.motivo === 'inexistente') throw new Error(tt('services.pastaNaoEncontrada'))
+    throw traduzirRecusa(e)
+  }
   const found: string[] = []
   const skip = (n: string): boolean => n.startsWith('.') || n === 'node_modules'
   for (const e of fs.readdirSync(root, { withFileTypes: true })) {

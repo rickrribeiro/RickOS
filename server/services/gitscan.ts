@@ -6,6 +6,7 @@ import { getSetting } from '../database/queries'
 import { getProjects, getProjectRepos } from '../projetos/repo'
 import { repoTargetsFrom } from './projectRepos'
 import { tt } from '../i18n'
+import { mesmoCaminho } from '../projetos/caminhos'
 
 /**
  * Worktrees & branches of every local repo (projects' localPath + scan roots).
@@ -484,16 +485,29 @@ export async function cachedScan(maxAgeMs: number): Promise<GitScan> {
 }
 
 /** Only paths that came out of a scan can be acted on. */
-async function assertKnownRepo(repoPath: string): Promise<void> {
+/**
+ * Caminho vindo do cliente só vale se, canônico, for o MESMO de um repositório do último scan (projetos cadastrados e
+ * raízes configuradas). Devolve o caminho do scan, que é o usado daqui em diante (nunca o texto do cliente).
+ */
+async function assertKnownRepo(repoPath: string): Promise<string> {
   const scan = lastScan ?? (await scanGit({ prs: false }))
-  if (!scan.repos.some((r) => r.path === repoPath)) throw new Error(tt('services.repositorioDesconhecidoAtualizeALista'))
+  const r = scan.repos.find((x) => x.path === repoPath) ?? scan.repos.find((x) => mesmoCaminho(x.path, repoPath))
+  if (!r) throw new Error(tt('services.repositorioDesconhecidoAtualizeALista'))
+  return r.path
 }
 function knownBranch(repoPath: string, branch: string): BranchInfo | undefined {
   return lastScan?.branches.find((b) => b.repoPath === repoPath && b.branch === branch)
 }
 
 export async function branchDetails(repoPath: string, branch: string | null, worktreePath: string | null): Promise<BranchDetails> {
-  await assertKnownRepo(repoPath)
+  repoPath = await assertKnownRepo(repoPath)
+  // worktree: só uma listada no scan para ESTE repositório (antes: qualquer pasta existente recebia `git status`)
+  let wt: string | null = null
+  if (worktreePath) {
+    const b = lastScan?.branches.find((x) => x.repoPath === repoPath && !!x.worktreePath && (x.worktreePath === worktreePath || mesmoCaminho(x.worktreePath, worktreePath)))
+    if (!b) throw new Error(tt('services.worktreeDesconhecida'))
+    wt = b.worktreePath
+  }
   const { base } = await resolveBase(repoPath)
   const details: BranchDetails = { commits: [], files: [], diffStat: '' }
   if (branch) {
@@ -507,8 +521,8 @@ export async function branchDetails(repoPath: string, branch: string | null, wor
       })
     details.diffStat = ((await gitOk(repoPath, ['diff', '--stat=100', `${base}...${branch}`])) || '').trim()
   }
-  if (worktreePath && fs.existsSync(worktreePath)) {
-    const st = await gitOk(worktreePath, ['status', '--porcelain=v1'])
+  if (wt && fs.existsSync(wt)) {
+    const st = await gitOk(wt, ['status', '--porcelain=v1'])
     details.files = (st || '')
       .split('\n')
       .filter((l) => l.trim())
@@ -519,14 +533,14 @@ export async function branchDetails(repoPath: string, branch: string | null, wor
 
 /** `git worktree prune` — removes only entries whose folder no longer exists. */
 export async function pruneWorktrees(repoPath: string): Promise<string> {
-  await assertKnownRepo(repoPath)
+  repoPath = await assertKnownRepo(repoPath)
   await git(repoPath, ['worktree', 'prune', '--verbose'])
   return 'Worktrees órfãs removidas.'
 }
 
 /** `git fetch --prune` so ahead/behind and "merged" use fresh remote refs. */
 export async function fetchRepo(repoPath: string): Promise<string> {
-  await assertKnownRepo(repoPath)
+  repoPath = await assertKnownRepo(repoPath)
   await git(repoPath, ['fetch', '--all', '--prune'], 120000)
   return 'Remotos atualizados.'
 }
@@ -536,7 +550,7 @@ export async function fetchRepo(repoPath: string): Promise<string> {
  * worktree has changes or the branch has work that isn't in the base / a merged PR.
  */
 export async function deleteMergedBranch(repoPath: string, branch: string): Promise<string> {
-  await assertKnownRepo(repoPath)
+  repoPath = await assertKnownRepo(repoPath)
   const b = knownBranch(repoPath, branch)
   if (!b) throw new Error(tt('services.branchNaoEncontradaAtualizeA'))
   if (b.isBase) throw new Error(tt('services.naoDaParaApagarA'))
@@ -552,7 +566,7 @@ export async function deleteMergedBranch(repoPath: string, branch: string): Prom
 
 /** Push the branch (if needed) and open a PR against the base with gh. */
 export async function createPullRequest(repoPath: string, branch: string): Promise<{ url: string }> {
-  await assertKnownRepo(repoPath)
+  repoPath = await assertKnownRepo(repoPath)
   const b = knownBranch(repoPath, branch)
   if (!b || b.isBase) throw new Error(tt('services.branchInvalidaParaPr'))
   if (b.pr?.state === 'OPEN') return { url: b.pr.url }
@@ -569,8 +583,11 @@ export async function createPullRequest(repoPath: string, branch: string): Promi
 /** Open a folder on the server machine (desktop only makes sense when the server is local). */
 export async function openPath(target: string, app: 'vscode' | 'finder' | 'terminal'): Promise<void> {
   const scan = lastScan ?? (await scanGit({ prs: false }))
-  const allowed = scan.repos.some((r) => r.path === target) || scan.branches.some((b) => b.worktreePath === target)
-  if (!allowed || !fs.existsSync(target)) throw new Error(tt('services.pastaDesconhecidaOuInexistente'))
+  // mesmo critério de assertKnownRepo: igual (canônico) a um repositório ou worktree do scan; abre o caminho do scan
+  const conhecidos = [...scan.repos.map((r) => r.path), ...scan.branches.map((b) => b.worktreePath).filter((w): w is string => !!w)]
+  const achado = conhecidos.find((c) => c === target) ?? conhecidos.find((c) => mesmoCaminho(c, target))
+  if (!achado || !fs.existsSync(achado)) throw new Error(tt('services.pastaDesconhecidaOuInexistente'))
+  target = achado
   if (process.platform !== 'darwin') throw new Error(tt('services.abrirPastasSoESuportado'))
   const args =
     app === 'vscode' ? ['-a', 'Visual Studio Code', target] : app === 'terminal' ? ['-a', 'Terminal', target] : [target]

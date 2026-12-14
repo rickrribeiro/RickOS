@@ -1,6 +1,7 @@
 import type { Project, ProjectCycle, ProjectOverview, ProjectMilestone, ProjectNote, ProjectDelegation, ProjectEvent, ProjectRepo, GithubIssue } from '../../shared/projetos'
 import { contratoCycles, contratoDelegations, contratoGit, contratoGithub, contratoMilestones, contratoProjectNotes, contratoProjects } from '../../shared/projetosContrato'
 import { setSetting } from '../configuracoes'
+import { comCaminhoTraduzido, validarPastaDeCadastro, validarRepoDoWorkspace } from './caminhos'
 import { registrarContrato, type Handle } from '../contratos'
 import { broadcast } from '../events'
 import { claudeHookStatus, handleClaudeSession, installClaudeHook, uninstallClaudeHook, AUTO_WHERE_KEY, HOOK_MODEL_KEY } from '../services/claudeHook'
@@ -56,29 +57,37 @@ export function registerProjetosRpc(handle: Handle): void {
     suggestions: () => suggestProjects(),
     detectRepos: (localPath) => detectChildRepos(localPath),
     hookStatus: () => claudeHookStatus(),
-    create: async (name, description, githubRepoUrl, color, claudeCommand, localPath, stage, businessModel, pricing, audience) =>
-      comoProjeto(await repo.createProject(name, description, githubRepoUrl, color, claudeCommand, localPath ?? null, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null)),
-    update: async (id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath, stage, businessModel, pricing, audience) =>
-      comoProjeto(await repo.updateProject(id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath ?? null, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null)),
+    // cadastro da pasta: recusa raiz, pasta pessoal, pastas protegidas e dados do rickOS antes de gravar
+    create: async (name, description, githubRepoUrl, color, claudeCommand, localPath, stage, businessModel, pricing, audience) => {
+      const pasta = comCaminhoTraduzido(() => validarPastaDeCadastro(localPath))
+      return comoProjeto(await repo.createProject(name, description, githubRepoUrl, color, claudeCommand, pasta, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null))
+    },
+    update: async (id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath, stage, businessModel, pricing, audience) => {
+      const pasta = comCaminhoTraduzido(() => validarPastaDeCadastro(localPath))
+      return comoProjeto(await repo.updateProject(id, name, description, githubRepoUrl, color, archived, claudeCommand, pasta, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null))
+    },
     setStage: (id, stage) => repo.setProjectStage(id, stage),
     delete: (id) => repo.deleteProject(id),
     ignoreSuggestion: (dir) => ignoreProjectSuggestion(dir),
     restoreSuggestions: () => restoreProjectSuggestions(),
-    setRepos: async (projectId, repos) =>
-      (await repo.setProjectRepos(
-        projectId,
-        repos
-          .map((r) => ({ name: String(r.name ?? '').trim(), path: String(r.path ?? '').trim(), githubRepoUrl: r.githubRepoUrl?.trim() || null }))
-          .filter((r) => r.path)
-          .map((r) => ({ ...r, name: r.name || r.path.split('/').pop() || r.path }))
-      )) as ProjectRepo[],
+    setRepos: async (projectId, repos) => {
+      // cadastro: cada repositório fica dentro da pasta do projeto (projetos/caminhos.ts), antes de gravar qualquer um
+      const pasta = (await repo.getProject(projectId))?.localPath ?? null
+      const linhas = repos
+        .map((r) => ({ name: String(r.name ?? '').trim(), path: String(r.path ?? '').trim(), githubRepoUrl: r.githubRepoUrl?.trim() || null }))
+        .filter((r) => r.path)
+        .map((r) => ({ ...r, path: comCaminhoTraduzido(() => validarRepoDoWorkspace(pasta, r.path)), name: r.name || r.path.split('/').pop() || r.path }))
+      return (await repo.setProjectRepos(projectId, linhas)) as ProjectRepo[]
+    },
     absorb: async (targetId, sourceId) => {
       await absorbIntoWorkspace(targetId, sourceId)
       projectsChanged(targetId)
       return true
     },
     patch: async (id, fields) => {
-      const p = await repo.patchProject(id, fields as Record<string, string | number | null>, { linkTodo: true })
+      const campos = { ...(fields as Record<string, string | number | null>) }
+      if ('localPath' in campos) campos.localPath = comCaminhoTraduzido(() => validarPastaDeCadastro(campos.localPath == null ? null : String(campos.localPath)))
+      const p = await repo.patchProject(id, campos, { linkTodo: true })
       projectsChanged(id)
       return comoProjeto(p)
     },

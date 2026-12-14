@@ -17,6 +17,8 @@ export const services = {
   'services.canceleAExecucaoAntesDe': 'Cancele a execução antes de descartar.',
   'services.nenhumRepositorioTemCommitsNesta': 'Nenhum repositório tem commits nesta branch.',
   'services.ghSaiuComCodigo': 'gh saiu com código {code}.',
+  'services.caminhoRecusado': 'Caminho recusado ({motivo}). Use uma pasta de projeto dentro da sua pasta pessoal, fora de pastas do sistema, de credenciais e dos dados do rickOS.',
+  'services.worktreeDesconhecida': 'Worktree desconhecida. Atualize a lista.',
   'services.githubTokenNaoConfiguradoVa': 'GitHub token não configurado. Vá em Configurações e adicione um token.',
   'services.tokenInvalidoOuExpirado401': 'Token inválido ou expirado (401).',
   'services.githubApiFalhou': 'GitHub API falhou ({status}). {p1}',
