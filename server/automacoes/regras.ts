@@ -2,6 +2,7 @@ import { escritasIndependentes } from '../database/autocommit'
 import { notify } from '../services/notifications'
 import type { Rule } from '../../shared/automacoes'
 import { contarRevisoesVencidas } from '../estudos/publico'
+import { getTasksForRange } from '../timetracker/publico'
 import { criarNoInbox } from './inbox'
 import { getRules, setRuleFired } from './repo'
 import type { PortasDasAutomacoes } from './portas'
@@ -50,7 +51,7 @@ async function avaliar(p: PortasDasAutomacoes, r: Rule, params: Params, last: nu
     if (now - last < minutes * 60000) return
     const start = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).toISOString()
     const end = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1).toISOString()
-    const productive = (await p.tarefas(start, end)).filter((t) => (t.tagIsProductive ?? 0) !== 0)
+    const productive = (await getTasksForRange(start, end)).filter((t) => (t.tagIsProductive ?? 0) !== 0)
     if (productive.some((t) => !t.endTime)) return // productive task running now
     let lastEnd = 0
     for (const t of productive) {

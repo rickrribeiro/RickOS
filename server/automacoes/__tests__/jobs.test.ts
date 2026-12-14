@@ -59,7 +59,6 @@ const apagarTopico = async (id: number): Promise<void> => {
 
 function portasFalsas(sobre: Partial<PortasDasAutomacoes> = {}): PortasDasAutomacoes {
   return {
-    tarefas: async () => [],
     branches: async () => [],
     orcamentos: async () => [],
     transacoes: async () => [],
@@ -253,6 +252,30 @@ describe('automações · regras (portas falsas)', () => {
     const disparou = (id: number): boolean => regras.find((x) => x.id === id)!.lastFiredAt !== null
     assert.deepEqual([disparou(quebrada.id), disparou(revisoes.id), disparou(foco.id), disparou(desligada.id)], [false, true, false, false])
     for (const x of [quebrada, revisoes, foco, desligada]) await repo.deleteRule(x.id)
+  })
+})
+
+describe('automações · regra de foco com tarefas reais do Time Tracker', () => {
+  it('idle_productive: dentro da janela, 45 min sem tarefa produtiva dispara; com uma produtiva rodando, não', async () => {
+    const repo = await import('../repo')
+    const tt = await import('../../timetracker/repo')
+    const { avaliarRegras } = await import('../regras')
+    for (const r of await repo.getRules()) await repo.deleteRule(r.id)
+    const produtiva = await tt.createTag('Foco sintético', '#000000', 1)
+    const rodando = await tt.createTask('Rodando', produtiva.id, null, new Date(2026, 4, 11, 13, 0).toISOString())
+    const regra = await repo.createRule('idle_productive', '{}')
+    const lida = async (): Promise<string | null> => (await repo.getRules()).find((x) => x.id === regra.id)!.lastFiredAt
+    await avaliarRegras(portasFalsas(), new Date(2026, 4, 11, 14, 0))
+    assert.equal(await lida(), null, 'tarefa produtiva rodando')
+    await tt.stopTask(rodando.id, new Date(2026, 4, 11, 13, 10).toISOString())
+    await avaliarRegras(portasFalsas(), new Date(2026, 4, 11, 13, 50))
+    assert.equal(await lida(), null, '40 min desde o fim: ainda não')
+    const agora = new Date(2026, 4, 11, 14, 0)
+    await avaliarRegras(portasFalsas(), agora)
+    assert.equal(await lida(), agora.toISOString(), '50 min desde o fim da última produtiva')
+    await repo.deleteRule(regra.id)
+    await tt.deleteTask(rodando.id)
+    await tt.deleteTag(produtiva.id)
   })
 })
 

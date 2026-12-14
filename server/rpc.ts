@@ -1061,7 +1061,6 @@ async function resolveClaudeCommand(projectId?: number): Promise<string> {
 
 // Automações (server/automacoes): os motores leem outros domínios por portas, ligadas aqui até eles terem API pública.
 configurarAutomacoes({
-  tarefas: (inicio, fim) => getTasksForRange(inicio, fim),
   branches: async () => (await cachedScan(30 * 60 * 1000)).branches,
   orcamentos: (mes) => getBudgets(mes),
   transacoes: async (mes) => (await getTransactions(mes)).map((t) => ({ type: t.type, categoryId: t.categoryId, amount: t.amount, contaNosTotais: countsInTotals(t) })),

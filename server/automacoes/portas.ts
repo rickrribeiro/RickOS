@@ -3,13 +3,10 @@
  * ainda não têm API pública no servidor. Quem compõe o servidor (hoje o legado `server/rpc.ts`) as liga uma vez, no
  * boot, com `configurarAutomacoes`; o módulo não importa hubs. Motor sem portas ligadas falha alto, não some calado.
  * Quando cada domínio tiver `publico.ts`, a porta dele vira um import direto (já são: o Inbox, em ./inbox.ts
- * por server/tarefas/publico.ts, e a fila de revisão, por server/estudos/publico.ts).
+ * por server/tarefas/publico.ts, a fila de revisão, por server/estudos/publico.ts, e as tarefas do dia, por
+ * server/timetracker/publico.ts).
  */
 
-export interface TarefaDoDia {
-  tagIsProductive: number | null
-  endTime: string | null
-}
 export interface BranchEscaneada {
   status: string
   idleDays?: number | null
@@ -28,8 +25,6 @@ export interface TransacaoDoMes {
 }
 
 export interface PortasDasAutomacoes {
-  /** Tarefas do time tracker que começam no intervalo [inicio, fim) (ISO). */
-  tarefas(inicioIso: string, fimIso: string): Promise<TarefaDoDia[]>
   /** Branches locais com status e dias parada (varredura em cache, até 30 min). */
   branches(): Promise<BranchEscaneada[]>
   orcamentos(mes: string): Promise<Orcamento[]>
