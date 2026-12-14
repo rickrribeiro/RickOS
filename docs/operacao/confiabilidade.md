@@ -99,14 +99,18 @@ caminho gateway → CLI → grupo de processos já é testado com CLI sintético
 
 ## Pendências para a Fase 8
 
-Riscos deduzidos do código, sem reprodução nem correção nesta fase. Nenhum perde dados; nenhum foi investigado além
-da leitura do código.
+Riscos deduzidos do código na 6E. A Fase 7E corrigiu os quatro primeiros, cada um com teste (nativo e sql.js):
+
+| Item | Correção (Fase 7E) | Teste |
+|---|---|---|
+| Radar de projetos e sync do Google comparavam o dia com `===`; com o fuso voltando para oeste, a data local recuava e a tarefa do dia rodava de novo | `jaFeitoNoDia` (`server/jobs.ts`): `hoje <= último` | `jobs-plataforma.test.ts` |
+| Investimentos: durante uma indisponibilidade longa do provedor, um aviso a cada 6 h | um aviso por indisponibilidade; as novas tentativas seguem a cada 6 h; o sucesso zera | só leitura de código (o agendador legado não tem porta de teste) |
+| Mensagens: a deduplicação dos avisos de VIP/menção ficava só em memória; um reinício avisava de novo a mesma mensagem | gravada em `chats_avisos_last` (os 500 chats avisados mais recentes) | `chats.test.ts` ("avisos de menção/VIP") |
+| Regras: o erro de uma regra era engolido, sem log | log e um aviso por erro novo da regra (`automacoes_regras_erro`); o mesmo erro a cada minuto não repete; a regra que volta a funcionar limpa | `automacoes/confiabilidade.test.ts` |
+
+Continua pendente:
 
 | Pendência | Impacto | Origem |
 |---|---|---|
-| Radar de projetos e sync do Google comparam o dia com `===`: viajando para oeste, o radar pode avisar duas vezes no mesmo dia de calendário (o sync repetido é inofensivo) | aviso duplicado | agendador legado (`server/rpc.ts`, `projectHub.ts`) |
-| Investimentos: durante uma indisponibilidade longa do provedor, um aviso a cada 6 h | avisos repetidos | agendador legado |
-| Mensagens: a deduplicação dos avisos de VIP/menção é um mapa em memória; depois de um reinício, um chat que mudou pode avisar de novo | aviso duplicado | `server/chats/sync.ts` |
-| Regras: erro de uma regra isolada só aparece no log | falha pouco visível | `server/automacoes/regras.ts` |
 | Jobs do agendador legado fora do invólucro instrumentado (Google, radar, investimentos, saldo separado, memória, passagens, mensagens, backup) | diagnóstico só por log e estados próprios | `startScheduler` |
 

@@ -161,3 +161,15 @@ describe('decisões · retenção por dia local', () => {
     assert.equal(await tickDaRetencao(new Date(2026, 5, 11, 0, 30)), true)
   })
 })
+
+describe('jaFeitoNoDia (Fase 7E)', () => {
+  it('fuso voltando para oeste não repete a tarefa do dia; dia seguinte e valor inválido rodam', async () => {
+    const { jaFeitoNoDia } = await import('../jobs')
+    assert.equal(jaFeitoNoDia('2026-03-15', '2026-03-15'), true)
+    assert.equal(jaFeitoNoDia('2026-03-15', '2026-03-14'), true, 'data local recuou: já foi feito')
+    assert.equal(jaFeitoNoDia('2026-03-15', '2026-03-16'), false)
+    assert.equal(jaFeitoNoDia(null, '2026-03-16'), false)
+    assert.equal(jaFeitoNoDia('', '2026-03-16'), false)
+    assert.equal(jaFeitoNoDia('lixo', '2026-03-16'), false)
+  })
+})

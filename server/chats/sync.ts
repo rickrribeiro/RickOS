@@ -338,11 +338,38 @@ async function flushEvents(): Promise<void> {
 
 // ── Notificações ──────────────────────────────────────────────────────────────
 
-const notified = new Map<number, string>()
+/**
+ * Último `lastInboundAt` avisado por chat. Gravado em settings (Fase 7E): só em memória, um reinício avisava de novo
+ * a mesma mensagem. Guarda os 500 chats avisados mais recentemente (entrada nova vai para o fim).
+ */
+const CHAVE_AVISADOS = 'chats_avisos_last'
+const MAX_AVISADOS = 500
+let notified: Map<number, string> | null = null
 
-async function notifyImportant(ids: number[]): Promise<void> {
+async function avisados(): Promise<Map<number, string>> {
+  if (notified) return notified
+  const m = new Map<number, string>()
+  try {
+    const salvo = JSON.parse((await getSetting(CHAVE_AVISADOS)) || '[]') as unknown
+    if (Array.isArray(salvo)) for (const e of salvo) if (Array.isArray(e) && Number.isInteger(e[0]) && typeof e[1] === 'string') m.set(e[0], e[1])
+  } catch {
+    // valor ilegível: recomeça vazio (no pior caso, um aviso repetido)
+  }
+  notified = m
+  return m
+}
+
+async function marcarAvisado(m: Map<number, string>, id: number, stamp: string): Promise<void> {
+  m.delete(id)
+  m.set(id, stamp)
+  while (m.size > MAX_AVISADOS) m.delete(m.keys().next().value as number)
+  await setSetting(CHAVE_AVISADOS, JSON.stringify([...m]))
+}
+
+export async function notifyImportant(ids: number[]): Promise<void> {
   const cfg = await loadConfig()
   if (!cfg.notifyVipWaiting && !cfg.notifyMentions) return
+  const notified = await avisados()
   for (const id of ids.slice(0, 50)) {
     const s = await getSummary(id)
     if (!s || s.stale) continue
@@ -350,10 +377,10 @@ async function notifyImportant(ids: number[]): Promise<void> {
     if (notified.get(id) === stamp) continue
     const vip = s.contactVip || s.contactPriority === 'alta' || s.priority === 'alta'
     if (cfg.notifyVipWaiting && vip && s.replyState === 'needs_reply' && !s.lastMessageFromMe) {
-      notified.set(id, stamp)
+      await marcarAvisado(notified, id, stamp)
       await notify({ title: tt('chats.mandouMensagem', { p0: s.contactName ?? s.title }), body: tt('chats.pessoaImportanteEsperandoResposta'), source: 'mensagens', page: 'chats' })
     } else if (cfg.notifyMentions && s.type === 'group' && (s.unreadMentions ?? 0) > 0 && !s.mentionsReviewed) {
-      notified.set(id, stamp)
+      await marcarAvisado(notified, id, stamp)
       await notify({ title: tt('chats.mencionaramVoceEm', { title: s.title }), body: tt('chats.mencaoOes', { unreadMentions: s.unreadMentions, p1: s.mentionsEstimated ? tt('chats.estimativaParen') : '' }), source: 'mensagens', page: 'chats' })
     }
   }
@@ -386,4 +413,5 @@ export function resetEngineForTests(): void {
   failures = 0
   authBlocked = false
   running = null
+  notified = null
 }

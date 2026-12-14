@@ -650,3 +650,28 @@ describe('IA (somente mensagens selecionadas)', () => {
     ai.setAiEngine(null)
   })
 })
+
+describe('avisos de menção/VIP (Fase 7E)', () => {
+  beforeEach(freshMock)
+
+  it('a mesma mensagem não é avisada de novo depois de um reinício do servidor', async () => {
+    await call('chats:syncNow', true)
+    await queries.setSetting('chats_notify_mentions', '1')
+    const db = await (await import('../../database/db')).getDb()
+    const avisos = (): number => Number(db.exec("SELECT COUNT(*) FROM notifications WHERE source = 'mensagens'")[0]?.values[0][0] ?? 0)
+    const fam = await byRemote('wa-familia')
+    const antes = avisos()
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 1)
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 1, 'mesmo processo: não repete')
+    sync.resetEngineForTests() // reinício: estado em memória zerado
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 1, 'depois do reinício: não repete')
+    // controle: sem o registro gravado, avisaria de novo (é ele que deduplica)
+    db.run("DELETE FROM settings WHERE key = 'chats_avisos_last'")
+    sync.resetEngineForTests()
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 2)
+  })
+})

@@ -1,6 +1,7 @@
 import { getSetting, setSetting } from '../configuracoes'
 import { escritasIndependentes } from '../database/autocommit'
 import { notify } from '../services/notifications'
+import { tt } from '../i18n'
 import type { Rule } from '../../shared/automacoes'
 import { contarRevisoesVencidas } from '../estudos/publico'
 import { getTasksForRange } from '../timetracker/publico'
@@ -38,8 +39,25 @@ async function avisosDeOrcamento(): Promise<AvisosDeOrcamento> {
 }
 const mesDe = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 
+/**
+ * Erro de uma regra (Fase 7E): antes só era engolido. Agora vai ao log e vira UM aviso por erro novo da regra; o
+ * mesmo erro a cada minuto não repete o aviso, e a regra que volta a funcionar limpa o registro. Persistido:
+ * `{ <regra>: <mensagem> }`.
+ */
+const CHAVE_ERROS = 'automacoes_regras_erro'
+async function errosAvisados(): Promise<Record<string, string>> {
+  try {
+    const v = JSON.parse((await getSetting(CHAVE_ERROS)) || '{}') as unknown
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
 export async function avaliarRegras(p: PortasDasAutomacoes, agora: Date = new Date()): Promise<void> {
   const rules = (await getRules()).filter((r) => r.enabled)
+  const erros = await errosAvisados()
+  const antes = JSON.stringify(erros)
   for (const r of rules) {
     let params: Params = {}
     try {
@@ -50,10 +68,19 @@ export async function avaliarRegras(p: PortasDasAutomacoes, agora: Date = new Da
     const last = r.lastFiredAt ? new Date(r.lastFiredAt).getTime() : 0
     try {
       await escritasIndependentes(MOTIVO, () => avaliar(p, r, params, last, agora))
-    } catch {
-      // ignore this rule's error, keep evaluating others
+      delete erros[r.id]
+    } catch (e) {
+      // o erro de uma regra não impede as outras
+      const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+      console.error(`[automacoes] regra ${r.id} (${r.type}) falhou: ${msg}`)
+      if (erros[r.id] !== msg) {
+        erros[r.id] = msg
+        notificar(tt('automacoes.regraFalhouTitulo'), tt('automacoes.regraFalhouCorpo', { erro: msg }), 'automations')
+      }
     }
   }
+  for (const id of Object.keys(erros)) if (!rules.some((r) => String(r.id) === id)) delete erros[id]
+  if (JSON.stringify(erros) !== antes) await setSetting(CHAVE_ERROS, JSON.stringify(erros))
 }
 
 async function avaliar(p: PortasDasAutomacoes, r: Rule, params: Params, last: number, agora: Date): Promise<void> {

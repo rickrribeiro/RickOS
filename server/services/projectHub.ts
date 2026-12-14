@@ -14,6 +14,7 @@ import { tt } from '../i18n'
 import { executarChamada } from '../ia/gateway'
 import { CaminhoRecusado, escreverArquivoContido, lerArquivoContido } from '../arquivosSeguros'
 import { pastaDoProjeto, traduzirRecusa } from '../projetos/caminhos'
+import { jaFeitoNoDia } from '../jobs'
 
 /**
  * Central de Projetos — visão consolidada de cada projeto: horas (timer), TODOs,
@@ -384,7 +385,7 @@ export async function projectsOverview(): Promise<ProjectOverview[]> {
  */
 export async function checkProjectRadar(force = false): Promise<number> {
   const today = todayStr()
-  if (!force && (await getSetting('projects_radar_last')) === today) return 0
+  if (!force && jaFeitoNoDia(await getSetting('projects_radar_last'), today)) return 0
   await setSetting('projects_radar_last', today)
   const [projects, overview] = await Promise.all([getProjects(), projectsOverview()])
   const name = (id: number): string => projects.find((p) => p.id === id)?.name ?? `#${id}`

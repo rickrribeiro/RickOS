@@ -58,6 +58,7 @@ import { definicao, type MotorIa } from '../shared/prompts/catalogo'
 import { motoresPermitidos } from '../shared/prompts/definicao'
 import { executarChamada, identidadeDoPrompt, idValido, montarChamada, padroesCodex, promptConfirmado, resolverExecucao } from './ia/gateway'
 import { EFFORTS_DO_MOTOR, modeloValido } from '../shared/prompts/motores'
+import { jaFeitoNoDia } from './jobs'
 
 /**
  * RPC registry: every `<ns>:<action>` channel the clients can call. The handlers
@@ -112,7 +113,7 @@ async function maybeDailyGoogleSync(): Promise<void> {
   if (now.getHours() < GOOGLE_SYNC_HOUR) return
   const today = now.toLocaleDateString('sv-SE') // YYYY-MM-DD local
   try {
-    if ((await getSetting('google_autosync_day')) === today) return
+    if (jaFeitoNoDia(await getSetting('google_autosync_day'), today)) return
     if (!(await googleConnected())) return
     await setSetting('google_autosync_day', today)
     await runGoogleSync()
@@ -159,7 +160,10 @@ async function maybeMonthlyInvestmentSync(): Promise<void> {
       page: 'investments'
     })
   } catch (e) {
+    // um aviso por indisponibilidade: as novas tentativas (a cada 6 h) só registram a hora; o sucesso zera
+    const jaAvisado = !!(await getSetting('pluggy_investments_autosync_error_at').catch(() => null))
     await setSetting('pluggy_investments_autosync_error_at', new Date().toISOString())
+    if (jaAvisado) return
     await notify({
       title: tt('rpc.falhaAoAtualizarInvestimentos'),
       body: e instanceof Error ? e.message : String(e),

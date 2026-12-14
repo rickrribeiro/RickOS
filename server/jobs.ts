@@ -177,3 +177,11 @@ export function jobPeriodico(id: string, descricao: string, primeiroMs: number, 
     }
   }
 }
+
+/**
+ * Tarefa "uma vez por dia" (datas locais `YYYY-MM-DD`) já feita? `<=` e não `===`: quando o fuso volta para oeste
+ * depois da meia-noite, a data local recua para o dia anterior e um `===` faria a tarefa de novo nesse dia (Fase 7E).
+ */
+export function jaFeitoNoDia(ultimo: string | null | undefined, hoje: string): boolean {
+  return !!ultimo && /^\d{4}-\d{2}-\d{2}$/.test(ultimo) && hoje <= ultimo
+}

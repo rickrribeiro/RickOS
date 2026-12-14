@@ -253,4 +253,36 @@ describe('regras · orçamento estourado (identidade = regra + mês + categoria)
     assert.equal((await titulos()).length - antes, 3, 'mês novo: avisa de novo')
     await repo.deleteRule(regra.id)
   })
+
+  it('erro de uma regra: um aviso por erro novo, não um por minuto; as outras regras seguem; voltar a funcionar limpa', async () => {
+    const repo = await import('../repo')
+    const { avaliarRegras } = await import('../regras')
+    const { getNotifications } = await import('../../database/queries')
+    for (const r of await repo.getRules()) await repo.deleteRule(r.id)
+    const quebrada = await repo.createRule('stale_branches', JSON.stringify({ days: 1 }))
+    const outra = await repo.createRule('stale_branches', JSON.stringify({ days: 1 }))
+    let chamadas = 0
+    let erro = 'repositório sintético indisponível'
+    const falhando: PortasDasAutomacoes = {
+      ...portas,
+      branches: async () => {
+        chamadas++
+        if (chamadas % 2 === 1) throw new Error(erro)
+        return []
+      }
+    }
+    const avisos = async (): Promise<number> => (await getNotifications(500)).filter((n) => n.source === 'automacao' && n.title.includes('regra')).length
+    const antes = await avisos()
+    for (let m = 0; m < 3; m++) await avaliarRegras(falhando, new Date(2026, 8, 1, 10, m))
+    assert.equal(chamadas, 6, 'a outra regra foi avaliada mesmo com a primeira falhando')
+    assert.equal((await avisos()) - antes, 1, 'mesmo erro em 3 rodadas: um aviso')
+    erro = 'outro erro sintético'
+    await avaliarRegras(falhando, new Date(2026, 8, 1, 10, 5))
+    assert.equal((await avisos()) - antes, 2, 'erro diferente: avisa de novo')
+    await avaliarRegras(portas, new Date(2026, 8, 1, 10, 6))
+    const { getSetting } = await import('../../configuracoes')
+    assert.deepEqual(JSON.parse((await getSetting('automacoes_regras_erro')) || '{}'), {}, 'voltou a funcionar: registro limpo')
+    await repo.deleteRule(quebrada.id)
+    await repo.deleteRule(outra.id)
+  })
 })
