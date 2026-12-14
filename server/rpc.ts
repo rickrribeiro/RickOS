@@ -183,7 +183,7 @@ import {
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
-import { createRule, createScheduledJob, deleteRule, deleteScheduledJob, getRules, getScheduledJobs, setJobRan, setRuleFired, updateRule, updateScheduledJob } from './automacoes/repo'
+import { getRules, getScheduledJobs, setJobRan, setRuleFired } from './automacoes/repo'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
 import { syncGithubIssues, createIssueViaClaude } from './services/github'
@@ -562,16 +562,7 @@ ipcMain.handle('contacts:update', (_, id: number, name: string, location: string
 ipcMain.handle('contacts:log', (_, id: number) => logContact(id))
 ipcMain.handle('contacts:delete', (_, id: number) => deleteContact(id))
 
-// ── IPC: Automações (regras + agendador) ──────────────────────────────────────
-ipcMain.handle('rules:getAll', () => getRules())
-ipcMain.handle('rules:create', (_, type: string, params: string) => createRule(type, params))
-ipcMain.handle('rules:update', (_, id: number, enabled: number, params: string) => updateRule(id, enabled, params))
-ipcMain.handle('rules:delete', (_, id: number) => deleteRule(id))
-
-ipcMain.handle('jobs:getAll', () => getScheduledJobs())
-ipcMain.handle('jobs:create', (_, name: string, prompt: string, hour: number) => createScheduledJob(name, prompt, hour))
-ipcMain.handle('jobs:update', (_, id: number, name: string, prompt: string, hour: number, enabled: number) => updateScheduledJob(id, name, prompt, hour, enabled))
-ipcMain.handle('jobs:delete', (_, id: number) => deleteScheduledJob(id))
+// Automações (regras + agentes agendados): canais no módulo automacoes (server/automacoes/manifesto.ts).
 
 // ── Automation engines (run while the app is open) ────────────────────────────
 function notifyNative(title: string, body: string, page?: string): void {

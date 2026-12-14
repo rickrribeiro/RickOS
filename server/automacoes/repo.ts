@@ -1,3 +1,4 @@
+import type { Rule, ScheduledJob } from '../../shared/automacoes'
 import { conexao, gravarAgora, type Conexao } from '../database/sql'
 
 /**
@@ -22,22 +23,14 @@ function lastInsertId(db: Conexao): number {
   return db.ultimoId
 }
 
-export interface DbRule {
-  id: number
-  type: string
-  enabled: number
-  params: string
-  lastFiredAt: string | null
-  createdAt: string
-}
-export async function getRules(): Promise<DbRule[]> {
+export async function getRules(): Promise<Rule[]> {
   const db = await conexao()
-  return getAll<DbRule>(db, 'SELECT * FROM rules ORDER BY id ASC')
+  return getAll<Rule>(db, 'SELECT * FROM rules ORDER BY id ASC')
 }
-export async function createRule(type: string, params: string): Promise<DbRule> {
+export async function createRule(type: string, params: string): Promise<Rule> {
   const db = await conexao()
   run(db, 'INSERT INTO rules (type, enabled, params, createdAt) VALUES (?, 1, ?, ?)', [type, params, new Date().toISOString()])
-  return getOne<DbRule>(db, 'SELECT * FROM rules WHERE id = ?', [lastInsertId(db)])!
+  return getOne<Rule>(db, 'SELECT * FROM rules WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateRule(id: number, enabled: number, params: string): Promise<void> {
   const db = await conexao()
@@ -52,23 +45,14 @@ export async function deleteRule(id: number): Promise<void> {
   run(db, 'DELETE FROM rules WHERE id = ?', [id])
 }
 
-export interface DbScheduledJob {
-  id: number
-  name: string
-  prompt: string
-  hour: number
-  enabled: number
-  lastRunAt: string | null
-  createdAt: string
-}
-export async function getScheduledJobs(): Promise<DbScheduledJob[]> {
+export async function getScheduledJobs(): Promise<ScheduledJob[]> {
   const db = await conexao()
-  return getAll<DbScheduledJob>(db, 'SELECT * FROM scheduled_jobs ORDER BY id ASC')
+  return getAll<ScheduledJob>(db, 'SELECT * FROM scheduled_jobs ORDER BY id ASC')
 }
-export async function createScheduledJob(name: string, prompt: string, hour: number): Promise<DbScheduledJob> {
+export async function createScheduledJob(name: string, prompt: string, hour: number): Promise<ScheduledJob> {
   const db = await conexao()
   run(db, 'INSERT INTO scheduled_jobs (name, prompt, hour, enabled, createdAt) VALUES (?, ?, ?, 1, ?)', [name, prompt, hour, new Date().toISOString()])
-  return getOne<DbScheduledJob>(db, 'SELECT * FROM scheduled_jobs WHERE id = ?', [lastInsertId(db)])!
+  return getOne<ScheduledJob>(db, 'SELECT * FROM scheduled_jobs WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateScheduledJob(id: number, name: string, prompt: string, hour: number, enabled: number): Promise<void> {
   const db = await conexao()

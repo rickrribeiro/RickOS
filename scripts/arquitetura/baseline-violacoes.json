@@ -58,7 +58,6 @@
  "dominio-para-hub | shared/prompts/projetos/proximaAcao.ts -> shared/prompts/exemplos.ts",
  "dominio-para-hub | shared/prompts/projetos/retrospectiva.ts -> shared/prompts/exemplos.ts",
  "dominio-para-hub | shared/prompts/promptRunner/sistemaConversa.ts -> shared/prompts/exemplos.ts",
- "dominio-para-hub | src/modules/automations/pages/AutomationsPage.tsx -> src/types/index.ts",
  "dominio-para-hub | src/modules/calendar/store/calendarStore.ts -> src/types/index.ts",
  "dominio-para-hub | src/modules/chats/components/PersonNetworks.tsx -> src/api/createApi.ts",
  "dominio-para-hub | src/modules/crm/components/ContactEditor.tsx -> src/types/index.ts",

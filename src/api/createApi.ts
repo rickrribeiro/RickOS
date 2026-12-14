@@ -230,18 +230,6 @@ export function createApi() {
       delete: (id: number) => invoke('notifications:delete', id),
       clear: (onlyRead?: boolean, scope?: 'claude' | 'other') => invoke('notifications:clear', onlyRead, scope)
     },
-    rules: {
-      getAll: () => invoke('rules:getAll'),
-      create: (type: string, params: string) => invoke('rules:create', type, params),
-      update: (id: number, enabled: number, params: string) => invoke('rules:update', id, enabled, params),
-      delete: (id: number) => invoke('rules:delete', id)
-    },
-    jobs: {
-      getAll: () => invoke('jobs:getAll'),
-      create: (name: string, prompt: string, hour: number) => invoke('jobs:create', name, prompt, hour),
-      update: (id: number, name: string, prompt: string, hour: number, enabled: number) => invoke('jobs:update', id, name, prompt, hour, enabled),
-      delete: (id: number) => invoke('jobs:delete', id)
-    },
     todos: {
       getAll: (status?: string) => invoke('todos:getAll', status),
       list: (filters: TodoListFilters) => invoke('todos:list', filters),

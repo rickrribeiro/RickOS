@@ -3,6 +3,7 @@ import { montarRegistro } from '../../shared/modulos/registro'
 import { paginaPreguicosa } from '../components/PaginaPreguicosa'
 import { identidadesFront, type ApiDeModulo, type ItemDeNavegacao, type ManifestoFront } from './tipos'
 import { manifesto as agentes } from '../modules/ai/manifesto'
+import { manifesto as automacoes } from '../modules/automations/manifesto'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
 import { manifesto as habitos } from '../modules/habits/manifesto'
 
@@ -13,6 +14,7 @@ import { manifesto as habitos } from '../modules/habits/manifesto'
  */
 export const MANIFESTOS_FRONT = [
   agentes,
+  automacoes,
   entretenimento,
   habitos,
 ] as const

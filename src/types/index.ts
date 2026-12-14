@@ -707,23 +707,6 @@ export interface GitBranchDetails {
   diffStat: string
 }
 
-export interface Rule {
-  id: number
-  type: string
-  enabled: number
-  params: string
-  lastFiredAt: string | null
-  createdAt: string
-}
-export interface ScheduledJob {
-  id: number
-  name: string
-  prompt: string
-  hour: number
-  enabled: number
-  lastRunAt: string | null
-  createdAt: string
-}
 export type StudyIoResult = { ok: boolean; topicId?: number; message?: string; error?: string }
 
 /** Páginas ainda registradas à mão (App.tsx `PAGINAS_LEGADAS`); as de módulos com manifesto vêm de src/modulos. */
@@ -740,7 +723,6 @@ export type PaginaLegada =
   | 'inbox'
   | 'todo'
   | 'braindump'
-  | 'automations'
   // Pessoal
   | 'memory'
   // Social
@@ -877,18 +859,6 @@ declare global {
         markAllRead: (scope?: NotificationScope) => Promise<void>
         delete: (id: number) => Promise<void>
         clear: (onlyRead?: boolean, scope?: NotificationScope) => Promise<void>
-      }
-      rules: {
-        getAll: () => Promise<Rule[]>
-        create: (type: string, params: string) => Promise<Rule>
-        update: (id: number, enabled: number, params: string) => Promise<void>
-        delete: (id: number) => Promise<void>
-      }
-      jobs: {
-        getAll: () => Promise<ScheduledJob[]>
-        create: (name: string, prompt: string, hour: number) => Promise<ScheduledJob>
-        update: (id: number, name: string, prompt: string, hour: number, enabled: number) => Promise<void>
-        delete: (id: number) => Promise<void>
       }
       todos: {
         getAll: (status?: string) => Promise<Todo[]>

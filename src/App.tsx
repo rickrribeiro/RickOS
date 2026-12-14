@@ -27,7 +27,6 @@ const HomePage = paginaPreguicosa(() => import('./modules/home/pages/HomePage').
 const InboxPage = paginaPreguicosa(() => import('./modules/inbox/pages/InboxPage').then((m) => m.InboxPage))
 const TodoPage = paginaPreguicosa(() => import('./modules/todo/pages/TodoPage').then((m) => m.TodoPage))
 const BrainDumpPage = paginaPreguicosa(() => import('./modules/braindump/pages/BrainDumpPage').then((m) => m.BrainDumpPage))
-const AutomationsPage = paginaPreguicosa(() => import('./modules/automations/pages/AutomationsPage').then((m) => m.AutomationsPage))
 const CrmPage = paginaPreguicosa(() => import('./modules/crm/pages/CrmPage').then((m) => m.CrmPage))
 const ChatsPage = paginaPreguicosa(() => import('./modules/chats/pages/ChatsPage').then((m) => m.ChatsPage))
 const StayFinderPage = paginaPreguicosa(() => import('./modules/travel-stays/pages/StayFinderPage').then((m) => m.StayFinderPage))
@@ -65,7 +64,6 @@ const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   inbox: InboxPage,
   todo: TodoPage,
   braindump: BrainDumpPage,
-  automations: AutomationsPage,
   crm: CrmPage,
   chats: ChatsPage,
   estudos: EstudosDashboardPage,

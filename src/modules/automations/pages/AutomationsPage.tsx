@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Rule, ScheduledJob } from '../../../types'
+import type { Rule, ScheduledJob } from '../../../../shared/automacoes'
 import { t, getLocale } from '../../../i18n'
 
 interface ParamField {
