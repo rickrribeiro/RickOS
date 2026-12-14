@@ -8,7 +8,7 @@ import {
   vincularTarefaNaTransacao,
   type DbTodo
 } from '../tarefas/publico'
-import { TASK_WITH_TAG_SQL, type DbTaskWithTag } from '../timetracker/publico'
+import { getTasksForProject, type DbTaskWithTag } from '../timetracker/publico'
 
 /**
  * Persistência de Projetos (projetos, repositórios de workspace, marcos, situação/próxima ação, histórico, ciclos,
@@ -706,8 +706,7 @@ export async function getProjectNumbers(): Promise<ProjectNumbers[]> {
 
 /** Tarefas do timer de um projeto (mais recentes primeiro). */
 export async function getProjectTasks(projectId: number, limit = 100): Promise<DbTaskWithTag[]> {
-  const db = await conexao()
-  return getAll<DbTaskWithTag>(db, `${TASK_WITH_TAG_SQL} WHERE COALESCE(t.projectId, tg.projectId) = ? ORDER BY t.startTime DESC LIMIT ?`, [projectId, limit])
+  return getTasksForProject(projectId, limit)
 }
 
 /** Horas por projeto num intervalo (para métricas). */

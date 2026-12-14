@@ -73,7 +73,7 @@ export async function deleteTag(id: number): Promise<void> {
 
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
-export const TASK_WITH_TAG_SQL = `
+const TASK_WITH_TAG_SQL = `
   SELECT t.id, t.title, t.tagId, t.secondaryTagId, t.startTime, t.endTime, t.studyNodeId,
          COALESCE(t.projectId, tg.projectId) as projectId, pj.name as projectName, pj.color as projectColor,
          tg.name as tagName, tg.color as tagColor, tg.isProductive as tagIsProductive,
@@ -104,6 +104,15 @@ export async function getAllTasks(): Promise<DbTaskWithTag[]> {
     db,
     `${TASK_WITH_TAG_SQL} ORDER BY t.startTime DESC`
   )
+}
+
+/**
+ * Tarefas cronometradas de um projeto, mais recentes primeiro. O projeto efetivo é o da tarefa ou, sem ele, o da tag
+ * principal (a mesma regra das outras leituras com tag).
+ */
+export async function getTasksForProject(projectId: number, limit = 100): Promise<DbTaskWithTag[]> {
+  const db = await conexao()
+  return getAll<DbTaskWithTag>(db, `${TASK_WITH_TAG_SQL} WHERE COALESCE(t.projectId, tg.projectId) = ? ORDER BY t.startTime DESC LIMIT ?`, [projectId, limit])
 }
 
 export async function getActiveTask(): Promise<DbTaskWithTag | null> {
