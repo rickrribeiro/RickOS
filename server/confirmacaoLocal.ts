@@ -75,7 +75,9 @@ export const VALORES_PRIVILEGIADOS: Readonly<Record<string, (valor: string) => b
   // liga o Claude dirigindo o Chrome logado do usuário (claude --chrome)
   flights_chrome_assisted: (v) => v.trim() === '1',
   // delegação de agente sem tempo máximo
-  projects_delegation_timeout_min: (v) => v.trim() !== '' && Number(v) === 0
+  projects_delegation_timeout_min: (v) => v.trim() !== '' && Number(v) === 0,
+  // apaga prévias Git abandonadas de Estudos (server/estudos/previas.ts): exclusão de arquivos só por decisão local
+  'estudos.limparPreviasAbandonadas': (v) => v.trim() === '1'
 }
 
 const valorPrivilegiado = (key: string, value: string): string => `${key}=${value.trim()}`
