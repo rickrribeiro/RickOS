@@ -1,0 +1,31 @@
+{
+  "tarefas": [
+    {
+      "id": "unitarios",
+      "autorizada": true,
+      "pasta": "/caminho/para/um-projeto-de-exemplo",
+      "programa": "make",
+      "argumentos": ["test"],
+      "timeoutMin": 60,
+      "ambiente": { "CI": "1" },
+      "herdarAmbiente": [],
+      "homeIsolado": true,
+      "repeticoes": 2
+    },
+    {
+      "id": "imagem-docker",
+      "autorizada": true,
+      "pasta": "/caminho/para/um-projeto-de-exemplo",
+      "programa": "docker",
+      "argumentos": ["build", "--no-cache", "-t", "medicao-exemplo", "."],
+      "herdarAmbiente": ["DOCKER_HOST"],
+      "homeIsolado": false,
+      "concorrente": false
+    },
+    { "id": "carga-cpu", "autorizada": true, "sintetica": "cpu", "milhoes": 60, "processos": 4 },
+    { "id": "carga-memoria", "autorizada": true, "sintetica": "memoria", "mb": 4096, "milhoes": 60 },
+    { "id": "carga-io", "autorizada": true, "sintetica": "io", "arquivos": 3000 },
+    { "id": "carga-arvore", "autorizada": true, "sintetica": "arvore", "subprocessos": 400 },
+    { "id": "carga-mista", "autorizada": true, "sintetica": "misto" }
+  ]
+}
