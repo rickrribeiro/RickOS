@@ -92,14 +92,21 @@ um intervalo de 24 h com o computador suspenso foi deduzido do código); invólu
 **Defeito introduzido e corrigido na própria fase:** a primeira versão do invólucro segurava o job durante a gravação
 do diagnóstico (falha intermitente de um teste de ciclo de vida no sql.js); corrigido com teste de regressão.
 
-**Riscos deduzidos do código, não reproduzidos e não corrigidos:**
+**Riscos deduzidos do código, não reproduzidos e não corrigidos:** ver "Pendências para a Fase 8".
 
-- Radar de projetos e sync do Google comparam o dia com `===`: viajando para oeste, o radar pode avisar duas vezes
-  no mesmo dia de calendário (o sync repetido é inofensivo).
-- Investimentos: durante uma indisponibilidade longa do provedor, um aviso a cada 6 h.
-- Mensagens: a deduplicação dos avisos de VIP/menção é um mapa em memória; depois de um reinício, um chat que mudou
-  pode avisar de novo.
-- Regras: erro de uma regra isolada só aparece no log.
+**Só o uso real confirma:** o comportamento dos timers do Node ao acordar o Mac; o limite com o Claude CLI real (o
+caminho gateway → CLI → grupo de processos já é testado com CLI sintético e neto, `fronteiras-execucao.test.ts`); a leitura dos avisos e da página de Automações; a promoção de um Stable para v57.
 
-**Só o uso real confirma:** o comportamento dos timers do Node ao acordar o Mac; o limite de 30 min com o Claude CLI
-real; a leitura dos avisos e da página de Automações; a promoção de um Stable para v57.
+## Pendências para a Fase 8
+
+Riscos deduzidos do código, sem reprodução nem correção nesta fase. Nenhum perde dados; nenhum foi investigado além
+da leitura do código.
+
+| Pendência | Impacto | Origem |
+|---|---|---|
+| Radar de projetos e sync do Google comparam o dia com `===`: viajando para oeste, o radar pode avisar duas vezes no mesmo dia de calendário (o sync repetido é inofensivo) | aviso duplicado | agendador legado (`server/rpc.ts`, `projectHub.ts`) |
+| Investimentos: durante uma indisponibilidade longa do provedor, um aviso a cada 6 h | avisos repetidos | agendador legado |
+| Mensagens: a deduplicação dos avisos de VIP/menção é um mapa em memória; depois de um reinício, um chat que mudou pode avisar de novo | aviso duplicado | `server/chats/sync.ts` |
+| Regras: erro de uma regra isolada só aparece no log | falha pouco visível | `server/automacoes/regras.ts` |
+| Jobs do agendador legado fora do invólucro instrumentado (Google, radar, investimentos, saldo separado, memória, passagens, mensagens, backup) | diagnóstico só por log e estados próprios | `startScheduler` |
+

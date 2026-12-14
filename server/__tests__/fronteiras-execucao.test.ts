@@ -189,6 +189,34 @@ describe('6B.0 · programas dos agentes sem shell e com ambiente mínimo', () =>
     assert.equal(c.env.ANTHROPIC_API_KEY, undefined, 'credencial de outro fornecedor não vai')
   })
 
+  it('agente agendado: o limite passa pelo gateway até o CLI; ao esgotar, o grupo (neto incluído) morre e o estado vira falha', async () => {
+    const { executorPadrao, rodarAgendados } = await import('../automacoes/agendados')
+    const repo = await import('../automacoes/repo')
+    const pidArq = path.join(RAIZ, 'neto-agendado.pid')
+    const cli = path.join(BIN, 'claude-agendado-preso')
+    escreverExecutavel(cli, `#!/bin/sh\nsleep 30 &\necho $! > ${JSON.stringify(pidArq)}\nwait\n`)
+    await conf.confirmarLocal('comando-de-agente', 'claude-agendado-preso')
+    const job = await repo.createScheduledJob('Agendado preso (sintético)', 'p', 0)
+    const inicio = Date.now()
+    // o executor padrão de verdade (gateway → motor Claude → iniciarPrograma), com o limite curto no lugar dos 30 min
+    await rodarAgendados({ branches: async () => [], comandoDoClaude: async () => 'claude-agendado-preso' }, (prompt, comando) => executorPadrao(prompt, comando, 1500), new Date(2026, 6, 1, 10, 0))
+    assert.ok(Date.now() - inicio < 15_000, 'terminou pelo limite, não pelo sleep 30 do CLI')
+    const neto = Number(fs.readFileSync(pidArq, 'utf8'))
+    assert.ok(neto > 0)
+    await esperar(() => {
+      try {
+        process.kill(neto, 0)
+        return false
+      } catch {
+        return true
+      }
+    }, 3000)
+    const j = (await repo.getScheduledJobs()).find((x) => x.id === job.id)!
+    assert.equal(j.estado, 'falha')
+    assert.match(j.ultimoErro ?? '', /^tempo esgotado/)
+    await repo.deleteScheduledJob(job.id)
+  })
+
   it('timeout e cancelamento encerram o grupo do agente; desligamento encerra quem sobrou', async () => {
     const { runClaude } = await import('../services/claude')
     process.env.CLI_FALSO_DORME = '1'
