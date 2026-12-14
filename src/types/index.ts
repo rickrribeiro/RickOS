@@ -1279,29 +1279,6 @@ declare global {
         onUpdate: (cb: (u: AiConvUpdate) => void) => () => void
         onReconnect: (cb: () => void) => () => void
       }
-      skills: {
-        getAll: () => Promise<Skill[]>
-        create: (name: string, description: string | null, category: string | null, tags: string, content: string) => Promise<Skill>
-        update: (id: string, name: string, description: string | null, category: string | null, tags: string, content: string) => Promise<Skill>
-        delete: (id: string) => Promise<void>
-        toggleFavorite: (id: string) => Promise<void>
-        export: (id: string) => Promise<boolean>
-        import: () => Promise<Skill | null>
-      }
-      agents: {
-        getAll: () => Promise<Agent[]>
-        create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) => Promise<Agent>
-        update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) => Promise<Agent>
-        delete: (id: string) => Promise<void>
-        toggleFavorite: (id: string) => Promise<void>
-        export: (id: string) => Promise<boolean>
-        import: () => Promise<Agent | null>
-      }
-      executions: {
-        getAll: () => Promise<PromptExecution[]>
-        create: (agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) => Promise<PromptExecution>
-        delete: (id: string) => Promise<void>
-      }
       links: LinksWindowApi
       study: {
         topics: () => Promise<StudyTopic[]>

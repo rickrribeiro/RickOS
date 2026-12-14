@@ -1,6 +1,5 @@
 [
  "sem-contrato | accounts",
- "sem-contrato | agents",
  "sem-contrato | ai",
  "sem-contrato | app",
  "sem-contrato | backup",
@@ -16,7 +15,6 @@
  "sem-contrato | dayConfig",
  "sem-contrato | delegations",
  "sem-contrato | estudos",
- "sem-contrato | executions",
  "sem-contrato | finance",
  "sem-contrato | financeRules",
  "sem-contrato | flightMon",
@@ -38,7 +36,6 @@
  "sem-contrato | projects",
  "sem-contrato | rules",
  "sem-contrato | settings",
- "sem-contrato | skills",
  "sem-contrato | stats",
  "sem-contrato | stays",
  "sem-contrato | study",

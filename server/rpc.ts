@@ -184,25 +184,7 @@ import {
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
 import { createRule, createScheduledJob, deleteRule, deleteScheduledJob, getRules, getScheduledJobs, setJobRan, setRuleFired, updateRule, updateScheduledJob } from './automacoes/repo'
-import {
-  createAgent,
-  createExecution,
-  createSkill,
-  deleteAgent,
-  deleteExecution,
-  deleteSkill,
-  getAgents,
-  getExecutions,
-  getSkills,
-  importAgent,
-  importSkill,
-  toggleAgentFavorite,
-  toggleSkillFavorite,
-  updateAgent,
-  updateSkill,
-  type DbAgent,
-  type DbSkill
-} from './agentes/repo'
+import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
 import { syncGithubIssues, createIssueViaClaude } from './services/github'
 import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar } from './services/google'
@@ -1130,33 +1112,8 @@ ipcMain.handle('tripDocs:set', (_, tripId: number, item: string, checked: number
   setTripDocument(tripId, item, checked)
 )
 
-// ── IPC: IA library (skills / agents / executions) ────────────────────────────
+// IA library (skills / agents / executions): módulo agentes (server/agentes/manifesto.ts).
 
-ipcMain.handle('skills:getAll', () => getSkills())
-ipcMain.handle('skills:create', (_, name: string, description: string | null, category: string | null, tags: string, content: string) =>
-  createSkill(name, description, category, tags, content)
-)
-ipcMain.handle('skills:update', (_, id: string, name: string, description: string | null, category: string | null, tags: string, content: string) =>
-  updateSkill(id, name, description, category, tags, content)
-)
-ipcMain.handle('skills:delete', (_, id: string) => deleteSkill(id))
-ipcMain.handle('skills:toggleFavorite', (_, id: string) => toggleSkillFavorite(id))
-
-ipcMain.handle('agents:getAll', () => getAgents())
-ipcMain.handle('agents:create', (_, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId?: number | null) =>
-  createAgent(name, description, role, systemPrompt, defaultSkillIds, tags, projectId ?? null)
-)
-ipcMain.handle('agents:update', (_, id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId?: number | null) =>
-  updateAgent(id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId ?? null)
-)
-ipcMain.handle('agents:delete', (_, id: string) => deleteAgent(id))
-ipcMain.handle('agents:toggleFavorite', (_, id: string) => toggleAgentFavorite(id))
-
-ipcMain.handle('executions:getAll', () => getExecutions())
-ipcMain.handle('executions:create', (_, agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) =>
-  createExecution(agentId, skillIds, userPrompt, finalPrompt, response)
-)
-ipcMain.handle('executions:delete', (_, id: string) => deleteExecution(id))
 
 // ── IPC: Links ────────────────────────────────────────────────────────────────
 // Links V2: canais `links:*` (server/links/rpc.ts), inclusive os seis legados, que passam pelo repositório V2.
@@ -1281,25 +1238,6 @@ ipcMain.handle('study:exportFolderFiles', async (_, topicId: number): Promise<{ 
   return { folder: studySlug(bundle.topic.name), files }
 })
 
-ipcMain.handle('skills:exportFile', async (_, id: string): Promise<ExportFile | null> => {
-  const skill = (await getSkills()).find((s) => s.id === id)
-  if (!skill) return null
-  return { name: `${skill.name}.skill.json`, mime: 'application/json', content: JSON.stringify(skill, null, 2) }
-})
-ipcMain.handle('skills:importData', async (_, obj: Partial<DbSkill> & { name?: string }) => {
-  if (!obj || !obj.name) return null
-  return importSkill(obj as Partial<DbSkill> & { name: string })
-})
-
-ipcMain.handle('agents:exportFile', async (_, id: string): Promise<ExportFile | null> => {
-  const agent = (await getAgents()).find((a) => a.id === id)
-  if (!agent) return null
-  return { name: `${agent.name}.agent.json`, mime: 'application/json', content: JSON.stringify(agent, null, 2) }
-})
-ipcMain.handle('agents:importData', async (_, obj: Partial<DbAgent> & { name?: string }) => {
-  if (!obj || !obj.name) return null
-  return importAgent(obj as Partial<DbAgent> & { name: string })
-})
 
 // ── IPC: AI (Claude CLI) ──────────────────────────────────────────────────────
 
@@ -1487,7 +1425,7 @@ ipcMain.handle('ai:start', async (_, params: AiStartParams) => {
       run.output = result
       if (params.save !== false) {
         try {
-          await createExecution(params.agentId ?? null, params.skillIds ?? '[]', params.userPrompt ?? '', montado.prompt, result)
+          await registrarExecucao(params.agentId ?? null, params.skillIds ?? '[]', params.userPrompt ?? '', montado.prompt, result)
         } catch {
           // saving is best-effort
         }
@@ -1526,12 +1464,11 @@ registerAiConvRpc((channel, fn) => ipcMain.handle(channel, fn), {
   projectWorkspaceRepos: (projectId) => workspaceRepoDirs(projectId),
   allowedToolsArgs: () => resolveAllowedToolsArgs(),
   systemPrompt: async (c) => {
-    const agente = c.agentId ? (await getAgents()).find((a) => a.id === c.agentId) ?? null : null
-    const all = c.skillIds.length ? await getSkills() : []
+    const { agente, skills } = await agenteESkills(c.agentId, c.skillIds)
     const m = await montarChamada('promptRunner.conversa', {
       contextoProjeto: await buildProjectContext(c.projectId),
       agente,
-      skills: c.skillIds.map((id) => all.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x),
+      skills,
       mensagem: ''
     })
     return m.sistema ?? ''

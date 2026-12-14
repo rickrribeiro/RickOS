@@ -542,40 +542,6 @@ export function createApi() {
       set: (tripId: number, item: string, checked: number) => invoke('tripDocs:set', tripId, item, checked)
     },
     // IA library
-    skills: {
-      getAll: () => invoke('skills:getAll'),
-      create: (name: string, description: string | null, category: string | null, tags: string, content: string) =>
-        invoke('skills:create', name, description, category, tags, content),
-      update: (id: string, name: string, description: string | null, category: string | null, tags: string, content: string) =>
-        invoke('skills:update', id, name, description, category, tags, content),
-      delete: (id: string) => invoke('skills:delete', id),
-      toggleFavorite: (id: string) => invoke('skills:toggleFavorite', id),
-      export: (id: string) => exportFile('skills:exportFile', id),
-      import: async () => {
-        const obj = await pickJson<unknown>()
-        return obj ? invoke('skills:importData', obj) : null
-      }
-    },
-    agents: {
-      getAll: () => invoke('agents:getAll'),
-      create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) =>
-        invoke('agents:create', name, description, role, systemPrompt, defaultSkillIds, tags, projectId),
-      update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) =>
-        invoke('agents:update', id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId),
-      delete: (id: string) => invoke('agents:delete', id),
-      toggleFavorite: (id: string) => invoke('agents:toggleFavorite', id),
-      export: (id: string) => exportFile('agents:exportFile', id),
-      import: async () => {
-        const obj = await pickJson<unknown>()
-        return obj ? invoke('agents:importData', obj) : null
-      }
-    },
-    executions: {
-      getAll: () => invoke('executions:getAll'),
-      create: (agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) =>
-        invoke('executions:create', agentId, skillIds, userPrompt, finalPrompt, response),
-      delete: (id: string) => invoke('executions:delete', id)
-    },
     links: linksApi(),
     estudos: estudosApi(),
     study: {

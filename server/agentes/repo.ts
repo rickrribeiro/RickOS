@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Agent, PromptExecution, Skill } from '../../shared/agentes'
 import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
 
 /**
@@ -19,49 +20,11 @@ function run(db: Conexao, sql: string, params: (string | number | null)[] = []):
   gravarAgora(db, sql, params)
 }
 
-export interface DbSkill {
-  id: string
-  name: string
-  description: string | null
-  category: string | null
-  tags: string // JSON array
-  content: string
-  isFavorite: number
-  usageCount: number
-  createdAt: string
-  updatedAt: string
-}
-
-export interface DbAgent {
-  id: string
-  name: string
-  description: string | null
-  role: string | null
-  systemPrompt: string
-  defaultSkillIds: string // JSON array
-  tags: string // JSON array
-  isFavorite: number
-  /** Projeto do agente; null = genérico. */
-  projectId: number | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface DbPromptExecution {
-  id: string
-  createdAt: string
-  agentId: string | null
-  skillIds: string // JSON array
-  userPrompt: string
-  finalPrompt: string
-  response: string | null
-}
-
 // ── Skills ──────────────────────────────────────────────────────────────────
 
-export async function getSkills(): Promise<DbSkill[]> {
+export async function getSkills(): Promise<Skill[]> {
   const db = await conexao()
-  return getAll<DbSkill>(db, 'SELECT * FROM skills ORDER BY isFavorite DESC, updatedAt DESC')
+  return getAll<Skill>(db, 'SELECT * FROM skills ORDER BY isFavorite DESC, updatedAt DESC')
 }
 
 export async function createSkill(
@@ -70,7 +33,7 @@ export async function createSkill(
   category: string | null,
   tags: string,
   content: string
-): Promise<DbSkill> {
+): Promise<Skill> {
   const db = await conexao()
   const now = new Date().toISOString()
   const id = randomUUID()
@@ -80,7 +43,7 @@ export async function createSkill(
      VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
     [id, name, description, category, tags, content, now, now]
   )
-  return getOne<DbSkill>(db, 'SELECT * FROM skills WHERE id = ?', [id])!
+  return getOne<Skill>(db, 'SELECT * FROM skills WHERE id = ?', [id])!
 }
 
 export async function updateSkill(
@@ -90,14 +53,14 @@ export async function updateSkill(
   category: string | null,
   tags: string,
   content: string
-): Promise<DbSkill> {
+): Promise<Skill> {
   const db = await conexao()
   run(
     db,
     'UPDATE skills SET name = ?, description = ?, category = ?, tags = ?, content = ?, updatedAt = ? WHERE id = ?',
     [name, description, category, tags, content, new Date().toISOString(), id]
   )
-  return getOne<DbSkill>(db, 'SELECT * FROM skills WHERE id = ?', [id])!
+  return getOne<Skill>(db, 'SELECT * FROM skills WHERE id = ?', [id])!
 }
 
 export async function deleteSkill(id: string): Promise<void> {
@@ -116,10 +79,10 @@ export async function incrementSkillUsage(id: string): Promise<void> {
 }
 
 /** Import a skill object; assigns a fresh id if the incoming id already exists (no clobber). */
-export async function importSkill(s: Partial<DbSkill> & { name: string }): Promise<DbSkill> {
+export async function importSkill(s: Partial<Skill> & { name: string }): Promise<Skill> {
   const db = await conexao()
   const now = new Date().toISOString()
-  const exists = s.id ? getOne<DbSkill>(db, 'SELECT id FROM skills WHERE id = ?', [s.id]) : null
+  const exists = s.id ? getOne<Skill>(db, 'SELECT id FROM skills WHERE id = ?', [s.id]) : null
   const id = exists || !s.id ? randomUUID() : s.id
   run(
     db,
@@ -137,14 +100,14 @@ export async function importSkill(s: Partial<DbSkill> & { name: string }): Promi
       now
     ]
   )
-  return getOne<DbSkill>(db, 'SELECT * FROM skills WHERE id = ?', [id])!
+  return getOne<Skill>(db, 'SELECT * FROM skills WHERE id = ?', [id])!
 }
 
 // ── Agents ──────────────────────────────────────────────────────────────────
 
-export async function getAgents(): Promise<DbAgent[]> {
+export async function getAgents(): Promise<Agent[]> {
   const db = await conexao()
-  return getAll<DbAgent>(db, 'SELECT * FROM agents ORDER BY isFavorite DESC, updatedAt DESC')
+  return getAll<Agent>(db, 'SELECT * FROM agents ORDER BY isFavorite DESC, updatedAt DESC')
 }
 
 export async function createAgent(
@@ -155,7 +118,7 @@ export async function createAgent(
   defaultSkillIds: string,
   tags: string,
   projectId: number | null = null
-): Promise<DbAgent> {
+): Promise<Agent> {
   const db = await conexao()
   const now = new Date().toISOString()
   const id = randomUUID()
@@ -165,7 +128,7 @@ export async function createAgent(
      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
     [id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId, now, now]
   )
-  return getOne<DbAgent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
+  return getOne<Agent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
 }
 
 export async function updateAgent(
@@ -177,14 +140,14 @@ export async function updateAgent(
   defaultSkillIds: string,
   tags: string,
   projectId: number | null = null
-): Promise<DbAgent> {
+): Promise<Agent> {
   const db = await conexao()
   run(
     db,
     'UPDATE agents SET name = ?, description = ?, role = ?, systemPrompt = ?, defaultSkillIds = ?, tags = ?, projectId = ?, updatedAt = ? WHERE id = ?',
     [name, description, role, systemPrompt, defaultSkillIds, tags, projectId, new Date().toISOString(), id]
   )
-  return getOne<DbAgent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
+  return getOne<Agent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
 }
 
 export async function deleteAgent(id: string): Promise<void> {
@@ -197,10 +160,10 @@ export async function toggleAgentFavorite(id: string): Promise<void> {
   run(db, 'UPDATE agents SET isFavorite = 1 - isFavorite WHERE id = ?', [id])
 }
 
-export async function importAgent(a: Partial<DbAgent> & { name: string }): Promise<DbAgent> {
+export async function importAgent(a: Partial<Agent> & { name: string }): Promise<Agent> {
   const db = await conexao()
   const now = new Date().toISOString()
-  const exists = a.id ? getOne<DbAgent>(db, 'SELECT id FROM agents WHERE id = ?', [a.id]) : null
+  const exists = a.id ? getOne<Agent>(db, 'SELECT id FROM agents WHERE id = ?', [a.id]) : null
   const id = exists || !a.id ? randomUUID() : a.id
   // Projeto só é mantido se existir neste banco (arquivo pode vir de outra instalação).
   const projectId =
@@ -223,14 +186,14 @@ export async function importAgent(a: Partial<DbAgent> & { name: string }): Promi
       now
     ]
   )
-  return getOne<DbAgent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
+  return getOne<Agent>(db, 'SELECT * FROM agents WHERE id = ?', [id])!
 }
 
 // ── Executions ────────────────────────────────────────────────────────────────
 
-export async function getExecutions(): Promise<DbPromptExecution[]> {
+export async function getExecutions(): Promise<PromptExecution[]> {
   const db = await conexao()
-  return getAll<DbPromptExecution>(db, 'SELECT * FROM prompt_executions ORDER BY createdAt DESC')
+  return getAll<PromptExecution>(db, 'SELECT * FROM prompt_executions ORDER BY createdAt DESC')
 }
 
 export async function createExecution(
@@ -239,7 +202,7 @@ export async function createExecution(
   userPrompt: string,
   finalPrompt: string,
   response: string | null
-): Promise<DbPromptExecution> {
+): Promise<PromptExecution> {
   return tx((db) => {
     const id = randomUUID()
     run(
@@ -256,7 +219,7 @@ export async function createExecution(
       // ignore malformed skillIds
     }
     for (const sid of Array.isArray(ids) ? ids : []) run(db, 'UPDATE skills SET usageCount = usageCount + 1 WHERE id = ?', [String(sid)])
-    return getOne<DbPromptExecution>(db, 'SELECT * FROM prompt_executions WHERE id = ?', [id])!
+    return getOne<PromptExecution>(db, 'SELECT * FROM prompt_executions WHERE id = ?', [id])!
   })
 }
 
