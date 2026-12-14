@@ -81,6 +81,8 @@ describe('arquitetura · violações plantadas são bloqueadas', () => {
     ['export type … from não contorna fronteira', { 'server/links/x.ts': "export type { A } from '../estudos/repo'\n", 'server/estudos/repo.ts': 'export type A = 1\n' }, 'interno-de-outro-dominio'],
     ['tipo via import("…") não contorna fronteira', { 'server/links/x.ts': "export type B = import('../estudos/repo').A\n", 'server/estudos/repo.ts': 'export type A = 1\n' }, 'interno-de-outro-dominio'],
     ['import = require(…) conta', { 'server/links/x.ts': "import r = require('../estudos/repo')\nexport const b = r\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
+    ['import() dinâmico literal não contorna fronteira', { 'server/links/x.ts': "export const c = () => import('../estudos/repo')\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
+    ['require() literal não contorna fronteira', { 'server/links/x.ts': "export const c = () => require('../estudos/repo')\n", 'server/estudos/repo.ts': 'export const a = 1\n' }, 'interno-de-outro-dominio'],
     ['import local que o compilador não resolve', { 'server/links/x.ts': "import { a } from './naoExiste'\nexport const b = a\n" }, 'import-nao-resolvido'],
     ['css local inexistente', { 'src/modules/links/A.tsx': "import './nao-existe.css'\n" }, 'import-nao-resolvido'],
     ['css local existente (permitido)', { 'src/modules/links/A.tsx': "import './a.css'\n", 'src/modules/links/a.css': '' }, null],
