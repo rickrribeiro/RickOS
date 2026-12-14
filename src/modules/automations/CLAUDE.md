@@ -1,0 +1,1 @@
+../../../server/automacoes/CLAUDE.md
