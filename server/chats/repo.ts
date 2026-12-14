@@ -2,6 +2,7 @@ import type { ChatLabel, ChatTemplate, ManualReplyState, ChatPriority } from '..
 import { normalizeNetwork } from '../../shared/chats'
 import type { RemoteAccount, RemoteChat } from './providers/types'
 import { all, one, exec, lastId, tx, ler as read, type Conexao } from '../database/sql'
+import { inserirTarefaNaTransacao } from '../tarefas/publico'
 export { tx, read }
 
 /**
@@ -548,12 +549,8 @@ export async function labelMap(entityType: 'chat' | 'contact'): Promise<Map<numb
 
 export async function createChatTodo(chatId: number, title: string, notes: string, dueDate: string | null, messageId: string | null): Promise<number> {
   return tx((db) => {
-    exec(
-      db,
-      "INSERT INTO todos (title, notes, status, priority, dueDate, source, aiGenerated, type, createdAt) VALUES (?, ?, 'todo', 0, ?, 'chats', 0, ?, ?)",
-      [title, notes, dueDate, dueDate ? 'lembrete' : 'projeto', nowIso()]
-    )
-    const todoId = lastId(db)
+    // operação multi-domínio de chats: a tarefa nasce pela API pública de tarefas, na MESMA transação do vínculo
+    const todoId = inserirTarefaNaTransacao(db, { title, notes, status: 'todo', priority: 0, dueDate, source: 'chats', aiGenerated: 0, type: dueDate ? 'lembrete' : 'projeto' })
     exec(db, 'INSERT OR IGNORE INTO chat_todos (chatId, todoId, messageId) VALUES (?, ?, ?)', [chatId, todoId, messageId])
     return todoId
   })

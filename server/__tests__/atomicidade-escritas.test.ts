@@ -457,3 +457,18 @@ rodarCasos('atomicidade · sincronizações e registros', [
     }
   }
 ])
+
+// Operações multi-domínio (Fase 5, complemento C): o módulo dono abre a transação e o outro domínio entra pela API
+// pública dele, na mesma transação. Interromper a última escrita não pode deixar a do outro domínio gravada.
+rodarCasos('atomicidade · multi-domínio', [
+  {
+    nome: 'chats.createChatTodo (dono: chats; tarefas por inserirTarefaNaTransacao)',
+    gatilho: 'BEFORE INSERT ON chat_todos',
+    preparar: async () => {
+      const chats = await import('../chats/repo')
+      const k = `demo:${Math.random()}`
+      const chatId = await inserir('INSERT INTO chats (key, providerId, accountKey, remoteId, network, createdAt) VALUES (?, ?, ?, ?, ?, ?)', [k, 'demo', 'demo:conta', k, 'whatsapp', '2026-01-01T00:00:00.000Z'])
+      return () => chats.createChatTodo(chatId, 'Responder', 'nota sintética', null, null)
+    }
+  }
+])

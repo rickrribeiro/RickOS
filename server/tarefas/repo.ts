@@ -132,6 +132,32 @@ export async function createTodo(
   return getOne<DbTodo>(db, 'SELECT * FROM todos WHERE id = ?', [id])!
 }
 
+/** Campos de uma tarefa criada por outro módulo dentro da transação dele. */
+export interface NovaTarefa {
+  title: string
+  notes: string | null
+  status: string
+  priority: number
+  dueDate: string | null
+  source: string
+  aiGenerated: number
+  type: string
+}
+
+/**
+ * Insere uma tarefa NA transação de quem chama e devolve o id. Para operações multi-domínio cujo dono é outro módulo
+ * (ex.: chats cria a tarefa e o vínculo com a conversa num tudo-ou-nada). Só o INSERT, como esses donos sempre
+ * fizeram: sem projeto e sem a detecção de "[Projeto]" / "#projeto" de createTodo.
+ */
+export function inserirTarefaNaTransacao(db: Conexao, t: NovaTarefa): number {
+  run(
+    db,
+    'INSERT INTO todos (title, notes, status, priority, dueDate, source, aiGenerated, type, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [t.title, t.notes, t.status, t.priority, t.dueDate, t.source, t.aiGenerated, t.type, new Date().toISOString()]
+  )
+  return lastInsertId(db)
+}
+
 export async function updateTodo(
   id: number,
   title: string,
