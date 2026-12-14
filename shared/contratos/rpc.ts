@@ -40,6 +40,11 @@ export const v = {
     descricao: `inteiro[${min === Number.MIN_SAFE_INTEGER ? '' : min}..${max === Number.MAX_SAFE_INTEGER ? '' : max}]`,
     validar: (x) => (Number.isSafeInteger(x) && (x as number) >= min && (x as number) <= max ? ok(x as number) : falha('inteiro fora da faixa'))
   }),
+  /** Um dos valores numéricos literais (enumeração numérica: `v.umNumero([0, 1, 2, 3] as const)`). */
+  umNumero: <const L extends readonly number[]>(valores: L): Validador<L[number]> => ({
+    descricao: valores.join('|'),
+    validar: (x) => (typeof x === 'number' && valores.includes(x) ? ok(x as L[number]) : falha(`esperado um de: ${valores.join(', ')}`))
+  }),
   booleano: (): Validador<boolean> => ({ descricao: 'booleano', validar: (x) => (typeof x === 'boolean' ? ok(x) : falha('booleano esperado')) }),
   /** Um dos valores literais. */
   um: <const L extends readonly string[]>(valores: L): Validador<L[number]> => ({
@@ -60,6 +65,35 @@ export const v = {
         if (tipo === 'object' ? typeof valor !== 'object' : typeof valor !== tipo) return falha(`campo ${k}: ${tipo} esperado`)
       }
       return ok(x as T)
+    }
+  }),
+  /**
+   * Objeto com campos validados um a um: `obrigatorios` têm de estar presentes (não `undefined`/`null`, salvo se o
+   * validador do campo aceitar, como `v.anulavel`); `opcionais` são validados só quando presentes. Chaves fora das
+   * duas listas passam sem mudança (clientes antigos mandam campos a mais; o domínio decide o que usar). O erro diz o
+   * campo e a regra, nunca o valor.
+   */
+  objetoCom: <O extends Record<string, Validador<unknown>>, P extends Record<string, Validador<unknown>> = Record<never, never>>(
+    obrigatorios: O,
+    opcionais?: P
+  ): Validador<{ [K in keyof O]: O[K] extends Validador<infer T> ? T : never } & { [K in keyof P]?: P[K] extends Validador<infer T> ? T : never }> => ({
+    descricao: `objeto{${[...Object.keys(obrigatorios), ...Object.keys(opcionais ?? {}).map((k) => `${k}?`)].join(', ')}}`,
+    validar: (x) => {
+      if (!ehObjeto(x)) return falha('objeto esperado')
+      const out: Record<string, unknown> = { ...x }
+      for (const [k, val] of Object.entries(obrigatorios)) {
+        const r = val.validar(x[k])
+        if (!r.ok) return falha(`campo ${k}: ${r.erro}`)
+        out[k] = r.valor
+      }
+      for (const [k, val] of Object.entries(opcionais ?? {})) {
+        if (x[k] === undefined) continue
+        const r = (val.opcional ? val : v.opcional(val)).validar(x[k])
+        if (!r.ok) return falha(`campo ${k}: ${r.erro}`)
+        if (r.valor === undefined) delete out[k]
+        else out[k] = r.valor
+      }
+      return ok(out as never)
     }
   }),
   /** Lista de no máximo `max` itens, cada um validado. */
@@ -109,8 +143,12 @@ export type TipoDeCanal = 'consulta' | 'comando'
 /** `remota`: qualquer cliente autenticado (desktop, web, celular). `local`: só deste computador (como CANAIS_SO_LOCAIS). */
 export type Visibilidade = 'remota' | 'local'
 
-/** Efeitos colaterais declarados. `ia` e `rede` saem do computador; `arquivo` grava fora do banco (capas, backups). */
-export type Efeito = 'banco' | 'arquivo' | 'rede' | 'ia'
+/**
+ * Efeitos colaterais declarados. `ia` e `rede` saem do computador; `arquivo` grava fora do banco (capas, backups);
+ * `processo` roda um programa local que muda estado fora do banco (git fetch/prune/branch, gh, abrir o editor, CLI).
+ * Ler com um programa sem mudar nada (git log/status) não é efeito: o canal continua consulta.
+ */
+export type Efeito = 'banco' | 'arquivo' | 'rede' | 'ia' | 'processo'
 
 /**
  * Origem do conteúdo que o canal DEVOLVE. `proprio`: digitado ou aprovado pelo usuário, ou calculado localmente.

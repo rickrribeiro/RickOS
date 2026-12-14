@@ -9,7 +9,7 @@ Dele saem:
 | tipos dos argumentos | inferidos dos validadores (`ArgsDe`); `v.opcional`/`v.reqId` no fim viram parâmetros opcionais |
 | tipo do retorno | `retorno<T>()` |
 | consulta × comando | `tipo`; consulta não declara efeitos, comando declara (`definirContrato` recusa o contrário) |
-| validação em tempo de execução | `validarArgs`: aridade, tipo, inteiro positivo, tamanho, enum; mensagem diz a posição, nunca o valor |
+| validação em tempo de execução | `validarArgs`: aridade, tipo, inteiro positivo, tamanho, enum de texto (`v.um`) ou de número (`v.umNumero`), objeto com campos obrigatórios/opcionais (`v.objetoCom`; chaves extras passam); mensagem diz a posição e o campo, nunca o valor |
 | visibilidade | `remota` (padrão: qualquer cliente autenticado) ou `local` (só deste computador, como `CANAIS_SO_LOCAIS`) |
 | registro no servidor | `registrarContrato(handle, contrato, impl)` (`server/contratos.ts`); faltar implementação = erro de tipo |
 | cliente do front | `clienteDe(contrato)` (`src/api/contratos.ts`); `window.api.<ns>` tipado sem lista de métodos à mão |
@@ -36,6 +36,10 @@ aqui transforma canais em ferramentas de IA. Cada campo do contrato tem uma clas
 IA, mensagem de terceiros, arquivo importado, erro de provedor, sem revisão do usuário): **não confiável**, um
 agente que o ler trata como dado, nunca como instrução. No Entretenimento: `novidades` e `radarEstado` (Radar) e
 `importarPrevia` (CSV); exclusões, importação e o Radar (`verificar`) estão marcados com `aprovacaoHumana`.
+
+`efeitos`: `banco`, `arquivo` (grava fora do banco), `rede`, `ia` e `processo` (roda um programa local que muda
+estado fora do banco: git fetch/prune/branch, `gh`, abrir o editor). Ler com um programa sem mudar nada (git log,
+status) não é efeito: o canal continua consulta.
 
 ## Adicionar um canal (módulo com contrato)
 
