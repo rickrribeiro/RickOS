@@ -45,7 +45,9 @@ Fronteira de código não é motivo para remover FK: estas protegem integridade 
 | `chat_todos` (mensagens) | `todos` (tarefas) | CASCADE |
 
 Referências sem FK (colunas soltas, legado): `tasks.projectId` e `tasks.studyNodeId` (timetracker → projetos,
-estudos) e as colunas `projectId` listadas em `PROJECT_REF_TABLES` (`queries.ts`), usadas para incorporar um projeto em outro.
+estudos) e as colunas `projectId` listadas em `PROJECT_REF_TABLES` (`server/projetos/repo.ts`), usadas para incorporar
+um projeto em outro: Projetos move as suas tabelas e chama, no mesmo `tx()`, `reatribuirProjetoNaTransacao` de
+tarefas, timetracker e promptRunner e `reatribuirProjetoDoUsoNaTransacao` de plataforma:ia (Fase 5b).
 
 ## Operações que escrevem em mais de um domínio
 
@@ -58,8 +60,9 @@ No motor nativo a atomicidade só existe dentro de `tx()`. Estado em `d358b77`:
 | `chats/repo.createChatTodo` (cria a tarefa e a ligação) | mensagens + tarefas | sim |
 | schema, migrações e seeds na abertura (`db.ts`) | todos | sim: transação de abertura `BEGIN IMMEDIATE … COMMIT` |
 
-O analisador só enxerga SQL literal: escritas por helper de outro módulo ou com nome de tabela em variável
-não aparecem como multidomínio. Operação nova desse tipo: o domínio que coordena chama, **dentro do mesmo
+O analisador só enxerga SQL literal, mais o nome de tabela num `${x}` quando `x` é uma lista constante de textos do
+mesmo arquivo (com `...OUTRA`) ou a variável de um `for (const x of LISTA)` sobre ela (Fase 5b). Escritas por helper
+de outro módulo ou com tabela vinda de parâmetro não aparecem como multidomínio. Operação nova desse tipo: o domínio que coordena chama, **dentro do mesmo
 `tx()`**, as funções síncronas dos donos (ex.: `createTodoSync(c, …)` exposta pela API pública de tarefas).
 
 ## Exceções legadas (baseline `scripts/arquitetura/baseline-dados.json`, só diminui)
