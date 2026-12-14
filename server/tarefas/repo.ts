@@ -158,6 +158,33 @@ export function inserirTarefaNaTransacao(db: Conexao, t: NovaTarefa): number {
   return lastInsertId(db)
 }
 
+/**
+ * Escritas em `todos` que outros donos fazem dentro da PRÓPRIA transação (Projetos: próxima ação e vínculos), com o
+ * mesmo SQL que eles usavam. Recebem a conexão de quem chama; não abrem transação nem gravam fora dela.
+ */
+export function inserirTarefaDeProjetoNaTransacao(db: Conexao, titulo: string, projectId: number): number {
+  run(
+    db,
+    'INSERT INTO todos (title, notes, status, priority, dueDate, projectId, source, aiGenerated, recurrence, type, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [titulo, null, 'todo', 0, null, projectId, 'projeto', 0, null, 'projeto', new Date().toISOString()]
+  )
+  return lastInsertId(db)
+}
+
+/** Conclui a tarefa e gera a próxima ocorrência, se recorrente (como concluir pela lista). */
+export function concluirTarefaNaTransacao(db: Conexao, id: number, quando: string): void {
+  run(db, "UPDATE todos SET status = 'done', doneAt = ? WHERE id = ?", [quando, id])
+  spawnRecurrenceIfNeeded(db, id)
+}
+
+export function vincularTarefaNaTransacao(db: Conexao, id: number, projectId: number | null, milestoneId: number | null): void {
+  run(db, 'UPDATE todos SET projectId = ?, milestoneId = ? WHERE id = ?', [projectId, milestoneId, id])
+}
+
+export function definirMarcoDaTarefaNaTransacao(db: Conexao, id: number, milestoneId: number | null): void {
+  run(db, 'UPDATE todos SET milestoneId = ? WHERE id = ?', [milestoneId, id])
+}
+
 export async function updateTodo(
   id: number,
   title: string,

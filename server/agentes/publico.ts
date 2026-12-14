@@ -1,6 +1,8 @@
 import type { Agent, PromptExecution, Skill } from '../../shared/agentes'
 import { createExecution, getAgents, getSkills } from './repo'
 
+export { desvincularAgentesDoProjetoNaTransacao } from './repo'
+
 /**
  * API pública do módulo `agentes` para o resto do servidor (ADR-A02): o que outros módulos podem pedir ao catálogo
  * sem conhecer as tabelas. Só leitura do catálogo e o registro de uma execução no histórico.

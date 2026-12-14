@@ -227,3 +227,8 @@ export async function deleteExecution(id: string): Promise<void> {
   const db = await conexao()
   run(db, 'DELETE FROM prompt_executions WHERE id = ?', [id])
 }
+
+/** Projeto excluído: os agentes dele viram genéricos, dentro da transação de quem exclui (Projetos). */
+export function desvincularAgentesDoProjetoNaTransacao(db: Conexao, projectId: number): void {
+  gravarAgora(db, 'UPDATE agents SET projectId = NULL WHERE projectId = ?', [projectId])
+}

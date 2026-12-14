@@ -1,6 +1,13 @@
 import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
 import { tt } from '../i18n'
-import { spawnRecurrenceIfNeeded, type DbTodo } from '../tarefas/publico'
+import { desvincularAgentesDoProjetoNaTransacao } from '../agentes/publico'
+import {
+  concluirTarefaNaTransacao,
+  definirMarcoDaTarefaNaTransacao,
+  inserirTarefaDeProjetoNaTransacao,
+  vincularTarefaNaTransacao,
+  type DbTodo
+} from '../tarefas/publico'
 import { TASK_WITH_TAG_SQL, type DbTaskWithTag } from '../timetracker/publico'
 
 /**
@@ -301,7 +308,7 @@ export async function deleteProject(id: number): Promise<void> {
   return tx((db) => {
     // o export do sql.js desliga o PRAGMA foreign_keys: o CASCADE não é confiável
     run(db, 'DELETE FROM project_repos WHERE projectId = ?', [id])
-    run(db, 'UPDATE agents SET projectId = NULL WHERE projectId = ?', [id]) // agente do projeto vira genérico
+    desvincularAgentesDoProjetoNaTransacao(db, id) // agente do projeto vira genérico
     run(db, 'DELETE FROM projects WHERE id = ?', [id])
   })
 }
@@ -466,12 +473,7 @@ function findNextActionTodo(db: Db, projectId: number, text: string, todoId: num
 function ensureNextActionTodo(db: Db, projectId: number, text: string, todoId: number | null): number {
   const found = findNextActionTodo(db, projectId, text, todoId)
   if (found != null) return found
-  run(
-    db,
-    'INSERT INTO todos (title, notes, status, priority, dueDate, projectId, source, aiGenerated, recurrence, type, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [text.trim(), null, 'todo', 0, null, projectId, 'projeto', 0, null, 'projeto', new Date().toISOString()]
-  )
-  return lastInsertId(db)
+  return inserirTarefaDeProjetoNaTransacao(db, text.trim(), projectId)
 }
 
 /** Conclui a próxima ação (fica no histórico) e já define a seguinte, se informada. */
@@ -490,8 +492,7 @@ export async function completeNextAction(
       // A tarefa da ação concluída também fecha.
       const doneId = findNextActionTodo(db, id, prev.nextAction, prev.nextActionTodoId)
       if (doneId != null) {
-        run(db, "UPDATE todos SET status = 'done', doneAt = ? WHERE id = ?", [now, doneId])
-        spawnRecurrenceIfNeeded(db, doneId)
+        concluirTarefaNaTransacao(db, doneId, now)
       }
     }
     const n = next && next.trim() ? next.trim() : null
@@ -635,14 +636,14 @@ export async function deleteProjectNote(id: number): Promise<void> {
 export async function linkTodosToProject(todoIds: number[], projectId: number | null, milestoneId: number | null = null): Promise<void> {
   return tx((db) => {
     for (const id of todoIds) {
-      run(db, 'UPDATE todos SET projectId = ?, milestoneId = ? WHERE id = ?', [projectId, milestoneId, id])
+      vincularTarefaNaTransacao(db, id, projectId, milestoneId)
     }
   })
 }
 
 export async function setTodoMilestone(todoId: number, milestoneId: number | null): Promise<void> {
   const db = await conexao()
-  run(db, 'UPDATE todos SET milestoneId = ? WHERE id = ?', [milestoneId, todoId])
+  definirMarcoDaTarefaNaTransacao(db, todoId, milestoneId)
 }
 
 // ── Números por projeto (horas, tarefas, atividade) ──
