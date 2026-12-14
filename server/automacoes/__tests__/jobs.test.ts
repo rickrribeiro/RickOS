@@ -100,7 +100,7 @@ describe('automações · ciclo de vida dos jobs (manifesto)', () => {
   })
 
   it('primeiro tick no atraso, depois a cada intervalo; iniciar de novo não duplica; desligar para tudo', async () => {
-    const { jobPeriodico } = await import('../job')
+    const { jobPeriodico } = await import('../../jobs')
     let ticks = 0
     const job = jobPeriodico('teste.periodico', 'x', 1000, 5000, async () => void ticks++)
     const desligar = job.iniciar()
@@ -124,7 +124,7 @@ describe('automações · ciclo de vida dos jobs (manifesto)', () => {
   })
 
   it('tick não começa enquanto o anterior roda; erro no tick não derruba e o próximo roda', async () => {
-    const { jobPeriodico } = await import('../job')
+    const { jobPeriodico } = await import('../../jobs')
     let inicios = 0
     let liberar: () => void = () => undefined
     let falhar = false
@@ -202,7 +202,7 @@ describe('automações · agentes agendados (executor falso)', () => {
     try {
       const repo = await import('../repo')
       const { rodarAgendados } = await import('../agendados')
-      const { jobPeriodico } = await import('../job')
+      const { jobPeriodico } = await import('../../jobs')
       const j = await repo.createScheduledJob('Lento', 'prompt do lento', 0)
       let execucoes = 0
       let liberar: () => void = () => undefined
@@ -346,7 +346,7 @@ describe('automações · fail-stop', () => {
     const dbm = await import('../../database/db')
     const sql = await import('../../database/sql')
     const { rodarAgendados } = await import('../agendados')
-    const { jobPeriodico } = await import('../job')
+    const { jobPeriodico } = await import('../../jobs')
     await repo.createScheduledJob('Bloqueado', 'p', 0)
     await sql.tx((c) => void c.run('CREATE TABLE IF NOT EXISTS t_failstop (v TEXT)'))
     if (process.env.RICKOS_MOTOR_BANCO === 'sqljs') dbm.injetarFalhaDeGravacao({ etapa: 'rename', codigo: 'EIO' })

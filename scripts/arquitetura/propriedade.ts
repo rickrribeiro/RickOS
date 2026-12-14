@@ -75,6 +75,7 @@ export const PREFIXOS_SETTINGS: [RegExp, string][] = [
   [/^(study_|estudos\.|knowledge_base$)/, 'estudos'],
   [/^weekly_review_/, 'home'],
   [/^language$/, 'plataforma:servidor'],
+  [/^plataforma_jobs$/, 'plataforma:servidor'],
 ]
 const ESTADO_INTERNO = /(_last(_sync|_review|_error)?|_last_sync_error|_error_at|_autosync_month|_pending|_report|_reads|_ignored|_today_focus)$/
 const FLAG = /(_enabled|_auto|_realtime|_autosync)$/

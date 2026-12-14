@@ -1,7 +1,7 @@
 import { contratoJobs, contratoRules } from '../../shared/automacoesContrato'
 import { definirModuloServidor } from '../manifesto'
 import { tickDosAgendados } from './agendados'
-import { jobPeriodico } from './job'
+import { jobPeriodico } from '../jobs'
 import { MIGRACAO_ESTADO_DOS_AGENDADOS } from './migracoes'
 import { PORTAS_PADRAO } from './portas'
 import { avaliarRegras } from './regras'
