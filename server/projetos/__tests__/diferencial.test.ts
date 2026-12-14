@@ -22,7 +22,7 @@ fixarRelogioEIds('2026-05-04T09:30:00.000Z')
 
 /** Funções do domínio, de onde estiverem (o roteiro não muda quando o código muda de arquivo). */
 async function proj() {
-  return { ...(await import('../../database/queries')) }
+  return { ...(await import('../../database/queries')), ...(await import('../repo')) }
 }
 
 it('Projetos: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {

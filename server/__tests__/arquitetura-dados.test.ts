@@ -60,6 +60,6 @@ describe('arquitetura · propriedade dos dados', () => {
   it('o analisador enxerga SQL real do repositório (não está cego)', () => {
     const us = usos()
     assert.ok(us.some((x) => x.arquivo === 'server/entretenimento/repo.ts' && x.escreve.includes('ent_works')))
-    assert.ok(us.some((x) => x.arquivo === 'server/database/queries.ts' && x.funcao === 'deleteProject' && x.escreveEmTx.includes('projects')))
+    assert.ok(us.some((x) => x.arquivo === 'server/projetos/repo.ts' && x.funcao === 'deleteProject' && x.escreveEmTx.includes('projects')))
   })
 })

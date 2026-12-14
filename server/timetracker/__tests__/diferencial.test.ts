@@ -19,7 +19,7 @@ fixarRelogioEIds('2026-03-10T15:00:00.000Z')
 
 /** Funções do domínio, de onde estiverem (o roteiro não muda quando o código muda de arquivo). */
 async function tt() {
-  return { ...(await import('../../database/queries')), ...(await import('../repo')) }
+  return { ...(await import('../../database/queries')), ...(await import('../repo')), ...(await import('../../projetos/repo')) }
 }
 
 it('Time Tracker: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {

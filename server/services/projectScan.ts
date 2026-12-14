@@ -1,7 +1,8 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getProjects, getProjectRepos, getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../database/queries'
+import { getProjects, getProjectRepos } from '../projetos/repo'
 
 /**
  * Sugestões de projetos: lê a pasta de projetos do computador (padrão ~/Projects)

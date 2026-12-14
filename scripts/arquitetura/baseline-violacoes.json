@@ -39,7 +39,6 @@
  "dominio-para-hub | server/services/news.ts -> server/database/queries.ts",
  "dominio-para-hub | server/services/pluggy.ts -> server/database/queries.ts",
  "dominio-para-hub | server/services/projectHub.ts -> server/database/queries.ts",
- "dominio-para-hub | server/services/projectRepos.ts -> server/database/queries.ts",
  "dominio-para-hub | server/services/projectScan.ts -> server/database/queries.ts",
  "dominio-para-hub | shared/prompts/mensagens/resumo.ts -> shared/prompts/exemplos.ts",
  "dominio-para-hub | shared/prompts/mensagens/sugerirRespostas.ts -> shared/prompts/exemplos.ts",

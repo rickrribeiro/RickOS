@@ -14,6 +14,7 @@ import * as q from '../database/queries'
 import * as tarefas from '../tarefas/repo'
 import * as timetracker from '../timetracker/repo'
 import * as financas from '../financas/repo'
+import * as projetos from '../projetos/repo'
 import * as agentes from '../agentes/repo'
 
 before(() => {
@@ -63,7 +64,7 @@ export function rodarCasos(titulo: string, casos: Caso[]): void {
   })
 }
 
-const projeto = async (): Promise<q.DbProject> => q.createProject(`p-${Math.random()}`, null, null, '#123456')
+const projeto = async (): Promise<projetos.DbProject> => projetos.createProject(`p-${Math.random()}`, null, null, '#123456')
 
 rodarCasos('atomicidade · projetos e tags', [
   {
@@ -80,9 +81,9 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: 'BEFORE INSERT ON project_repos WHEN NEW.sortOrder = 1',
     preparar: async () => {
       const p = await projeto()
-      await q.setProjectRepos(p.id, [{ name: 'antigo', path: '/caminho/sintetico/antigo', githubRepoUrl: null }])
+      await projetos.setProjectRepos(p.id, [{ name: 'antigo', path: '/caminho/sintetico/antigo', githubRepoUrl: null }])
       return () =>
-        q.setProjectRepos(p.id, [
+        projetos.setProjectRepos(p.id, [
           { name: 'a', path: '/caminho/sintetico/a', githubRepoUrl: null },
           { name: 'b', path: '/caminho/sintetico/b', githubRepoUrl: null }
         ])
@@ -93,9 +94,9 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: 'BEFORE DELETE ON projects',
     preparar: async () => {
       const p = await projeto()
-      await q.setProjectRepos(p.id, [{ name: 'a', path: '/caminho/sintetico/a', githubRepoUrl: null }])
+      await projetos.setProjectRepos(p.id, [{ name: 'a', path: '/caminho/sintetico/a', githubRepoUrl: null }])
       await agentes.createAgent('agente', null, null, 'prompt', '[]', '[]', p.id)
-      return () => q.deleteProject(p.id)
+      return () => projetos.deleteProject(p.id)
     }
   },
   {
@@ -109,7 +110,7 @@ rodarCasos('atomicidade · projetos e tags', [
       await inserir("INSERT INTO todos (title, status, projectId, createdAt) VALUES ('t', 'todo', ?, '2026-01-01T00:00:00.000Z')", [antigo.id])
       await inserir("INSERT INTO tasks (title, startTime, projectId) VALUES ('h', '2026-01-01T10:00:00.000Z', ?)", [antigo.id])
       await inserir("INSERT INTO project_milestones (projectId, title, createdAt) VALUES (?, 'marco', '2026-01-01T00:00:00.000Z')", [antigo.id])
-      return () => q.absorbProject(destino.id, antigo.id)
+      return () => projetos.absorbProject(destino.id, antigo.id)
     }
   },
   {
@@ -117,7 +118,7 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: "BEFORE INSERT ON project_events WHEN NEW.kind = 'proxima_acao'",
     preparar: async () => {
       const p = await projeto()
-      return () => q.setProjectStatus(p.id, 'pausado', { reason: 'motivo', nextAction: 'próximo passo' })
+      return () => projetos.setProjectStatus(p.id, 'pausado', { reason: 'motivo', nextAction: 'próximo passo' })
     }
   },
   {
@@ -125,8 +126,8 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: "BEFORE INSERT ON project_events WHEN NEW.kind = 'proxima_acao'",
     preparar: async () => {
       const p = await projeto()
-      await q.setProjectStatus(p.id, 'foco', { nextAction: 'primeira' })
-      return () => q.completeNextAction(p.id, 'segunda')
+      await projetos.setProjectStatus(p.id, 'foco', { nextAction: 'primeira' })
+      return () => projetos.completeNextAction(p.id, 'segunda')
     }
   },
   {
@@ -134,23 +135,23 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: 'BEFORE INSERT ON project_events',
     preparar: async () => {
       const p = await projeto()
-      return () => q.createProjectCycle(p.id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      return () => projetos.createProjectCycle(p.id, 'ciclo', null, '2026-01-01', '2026-02-01')
     }
   },
   {
     nome: 'extendProjectCycle',
     gatilho: 'BEFORE INSERT ON project_events',
     preparar: async () => {
-      const c = await q.createProjectCycle((await projeto()).id, 'ciclo', null, '2026-01-01', '2026-02-01')
-      return () => q.extendProjectCycle(c.id, '2026-03-01', 'motivo')
+      const c = await projetos.createProjectCycle((await projeto()).id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      return () => projetos.extendProjectCycle(c.id, '2026-03-01', 'motivo')
     }
   },
   {
     nome: 'closeProjectCycle',
     gatilho: 'BEFORE INSERT ON project_events',
     preparar: async () => {
-      const c = await q.createProjectCycle((await projeto()).id, 'ciclo', null, '2026-01-01', '2026-02-01')
-      return () => q.closeProjectCycle(c.id, 'concluido', null)
+      const c = await projetos.createProjectCycle((await projeto()).id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      return () => projetos.closeProjectCycle(c.id, 'concluido', null)
     }
   },
   {
@@ -158,10 +159,10 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: 'BEFORE DELETE ON project_cycles',
     preparar: async () => {
       const p = await projeto()
-      const c = await q.createProjectCycle(p.id, 'ciclo', null, '2026-01-01', '2026-02-01')
-      const m = await q.createProjectMilestone(p.id, 'marco', null)
+      const c = await projetos.createProjectCycle(p.id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      const m = await projetos.createProjectMilestone(p.id, 'marco', null)
       await sql.tx((cx) => cx.run('UPDATE project_milestones SET cycleId = ? WHERE id = ?', [c.id, m.id]))
-      return () => q.deleteProjectCycle(c.id)
+      return () => projetos.deleteProjectCycle(c.id)
     }
   },
   {
@@ -169,7 +170,7 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: 'BEFORE INSERT ON project_events',
     preparar: async () => {
       const p = await projeto()
-      return () => q.saveProjectNote({ projectId: p.id, kind: 'decisao', title: 'decisão', body: null, url: null })
+      return () => projetos.saveProjectNote({ projectId: p.id, kind: 'decisao', title: 'decisão', body: null, url: null })
     }
   },
   {
@@ -179,7 +180,7 @@ rodarCasos('atomicidade · projetos e tags', [
       const p = await projeto()
       const a = await tarefas.createTodo('primeira', null, 'todo', 'manual')
       const b = await tarefas.createTodo('segunda', null, 'todo', 'manual')
-      return () => q.linkTodosToProject([a.id, b.id], p.id)
+      return () => projetos.linkTodosToProject([a.id, b.id], p.id)
     }
   }
 ])
@@ -500,7 +501,7 @@ describe('fusão de projetos · comportamento atual registrado (Fase 5, não cor
     await inserir("INSERT INTO project_milestones (projectId, title, createdAt) VALUES (?, 'marco do antigo', '2026-01-01T00:00:00.000Z')", [antigo.id])
     await sql.tx((c) => c.run(`CREATE TRIGGER teste_interromper BEFORE UPDATE ON project_milestones BEGIN SELECT RAISE(ABORT, 'interrompido pelo teste'); END`))
     try {
-      await q.absorbProject(destino.id, antigo.id) // não rejeita
+      await projetos.absorbProject(destino.id, antigo.id) // não rejeita
     } finally {
       await sql.tx((c) => c.run('DROP TRIGGER IF EXISTS teste_interromper'))
     }
@@ -518,10 +519,10 @@ describe('próxima ação pelo patch · comportamento atual registrado (Fase 5, 
     // sugerida (Fase 6 ou ao mover Projetos com contrato): envolver as escritas numa tx() síncrona.
     const ac = await import('../database/autocommit')
     const p = await projeto()
-    await assert.rejects(q.patchProject(p.id, { nextAction: 'passo sintético' }, { linkTodo: true }), ac.ErroDeAutocommit)
+    await assert.rejects(projetos.patchProject(p.id, { nextAction: 'passo sintético' }, { linkTodo: true }), ac.ErroDeAutocommit)
     ac.definirModoDoDetector('desligado')
     try {
-      const r = await q.patchProject(p.id, { nextAction: 'passo sintético 2' }, { linkTodo: true })
+      const r = await projetos.patchProject(p.id, { nextAction: 'passo sintético 2' }, { linkTodo: true })
       assert.ok(r.nextActionTodoId, 'como em produção: conclui e vincula a tarefa')
     } finally {
       ac.definirModoDoDetector(null)

@@ -2,7 +2,7 @@ import { execFile } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getProjects, getProjectRepos, setProjectRepos, projectRefCounts, absorbProject, DbProject, DbProjectRepo } from '../database/queries'
+import { getProjects, getProjectRepos, setProjectRepos, projectRefCounts, absorbProject, DbProject, DbProjectRepo } from '../projetos/repo'
 import { tt } from '../i18n'
 
 /**

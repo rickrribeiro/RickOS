@@ -1,23 +1,8 @@
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
-import {
-  getProjects,
-  getProject,
-  getProjectRepos,
-  getProjectNumbers,
-  getProjectMilestones,
-  getProjectCycles,
-  getGithubIssues,
-  getSetting,
-  setSetting,
-  patchProject,
-  addProjectEvent,
-  getProjectCycle,
-  setCycleChangelog,
-  DbProject,
-  DbProjectCycle
-} from '../database/queries'
+import { getGithubIssues, getSetting, setSetting } from '../database/queries'
+import { getProjects, getProject, getProjectRepos, getProjectNumbers, getProjectMilestones, getProjectCycles, patchProject, addProjectEvent, getProjectCycle, setCycleChangelog, DbProject, DbProjectCycle } from '../projetos/repo'
 import { getTodos } from '../tarefas/publico'
 import { upsertRecurringBlock, deleteRecurringBlock } from './google'
 import { gitQuiet } from './gitscan'

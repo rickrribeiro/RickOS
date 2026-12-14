@@ -1,16 +1,8 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import {
-  getProject,
-  getSetting,
-  getDelegation,
-  getDelegations,
-  createDelegation,
-  updateDelegation,
-  addProjectEvent,
-  DbProjectDelegation
-} from '../database/queries'
+import { getSetting } from '../database/queries'
+import { getProject, getDelegation, getDelegations, createDelegation, updateDelegation, addProjectEvent, DbProjectDelegation } from '../projetos/repo'
 import { gitQuiet, scanGit, createPullRequest } from './gitscan'
 import { notify } from './notifications'
 import { broadcast } from '../events'
