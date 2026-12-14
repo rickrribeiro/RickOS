@@ -42,6 +42,7 @@ token no topo do arquivo; o sonnet o viu na primeira tentativa.
 | `npm run verificar:snapshot [-- --escopo <modulo>]` | antes de cada commit, com outros agentes por perto: valida a **árvore exata do index** num mini-repositório descartável (só o staged; nada unstaged, não rastreado ou ignorado), com o node_modules da origem só se o lockfile bater; grava a aprovação por (base, árvore) |
 | `npm run verificar:snapshot -- --conferir` | o index atual já foi aprovado? (mudou um byte, não) |
 | `npm run verificar:snapshot -- --commit <rev>` | a árvore de um commit (ex.: resultado integrado de uma tarefa) contra o pai |
+| `npm run integrar -- --tarefa <pasta\|ref> --nome <n> [--escopo <modulo>] [--aplicar]` | integra o resultado de uma tarefa isolada, em série: materializa, preserva, confere escopo, integra em memória, valida o integrado por snapshot; só faz fast-forward com `--aplicar` |
 | `npm run verificar:intervalo` | antes do push: typecheck de cada commit publicado do intervalo + ratchet |
 | `npm run arquitetura:demonstracao` | prova que canal, página e migração novos ficam no Entretenimento |
 | `npm run check:privacy` | dados pessoais e segredos (repo público) |
@@ -67,3 +68,22 @@ package.json que não bate com o lockfile: recusa antes de rodar (saída 2). Ind
 aprovação só da árvore validada e saída 3. SIGINT/SIGTERM limpam a pasta; pasta de processo morto por SIGKILL é
 removida na execução seguinte. Escolhido em vez de worktree temporária (`git worktree add` registra a worktree no
 repositório e dispara `post-checkout`) e de cópia da worktree (levaria o que não está staged).
+
+### Integração serial de tarefas (6A.5)
+
+`scripts/snapshot/integracao.ts`. Não há gerenciador de worktrees novo: a tarefa roda isolada no que já existe
+(worktree nativa do Claude Code, `--worktree`/`.claude/worktrees/`; worktree do Prompt Runner e das delegações,
+`server/aiconv/git.ts`). Agente só leitura ou que produz relatório não precisa de worktree; só quem muda código.
+Integração, uma por vez por repositório (fila `pastaDaFila('integracao')` + fila no processo):
+
+1. **materializa** o resultado num commit: worktree da tarefa = HEAD dela + o não commitado (index temporário, com o
+   `.gitignore` e o excludesFile do usuário; a worktree não é tocada); ou um ref. Fica em `refs/rickos/resultados/`.
+2. **escopo**: arquivos desde a base da tarefa; fora do módulo (`escopo.ts`) = recusa.
+3. **integra em memória** sobre o HEAD do alvo (`git merge-tree --write-tree`, sem worktree nem index); conflito =
+   recusa com a lista. O commit integrado (pai = alvo, um só pai) fica em `refs/rickos/integracoes/`.
+4. **valida** a árvore integrada por snapshot (`--commit`), contra o alvo.
+5. **aplica** só com `--aplicar`, por fast-forward, se a branch ainda está no alvo validado, com hooks desligados.
+
+Qualquer recusa deixa a branch como estava e o resultado na ref preservada (apagar: `git update-ref -d <ref>`).
+Limitações: os commits da tarefa viram um commit só ao integrar sobre um alvo que andou; não há limpeza automática
+de worktrees nem de refs preservadas.
