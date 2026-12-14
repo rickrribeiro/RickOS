@@ -288,3 +288,45 @@ export type EstadoDaValidacao = (typeof ESTADOS_DE_VALIDACAO)[number]
 /** Os estados do `npm run integrar` (scripts/snapshot/integracao.ts). Nada é aplicado pela Central. */
 export const ESTADOS_DE_INTEGRACAO = ['integravel', 'aplicado', 'falhou-validacao', 'conflito', 'fora-do-escopo', 'recusado', 'alvo-mudou'] as const
 export type EstadoDaIntegracao = (typeof ESTADOS_DE_INTEGRACAO)[number]
+
+// ── Resultados (Fase 6B.9) ─────────────────────────────────────────────────────────────────────────────────────
+
+const COMMIT = /^[0-9a-f]{7,64}$/
+const REF_DE_RESULTADO = /^refs\/rickos\/resultados\/[A-Za-z0-9._\/-]{1,180}$/
+
+/** Relato de um resultado: o commit é a identidade; validação e integração são do commit, nunca da sessão. */
+export interface RelatoDeResultado {
+  motor: Motor
+  sessao: string
+  tarefa: string | null
+  resultado: string
+  refResultado: string | null
+  validacao: EstadoDaValidacao | null
+  integracao: EstadoDaIntegracao | null
+  alvo: string | null
+  integrado: string | null
+  em: string
+}
+
+export function validarRelatoDeResultado(x: unknown, o: { instancia: string; agora?: number }): { ok: true; relato: RelatoDeResultado } | { ok: false; erro: string } {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return { ok: false, erro: 'resultado: objeto esperado' }
+  const b = x as Record<string, unknown>
+  if (JSON.stringify(b).length > LIMITES_DO_ENVELOPE.bytes) return { ok: false, erro: 'resultado: grande demais' }
+  if (b.v !== VERSAO_DO_ENVELOPE) return { ok: false, erro: 'resultado: versão não suportada' }
+  if (b.instancia !== o.instancia) return { ok: false, erro: 'resultado: de outra instância' }
+  if (!(MOTORES as readonly unknown[]).includes(b.motor)) return { ok: false, erro: 'resultado: motor inválido' }
+  if (!ehTexto(b.sessao, LIMITES_DO_ENVELOPE.sessao) || !ID_SEGURO.test(b.sessao)) return { ok: false, erro: 'resultado: sessão inválida' }
+  if (typeof b.resultado !== 'string' || !COMMIT.test(b.resultado)) return { ok: false, erro: 'resultado: commit inválido' }
+  const opc = <T>(v: unknown, ok: (v: unknown) => boolean): T | null | undefined => (v === undefined || v === null ? null : ok(v) ? (v as T) : undefined)
+  const tarefa = opc<string>(b.tarefa, (v) => ehTexto(v, LIMITES_DO_ENVELOPE.tarefa))
+  const refResultado = opc<string>(b.refResultado, (v) => typeof v === 'string' && REF_DE_RESULTADO.test(v) && !v.includes('..'))
+  const validacao = opc<EstadoDaValidacao>(b.validacao, (v) => (ESTADOS_DE_VALIDACAO as readonly unknown[]).includes(v))
+  const integracao = opc<EstadoDaIntegracao>(b.integracao, (v) => (ESTADOS_DE_INTEGRACAO as readonly unknown[]).includes(v))
+  const alvo = opc<string>(b.alvo, (v) => typeof v === 'string' && COMMIT.test(v))
+  const integrado = opc<string>(b.integrado, (v) => typeof v === 'string' && COMMIT.test(v))
+  for (const [k, v] of Object.entries({ tarefa, refResultado, validacao, integracao, alvo, integrado })) if (v === undefined) return { ok: false, erro: `resultado: ${k} inválido` }
+  const t = typeof b.em === 'string' ? Date.parse(b.em) : NaN
+  if (!Number.isFinite(t)) return { ok: false, erro: 'resultado: data inválida' }
+  const em = new Date(Math.min(t, (o.agora ?? Date.now()) + LIMITES_DO_ENVELOPE.futuroMs)).toISOString()
+  return { ok: true, relato: { motor: b.motor as Motor, sessao: b.sessao, tarefa: tarefa!, resultado: b.resultado, refResultado: refResultado!, validacao: validacao!, integracao: integracao!, alvo: alvo!, integrado: integrado!, em } }
+}

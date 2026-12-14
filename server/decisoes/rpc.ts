@@ -1,12 +1,13 @@
 import crypto from 'node:crypto'
 import { eventoDoHook, filtrarPayloadDeHook } from '../../shared/decisoes/adaptadores'
 import { contratoDecisoes, type RespostaDoRegistro } from '../../shared/decisoes/contrato'
-import { MOTORES, VERSAO_DO_ENVELOPE, estadoExibido, validarEnvelope, type EnvelopeDeEvento, type Motor } from '../../shared/decisoes/modelo'
+import { MOTORES, VERSAO_DO_ENVELOPE, estadoExibido, validarEnvelope, validarRelatoDeResultado, type EnvelopeDeEvento, type Motor } from '../../shared/decisoes/modelo'
 import { registrarContrato, type Handle } from '../contratos'
 import { aoTelemetria, type TelemetriaDeExecucao } from '../ia/telemetria'
 import { projetoDaPasta } from '../projetos/publico'
 import { chamadaRemota } from '../seguranca'
-import { cancelar, consultar, encerrar, entregar, listar, responder, sessoesAguardandoDecisao, solicitar } from './decisoes'
+import { cancelar, consultar, encerrar, entregar, exigirPessoa, listar, responder, sessoesAguardandoDecisao, solicitar } from './decisoes'
+import { listarResultados, registrarResultado, sessoesValidando } from './resultados'
 import { ativarCredenciais, credenciaisAtivas, revogarCredenciais } from './credenciais'
 import { instanciaLocal, paraInterface, registrarEvento, sessoes, type Correlacao } from './observacao'
 
@@ -89,10 +90,20 @@ export function registerDecisoesRpc(handle: Handle): void {
     sessoes: async () => {
       const remoto = chamadaRemota()
       const aguardando = await sessoesAguardandoDecisao()
+      const validando = await sessoesValidando()
       return (await sessoes()).map((s) => {
         const x = paraInterface(s, remoto)
-        return { ...x, estado: estadoExibido(x.estadoObservado, { decisaoBloqueantePendente: aguardando.has(`${s.motor}|${s.sessao}`), validando: false }) }
+        return { ...x, estado: estadoExibido(x.estadoObservado, { decisaoBloqueantePendente: aguardando.has(`${s.motor}|${s.sessao}`), validando: validando.has(`${s.motor}|${s.sessao}`) }) }
       })
+    },
+    resultado: async (x) => {
+      const r = validarRelatoDeResultado(x, { instancia: await instanciaLocal() })
+      if (!r.ok) throw new Error(r.erro)
+      return registrarResultado(r.relato)
+    },
+    resultados: async () => {
+      exigirPessoa()
+      return listarResultados()
     },
     solicitar: (p) => solicitar(p),
     consultar: (id, ticket) => consultar(id, ticket),

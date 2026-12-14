@@ -1,5 +1,5 @@
 import { canal, definirContrato, retorno, v } from '../contratos/rpc'
-import type { Alternativa, EstadoDaDecisao, EstadoDaSessao, Motor, OrigemDaSessao, RespostaHumana, TipoDeDecisao } from './modelo'
+import type { Alternativa, EstadoDaDecisao, EstadoDaIntegracao, EstadoDaValidacao, EstadoDaSessao, Motor, OrigemDaSessao, RespostaHumana, TipoDeDecisao } from './modelo'
 
 /**
  * Contrato público do módulo `decisoes` (Central de Decisões; implementação: server/decisoes/rpc.ts; cliente:
@@ -85,6 +85,24 @@ export interface DecisaoParaInterface {
   encerradaEm: string | null
 }
 
+/** Resultado relatado: validação e integração do COMMIT. */
+export interface ResultadoParaInterface {
+  id: string
+  motor: Motor
+  sessao: string
+  tarefa: string | null
+  resultado: string
+  refResultado: string | null
+  validacao: EstadoDaValidacao | null
+  validacaoEm: string | null
+  integracao: EstadoDaIntegracao | null
+  integracaoEm: string | null
+  alvo: string | null
+  integrado: string | null
+  relatadoEm: string
+  criadoEm: string
+}
+
 /** O que o agente recebe ao consultar: a decisão humana, rotulada como tal. */
 export interface RespostaParaAgente {
   id: string
@@ -144,6 +162,15 @@ export const contratoDecisoes = definirContrato('decisoes', {
     agente: pedidoDeAgente,
     descricao: 'Agente cancela o próprio pedido pendente (ticket). Token de agente.'
   }),
+  resultado: canal({
+    visibilidade: 'local',
+    tipo: 'comando',
+    args: [v.objeto<Record<string, unknown>>()],
+    retorno: retorno<{ id: string; atrasado: boolean }>(),
+    agente: { sensibilidade: 'pessoal', efeitos: ['banco'], reversivel: 'sim', aprovacaoHumana: false, duracaoTipicaMs: 50, conteudo: 'externo' },
+    descricao: 'Relato de resultado (validação/integração por commit). Token de observação; nada é aplicado.'
+  }),
+  resultados: canal({ tipo: 'consulta', args: [], retorno: retorno<ResultadoParaInterface[]>(), agente: leitura, descricao: 'Resultados relatados, mais recentes primeiro.' }),
   pendentes: canal({ tipo: 'consulta', args: [], retorno: retorno<DecisaoParaInterface[]>(), agente: leitura, descricao: 'Decisões pendentes, bloqueantes e mais antigas primeiro. Só a pessoa.' }),
   historico: canal({ tipo: 'consulta', args: [], retorno: retorno<DecisaoParaInterface[]>(), agente: leitura, descricao: 'Decisões respondidas, canceladas e encerradas. Só a pessoa.' }),
   responder: canal({

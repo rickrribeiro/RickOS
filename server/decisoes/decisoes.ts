@@ -63,7 +63,7 @@ const hash = (t: string): string => crypto.createHash('sha256').update(t).digest
 const agora = (): string => new Date().toISOString()
 const avisar = (id: string): void => broadcast('decisoes:update', { tipo: 'decisao', id })
 
-function exigirPessoa(): string {
+export function exigirPessoa(): string {
   const c = credencialDaChamada()
   if (c === 'cookie' || c === 'bearer') return `humano:${c}`
   if (c === undefined) return 'humano:interno'

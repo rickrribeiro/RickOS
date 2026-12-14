@@ -8,7 +8,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import type { DecisaoParaInterface, RespostaParaAgente, SessaoObservada } from '../../../shared/decisoes/contrato'
+import type { DecisaoParaInterface, RespostaParaAgente, ResultadoParaInterface, SessaoObservada } from '../../../shared/decisoes/contrato'
 
 const RAIZ = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-dec-dec-')))
 const HOME = path.join(RAIZ, 'home')
@@ -229,6 +229,61 @@ describe('Prompt Runner: entregar a resposta e retomar a execução controlada',
     const id2 = (sem.json as { id: string }).id
     await rpc('decisoes:responder', [id2, { texto: 'ok' }])
     assert.match((await rpc('decisoes:entregar', [id2])).error ?? '', /CLI/, 'sessão externa: o agente consulta pela CLI')
+  })
+})
+
+describe('resultados: validação presa ao commit certo (cenário 8) e integração recusada recuperável (cenário 9)', () => {
+  const R1 = 'a'.repeat(40)
+  const R2 = 'b'.repeat(40)
+  const relato = (o: Record<string, unknown>) => ({ v: 1, instancia: JSON.parse(fs.readFileSync(central, 'utf8')).instancia, motor: 'codex', sessao: 'sess-res', tarefa: 'tarefa sintética', ...o })
+  const tokenObs = () => fs.readFileSync(JSON.parse(fs.readFileSync(central, 'utf8')).token, 'utf8').trim()
+  const resultados = async () => (await rpc<ResultadoParaInterface[]>('decisoes:resultados', [])).result
+  const de = async (r: string) => (await resultados()).find((x) => x.resultado === r)!
+
+  it('cada validação fica no seu commit; a sessão mostra "validando" pelo resultado mais recente', async () => {
+    const t = tokenObs()
+    const base = Date.now()
+    assert.equal((await rpc('decisoes:resultado', [relato({ resultado: R1, validacao: 'aprovada', integracao: 'integravel', em: new Date(base).toISOString() })], { token: t })).status, 200)
+    await new Promise((r) => setTimeout(r, 5))
+    await rpc('decisoes:resultado', [relato({ resultado: R2, validacao: 'validando', em: new Date(base + 10).toISOString() })], { token: t })
+    assert.equal((await de(R1)).validacao, 'aprovada')
+    assert.equal((await de(R2)).validacao, 'validando')
+    const s = (await rpc<SessaoObservada[]>('decisoes:sessoes', [])).result.find((x) => x.sessao === 'sess-res')
+    assert.equal(s, undefined, 'resultado não inventa sessão observada')
+    await rpc('decisoes:evento', [{ v: 1, instancia: JSON.parse(fs.readFileSync(central, 'utf8')).instancia, fonte: 'exec-json', motor: 'codex', sessao: 'sess-res', id: 'r1', tipo: 'turno.fim', em: new Date(base).toISOString() }])
+    assert.equal((await rpc<SessaoObservada[]>('decisoes:sessoes', [])).result.find((x) => x.sessao === 'sess-res')!.estado, 'validando')
+    await rpc('decisoes:resultado', [relato({ resultado: R2, validacao: 'falhou', integracao: 'falhou-validacao', em: new Date(base + 20).toISOString() })], { token: t })
+    assert.equal((await de(R1)).validacao, 'aprovada', 'a falha de R2 não toca R1')
+    assert.equal((await de(R2)).validacao, 'falhou')
+    // relato atrasado (mais antigo) de R2 não desfaz o mais novo
+    const atr = await rpc<{ atrasado: boolean }>('decisoes:resultado', [relato({ resultado: R2, validacao: 'aprovada', em: new Date(base + 15).toISOString() })], { token: t })
+    assert.equal(atr.result.atrasado, true)
+    assert.equal((await de(R2)).validacao, 'falhou')
+    // a revisão pedida aponta o commit exato
+    const r = await cli('solicitar', '--tipo', 'revisao-de-resultado', '--motor', 'codex', '--sessao', 'sess-res', '--pergunta', 'Revise o resultado.', '--artefato', R2)
+    assert.equal((await pendentes()).find((x) => x.id === (r.json as { id: string }).id)!.artefato, R2)
+  })
+
+  it('integração recusada mantém o ref preservado; relato posterior "aplicado" atualiza o mesmo registro', async () => {
+    const t = tokenObs()
+    const R3 = 'c'.repeat(12)
+    await rpc('decisoes:resultado', [relato({ resultado: R3, refResultado: 'refs/rickos/resultados/tarefa-x', integracao: 'recusado', em: new Date().toISOString() })], { token: t })
+    assert.deepEqual([(await de(R3)).integracao, (await de(R3)).refResultado], ['recusado', 'refs/rickos/resultados/tarefa-x'])
+    await new Promise((r) => setTimeout(r, 5))
+    await rpc('decisoes:resultado', [relato({ resultado: R3, validacao: 'aprovada', integracao: 'aplicado', integrado: 'd'.repeat(40), em: new Date().toISOString() })], { token: t })
+    const x = await de(R3)
+    assert.deepEqual([x.integracao, x.validacao, x.refResultado, x.integrado], ['aplicado', 'aprovada', 'refs/rickos/resultados/tarefa-x', 'd'.repeat(40)])
+    assert.equal((await resultados()).filter((y) => y.resultado === R3).length, 1)
+  })
+
+  it('recusas: token de agente, remoto, outra instância, ref fora de refs/rickos/resultados, commit inválido', async () => {
+    const ok = relato({ resultado: R1, em: new Date().toISOString() })
+    assert.equal((await rpc('decisoes:resultado', [ok], { token: tokenAgente })).status, 403)
+    assert.equal((await rpc('decisoes:resultado', [ok], { token: tokenObs(), extra: REMOTO })).status, 403)
+    assert.equal((await rpc('decisoes:resultados', [], { token: tokenObs() })).status, 403)
+    for (const mau of [{ ...ok, instancia: 'inst-0000000000000000' }, { ...ok, refResultado: 'refs/heads/main' }, { ...ok, refResultado: 'refs/rickos/resultados/../x' }, { ...ok, resultado: 'HEAD' }, { ...ok, validacao: 'ok' }]) {
+      assert.equal((await rpc('decisoes:resultado', [mau], { token: tokenObs() })).status, 500, JSON.stringify(mau))
+    }
   })
 })
 
