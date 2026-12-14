@@ -8,6 +8,7 @@ interface Referencia {
 }
 import { useUIStore } from '../../../store/uiStore'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function currentMonth(): string {
   const d = new Date()
@@ -46,13 +47,13 @@ export function GoalsPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month])
 
   useEffect(() => {
-    window.api.projects.getAll().then((p) => setProjects(p.filter((x) => x.archived !== 1)))
-    window.api.study.topics().then(setTopics)
+    emSegundoPlano(window.api.projects.getAll().then((p) => setProjects(p.filter((x) => x.archived !== 1))))
+    emSegundoPlano(window.api.study.topics().then(setTopics))
   }, [])
 
   const refName = (g: Goal): string | null => {
@@ -67,13 +68,13 @@ export function GoalsPage(): React.ReactElement {
     await window.api.goals.create(month, draft.title.trim(), draft.kind, draft.kind === 'free' ? null : draft.refId, target, draft.unit.trim() || null)
     setDraft(EMPTY)
     setAdding(false)
-    refresh()
+    emSegundoPlano(refresh())
   }
 
   async function patch(g: Goal, next: Partial<Goal>): Promise<void> {
     const m = { ...g, ...next }
     await window.api.goals.update(g.id, m.title, m.target, m.current, m.unit, m.done)
-    refresh()
+    emSegundoPlano(refresh())
   }
 
   const doneCount = goals.filter((g) => g.done === 1).length

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { StudyTopic, StudyQuizAttempt } from '../../../../shared/estudos'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface Question {
   question: string
@@ -44,7 +45,7 @@ export function QuizModal({ topic, onClose }: { topic: StudyTopic; onClose: () =
   const startedAt = useRef<number>(0)
 
   useEffect(() => {
-    window.api.study.quizAttempts(topic.id).then(setAttempts)
+    emSegundoPlano(window.api.study.quizAttempts(topic.id).then(setAttempts))
     const offDone = window.api.ai.onDone(({ runId: rid, ok, output, error: err }) => {
       if (rid !== runId.current) return
       runId.current = null

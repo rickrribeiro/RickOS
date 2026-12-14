@@ -6,6 +6,7 @@ import { MonthNav } from '../components/MonthNav'
 import { formatMoney, monthLabel } from '../util'
 import { parseKeywords, ruleToExtend } from '../../../../shared/finance'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Select de categoria agrupado por tipo. */
 function CategorySelect({
@@ -64,7 +65,7 @@ function RuleRow({
       setKeywords(rule.keywords)
       return
     }
-    update({ keywords: k })
+    emSegundoPlano(update({ keywords: k }))
   }
 
   async function move(dir: -1 | 1): Promise<void> {
@@ -209,8 +210,8 @@ export function FinanceRulesPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    refresh()
-    load()
+    emSegundoPlano(refresh())
+    emSegundoPlano(load())
     // análise começada antes de sair da página: volta a mostrar "Analisando…" e espera a mesma
     window.api.financeRules
       .analyzing()

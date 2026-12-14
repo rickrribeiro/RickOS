@@ -4,6 +4,7 @@ import { useSkillStore, parseTags } from '../store/skillStore'
 import { ClaudeSkillsView } from '../components/ClaudeSkillsView'
 import { t as tr } from '../../../i18n'
 import '../skills.css'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const TAB_KEY = 'rickos:skillsTab'
 
@@ -112,7 +113,7 @@ export function SkillsPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   const categories = useMemo(() => Array.from(new Set(skills.map((s) => s.category).filter(Boolean))) as string[], [skills])

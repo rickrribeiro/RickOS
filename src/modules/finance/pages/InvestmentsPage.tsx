@@ -7,6 +7,7 @@ import { InvestmentSummary } from '../components/InvestmentSummary'
 import { formatMoney, sumByCurrency, monthLabel, investmentValueAtMonth, shiftMonth, comparableInvestmentDelta } from '../util'
 import { investmentGroup, resolveInvestmentGroup, type InvestmentDetails } from '../../../../shared/finance'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function parseDetails(raw: string | null | undefined): InvestmentDetails | null {
   if (!raw) return null
@@ -400,7 +401,7 @@ export function InvestmentsPage(): React.ReactElement {
   const [currency, setCurrency] = useState('BRL')
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   async function handleAdd(): Promise<void> {
@@ -432,12 +433,12 @@ export function InvestmentsPage(): React.ReactElement {
 
   function handleClose(i: Investment): void {
     if (!confirm(t('finance.encerrarAPartirDeOs', { name: i.name, p1: monthLabel(month) }))) return
-    closeInvestment(i.id, month)
+    emSegundoPlano(closeInvestment(i.id, month))
   }
 
   function handleDeleteAll(i: Investment): void {
     if (!confirm(t('finance.excluirDeTodosOsMeses2', { name: i.name }))) return
-    removeInvestment(i.id)
+    emSegundoPlano(removeInvestment(i.id))
   }
   return (
     <div className="module-page">

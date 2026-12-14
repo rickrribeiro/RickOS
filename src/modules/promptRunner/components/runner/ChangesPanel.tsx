@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { AiConversation, ConvChanges, ConvFileDiff } from '../../../../../shared/aiConversations'
 import { t } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 interface Props {
   conv: AiConversation
@@ -74,7 +75,7 @@ export function ChangesPanel({ conv, onClose, onCount }: Props): React.ReactElem
   }, [conv.id, onCount])
 
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
   }, [load, conv.running])
 
   // workspace: mostra os repos com mudança, commits a enviar ou numa branch própria (worktree)
@@ -191,7 +192,7 @@ function RepoChanges({
     act('pr', async () => {
       const url = await window.api.conv.pr(conv.id, repo)
       setInfo(url ? t('ai.pr', { url }) : t('ai.prAberto'))
-      if (url) window.api.app.openExternal(url)
+      if (url) emSegundoPlano(window.api.app.openExternal(url))
       await reload()
     })
 

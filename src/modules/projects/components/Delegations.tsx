@@ -7,6 +7,7 @@ import { copyText, shortPath } from '../git'
 import { useUIStore } from '../../../store/uiStore'
 import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 export const DELEGATION_STATUS: Record<ProjectDelegation['status'], { label: string; cls: string }> = {
   rodando: { label: tr('projects.rodando'), cls: 'run' },
@@ -178,7 +179,7 @@ export function DelegationsPanel({ project, onAccepted }: { project: Project; on
       }
       if (kind === 'pr') {
         const r = await window.api.delegations.pr(d.id)
-        if (r.url) window.api.app.openExternal(r.url)
+        if (r.url) emSegundoPlano(window.api.app.openExternal(r.url))
       }
       await refreshDelegations()
     } catch (e) {

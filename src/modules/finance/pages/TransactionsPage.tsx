@@ -8,6 +8,7 @@ import { localDateStr } from '../../../utils/dates'
 import { finishPluggySync } from '../pluggySync'
 import { detectInvestmentMove, detectOwnTransfer, detectPaymentMethod, countsInTotals, normalizeText, PAYMENT_METHODS, paymentMethodLabel, recurringKey, isRefund } from '../../../../shared/finance'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const CURRENCIES = ['BRL', 'USD', 'JPY', 'EUR']
 
@@ -59,7 +60,7 @@ export function TransactionsPage(): React.ReactElement {
   useEffect(() => {
     if (!allMonths) return
     let alive = true
-    window.api.transactions.getAll().then((all) => alive && setEverything(all))
+    emSegundoPlano(window.api.transactions.getAll().then((all) => alive && setEverything(all)))
     return () => {
       alive = false
     }
@@ -94,7 +95,7 @@ export function TransactionsPage(): React.ReactElement {
   const outTotal = fmtTotals(counted.filter((t) => t.type === 'expense'))
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
     window.api.pluggy.status().then(setPluggyReady).catch(() => setPluggyReady(false))
   }, [])
 
@@ -391,7 +392,7 @@ export function TransactionsPage(): React.ReactElement {
                 title={tr('finance.movimentacaoDeInvestimentoForaDe')}
                 onClick={() => {
                   if (confirm(tr(t.type === 'income' ? 'finance.desmarcarInvestimentoReceita' : 'finance.desmarcarInvestimentoGasto')))
-                    setTransactionKind(t.id, 'normal')
+                    emSegundoPlano(setTransactionKind(t.id, 'normal'))
                 }}
               >
                 📈 {t.type === 'income' ? tr('finance.resgate') : tr('finance.aplicacao')}
@@ -404,7 +405,7 @@ export function TransactionsPage(): React.ReactElement {
                 title={tr('finance.transferenciaEntreSuasContasFora')}
                 onClick={() => {
                   if (confirm(tr(t.type === 'income' ? 'finance.desmarcarTransferenciaReceita' : 'finance.desmarcarTransferenciaGasto')))
-                    setTransactionKind(t.id, 'normal')
+                    emSegundoPlano(setTransactionKind(t.id, 'normal'))
                 }}
               >
                 {tr('finance.transferencia')}
@@ -419,7 +420,7 @@ export function TransactionsPage(): React.ReactElement {
                   title={tr('finance.ignorarEsteEstornoTirarDos')}
                   onClick={() => {
                     if (confirm(tr('finance.ignorarEsteEstornoEleSai')))
-                      ignoreTransaction(t.id, 'Estorno (decidido à mão)')
+                      emSegundoPlano(ignoreTransaction(t.id, 'Estorno (decidido à mão)'))
                   }}
                 >
                   {tr('finance.ignorar')}
@@ -439,7 +440,7 @@ export function TransactionsPage(): React.ReactElement {
                 onClick={() => {
                   const key = recurringKey(t.description, t.type)
                   if (key && confirm(tr('finance.desmarcarComoRecorrenteValePara', { description: t.description })))
-                    setRecurring(key, false)
+                    emSegundoPlano(setRecurring(key, false))
                 }}
               >
                 {tr('finance.recorrente2')}

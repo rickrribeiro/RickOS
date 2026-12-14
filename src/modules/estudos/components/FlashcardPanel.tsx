@@ -4,6 +4,7 @@ import { clozeHide } from '../../../../shared/estudos'
 import { useStudyStore } from '../store/studyStore'
 import { CardEditor, CategoryManager } from './CardEditor'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Quando a direção vence (nextReviewAt = YYYY-MM-DD). */
 function nextLabel(iso: string | null, isNew: boolean): string {
@@ -67,7 +68,7 @@ export function FlashcardPanel(): React.ReactElement {
   }
 
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId, selectedNodeId, catFilter, onlyNode])
 
@@ -84,7 +85,7 @@ export function FlashcardPanel(): React.ReactElement {
       if (tid == null) return
       // persistidos como sugeridos: sobrevivem à navegação e não entram na fila até eu aprovar
       for (const c of gen) await window.api.estudos.createCard({ topicId: tid, nodeId: nid, front: c.front, back: c.back, status: 'suggested' })
-      load()
+      emSegundoPlano(load())
     })
     return () => {
       off()
@@ -108,7 +109,7 @@ export function FlashcardPanel(): React.ReactElement {
 
   async function approveAll(): Promise<void> {
     for (const c of suggested) await window.api.estudos.setCardStatus(c.id, 'active')
-    load()
+    emSegundoPlano(load())
   }
 
   if (!topicMeta) return <div className="empty-hint">…</div>
@@ -208,7 +209,7 @@ export function FlashcardPanel(): React.ReactElement {
       {editing && (
         <CardEditor topic={topicMeta} nodes={nodes} nodeId={selectedNodeId} card={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={load} />
       )}
-      {managing && <CategoryManager onClose={() => { setManaging(false); load() }} />}
+      {managing && <CategoryManager onClose={() => { setManaging(false); emSegundoPlano(load()) }} />}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import type { QuestionOut, QuestionRow } from '../../../../shared/estudos'
 import { useStudyStore } from '../store/studyStore'
 import { renderMarkdown } from '../markdown'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const KINDS: QuestionRow['kind'][] = ['recall', 'exercise', 'socratic', 'quiz']
 
@@ -21,7 +22,7 @@ export function QuestionsPanel(): React.ReactElement {
     setList(await window.api.estudos.questions({ topicId: activeTopicId, nodeId: selectedNodeId, includeArchived: true }))
   }
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId, selectedNodeId])
 
@@ -33,7 +34,7 @@ export function QuestionsPanel(): React.ReactElement {
       setPrompt('')
       setReference('')
       setHint('')
-      load()
+      emSegundoPlano(load())
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }

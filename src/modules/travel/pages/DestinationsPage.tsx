@@ -7,6 +7,7 @@ import { TripDocuments } from '../components/TripDocuments'
 import { Recommendations } from '../components/Recommendations'
 import '../travel.css'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface Destination {
   name: string
@@ -20,7 +21,7 @@ export function DestinationsPage(): React.ReactElement {
   const [selected, setSelected] = useState<string | null>(null)
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   const destinations = useMemo<Destination[]>(() => {

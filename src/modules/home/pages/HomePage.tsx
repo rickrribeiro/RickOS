@@ -16,6 +16,7 @@ import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/d
 import type { MonitorSummary } from '../../../../shared/flights'
 import { formatMoney as formatFlightMoney } from '../../../../shared/flights'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function fmtHours(minutes: number): string {
   const h = Math.floor(minutes / 60)
@@ -39,13 +40,13 @@ export function HomePage(): React.ReactElement {
   const [weekMinutes, setWeekMinutes] = useState(0)
 
   useEffect(() => {
-    refreshActive()
-    refreshTodos()
-    refreshHabits()
-    refreshIssues()
-    refreshEvents()
-    refreshFinance()
-    refreshTrips()
+    emSegundoPlano(refreshActive())
+    emSegundoPlano(refreshTodos())
+    emSegundoPlano(refreshHabits())
+    emSegundoPlano(refreshIssues())
+    emSegundoPlano(refreshEvents())
+    emSegundoPlano(refreshFinance())
+    emSegundoPlano(refreshTrips())
 
     const now = new Date()
     const monday = new Date(now)
@@ -53,9 +54,9 @@ export function HomePage(): React.ReactElement {
     monday.setDate(now.getDate() - day)
     const start = localDayStartISO(localDateStr(monday))
     const end = localDayEndISO(localDateStr(now))
-    window.api.stats.daily(start, end).then((rows) => {
+    emSegundoPlano(window.api.stats.daily(start, end).then((rows) => {
       setWeekMinutes(rows.reduce((sum, r) => sum + r.totalMinutes, 0))
-    })
+    }))
   }, [])
 
   // recorrente já feita fica com a data da próxima vez: só conta quando essa data chegar (igual à página TODO)

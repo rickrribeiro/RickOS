@@ -4,6 +4,7 @@ import { localDateStr, localDayStartISO } from '@/utils/dates'
 import { useHabitosDoDia } from '../../../habits/publico'
 import { useContatos } from '../../../crm/publico'
 import { t } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 interface Props {
   year: number
@@ -44,7 +45,7 @@ export function CalendarView({
   const refreshStats = () => {
     const startStr = localDayStartISO(localDateStr(new Date(year, month, 1)))
     const endStr = localDayStartISO(localDateStr(new Date(year, month + 1, 1)))
-    window.api.stats.daily(startStr, endStr).then((stats) => {
+    emSegundoPlano(window.api.stats.daily(startStr, endStr).then((stats) => {
       const map: Record<string, DailyStats> = {}
       let max = 0
       for (const s of stats) {
@@ -53,16 +54,16 @@ export function CalendarView({
       }
       setStatsMap(map)
       setMaxMinutes(max)
-    })
+    }))
     // Calendar events overlay (manual + Google) for this month
-    window.api.calendar.range(startStr, endStr).then((events) => {
+    emSegundoPlano(window.api.calendar.range(startStr, endStr).then((events) => {
       const byDay: Record<string, number> = {}
       for (const e of events) {
         const d = localDateStr(new Date(e.startTime))
         byDay[d] = (byDay[d] || 0) + 1
       }
       setEventDays(byDay)
-    })
+    }))
   }
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export function CalendarView({
   // Today's habits (always "today", independent of the month being viewed)
   const { habits, isDone, refresh: refreshHabits } = useHabitosDoDia()
   useEffect(() => {
-    refreshHabits()
+    emSegundoPlano(refreshHabits())
   }, [])
   const activeHabits = habits.filter((h) => h.active === 1)
   const habitsTotal = activeHabits.length
@@ -83,7 +84,7 @@ export function CalendarView({
   // Aniversários dos contatos do CRM (MM-DD ou AAAA-MM-DD), por dia do mês exibido
   const { contacts, refresh: refreshContacts } = useContatos()
   useEffect(() => {
-    refreshContacts()
+    emSegundoPlano(refreshContacts())
   }, [])
   const [bdayOpen, setBdayOpen] = useState<string | null>(null)
   useEffect(() => {
@@ -260,7 +261,7 @@ export function CalendarView({
                       checked={isWork}
                       onChange={(e) => {
                         e.stopPropagation()
-                        toggleWorkDay(cell.date, isWork ? 1 : 0)
+                        emSegundoPlano(toggleWorkDay(cell.date, isWork ? 1 : 0))
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}

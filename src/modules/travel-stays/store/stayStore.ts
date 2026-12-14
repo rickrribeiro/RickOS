@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { SearchInput, StayResult, StayFavorite, StayWatch } from '../types'
 import { searchStaysFlexible, sortResults, SortMode } from '../services/searchStays'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const DEFAULT_INPUT: SearchInput = {
   city: '',
@@ -73,7 +74,7 @@ export const useStayStore = create<StayState>((set, get) => ({
       const fx = await loadFx()
       const out = await searchStaysFlexible(input, fx)
       set({ results: sortResults(out.results, get().sort), providersFailed: out.providersFailed, loading: false })
-      window.api.stays.addSearchHistory(JSON.stringify(input))
+      emSegundoPlano(window.api.stays.addSearchHistory(JSON.stringify(input)))
     } catch (e) {
       set({ loading: false, error: e instanceof Error ? e.message : String(e) })
     }

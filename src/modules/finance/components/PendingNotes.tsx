@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const KEY = 'finance_pending_notes'
 
@@ -15,13 +16,13 @@ export function PendingNotes(): React.ReactElement {
   const lastSaved = useRef('')
 
   useEffect(() => {
-    window.api.settings
+    emSegundoPlano(window.api.settings
       .get(KEY)
       .then((v) => {
         setText(v ?? '')
         lastSaved.current = v ?? ''
       })
-      .finally(() => setLoaded(true))
+      .finally(() => setLoaded(true)))
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }

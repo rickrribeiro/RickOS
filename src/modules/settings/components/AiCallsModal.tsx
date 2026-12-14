@@ -5,6 +5,7 @@ import { EFFORTS_DO_MOTOR, MODELOS_SUGERIDOS } from '../../../../shared/prompts/
 import { CONV_EFFORTS } from '../../../../shared/aiConversations'
 import type { AiChamadaConfig } from '../../../../shared/ia'
 import { t as tr, type MessageKey } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const MOTORES: Record<MotorIa, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini', chatgpt: 'ChatGPT (plano)' }
 
@@ -261,9 +262,9 @@ export function AiCallsModal({ onClose }: { onClose: () => void }): React.ReactE
       )
     ]
     let alive = true
-    Promise.all(keys.map((k) => window.api.settings.get(k).then((v) => [k, v ?? ''] as const, () => [k, ''] as const))).then((pairs) => {
+    emSegundoPlano(Promise.all(keys.map((k) => window.api.settings.get(k).then((v) => [k, v ?? ''] as const, () => [k, ''] as const))).then((pairs) => {
       if (alive) setSaved(Object.fromEntries(pairs))
-    })
+    }))
     window.api.iaChamadas.padroesMotores().then(
       (r) => alive && setCodex(r.codex),
       () => undefined

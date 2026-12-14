@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { DiagnosticoCodex, IaPerfisView } from '../../../../shared/estudos'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Diagnóstico local do Codex CLI (versão, login, modelos): não envia contexto ao provedor. */
 export function IaDiagnostico(): React.ReactElement {
@@ -40,7 +41,7 @@ export function IaSettings({ onClose }: { onClose: () => void }): React.ReactEle
   const [error, setError] = useState('')
   const load = (): Promise<void> => window.api.estudos.iaPerfis().then(setV)
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
   }, [])
   async function save(p: 'plano' | 'aula' | 'editorial', modelo: string, effort: string): Promise<void> {
     setError('')

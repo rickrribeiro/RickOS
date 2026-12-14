@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import type { AiBlock, AiPromptResponse, AiQuestion } from '../../../../../shared/aiConversations'
 import { renderMarkdown } from '../../../../components/markdown'
 import { t as tr } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 type ToolBlockData = Extract<AiBlock, { type: 'tool' }>
 
@@ -171,7 +172,7 @@ function QuestionCard({ block: b, onRespond }: Props): React.ReactElement {
                   if (!q.multiSelect && v) setPicked((p) => ({ ...p, [q.question]: [] }))
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && complete) submit()
+                  if (e.key === 'Enter' && complete) emSegundoPlano(submit())
                 }}
               />
             </>
@@ -325,7 +326,7 @@ export function ToolBlock({ block: b, onRespond }: Props): React.ReactElement | 
                 value={denyMsg}
                 onChange={(e) => setDenyMsg(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') respond({ kind: 'deny', message: denyMsg })
+                  if (e.key === 'Enter') emSegundoPlano(respond({ kind: 'deny', message: denyMsg }))
                   if (e.key === 'Escape') setDenying(false)
                 }}
               />

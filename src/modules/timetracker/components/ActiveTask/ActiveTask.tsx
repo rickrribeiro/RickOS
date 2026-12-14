@@ -5,6 +5,7 @@ import { PomodoroWidget } from './PomodoroWidget'
 import { projetoFechado, useProjetos } from '../../../_shared/projetos'
 import { useUIStore } from '../../../../store/uiStore'
 import { t as tr } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 function formatDuration(startTime: string): string {
   const diff = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)
@@ -40,7 +41,7 @@ export function ActiveTask(): React.ReactElement {
   // One option per study topic. The session still links to a node (tasks.studyNodeId): the
   // topic's first top-level node, so the time counts toward the topic like before.
   useEffect(() => {
-    Promise.all([window.api.study.topics(), window.api.study.allNodes()]).then(([topics, nodes]) => {
+    emSegundoPlano(Promise.all([window.api.study.topics(), window.api.study.allNodes()]).then(([topics, nodes]) => {
       const rank = (n: { parentId: number | null; orderIndex: number; id: number }): [number, number, number] => [n.parentId == null ? 0 : 1, n.orderIndex, n.id]
       const before = (a: (typeof nodes)[number], b: (typeof nodes)[number]): boolean => {
         const ra = rank(a), rb = rank(b)
@@ -57,7 +58,7 @@ export function ActiveTask(): React.ReactElement {
           .map((tp) => ({ id: firstNode.get(tp.id)!.id, label: tp.name }))
           .sort((a, b) => a.label.localeCompare(b.label)),
       )
-    })
+    }))
   }, [])
 
   useEffect(() => {
@@ -91,8 +92,8 @@ export function ActiveTask(): React.ReactElement {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
-      if (activeTask) handleSwitch()
-      else handleStart()
+      if (activeTask) emSegundoPlano(handleSwitch())
+      else emSegundoPlano(handleStart())
     }
   }
 

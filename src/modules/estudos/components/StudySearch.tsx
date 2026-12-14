@@ -3,6 +3,7 @@ import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard } from '../../../
 import { useStudyStore } from '../store/studyStore'
 import { useUIStore } from '../../../store/uiStore'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface Hit {
   topicId: number
@@ -30,14 +31,14 @@ export function StudySearch(): React.ReactElement {
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    Promise.all([window.api.study.allNodes(), window.api.study.allNotes(), window.api.study.flashcards()]).then(
+    emSegundoPlano(Promise.all([window.api.study.allNodes(), window.api.study.allNotes(), window.api.study.flashcards()]).then(
       ([n, no, c]) => {
         setNodes(n)
         setNotes(no)
         setCards(c)
         setLoaded(true)
       }
-    )
+    ))
   }, [])
 
   const topicName = (id: number): string => topics.find((t) => t.id === id)?.name ?? '—'

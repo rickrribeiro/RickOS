@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface Snap {
   name: string
@@ -23,7 +24,7 @@ export function SnapshotsSection(): React.ReactElement {
   const [snaps, setSnaps] = useState<Snap[]>([])
 
   useEffect(() => {
-    window.api.app.snapshots().then(setSnaps)
+    emSegundoPlano(window.api.app.snapshots().then(setSnaps))
   }, [])
 
   async function restore(s: Snap): Promise<void> {

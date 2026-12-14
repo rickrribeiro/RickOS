@@ -17,6 +17,7 @@ import { useModuleStore } from './store/moduleStore'
 import { useNavStyleStore } from './store/navStyleStore'
 import { Icon } from './icons/Icon'
 import { MolduraDaPagina, paginaPreguicosa } from './components/PaginaPreguicosa'
+import { emSegundoPlano } from './utils/segundoPlano'
 
 /** Páginas sob demanda: cada uma é um chunk baixado na primeira visita (docs/arquitetura/carregamento.md). */
 const TimelinePage = paginaPreguicosa(() => import('./modules/timetracker/pages/TimelinePage').then((m) => m.TimelinePage))
@@ -166,8 +167,8 @@ export default function App(): React.ReactElement {
 
   useEffect(() => {
     void useModuleStore.getState().load()
-    refreshTags()
-    refreshActive()
+    emSegundoPlano(refreshTags())
+    emSegundoPlano(refreshActive())
   }, [])
 
   const handleKeyDown = useCallback(
@@ -175,7 +176,7 @@ export default function App(): React.ReactElement {
       // Ctrl+Space = stop active task (ignore the Ctrl+Shift+Space quick-capture combo)
       if (e.ctrlKey && !e.shiftKey && e.code === 'Space') {
         e.preventDefault()
-        if (activeTask) stopActiveTask()
+        if (activeTask) emSegundoPlano(stopActiveTask())
       }
       // Ctrl+1…9/0 = N-ésimo módulo da sidebar (de novo no mesmo módulo: próxima página dele)
       if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && QUICK_NAV_KEYS.includes(e.key)) {

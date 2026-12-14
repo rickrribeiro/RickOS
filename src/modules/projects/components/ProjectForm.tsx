@@ -4,6 +4,7 @@ import { reposOf, useProjectStore, workTagsFor } from '../store/projectStore'
 import { useTags } from '../../timetracker/publico'
 import { AREAS, PRESET_COLORS, STAGES } from '../lib/constants'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface FormState {
   name: string
@@ -52,7 +53,7 @@ export function ProjectForm({ project, onClose, onCreated }: { project: Project 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]): void => setForm({ ...form, [k]: v })
   const { tags, refreshTags } = useTags()
   useEffect(() => {
-    if (!tags.length) refreshTags()
+    if (!tags.length) emSegundoPlano(refreshTags())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // o que o "Trabalhar nisso" usaria sem configuração (tag vinculada ou de mesmo nome)

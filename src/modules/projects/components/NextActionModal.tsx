@@ -5,6 +5,7 @@ import { useProjectStore } from '../store/projectStore'
 import { projectContext, runJson } from '../lib/ai'
 import { SIZES } from '../lib/constants'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /**
  * Concluir a próxima ação fecha a tarefa dela e já pede a seguinte: uma tarefa aberta do projeto
@@ -23,7 +24,7 @@ export function NextActionModal({ project, mode, onClose }: { project: Project; 
   const nextMs = milestones.find((m) => m.projectId === project.id && !m.doneAt)
 
   useEffect(() => {
-    window.api.todos.getAll().then((all) => {
+    emSegundoPlano(window.api.todos.getAll().then((all) => {
       const current = (project.nextAction ?? '').trim().toLowerCase()
       const isCurrent = (t: Todo): boolean =>
         project.nextActionTodoId != null ? t.id === project.nextActionTodoId : !!current && t.title.trim().toLowerCase() === current
@@ -37,7 +38,7 @@ export function NextActionModal({ project, mode, onClose }: { project: Project; 
         if (cur) setChoice(cur.id)
       }
       setTodos(open)
-    })
+    }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id])
 

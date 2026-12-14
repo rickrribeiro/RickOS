@@ -3,6 +3,7 @@ import { useUIStore } from '../../../store/uiStore'
 import type { LibraryTopic, QuestionOut } from '../../../../shared/estudos'
 import { QuestionRunner } from '../components/QuestionsPanel'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /**
  * "Testar o que ficou": perguntas salvas (erros para revisitar primeiro) + atalho para os
@@ -26,7 +27,7 @@ export function TestarPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topicId, onlyRevisit])
 
@@ -61,7 +62,7 @@ export function TestarPage(): React.ReactElement {
           questions={questions}
           onDone={() => {
             setRunning(false)
-            load()
+            emSegundoPlano(load())
           }}
         />
       ) : (

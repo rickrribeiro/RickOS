@@ -4,6 +4,7 @@ import { useTagStore } from '../store/tagStore'
 import { useUIStore } from '@/store/uiStore'
 import { localDateStr } from '@/utils/dates'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function formatTime(iso: string): string {
   const d = new Date(iso)
@@ -59,7 +60,7 @@ export function TasksListPage(): React.ReactElement {
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { emSegundoPlano(load()) }, [])
 
   const filtered = useMemo(() => {
     if (!search.trim()) return tasks
@@ -100,7 +101,7 @@ export function TasksListPage(): React.ReactElement {
     const endISO = editState.endTime ? new Date(editState.endTime).toISOString() : null
     await window.api.tasks.update(editState.task.id, editState.title, editState.tagId, editState.secondaryTagId, startISO, endISO)
     setEditState(null)
-    load()
+    emSegundoPlano(load())
   }
 
   async function handleDelete() {
@@ -108,7 +109,7 @@ export function TasksListPage(): React.ReactElement {
     if (!confirm(tr('timetracker.delete', { title: editState.task.title }))) return
     await window.api.tasks.delete(editState.task.id)
     setEditState(null)
-    load()
+    emSegundoPlano(load())
   }
 
   function goToDate(dateStr: string) {

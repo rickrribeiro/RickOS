@@ -15,6 +15,7 @@ import { ProjectsSettingsModal } from '../components/ProjectsSettingsModal'
 import { AREAS, STAGES, FOCUS_LIMIT_KEY, isClosed, statusDef } from '../lib/constants'
 import '../projects-hub.css'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type View = 'cockpit' | 'estagios' | 'estante' | 'metricas'
 const VIEWS: { key: View; label: string }[] = [
@@ -61,7 +62,7 @@ export function ProjectsPage(): React.ReactElement {
   useEffect(() => {
     void refreshAll()
     void loadSuggestions()
-    window.api.settings.get(FOCUS_LIMIT_KEY).then((v) => setFocusLimit(Number(v) || 3))
+    emSegundoPlano(window.api.settings.get(FOCUS_LIMIT_KEY).then((v) => setFocusLimit(Number(v) || 3)))
     // outro cliente (celular/desktop) mudou algo → recarrega
     const off = window.api.projects.onChanged(() => void refreshAll())
     return off

@@ -7,6 +7,7 @@ import { MaterialV2View } from './MaterialV2'
 import { RevisaoTecnicaV2, TutorV2 } from './TutorV2'
 import { AutoriaExternaV2 } from './AutoriaExternaV2'
 import type { ProvenienciaAulaV2 } from '../../../../shared/autoriaExterna'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type Acao = (fn: () => Promise<unknown>) => Promise<void>
 
@@ -62,7 +63,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
   }, [unidade.uid])
 
   useEffect(() => {
-    window.api.estudos.v2Versoes(unidade.uid, kind).then(setVersoes)
+    emSegundoPlano(window.api.estudos.v2Versoes(unidade.uid, kind).then(setVersoes))
     if (!artId) {
       setMarkdown(null)
       setMaterial(null)
@@ -70,14 +71,14 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
       return
     }
     if (kind === 'aula') {
-      window.api.estudos.v2Abrir(artId).then(async (a) => {
+      emSegundoPlano(window.api.estudos.v2Abrir(artId).then(async (a) => {
         setMarkdown(a.markdown)
         setProveniencia(a.proveniencia)
         const ps = await window.api.estudos.v2VersoesPratica(a.uid)
         const atual = ps.find((p) => p.atual) ?? ps[0]
         setPratica(atual ? await window.api.estudos.v2Material(atual.id) : null)
-      })
-    } else window.api.estudos.v2Material(artId).then(setMaterial)
+      }))
+    } else emSegundoPlano(window.api.estudos.v2Material(artId).then(setMaterial))
   }, [unidade.uid, unidade.materialAtual?.id, unidade.versoes, unidade.pratica?.id, artId, kind, painel.runs.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const gerar = (forcarNova: boolean): Promise<void> =>
@@ -152,7 +153,7 @@ export function UnidadeV2({ topicId, unidade, painel, acao, onVoltar, onRevisar,
           unitUid={unidade.uid}
           curriculoId={painel.ativa.id}
           onImportada={(r) => {
-            window.api.estudos.v2Versoes(unidade.uid, kind).then(setVersoes)
+            emSegundoPlano(window.api.estudos.v2Versoes(unidade.uid, kind).then(setVersoes))
             setVerId(r.virouAtual ? null : r.artifactId)
           }}
         />

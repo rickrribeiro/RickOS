@@ -7,6 +7,7 @@ import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/d
 import type { ConsumerBlock } from '../../memory/publico'
 import { t as tr } from '../../../i18n'
 import type { IdChamadaIa, ParamsDe } from '../../../../shared/prompts/catalogo'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface QuickAction {
   key: string
@@ -104,18 +105,18 @@ export function JarvisPage(): React.ReactElement {
   const runIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    rT()
-    rH()
-    rC()
-    rTr()
-    window.api.settings.get('claude_model').then((m) => setModel(m ?? ''))
+    emSegundoPlano(rT())
+    emSegundoPlano(rH())
+    emSegundoPlano(rC())
+    emSegundoPlano(rTr())
+    emSegundoPlano(window.api.settings.get('claude_model').then((m) => setModel(m ?? '')))
 
     const now = new Date()
     const monday = new Date(now)
     monday.setDate(now.getDate() - ((now.getDay() + 6) % 7))
-    window.api.stats
+    emSegundoPlano(window.api.stats
       .daily(localDayStartISO(localDateStr(monday)), localDayEndISO(localDateStr(now)))
-      .then((rows) => setWeekMinutes(rows.reduce((s, r) => s + r.totalMinutes, 0)))
+      .then((rows) => setWeekMinutes(rows.reduce((s, r) => s + r.totalMinutes, 0))))
 
     // Restore the last prompt/output and reconnect to a run still owned by main
     // (background runs survive navigating away from this page).
@@ -128,7 +129,7 @@ export function JarvisPage(): React.ReactElement {
           runIdRef.current = saved.runId
           setRunId(saved.runId)
           setRunning(true)
-          window.api.ai.getRun(saved.runId).then((r) => {
+          emSegundoPlano(window.api.ai.getRun(saved.runId).then((r) => {
             if (!r) {
               runIdRef.current = null
               setRunId(null)
@@ -143,7 +144,7 @@ export function JarvisPage(): React.ReactElement {
               setOutput(r.output)
               setError(r.error ?? '')
             }
-          })
+          }))
         }
       }
     } catch {
@@ -175,7 +176,7 @@ export function JarvisPage(): React.ReactElement {
 
   function changeModel(m: string): void {
     setModel(m)
-    window.api.settings.set('claude_model', m)
+    emSegundoPlano(window.api.settings.set('claude_model', m))
   }
 
   const ctx: Ctx = {

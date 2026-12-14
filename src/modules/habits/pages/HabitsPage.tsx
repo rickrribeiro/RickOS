@@ -4,6 +4,7 @@ import { useHabitStore } from '../store/habitStore'
 import { HabitStats } from '../components/HabitStats'
 import { localDateStr } from '../../../utils/dates'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const SUGGESTED = [t('habits.sug.gym'), t('habits.sug.japanese'), t('habits.sug.meditate'), t('habits.sug.sleep'), t('habits.sug.noAlcohol'), t('habits.sug.reviewTodo')]
 
@@ -75,7 +76,7 @@ export function HabitsPage(): React.ReactElement {
   const [editing, setEditing] = useState<Habit | null>(null)
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   async function handleAdd(value?: string): Promise<void> {

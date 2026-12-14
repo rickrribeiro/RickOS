@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useCalendarStore } from '../store/calendarStore'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 export function fmtEventTime(iso: string): string {
   const d = new Date(iso)
@@ -14,7 +15,7 @@ export function UpcomingMeetings(): React.ReactElement {
   const [adding, setAdding] = useState(false)
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
     // refresh when the daily Google auto-sync updates events
     return window.api.on.calendarUpdated(() => refresh())
   }, [])

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const chave = (topicId: number): string => `estudos.direcaoSubtopicos.${topicId}`
 
@@ -56,7 +57,7 @@ export function SugerirSubtopicosModal({ topicId, nodeId, nodeTitle, onClose, on
             autoFocus
             onChange={(e) => setDirecao(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sugerir()
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) emSegundoPlano(sugerir())
             }}
             placeholder={t('est.direcaoPlaceholder')}
           />

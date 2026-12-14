@@ -23,6 +23,7 @@ import { UsageLimits } from '../components/runner/UsageLimits'
 import { imageFiles, prepareImage } from '../images'
 import '../runner.css'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /**
  * Prompt Runner: conversas com o Claude Code CLI local. Cada conversa é uma sessão do
@@ -173,14 +174,14 @@ export function PromptRunnerPage(): React.ReactElement {
     Promise.all([window.api.settings.get(CONV_DEFAULT_MODEL_KEY), window.api.settings.get(CONV_DEFAULT_EFFORT_KEY)])
       .then(([m, e]) => setDefaults({ model: convDefaultModel(m), effort: convDefaultEffort(e) }))
       .catch(() => {})
-    refreshSkills()
-    refreshAgents()
+    emSegundoPlano(refreshSkills())
+    emSegundoPlano(refreshAgents())
     store.listen()
     store.setViewing(true)
-    store.refresh().then(() => {
+    emSegundoPlano(store.refresh().then(() => {
       const st = useConvStore.getState()
-      if (st.selectedId) st.loadTurns(st.selectedId)
-    })
+      if (st.selectedId) emSegundoPlano(st.loadTurns(st.selectedId))
+    }))
 
     // hand-off de outras telas → conversa nova com o prompt preenchido
     let handoff: RascunhoDoRunner | null = null
@@ -208,7 +209,7 @@ export function PromptRunnerPage(): React.ReactElement {
       })
       setHandoffNote(typeof handoff.note === 'string' ? handoff.note : '')
       handoffText.current = handoff.userPrompt ?? ''
-      useConvStore.getState().select(null)
+      emSegundoPlano(useConvStore.getState().select(null))
       setText(handoffText.current)
       setPane('chat')
     }
@@ -327,12 +328,12 @@ export function PromptRunnerPage(): React.ReactElement {
 
   function applyAgent(agentId: string | null): void {
     const a = agents.find((x) => x.id === agentId)
-    patch({ agentId, ...(a ? { skillIds: parseTags(a.defaultSkillIds) } : {}) })
+    emSegundoPlano(patch({ agentId, ...(a ? { skillIds: parseTags(a.defaultSkillIds) } : {}) }))
   }
 
   function newConversation(): void {
     setHandoffNote('')
-    store.select(null)
+    emSegundoPlano(store.select(null))
     setDraft(conv ? { ...EMPTY_DRAFT, projectId: conv.projectId } : EMPTY_DRAFT)
     setText(readStorage(COMPOSER_KEY(null)))
     setPane('chat')
@@ -340,7 +341,7 @@ export function PromptRunnerPage(): React.ReactElement {
   }
 
   function open(id: string): void {
-    store.select(id)
+    emSegundoPlano(store.select(id))
     setPane('chat')
   }
 
@@ -388,7 +389,7 @@ export function PromptRunnerPage(): React.ReactElement {
 
   function cycleMode(): void {
     const i = MODES.indexOf(settings.permissionMode)
-    patch({ permissionMode: MODES[(i + 1) % MODES.length] })
+    emSegundoPlano(patch({ permissionMode: MODES[(i + 1) % MODES.length] }))
   }
 
   function applySlash(c: SlashCommandInfo): void {
@@ -418,13 +419,13 @@ export function PromptRunnerPage(): React.ReactElement {
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !isTouch()) {
       e.preventDefault()
-      send()
+      emSegundoPlano(send())
     } else if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault()
       cycleMode()
     } else if (e.key === 'Escape' && conv?.running) {
       e.preventDefault()
-      store.cancel(conv.id)
+      emSegundoPlano(store.cancel(conv.id))
     }
   }
 
@@ -646,13 +647,13 @@ export function PromptRunnerPage(): React.ReactElement {
                         title={c.pinned ? tr('ai.desafixar') : tr('ai.fixarNoTopo')}
                         onClick={(e) => {
                           e.stopPropagation()
-                          store.update(c.id, { pinned: !c.pinned })
+                          emSegundoPlano(store.update(c.id, { pinned: !c.pinned }))
                         }}
                         onKeyDown={(e) => {
                           if (e.key !== 'Enter' && e.key !== ' ') return
                           e.preventDefault()
                           e.stopPropagation()
-                          store.update(c.id, { pinned: !c.pinned })
+                          emSegundoPlano(store.update(c.id, { pinned: !c.pinned }))
                         }}
                       >
                         📌
@@ -672,13 +673,13 @@ export function PromptRunnerPage(): React.ReactElement {
                       title={c.archived ? tr('ai.desarquivar') : tr('ai.arquivar')}
                       onClick={(e) => {
                         e.stopPropagation()
-                        store.update(c.id, { archived: !c.archived })
+                        emSegundoPlano(store.update(c.id, { archived: !c.archived }))
                       }}
                       onKeyDown={(e) => {
                         if (e.key !== 'Enter' && e.key !== ' ') return
                         e.preventDefault()
                         e.stopPropagation()
-                        store.update(c.id, { archived: !c.archived })
+                        emSegundoPlano(store.update(c.id, { archived: !c.archived }))
                       }}
                     >
                       {c.archived ? '📤' : '🗄️'}
@@ -714,7 +715,7 @@ export function PromptRunnerPage(): React.ReactElement {
                   value={editingTitle}
                   onChange={(e) => setEditingTitle(e.target.value)}
                   onBlur={() => {
-                    store.update(conv.id, { title: editingTitle })
+                    emSegundoPlano(store.update(conv.id, { title: editingTitle }))
                     setEditingTitle(null)
                   }}
                   onKeyDown={(e) => {
@@ -764,8 +765,8 @@ export function PromptRunnerPage(): React.ReactElement {
                       {tr('ai.ramificarConversa')}
                     </button>
                     <button onClick={() => { setEditingTitle(conv.title); setMenuOpen(false) }}>{tr('ai.renomear')}</button>
-                    <button onClick={() => { store.update(conv.id, { pinned: !conv.pinned }); setMenuOpen(false) }}>{conv.pinned ? tr('ai.desafixar2') : tr('ai.fixar')}</button>
-                    <button onClick={() => { store.update(conv.id, { archived: !conv.archived }); setMenuOpen(false) }}>{conv.archived ? tr('ai.desarquivar2') : tr('ai.arquivar2')}</button>
+                    <button onClick={() => { emSegundoPlano(store.update(conv.id, { pinned: !conv.pinned })); setMenuOpen(false) }}>{conv.pinned ? tr('ai.desafixar2') : tr('ai.fixar')}</button>
+                    <button onClick={() => { emSegundoPlano(store.update(conv.id, { archived: !conv.archived })); setMenuOpen(false) }}>{conv.archived ? tr('ai.desarquivar2') : tr('ai.arquivar2')}</button>
                     {conv.worktreeBranch && (
                       <button className="danger" onClick={dropWorktree} disabled={conv.running}>
                         {tr('ai.removerWorktreeEBranch')}
@@ -954,7 +955,7 @@ export function PromptRunnerPage(): React.ReactElement {
               const files = imageFiles(e.dataTransfer.files)
               if (files.length) {
                 e.preventDefault()
-                addImages(files)
+                emSegundoPlano(addImages(files))
               }
             }}
           >
@@ -999,7 +1000,7 @@ export function PromptRunnerPage(): React.ReactElement {
                 const files = imageFiles(e.clipboardData?.items)
                 if (files.length) {
                   e.preventDefault()
-                  addImages(files)
+                  emSegundoPlano(addImages(files))
                 }
               }}
               ref={textareaRef}

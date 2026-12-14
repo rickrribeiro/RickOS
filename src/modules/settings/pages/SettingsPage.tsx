@@ -30,6 +30,7 @@ import { IntegrationsGrid, type IntegrationItem, type IntegrationTone } from '..
 import { ExportDbModal } from '../../../components/ExportDbModal'
 import type { ChatsStatus } from '../../../../shared/chats'
 import { SETTINGS_TABS, SETTINGS_TAB_ICON, clearSettingsRequest, initialSettingsTab, rememberSettingsTab, type SettingsTab } from '../../../store/settingsTabs'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const FX_CURRENCIES = ['BRL', 'USD', 'JPY', 'EUR']
 
@@ -167,9 +168,9 @@ export function SettingsPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    refresh()
-    refreshFinance()
-    refreshGoogle()
+    emSegundoPlano(refresh())
+    emSegundoPlano(refreshFinance())
+    emSegundoPlano(refreshGoogle())
     window.api.chats.status().then(setChatsStatus).catch(() => undefined)
     window.api.news.state().then((n) => setNewsKey(n.config.hasGeminiKey)).catch(() => undefined)
   }, [])

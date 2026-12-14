@@ -5,6 +5,7 @@ import { IaDiagnostico } from './IaSettings'
 import { PontoDePartidaField, pontoDoTopico, pontoIgual, type PontoValue } from './PontoDePartida'
 import { RecalibrarPanel } from './RecalibrarPanel'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface Modulo {
   titulo: string
@@ -97,8 +98,8 @@ export function PlanPanel({ topic, onClose, onApproved, recalibrarCom }: { topic
   }
 
   useEffect(() => {
-    load()
-    window.api.estudos.masterclassContext(topic.id).then(setCtx)
+    emSegundoPlano(load())
+    emSegundoPlano(window.api.estudos.masterclassContext(topic.id).then(setCtx))
     return window.api.estudos.onIa((e) => e.operation === 'masterclass' && e.topicId === topic.id && load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic.id])
@@ -111,7 +112,7 @@ export function PlanPanel({ topic, onClose, onApproved, recalibrarCom }: { topic
       // o ponto de partida fica salvo no tópico (vale para o roteiro e para as aulas)
       if (!pontoIgual(ponto, pontoDoTopico(topic))) {
         await window.api.estudos.updateTopic(topic.id, { startMode: ponto.startMode, startText: ponto.startText.trim() || null })
-        window.api.estudos.masterclassContext(topic.id).then(setCtx)
+        emSegundoPlano(window.api.estudos.masterclassContext(topic.id).then(setCtx))
       }
       setRun(await window.api.estudos.masterclass(topic.id, texto))
       setDirty(false)
@@ -132,7 +133,7 @@ export function PlanPanel({ topic, onClose, onApproved, recalibrarCom }: { topic
     if (!proposta || !draft) return
     await window.api.estudos.editPlan(proposta.id, draft)
     setDirty(false)
-    load()
+    emSegundoPlano(load())
   }
 
   async function aprovar(): Promise<void> {
@@ -310,7 +311,7 @@ export function PlanPanel({ topic, onClose, onApproved, recalibrarCom }: { topic
               </section>
             </div>
             <div className="modal-actions plan-actions">
-              <button className="btn btn-secondary btn-sm" onClick={() => window.api.estudos.discardPlan(proposta.id).then(() => { setDraft(null); load() })}>{t('est.descartarRoteiro')}</button>
+              <button className="btn btn-secondary btn-sm" onClick={() => window.api.estudos.discardPlan(proposta.id).then(() => { setDraft(null); emSegundoPlano(load()) })}>{t('est.descartarRoteiro')}</button>
               {dirty && <button className="btn btn-secondary btn-sm" onClick={salvar}>{t('est.salvarEdicoes')}</button>}
               <button className="btn btn-primary btn-sm" disabled={busy} onClick={aprovar} title={t('est.aprovarDica')}>{t('est.aprovarEComecar')}</button>
             </div>

@@ -5,6 +5,7 @@ import { useProjectStore } from '../store/projectStore'
 import { AREAS, STAGES, STATUSES, fmtMinutes, isClosed } from '../lib/constants'
 import { suggestProjectByName, suggestProjectForText } from '../lib/match'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type UnlinkedTag = { tagId: number; tagName: string; tagColor: string; minutes: number }
 
@@ -146,7 +147,7 @@ function LinksStep({ projects, onDone }: { projects: Project[]; onDone: () => vo
   const [done, setDone] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    Promise.all([window.api.projects.unlinkedTags(), window.api.todos.getAll()]).then(([t, all]) => {
+    emSegundoPlano(Promise.all([window.api.projects.unlinkedTags(), window.api.todos.getAll()]).then(([t, all]) => {
       setTags(t)
       const loose = all.filter((x) => x.projectId == null && x.status !== 'done' && x.type === 'projeto')
       setTodos(loose)
@@ -154,7 +155,7 @@ function LinksStep({ projects, onDone }: { projects: Project[]; onDone: () => vo
       for (const tag of t) c[`t${tag.tagId}`] = suggestProjectByName(tag.tagName, projects)?.id ?? ''
       for (const td of loose) c[`d${td.id}`] = suggestProjectForText(td.title, projects)?.id ?? ''
       setChoice(c)
-    })
+    }))
   }, [])
 
   async function link(key: string): Promise<void> {

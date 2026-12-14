@@ -6,6 +6,7 @@ import { parseTags } from '../store/skillStore'
 import { useUIStore } from '../../../store/uiStore'
 import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function skillCount(e: PromptExecution): number {
   return parseTags(e.skillIds).length
@@ -19,8 +20,8 @@ export function HistoryPage(): React.ReactElement {
   const [toast, setToast] = useState('')
 
   useEffect(() => {
-    refresh()
-    refreshAgents()
+    emSegundoPlano(refresh())
+    emSegundoPlano(refreshAgents())
   }, [])
 
   const agentName = (id: string | null): string => (id ? agents.find((a) => a.id === id)?.name ?? '—' : '—')

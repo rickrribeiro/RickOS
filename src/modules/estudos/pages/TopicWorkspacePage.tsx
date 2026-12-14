@@ -17,6 +17,7 @@ import { TopicEditor } from '../components/TopicEditor'
 import type { PinnedAction } from '../../../../shared/estudos'
 import { t as tr } from '../../../i18n'
 import { FormacaoV2 } from '../v2/FormacaoV2'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type Tab = 'caderno' | 'cartoes' | 'perguntas'
 type Pane = 'leitura' | 'notas'
@@ -59,9 +60,9 @@ export function TopicWorkspacePage(): React.ReactElement {
   const topic = topics.find((x) => x.id === activeTopicId) ?? null
 
   useEffect(() => {
-    if (activeTopicId != null && !topics.some((x) => x.id === activeTopicId)) refreshTopics()
-    if (activeTopicId != null) refreshActive()
-    window.api.estudos.prefs().then((p) => setPinned(p.pinned))
+    if (activeTopicId != null && !topics.some((x) => x.id === activeTopicId)) emSegundoPlano(refreshTopics())
+    if (activeTopicId != null) emSegundoPlano(refreshActive())
+    emSegundoPlano(window.api.estudos.prefs().then((p) => setPinned(p.pinned)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId])
 
@@ -262,7 +263,7 @@ export function TopicWorkspacePage(): React.ReactElement {
           }}
         />
       )}
-      {editing && <TopicEditor topic={topicMeta} onClose={() => setEditing(false)} onSaved={() => { refreshTopics(); refreshActive() }} />}
+      {editing && <TopicEditor topic={topicMeta} onClose={() => setEditing(false)} onSaved={() => { emSegundoPlano(refreshTopics()); emSegundoPlano(refreshActive()) }} />}
     </div>
   )
 }

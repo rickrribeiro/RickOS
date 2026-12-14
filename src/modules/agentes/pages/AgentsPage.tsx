@@ -4,6 +4,7 @@ import { useAgentStore, useProjetosDosAgentes } from '../store/agentStore'
 import { useSkillStore, parseTags } from '../store/skillStore'
 import { t as tr } from '../../../i18n'
 import '../skills.css'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface FormState {
   name: string
@@ -118,9 +119,9 @@ export function AgentsPage(): React.ReactElement {
   const [showForm, setShowForm] = useState(false)
 
   useEffect(() => {
-    refresh()
-    refreshSkills()
-    if (projects.length === 0) refreshProjects()
+    emSegundoPlano(refresh())
+    emSegundoPlano(refreshSkills())
+    if (projects.length === 0) emSegundoPlano(refreshProjects())
   }, [])
 
   const skillName = (id: string): string => skills.find((s) => s.id === id)?.name ?? '?'

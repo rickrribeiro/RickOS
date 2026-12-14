@@ -7,6 +7,7 @@ import { OcrCapture } from '../components/OcrCapture'
 import { timeAgo } from '../../../utils/dates'
 import { executarJson } from '../../../api/ia'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type SourceFilter = 'all' | 'ai' | 'manual'
 
@@ -23,7 +24,7 @@ export function InboxPage(): React.ReactElement {
   const [filter, setFilter] = useState<SourceFilter>('all')
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   const inboxItems = todos.filter((t) => t.status === 'inbox')

@@ -3,6 +3,7 @@ import type { AiPromptResponse, AiTurn } from '../../../../../shared/aiConversat
 import { renderMarkdown } from '../../../../components/markdown'
 import { ToolBlock } from './ToolBlock'
 import { t, getLocale } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 export function fmtTokens(n: number): string {
   if (!n) return '0'
@@ -109,7 +110,7 @@ export function TurnView({ turn, onRespond, onRetry }: Props): React.ReactElemen
               <button
                 className="cv-link"
                 onClick={() => {
-                  copy(answer)
+                  emSegundoPlano(copy(answer))
                   setCopied(true)
                   setTimeout(() => setCopied(false), 1500)
                 }}

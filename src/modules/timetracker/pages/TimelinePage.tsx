@@ -7,6 +7,7 @@ import type { CalendarEvent } from '../../calendar/publico'
 import type { HabitCompletion } from '../../../../shared/habitos'
 import { localDateStr, localDayStartISO, localDayEndISO } from '@/utils/dates'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function formatDateDisplay(dateStr: string): string {
   const d = new Date(dateStr + 'T12:00:00')
@@ -34,8 +35,8 @@ export function TimelinePage(): React.ReactElement {
   const [habitMarks, setHabitMarks] = useState<HabitCompletion[]>([])
 
   const load = useCallback(() => {
-    refreshTasks(selectedDate)
-    window.api.habits.completionsForDate(selectedDate).then(setHabitMarks)
+    emSegundoPlano(refreshTasks(selectedDate))
+    emSegundoPlano(window.api.habits.completionsForDate(selectedDate).then(setHabitMarks))
   }, [selectedDate])
 
   const loadEvents = useCallback(async () => {
@@ -49,14 +50,14 @@ export function TimelinePage(): React.ReactElement {
 
   // Calendar events for the day (+ live refresh when the daily Google sync lands)
   useEffect(() => {
-    loadEvents()
+    emSegundoPlano(loadEvents())
     return window.api.on.calendarUpdated(() => loadEvents())
   }, [loadEvents])
 
   // Refresh task list when active task changes (start/stop from the ActiveTask bar)
   const activeTaskId = activeTask?.id ?? null
   useEffect(() => {
-    refreshTasks(selectedDate)
+    emSegundoPlano(refreshTasks(selectedDate))
   }, [activeTaskId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Quick-start: most used task titles from today + yesterday

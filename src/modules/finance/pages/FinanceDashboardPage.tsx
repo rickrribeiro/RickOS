@@ -5,6 +5,7 @@ import { DailySpending } from '../components/DailySpending'
 import { PendingNotes } from '../components/PendingNotes'
 import { formatMoney, sumByCurrency, sumInBase, shiftMonth, monthLabel, portfolioAtMonth, chargesInBase, startingBillInBase, splitIncome, formatMoneyCompact } from '../util'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /**
  * Saldo separado da conta (o Open Finance do Nubank sinaliza que existe, mas manda a lista vazia):
@@ -98,7 +99,7 @@ export function FinanceDashboardPage(): React.ReactElement {
     useFinanceStore()
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   const income = transactions.filter((t) => t.type === 'income')

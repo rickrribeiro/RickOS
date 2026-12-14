@@ -4,6 +4,7 @@ import { renderMarkdown } from '../markdown'
 import { IaDiagnostico } from './IaSettings'
 import { PontoDePartidaField, pontoDoTopico, type PontoValue } from './PontoDePartida'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type Acao = 'manter' | 'adiar' | 'remover'
 
@@ -29,7 +30,7 @@ export function RecalibrarPanel({ topic, prefill, onApplied }: { topic: TopicRow
     if (v) setOpen(true)
   }
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     return window.api.estudos.onIa((e) => e.operation === 'recalibrar' && e.topicId === topic.id && load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic.id])

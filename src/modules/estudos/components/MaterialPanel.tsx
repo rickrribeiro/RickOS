@@ -5,6 +5,7 @@ import { renderMarkdown } from '../markdown'
 import { EditorialSuggestions, SubtopicSuggestions } from './Suggestions'
 import { IaDiagnostico } from './IaSettings'
 import { t, fmtDateTime } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const SECOES = ['explicacao', 'resumo', 'exercicios', 'socraticas', 'revisaoAtiva', 'revisaoEditorial', 'subtopicos', 'cartoes'] as const
 type Secao = (typeof SECOES)[number]
@@ -45,7 +46,7 @@ export function MaterialPanel({ onOpenLesson, onOpenCards }: { onOpenLesson: () 
     setShown({})
     setSocIdx(0)
     setAnswers({})
-    load()
+    emSegundoPlano(load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId, selectedNodeId])
 
@@ -247,7 +248,7 @@ export function NoteReview(): React.ReactElement | null {
     setError(last && ['error', 'invalid', 'timeout'].includes(last.status) ? t(`est.run.${last.status}` as 'est.run.error', { erro: last.error ?? '' }) : '')
   }
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     const off1 = window.api.estudos.onIa((e) => e.topicId === activeTopicId && load())
     const off2 = window.api.estudos.onUpdated((p) => ['notes', 'suggestions'].includes(p.kind) && load())
     return () => {

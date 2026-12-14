@@ -26,7 +26,7 @@
     "bench:persistencia": "node --import tsx scripts/pesado.ts --exclusiva --descricao bench:persistencia -- tsx scripts/bench/persistencia.ts",
     "bench:final": "node --import tsx scripts/pesado.ts --exclusiva --descricao bench:final -- tsx scripts/bench/final.ts",
     "backup": "tsx scripts/backup.ts",
-    "lint": "eslint . --max-warnings 202",
+    "lint": "eslint . --max-warnings 0",
     "test": "node --import tsx scripts/pesado.ts --descricao 'npm test' -- tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/*.test.ts server/*/__tests__/*.test.ts",
     "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
     "test:rapida": "node --import tsx scripts/pesado.ts --descricao 'npm run test:rapida' -- tsx scripts/testes/rodar-camada.ts rapida",
