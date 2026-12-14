@@ -4,7 +4,7 @@ import type { TaskWithTag } from '../../../../shared/timetracker'
 import type { Todo } from '../../../../shared/tarefas'
 import { useUIStore } from '../../../store/uiStore'
 import { reposOf, useProjectStore, workTagsFor } from '../store/projectStore'
-import { useTagStore } from '../../timetracker/store/tagStore'
+import { useTags } from '../../timetracker/publico'
 import { StatusChangeModal } from '../components/StatusChangeModal'
 import { NextActionModal } from '../components/NextActionModal'
 import { ProjectForm } from '../components/ProjectForm'
@@ -20,7 +20,7 @@ import { WORKTREES_FILTER_KEY } from '../git'
 import { timeAgo, localDateStr } from '../../../utils/dates'
 import { renderMarkdown } from '../../../components/markdown'
 import '../projects-hub.css'
-import { LinksVinculados } from '../../links/components/LinksVinculados'
+import { LinksVinculados } from '../../links/publico'
 import { t as tr, getLocale } from '../../../i18n'
 
 type Tab = 'geral' | 'roadmap' | 'tarefas' | 'codigo' | 'notas' | 'historico'
@@ -109,7 +109,7 @@ export function ProjectDetailPage(): React.ReactElement {
   const { projects, overview, milestones, cycles, refreshAll, refreshMilestones, refreshCycles, patch, startWorking } = useProjectStore()
   const allRepos = useProjectStore((s) => s.repos)
   const p = projects.find((x) => x.id === selectedProjectId) ?? null
-  const allTags = useTagStore((s) => s.tags)
+  const allTags = useTags().tags
   const ov = p ? overview[p.id] : undefined
   const [tab, setTab] = useState<Tab>('geral')
   const [statusTo, setStatusTo] = useState<ProjectStatus | null>(null)

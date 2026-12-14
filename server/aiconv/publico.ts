@@ -8,6 +8,9 @@ import { findTranscript } from './transcripts'
  */
 export { reatribuirProjetoNaTransacao } from './repo'
 
+/** Worktrees de workspace (vários repositórios) para as delegações de Projetos. */
+export { createWorkspaceWorktree, readWorkspaceManifest, removeWorkspaceWorktree } from './git'
+
 /**
  * Transcript de uma sessão do Claude Code, localizado pelo id dentro das raízes autorizadas (`<config>/projects`, em
  * `~/.claude`, `~/.claude-*` e `$CLAUDE_CONFIG_DIR`). Devolve a raiz junto, para a leitura confinada a ela.

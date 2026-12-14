@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { DailyStats } from '../../../../../shared/timetracker'
 import { localDateStr, localDayStartISO } from '@/utils/dates'
 import { useHabitosDoDia } from '../../../habits/publico'
-import { useContactStore } from '../../../crm/store/contactStore'
+import { useContatos } from '../../../crm/publico'
 import { t } from '../../../../i18n'
 
 interface Props {
@@ -81,7 +81,7 @@ export function CalendarView({
   const habitsPending = activeHabits.filter((h) => !isDone(h.id)).map((h) => h.name)
 
   // Aniversários dos contatos do CRM (MM-DD ou AAAA-MM-DD), por dia do mês exibido
-  const { contacts, refresh: refreshContacts } = useContactStore()
+  const { contacts, refresh: refreshContacts } = useContatos()
   useEffect(() => {
     refreshContacts()
   }, [])

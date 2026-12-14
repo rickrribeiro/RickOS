@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { Project, ProjectArea, ProjectRepoInput } from '../../../../shared/projetos'
 import { reposOf, useProjectStore, workTagsFor } from '../store/projectStore'
-import { useTagStore } from '../../timetracker/store/tagStore'
+import { useTags } from '../../timetracker/publico'
 import { AREAS, PRESET_COLORS, STAGES } from '../lib/constants'
 import { t as tr } from '../../../i18n'
 
@@ -50,7 +50,7 @@ export function ProjectForm({ project, onClose, onCreated }: { project: Project 
   const [detectMsg, setDetectMsg] = useState('')
   const [advanced, setAdvanced] = useState(!!project)
   const set = <K extends keyof FormState>(k: K, v: FormState[K]): void => setForm({ ...form, [k]: v })
-  const { tags, refreshTags } = useTagStore()
+  const { tags, refreshTags } = useTags()
   useEffect(() => {
     if (!tags.length) refreshTags()
     // eslint-disable-next-line react-hooks/exhaustive-deps

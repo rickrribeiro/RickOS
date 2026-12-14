@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useTodoStore } from '../../todo/store/todoStore'
+import { useTodos } from '../../todo/publico'
 import { useHabitosDoDia } from '../../habits/publico'
-import { useCalendarStore } from '../../calendar/store/calendarStore'
-import { useTripStore } from '../../travel/store/tripStore'
+import { useProximosEventos } from '../../calendar/publico'
+import { useViagens } from '../../travel/publico'
 import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/dates'
-import type { ConsumerBlock } from '../../memory/api'
+import type { ConsumerBlock } from '../../memory/publico'
 import { t as tr } from '../../../i18n'
 import type { IdChamadaIa, ParamsDe } from '../../../../shared/prompts/catalogo'
 
@@ -18,10 +18,10 @@ interface QuickAction {
 }
 
 interface Ctx {
-  todos: ReturnType<typeof useTodoStore.getState>['todos']
+  todos: ReturnType<typeof useTodos>['todos']
   habitNames: string[]
-  events: ReturnType<typeof useCalendarStore.getState>['upcoming']
-  nextTrip: ReturnType<typeof useTripStore.getState>['trips'][number] | undefined
+  events: ReturnType<typeof useProximosEventos>['upcoming']
+  nextTrip: ReturnType<typeof useViagens>['trips'][number] | undefined
   weekHours: string
 }
 
@@ -85,10 +85,10 @@ const ACTIONS: QuickAction[] = [
 ]
 
 export function JarvisPage(): React.ReactElement {
-  const { todos, refresh: rT } = useTodoStore()
+  const { todos, refresh: rT } = useTodos()
   const { habits, refresh: rH } = useHabitosDoDia()
-  const { upcoming, refresh: rC } = useCalendarStore()
-  const { trips, refresh: rTr } = useTripStore()
+  const { upcoming, refresh: rC } = useProximosEventos()
+  const { trips, refresh: rTr } = useViagens()
 
   const [prompt, setPrompt] = useState('')
   const [output, setOutput] = useState('')

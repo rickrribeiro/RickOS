@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useTodoStore } from '../../todo/store/todoStore'
-import { useProjectStore } from '../../projects/store/projectStore'
-import { useCalendarStore } from '../../calendar/store/calendarStore'
+import { useTodos } from '../../todo/publico'
+import { useRecarregarProjetos } from '../../projects/publico'
+import { useProximosEventos } from '../../calendar/publico'
 import { localDateStr } from '../../../utils/dates'
 import { t as tr } from '../../../i18n'
 
@@ -77,9 +77,9 @@ function fmtClock(sec: number): string {
 }
 
 export function BrainDumpPage(): React.ReactElement {
-  const { refresh: refreshTodos } = useTodoStore()
-  const { refresh: refreshProjects } = useProjectStore()
-  const { refresh: refreshEvents } = useCalendarStore()
+  const { refresh: refreshTodos } = useTodos()
+  const refreshProjects = useRecarregarProjetos()
+  const { refresh: refreshEvents } = useProximosEventos()
 
   const [text, setText] = useState('')
   const [model, setModel] = useState('')

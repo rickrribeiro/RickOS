@@ -11,7 +11,7 @@ import {
   StayPricePoint
 } from '../types'
 import { SortMode } from '../services/searchStays'
-import { formatMoney } from '../../finance/util'
+import { formatMoney } from '../../finance/publico'
 import { renderMarkdown } from '../../../components/markdown'
 import { t as tr } from '../../../i18n'
 

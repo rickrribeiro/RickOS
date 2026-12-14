@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { MonitorSummary, SkyPick } from '../../../../shared/flights'
 import { formatMoney } from '../../../../shared/flights'
 import { useUIStore } from '../../../store/uiStore'
-import { useTripStore } from '../../travel/store/tripStore'
+import { useViagens } from '../../travel/publico'
 import { ImportModal } from '../components/ImportModal'
 import { MonitorEditor } from '../components/MonitorEditor'
 import { AlertsPanel, HistoryPanel, PlanPanel, PriceCalendar, PromosPanel } from '../components/Panels'
@@ -30,7 +30,7 @@ export function FlightMonitorPage(): React.ReactElement {
   const id = useFlightStore((s) => s.selectedId)
   const { providers, refreshProviders, refresh: refreshList } = useFlightStore()
   const setPage = useUIStore((s) => s.setPage)
-  const { trips, refresh: refreshTrips } = useTripStore()
+  const { trips, refresh: refreshTrips } = useViagens()
   const [m, setM] = useState<MonitorSummary | null>(null)
   const [tab, setTab] = useState<Tab>('results')
   const [version, setVersion] = useState(0)

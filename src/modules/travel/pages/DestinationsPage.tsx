@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { Trip } from '../../../../shared/viagens'
 import { useTripStore, daysUntil, isUpcoming } from '../store/tripStore'
-import { formatMoney } from '../../finance/util'
+import { formatMoney } from '../../finance/publico'
 import { TripsSidebar, TRIP_STATUS, byStart } from '../components/TripsSidebar'
 import { TripDocuments } from '../components/TripDocuments'
 import { Recommendations } from '../components/Recommendations'

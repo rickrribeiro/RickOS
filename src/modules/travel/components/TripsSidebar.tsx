@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import type { Trip } from '../../../../shared/viagens'
 import { useTripStore, daysUntil, isUpcoming } from '../store/tripStore'
-import { formatMoney } from '../../finance/util'
+import { formatMoney } from '../../finance/publico'
 import { t as tr } from '../../../i18n'
 
 export const TRIP_STATUS: Record<string, string> = {

@@ -1,4 +1,4 @@
-import { LinksVinculados } from '../../links/components/LinksVinculados'
+import { LinksVinculados } from '../../links/publico'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PainelV2 } from '../../../../shared/estudosV2'
 import { t } from '../../../i18n'

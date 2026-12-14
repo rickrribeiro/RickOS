@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import type { MonitorSummary } from '../../../../shared/flights'
 import { formatMoney } from '../../../../shared/flights'
 import { useUIStore } from '../../../store/uiStore'
-import { useTripStore } from '../../travel/store/tripStore'
+import { useViagens } from '../../travel/publico'
 import { MonitorEditor } from '../components/MonitorEditor'
 import { SourcesModal } from '../components/SourcesModal'
 import { rel, StateBadge } from '../components/ui'
@@ -118,7 +118,7 @@ function MonitorCard(props: { m: MonitorSummary; canSearch: boolean; onOpen: () 
 
 export function FlightsDashboardPage(): React.ReactElement {
   const { monitors, providers, loaded, error, refresh, refreshProviders, open } = useFlightStore()
-  const { trips, refresh: refreshTrips } = useTripStore()
+  const { trips, refresh: refreshTrips } = useViagens()
   const setPage = useUIStore((s) => s.setPage)
   const [editing, setEditing] = useState<{ monitor: MonitorSummary | null; ai: boolean } | null>(null)
   const [sources, setSources] = useState(false)

@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import type { NextActionSize, Project, ProjectCycle, ProjectDelegation, ProjectMilestone, ProjectOverview, ProjectPatch, ProjectRepo, ProjectRepoInput, ProjectStatus, ProjectStatusPayload } from '../../../../shared/projetos'
 import type { Tag } from '../../../../shared/timetracker'
-import { useTaskStore } from '../../timetracker/store/taskStore'
-import { useTagStore } from '../../timetracker/store/tagStore'
+import { iniciarSessao, tagsAtualizadas } from '../../timetracker/publico'
 
 interface ProjectState {
   projects: Project[]
@@ -171,15 +170,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   startWorking: async (project, title) => {
     // sempre relê: a tag pode ter sido criada/vinculada em outro aparelho
-    await useTagStore
-      .getState()
-      .refreshTags()
-      .catch(() => {
-        // sem rede: usa o que já está carregado
-      })
-    const tags = useTagStore.getState().tags
+    const tags = await tagsAtualizadas()
     const { primary, secondary } = workTagsFor(project, tags)
-    await useTaskStore.getState().startTask(title?.trim() || project.nextAction || project.name, primary?.id ?? null, secondary?.id ?? null, null, project.id)
+    await iniciarSessao(title?.trim() || project.nextAction || project.name, primary?.id ?? null, secondary?.id ?? null, null, project.id)
     void get().refreshOverview()
   }
 }))

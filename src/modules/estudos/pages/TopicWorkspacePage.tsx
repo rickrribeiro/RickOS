@@ -1,4 +1,4 @@
-import { LinksVinculados } from '../../links/components/LinksVinculados'
+import { LinksVinculados } from '../../links/publico'
 import React, { useEffect, useState } from 'react'
 import { useUIStore } from '../../../store/uiStore'
 import { useStudyStore } from '../store/studyStore'

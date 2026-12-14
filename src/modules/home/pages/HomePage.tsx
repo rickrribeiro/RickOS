@@ -2,21 +2,16 @@ import React, { useEffect, useState } from 'react'
 import { useUIStore } from '../../../store/uiStore'
 import { DailyStandup } from '../components/DailyStandup'
 import { WeeklyReview } from '../components/WeeklyReview'
-import { ProjectHomeBlocks } from '../../projects/components/ProjectHomeBlocks'
-import { LostWorkCard } from '../../projects/components/LostWorkCard'
-import { HomeChatsWidget } from '../../chats/components/HomeChatsWidget'
-import { NewsCard } from '../../news/NewsCard'
+import { LostWorkCard, ProjectHomeBlocks, useIssuesDoGithub } from '../../projects/publico'
+import { HomeChatsWidget } from '../../chats/publico'
+import { NewsCard } from '../../news/publico'
 import '../../projects/worktrees.css'
-import { useTaskStore } from '../../timetracker/store/taskStore'
-import { useTodoStore } from '../../todo/store/todoStore'
+import { useTimerAtivo } from '../../timetracker/publico'
+import { priorityDef, useTodos } from '../../todo/publico'
 import { useHabitosDoDia } from '../../habits/publico'
-import { useGithubStore } from '../../projects/store/githubStore'
-import { useCalendarStore } from '../../calendar/store/calendarStore'
-import { UpcomingMeetings, fmtEventTime } from '../../calendar/components/UpcomingMeetings'
-import { useFinanceStore } from '../../finance/store/financeStore'
-import { useTripStore, daysUntil } from '../../travel/store/tripStore'
-import { formatMoney, sumByCurrency } from '../../finance/util'
-import { priorityDef } from '../../todo/constants'
+import { UpcomingMeetings, fmtEventTime, useProximosEventos } from '../../calendar/publico'
+import { daysUntil, useViagens } from '../../travel/publico'
+import { formatMoney, sumByCurrency, useTransacoes } from '../../finance/publico'
 import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/dates'
 import type { MonitorSummary } from '../../../../shared/flights'
 import { formatMoney as formatFlightMoney } from '../../../../shared/flights'
@@ -30,13 +25,13 @@ function fmtHours(minutes: number): string {
 
 export function HomePage(): React.ReactElement {
   const { setPage } = useUIStore()
-  const { activeTask, refreshActive } = useTaskStore()
-  const { todos, refresh: refreshTodos } = useTodoStore()
+  const { activeTask, refreshActive } = useTimerAtivo()
+  const { todos, refresh: refreshTodos } = useTodos()
   const { habits, isDone, refresh: refreshHabits } = useHabitosDoDia()
-  const { issues, refresh: refreshIssues } = useGithubStore()
-  const { upcoming, refresh: refreshEvents } = useCalendarStore()
-  const { transactions, refresh: refreshFinance } = useFinanceStore()
-  const { trips, refresh: refreshTrips } = useTripStore()
+  const { issues, refresh: refreshIssues } = useIssuesDoGithub()
+  const { upcoming, refresh: refreshEvents } = useProximosEventos()
+  const { transactions, refresh: refreshFinance } = useTransacoes()
+  const { trips, refresh: refreshTrips } = useViagens()
   const [flightMonitors, setFlightMonitors] = React.useState<MonitorSummary[]>([])
   React.useEffect(() => {
     window.api.flightMon.list().then(setFlightMonitors).catch(() => setFlightMonitors([]))
