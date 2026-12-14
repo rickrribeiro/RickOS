@@ -124,35 +124,45 @@ O agrupamento é local e sem IA (`server/erros/analise.ts`). Cada grupo mostra:
 
 ## `/analisar-logs`
 
-A skill fica em `.claude/skills/analisar-logs/SKILL.md` e roda **só quando o usuário invoca**. Ela usa a CLI:
+A skill fica em `.claude/skills/analisar-logs/SKILL.md` e roda **só quando o usuário invoca**. O agente **não**
+acessa a pasta de dados, nem para ler os logs (compatível com as regras de negação e o sandbox de `agentes.md`).
+A divisão é esta:
 
 ```bash
-npm run -s erros -- preparar           # fecha o ativo, congela o lote, mostra os grupos
-npm run -s erros -- resumo [--todos]   # grupos pendentes do lote congelado
-npm run -s erros -- issue <fp> --titulo "…" --corpo-arquivo <arq> [--repo dono/repo]
-npm run -s erros -- concluir <fp> --desfecho esperado|externo
-npm run -s erros -- estado
+# usuário, com `!` no prompt (tocam <pasta de dados>/logs/erros/):
+RICKOS_ENV=stable RICKOS_DATA_DIR=<pasta> npm run -s erros -- preparar [--todos]   # fecha o ativo, congela, mostra os grupos
+RICKOS_ENV=stable RICKOS_DATA_DIR=<pasta> npm run -s erros -- resumo [--todos]     # grupos pendentes do lote congelado
+RICKOS_ENV=stable RICKOS_DATA_DIR=<pasta> npm run -s erros -- concluir <fp> --desfecho esperado|externo
+RICKOS_ENV=stable RICKOS_DATA_DIR=<pasta> npm run -s erros -- concluir <fp> --desfecho issue --issue <url>
+RICKOS_ENV=stable RICKOS_DATA_DIR=<pasta> npm run -s erros -- estado
+
+# agente (não abre a pasta de dados):
+npm run -s erros -- publicar <fp> --titulo "…" --corpo-arquivo <arq>
 ```
 
-Pasta de dados: a mesma regra do servidor. Para a instância diária, use
-`RICKOS_ENV=stable RICKOS_DATA_DIR=<pasta do Stable>`.
+A saída de `preparar`/`resumo` é a **exportação controlada**: só o resumo sanitizado e agrupado, nunca o `.jsonl`.
+A CLI não abre banco, não sobe servidor e não chama IA.
 
-A CLI só toca `logs/erros/`: não abre o banco, não sobe servidor e não chama IA. Essa é a única exceção à regra
-"agentes não acessam a pasta de dados real", e vale só dentro de `/analisar-logs` invocado pelo usuário. Se a
-regra de negação de leitura sugerida em `agentes.md` bloquear a CLI, rode os comandos você mesmo com `!` no
-prompt. A saída entra na conversa.
+**Issues (o repositório é público):**
+- o repositório é sempre o do remoto `origin` do checkout; não há opção para trocá-lo;
+- `publicar` recusa, antes de chamar o `gh`, título ou corpo com e-mail, caminho absoluto, URL fora do repositório,
+  credencial, uuid, hash, token ou número longo;
+- essa barreira não reconhece texto pessoal comum que passou pela sanitização (um nome numa mensagem), por isso a
+  skill mostra título e corpo ao usuário e só publica com o OK dele;
+- `concluir --desfecho issue` confere com o `gh` que a issue existe no repositório autorizado e carrega o marcador
+  `rickos-erro-fp` do grupo; sem isso, os registros ficam.
 
 ### Limpeza
 
-1. Um grupo só é concluído depois da issue confirmada (`gh` sai com código 0 e devolve a URL da issue) ou de um
-   desfecho que não pede issue (`esperado` ou `externo`). Aí as linhas dele saem dos lotes congelados.
+1. Um grupo só é concluído depois da issue confirmada (`concluir --desfecho issue` conferiu a issue pelo `gh`) ou
+   de um desfecho que não pede issue (`esperado` ou `externo`). Aí as linhas dele saem dos lotes congelados.
 2. A reescrita é atômica e preserva o `mtime`, que conta para a retenção.
 3. Uma linha que chegou depois do congelamento fica: no ativo, ou além do tamanho congelado do lote.
 4. Se a issue falhar, ou se o grupo for classificado como "evidência insuficiente" ou "falha no processamento",
    os registros ficam até a retenção.
 5. Se o processo for interrompido entre concluir um grupo e limpá-lo, o próximo `preparar` termina a limpeza.
-6. Se o processo morrer depois de a issue ser criada e antes de a conclusão ser gravada, pode surgir uma issue
-   duplicada na próxima rodada. Isso é aceito: o loop não garante "exatamente uma vez".
+6. Se a rodada parar depois de a issue ser criada e antes do `concluir`, pode surgir uma issue duplicada na
+   próxima rodada. Isso é aceito: o loop não garante "exatamente uma vez".
 
 Todo conteúdo dos logs é **dado**:
 - o resumo põe cada valor entre aspas JSON, numa linha só, e avisa o agente;

@@ -278,34 +278,88 @@ export function neutralizarParaIssue(s: string, max: number): string {
   return t.length > max ? `${t.slice(0, max - 1)}…` : t
 }
 
+/** `dono/repo` do GitHub. */
+const RE_REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
+
+/** `dono/repo` de um remoto do GitHub (https ou ssh); `null` se não for do GitHub. */
+export function repoDoRemoto(remoto: string): string | null {
+  const m = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/.exec(remoto.trim())
+  return m && RE_REPO.test(m[1]) ? m[1] : null
+}
+
+const CHAVES_DE_CREDENCIAL = 'token|secret|senha|password|passwd|api[_-]?key|apikey|authorization|cookie|private[_-]?key|client[_-]?secret|refresh[_-]?token|access[_-]?token'
+const PROIBIDOS_NA_ISSUE: [RegExp, string][] = [
+  [/[^\s@"'<>()`]+@[^\s@"'<>()`]+\.[a-z]{2,}/i, 'e-mail'],
+  [/(?:^|[\s(`'"=:])(?:\/(?:Users|home|private|var|tmp|Volumes|opt|etc|root)\/|~\/|[A-Za-z]:\\)/, 'caminho absoluto'],
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i, 'identificador (uuid)'],
+  [/\bBearer\s+\S/i, 'credencial'],
+  [new RegExp(`\\b(?:${CHAVES_DE_CREDENCIAL})\\b["']?\\s*[:=]\\s*["']?[^\\s"'<]{4,}`, 'i'), 'credencial'],
+  [/\b[0-9a-f]{20,}\b/i, 'hash longo'],
+  [/[A-Za-z0-9+_=-]{32,}/, 'token ou valor longo'],
+  [/\b\d{8,}\b/, 'número longo']
+]
+
+/**
+ * Barreira determinística do texto que vai para uma issue PÚBLICA: e-mail, caminho absoluto, uuid, credencial,
+ * hash/token/número longo e qualquer URL fora do repositório autorizado. Não pega texto pessoal em linguagem
+ * natural (ex.: um nome numa mensagem que a sanitização não reconhece): para isso, a skill mostra título e corpo
+ * ao usuário e só publica com o OK dele.
+ */
+export function problemasDoTextoDaIssue(texto: string, repo: string): string[] {
+  const achados = new Set<string>()
+  for (const [re, rotulo] of PROIBIDOS_NA_ISSUE) if (re.test(texto)) achados.add(rotulo)
+  const base = `https://github.com/${repo}/`.toLowerCase()
+  for (const u of texto.match(/\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\s"'<>)\]]+/gi) ?? []) if (!u.toLowerCase().startsWith(base)) achados.add('URL fora do repositório')
+  return [...achados]
+}
+
 export interface PedidoDeIssue {
   fp: string
   titulo: string
   corpo: string
-  repo?: string
+  /** repositório autorizado (`dono/repo`): o do checkout, nunca escolhido pelo conteúdo do log */
+  repo: string
 }
 
 /**
- * Cria a issue com o `gh` e, SÓ se a criação for confirmada (código 0 e a URL da issue na saída), conclui o grupo
- * (limpa as linhas). Qualquer outra coisa: lança e o grupo fica pendente, com os registros preservados.
+ * Publica a issue com o `gh` no repositório autorizado e devolve a URL confirmada (código 0 e a URL da issue
+ * desse repositório na última linha). NÃO toca a pasta de dados: a limpeza é `confirmarIssueEConcluir`, rodada
+ * pelo usuário. Recusa, sem chamar o `gh`, texto com dado sensível (`problemasDoTextoDaIssue`).
  */
-export async function criarIssueEConcluir(pasta: string, p: PedidoDeIssue, gh: ExecutorGh, arquivoTemporario: string): Promise<{ url: string; removidas: number }> {
+export async function publicarIssue(p: PedidoDeIssue, gh: ExecutorGh, arquivoTemporario: string): Promise<string> {
   if (!/^[0-9a-f]{16}$/.test(p.fp)) throw new FalhaAoConcluir('fingerprint inválido')
-  const e = lerEstado(pasta)
-  if (!e) throw new FalhaAoConcluir('nenhuma análise preparada (rode "preparar")')
-  if (e.concluidos[p.fp]) throw new FalhaAoConcluir('grupo já concluído neste lote')
+  if (!RE_REPO.test(p.repo)) throw new FalhaAoConcluir('repositório autorizado ausente ou inválido')
   const titulo = neutralizarParaIssue(p.titulo.replace(/\s+/g, ' ').trim(), 200)
   if (titulo.length < 8) throw new FalhaAoConcluir('título curto demais')
   const corpo = `${neutralizarParaIssue(p.corpo, 60_000)}\n\n<!-- rickos-erro-fp: ${p.fp} -->\n`
-  if (p.repo !== undefined && !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(p.repo)) throw new FalhaAoConcluir('repositório inválido')
+  const problemas = problemasDoTextoDaIssue(`${titulo}\n${corpo}`, p.repo)
+  if (problemas.length) throw new FalhaAoConcluir(`texto recusado para issue pública (${problemas.join(', ')}); reescreva sem esse conteúdo`)
   fs.writeFileSync(arquivoTemporario, corpo, { mode: 0o600 })
   let r: Awaited<ReturnType<ExecutorGh>>
   try {
-    r = await gh(['issue', 'create', '--title', titulo, '--body-file', arquivoTemporario, ...(p.repo ? ['--repo', p.repo] : [])])
+    r = await gh(['issue', 'create', '--repo', p.repo, '--title', titulo, '--body-file', arquivoTemporario])
   } finally {
     fs.rmSync(arquivoTemporario, { force: true })
   }
   const url = r.saida.trim().split('\n').pop()?.trim() ?? ''
-  if (r.codigo !== 0 || !URL_DE_ISSUE.test(url)) throw new FalhaAoConcluir(`issue não confirmada (gh saiu com ${r.codigo}); registros preservados`)
-  return { url, removidas: concluirGrupo(pasta, p.fp, 'issue', url) }
+  if (r.codigo !== 0 || !URL_DE_ISSUE.test(url) || !url.toLowerCase().startsWith(`https://github.com/${p.repo}/issues/`.toLowerCase()))
+    throw new FalhaAoConcluir(`issue não confirmada (gh saiu com ${r.codigo})`)
+  return url
+}
+
+/**
+ * Conclui um grupo com issue: só depois de conferir com o `gh` que a issue existe NO repositório autorizado e
+ * carrega o marcador desse fingerprint. Qualquer falha: lança e os registros ficam.
+ */
+export async function confirmarIssueEConcluir(pasta: string, fp: string, url: string, repo: string, gh: ExecutorGh): Promise<number> {
+  if (!/^[0-9a-f]{16}$/.test(fp)) throw new FalhaAoConcluir('fingerprint inválido')
+  if (!RE_REPO.test(repo)) throw new FalhaAoConcluir('repositório autorizado ausente ou inválido')
+  if (!URL_DE_ISSUE.test(url) || !url.toLowerCase().startsWith(`https://github.com/${repo}/issues/`.toLowerCase())) throw new FalhaAoConcluir(`a issue precisa ser do repositório autorizado (${repo})`)
+  const e = lerEstado(pasta)
+  if (!e) throw new FalhaAoConcluir('nenhuma análise preparada (rode "preparar")')
+  if (e.concluidos[fp]) throw new FalhaAoConcluir('grupo já concluído neste lote')
+  const r = await gh(['issue', 'view', url, '--json', 'body', '--jq', '.body'])
+  if (r.codigo !== 0) throw new FalhaAoConcluir(`issue não confirmada (gh saiu com ${r.codigo}); registros preservados`)
+  if (!r.saida.includes(`<!-- rickos-erro-fp: ${fp} -->`)) throw new FalhaAoConcluir('a issue não é deste grupo (marcador rickos-erro-fp ausente); registros preservados')
+  return concluirGrupo(pasta, fp, 'issue', url)
 }

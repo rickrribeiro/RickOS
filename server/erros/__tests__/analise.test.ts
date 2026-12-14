@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, beforeEach, describe, it } from 'node:test'
 import { ATIVO, listarLotes, pastaDeErros } from '../armazenamento'
-import { agrupar, concluirGrupo, criarIssueEConcluir, estadoDaAnalise, prepararAnalise, resumoEmTexto, type ExecutorGh } from '../analise'
+import { agrupar, concluirGrupo, confirmarIssueEConcluir, estadoDaAnalise, prepararAnalise, problemasDoTextoDaIssue, publicarIssue, repoDoRemoto, resumoEmTexto, type ExecutorGh } from '../analise'
 import { configurarRegistroDeErros, registrarErro } from '../registro'
 
 /**
@@ -74,23 +74,61 @@ describe('erros · análise', () => {
     assert.equal(r.invalidas, 2)
   })
 
-  it('issue confirmada: limpa o grupo; falha ou saída ambígua do gh: registros preservados', async () => {
+  it('publicar: só no repositório autorizado, com URL confirmada desse repositório; não toca a pasta de dados', async () => {
+    registrar('todos:list', 'a')
+    const e = prepararAnalise(pasta)
+    const g = agrupar(pasta, e).grupos[0]
+    const tmp = path.join(RAIZ, 'corpo.md')
+    const ok = { codigo: 0, saida: 'Creating issue\nhttps://github.com/exemplo/repo/issues/42\n', erro: '' }
+    const chamadas: string[][] = []
+    await assert.rejects(publicarIssue({ fp: g.fp, titulo: 'Falha ao listar tarefas', corpo: 'x', repo: '' }, ghFalso(ok, chamadas), tmp), /repositório autorizado/)
+    await assert.rejects(publicarIssue({ fp: g.fp, titulo: 'Falha ao listar tarefas', corpo: 'x', repo: 'exemplo/repo' }, ghFalso({ codigo: 1, saida: '', erro: 'HTTP 502' }), tmp), /não confirmada/)
+    await assert.rejects(publicarIssue({ fp: g.fp, titulo: 'Falha ao listar tarefas', corpo: 'x', repo: 'exemplo/repo' }, ghFalso({ codigo: 0, saida: 'https://github.com/outro/repo/issues/1', erro: '' }), tmp), /não confirmada/)
+    const url = await publicarIssue({ fp: g.fp, titulo: 'Falha ao listar tarefas @alguem', corpo: 'Em `server/a.ts:1`. cc @alguem', repo: 'exemplo/repo' }, ghFalso(ok, chamadas), tmp)
+    assert.equal(url, 'https://github.com/exemplo/repo/issues/42')
+    assert.deepEqual(chamadas[0].slice(0, 4), ['issue', 'create', '--repo', 'exemplo/repo'])
+    assert.ok(!chamadas[0].includes('@alguem'))
+    assert.equal(fs.existsSync(tmp), false)
+    assert.equal(agrupar(pasta, estadoDaAnalise(pasta)!).grupos.length, 1, 'publicar não limpa nada')
+    assert.equal(repoDoRemoto(`git${String.fromCharCode(64)}github.com:exemplo/repo.git`), 'exemplo/repo')
+    assert.equal(repoDoRemoto('https://github.com/exemplo/repo'), 'exemplo/repo')
+    assert.equal(repoDoRemoto('https://gitlab.example.com/exemplo/repo.git'), null)
+  })
+
+  it('texto da issue com dado sensível é recusado antes do gh; referência de código e link do próprio repositório passam', async () => {
+    const tmp = path.join(RAIZ, 'corpo.md')
+    const chamadas: string[][] = []
+    const gh = ghFalso({ codigo: 0, saida: 'https://github.com/exemplo/repo/issues/1', erro: '' }, chamadas)
+    const casa = ['', 'Users', 'fulano', 'notas.md'].join('/')
+    const ruins: [string, RegExp][] = [
+      [`erro de ${['fulano', 'example.com'].join(String.fromCharCode(64))}`, /e-mail/],
+      [`arquivo ${casa}`, /caminho absoluto/],
+      ['veja https://example.com/conta?id=1', /URL fora/],
+      [`header ${['Bear', 'er'].join('')} abc.def`, /credencial/],
+      [`{"api_key": "${'x'.repeat(10)}"}`, /credencial/],
+      [`id ${'a1b2c3d4'.repeat(3)}`, /hash longo|token/],
+      ['conta 123456789', /número longo/]
+    ]
+    for (const [corpo, re] of ruins) await assert.rejects(publicarIssue({ fp: '0123456789abcdef', titulo: 'Falha ao listar tarefas', corpo, repo: 'exemplo/repo' }, gh, tmp), re)
+    assert.equal(chamadas.length, 0)
+    assert.deepEqual(problemasDoTextoDaIssue('Em `server/erros/analise.ts:292` (ver https://github.com/exemplo/repo/blob/main/server/a.ts#L1), 3 ocorrências em 2026-12-14.', 'exemplo/repo'), [])
+  })
+
+  it('concluir com issue: confere repositório e marcador pelo gh; falha preserva os registros', async () => {
     registrar('todos:list', 'a')
     registrar('todos:create', 'b', 'b')
     const e = prepararAnalise(pasta)
     const grupos = agrupar(pasta, e).grupos
     const g1 = grupos.find((g) => g.operacao === 'todos:list')!
     const g2 = grupos.find((g) => g.operacao === 'todos:create')!
-    const tmp = path.join(RAIZ, 'corpo.md')
-    await assert.rejects(criarIssueEConcluir(pasta, { fp: g1.fp, titulo: 'Falha ao listar tarefas', corpo: 'x' }, ghFalso({ codigo: 1, saida: '', erro: 'HTTP 502' }), tmp), /não confirmada/)
-    await assert.rejects(criarIssueEConcluir(pasta, { fp: g1.fp, titulo: 'Falha ao listar tarefas', corpo: 'x' }, ghFalso({ codigo: 0, saida: 'algo inesperado', erro: '' }), tmp), /não confirmada/)
-    assert.equal(agrupar(pasta, estadoDaAnalise(pasta)!).grupos.length, 2)
+    const url = 'https://github.com/exemplo/repo/issues/42'
     const chamadas: string[][] = []
-    const r = await criarIssueEConcluir(pasta, { fp: g1.fp, titulo: 'Falha ao listar tarefas @alguem', corpo: 'cc @alguem' }, ghFalso({ codigo: 0, saida: 'Creating issue\nhttps://github.com/exemplo/repo/issues/42\n', erro: '' }, chamadas), tmp)
-    assert.equal(r.url, 'https://github.com/exemplo/repo/issues/42')
-    assert.equal(r.removidas, 1)
-    assert.ok(!chamadas[0].includes('@alguem'))
-    assert.equal(fs.existsSync(tmp), false)
+    await assert.rejects(confirmarIssueEConcluir(pasta, g1.fp, 'https://github.com/outro/repo/issues/42', 'exemplo/repo', ghFalso({ codigo: 0, saida: '', erro: '' }, chamadas)), /repositório autorizado/)
+    assert.equal(chamadas.length, 0)
+    await assert.rejects(confirmarIssueEConcluir(pasta, g1.fp, url, 'exemplo/repo', ghFalso({ codigo: 1, saida: '', erro: 'HTTP 404' })), /não confirmada/)
+    await assert.rejects(confirmarIssueEConcluir(pasta, g1.fp, url, 'exemplo/repo', ghFalso({ codigo: 0, saida: `corpo\n<!-- rickos-erro-fp: ${g2.fp} -->`, erro: '' })), /não é deste grupo/)
+    assert.equal(agrupar(pasta, estadoDaAnalise(pasta)!).grupos.length, 2)
+    assert.equal(await confirmarIssueEConcluir(pasta, g1.fp, url, 'exemplo/repo', ghFalso({ codigo: 0, saida: `corpo\n<!-- rickos-erro-fp: ${g1.fp} -->\n`, erro: '' })), 1)
     assert.deepEqual(agrupar(pasta, estadoDaAnalise(pasta)!).grupos.map((g) => g.fp), [g2.fp])
     assert.throws(() => concluirGrupo(pasta, g2.fp, 'issue'), /exige a URL/)
   })

@@ -1,15 +1,18 @@
 /**
  * CLI da análise de erros em runtime (Fase 7.1; usada pela skill /analisar-logs; docs/operacao/erros-em-runtime.md).
  * Pasta de dados: a mesma regra do servidor (RICKOS_ENV / RICKOS_DATA_DIR, server/ambiente.ts). Só lê e altera
- * `<pasta de dados>/logs/erros/`.
+ * `<pasta de dados>/logs/erros/`. Repositório das issues: SEMPRE o do remoto `origin` deste checkout.
  *
+ * Rodados pelo USUÁRIO (tocam a pasta de dados; no Stable, com `!` no prompt do agente):
  *   npm run -s erros -- preparar [--todos] [--json]   fecha o ativo, congela o lote e mostra os grupos
  *   npm run -s erros -- resumo [--todos] [--json]     grupos pendentes do lote congelado
- *   npm run -s erros -- issue <fp> --titulo "..." --corpo-arquivo <arquivo> [--repo dono/repo]
- *                                                     cria a issue (gh) e, confirmada, limpa o grupo
  *   npm run -s erros -- concluir <fp> --desfecho esperado|externo
- *                                                     grupo sem issue: limpa as linhas dele
+ *   npm run -s erros -- concluir <fp> --desfecho issue --issue <url>
+ *                                                     confere a issue com o gh (repositório e marcador) e limpa o grupo
  *   npm run -s erros -- estado                        pasta, arquivos e o lote congelado
+ * Rodado pelo AGENTE (não toca a pasta de dados):
+ *   npm run -s erros -- publicar <fp> --titulo "..." --corpo-arquivo <arquivo>
+ *                                                     cria a issue no repositório autorizado e imprime a URL
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -17,7 +20,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { ambiente, dataDir } from '../../server/config'
 import { ATIVO, arquivoProprio, listarLotes, pastaDeErros } from '../../server/erros/armazenamento'
-import { agrupar, concluirGrupo, criarIssueEConcluir, estadoDaAnalise, prepararAnalise, resumoEmTexto, type Desfecho, type ExecutorGh } from '../../server/erros/analise'
+import { agrupar, concluirGrupo, confirmarIssueEConcluir, estadoDaAnalise, prepararAnalise, publicarIssue, repoDoRemoto, resumoEmTexto, type ExecutorGh } from '../../server/erros/analise'
 
 const args = process.argv.slice(2)
 const cmd = args[0]
@@ -46,7 +49,37 @@ function mostrar(pasta: string, todos: boolean, json: boolean): void {
   else console.log(resumoEmTexto(r, todos ? Number.MAX_SAFE_INTEGER : 30))
 }
 
+/** Repositório autorizado: o do `origin` deste checkout (nunca vem de argumento nem do log). */
+function repoAutorizado(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile('git', ['remote', 'get-url', 'origin'], { timeout: 10_000 }, (e, saida) => {
+      const repo = e ? null : repoDoRemoto(String(saida))
+      if (repo) resolve(repo)
+      else reject(new Error('o remoto origin deste checkout não é um repositório do GitHub'))
+    })
+  })
+}
+
 async function main(): Promise<number> {
+  if (cmd === 'publicar') {
+    const fp = args[1] ?? ''
+    const titulo = opcao('titulo')
+    const corpoArq = opcao('corpo-arquivo')
+    if (!titulo || !corpoArq) {
+      console.error('uso: publicar <fp> --titulo "..." --corpo-arquivo <arquivo>')
+      return 2
+    }
+    const repo = await repoAutorizado()
+    const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-issue-')), 'corpo.md')
+    try {
+      const url = await publicarIssue({ fp, titulo, corpo: fs.readFileSync(corpoArq, 'utf8'), repo }, gh, tmp)
+      console.log(`issue criada: ${url}`)
+      console.log(`limpeza (o usuário roda): npm run -s erros -- concluir ${fp} --desfecho issue --issue ${url}`)
+      return 0
+    } finally {
+      fs.rmSync(path.dirname(tmp), { recursive: true, force: true })
+    }
+  }
   const pasta = pastaDeErros(dataDir())
   console.error(`[erros] ambiente: ${ambiente()} · pasta: logs/erros da pasta de dados desse ambiente`)
   switch (cmd) {
@@ -59,28 +92,15 @@ async function main(): Promise<number> {
     case 'resumo':
       mostrar(pasta, flag('todos'), flag('json'))
       return 0
-    case 'issue': {
-      const fp = args[1] ?? ''
-      const titulo = opcao('titulo')
-      const corpoArq = opcao('corpo-arquivo')
-      if (!titulo || !corpoArq) {
-        console.error('uso: issue <fp> --titulo "..." --corpo-arquivo <arquivo> [--repo dono/repo]')
-        return 2
-      }
-      const corpo = fs.readFileSync(corpoArq, 'utf8')
-      const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-issue-')), 'corpo.md')
-      try {
-        const r = await criarIssueEConcluir(pasta, { fp, titulo, corpo, repo: opcao('repo') }, gh, tmp)
-        console.log(`issue criada: ${r.url} · linhas removidas: ${r.removidas}`)
-        return 0
-      } finally {
-        fs.rmSync(path.dirname(tmp), { recursive: true, force: true })
-      }
-    }
     case 'concluir': {
-      const desfecho = opcao('desfecho') as Desfecho | undefined
+      const desfecho = opcao('desfecho')
+      if (desfecho === 'issue') {
+        const url = opcao('issue') ?? ''
+        console.log(`grupo concluído (issue) · linhas removidas: ${await confirmarIssueEConcluir(pasta, args[1] ?? '', url, await repoAutorizado(), gh)}`)
+        return 0
+      }
       if (desfecho !== 'esperado' && desfecho !== 'externo') {
-        console.error('uso: concluir <fp> --desfecho esperado|externo  (com issue, use o comando "issue")')
+        console.error('uso: concluir <fp> --desfecho esperado|externo  |  concluir <fp> --desfecho issue --issue <url>')
         return 2
       }
       console.log(`grupo concluído (${desfecho}) · linhas removidas: ${concluirGrupo(pasta, args[1] ?? '', desfecho)}`)
@@ -95,7 +115,7 @@ async function main(): Promise<number> {
       return 0
     }
     default:
-      console.error('comandos: preparar | resumo | issue | concluir | estado (ver o topo de scripts/erros/analisar-logs.ts)')
+      console.error('comandos: preparar | resumo | concluir | estado | publicar (ver o topo de scripts/erros/analisar-logs.ts)')
       return 2
   }
 }
