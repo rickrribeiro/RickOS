@@ -196,8 +196,8 @@ export async function updateTask(
     'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ? WHERE id = ?',
     [title, tagId, secondaryTagId, startTime, endTime, id]
   )
-  // studyNodeId is preserved (not touched by this UPDATE)
-  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId FROM tasks WHERE id = ?', [id])!
+  // studyNodeId e projectId ficam como estavam (o UPDATE não os toca) e voltam no retorno, que é um Task completo
+  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId FROM tasks WHERE id = ?', [id])!
 }
 
 export async function stopTask(id: number, endTime: string): Promise<void> {

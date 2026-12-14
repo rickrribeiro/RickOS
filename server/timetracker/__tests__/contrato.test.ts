@@ -61,4 +61,23 @@ describe('time tracker · contrato', () => {
     await handlers.get('tasks:stop')!(null, nova.id, undefined)
     assert.equal(await handlers.get('tasks:getActive')!(null), null)
   })
+
+  it('tasks:update devolve a tarefa completa, com o projeto e o nó de estudo preservados', async () => {
+    // Antes da Fase 5b o retorno vinha sem projectId (o tipo Task promete o campo).
+    const repo = await import('../repo')
+    const { createProject } = await import('../../projetos/repo')
+    const p = await createProject('Projeto sintético', null, null, '#123456')
+    const t = await repo.createTask('Com projeto', null, null, '2026-02-04T09:00:00.000Z', '2026-02-04T10:00:00.000Z', null, p.id)
+    const r = await handlers.get('tasks:update')!(null, t.id, 'Editada', null, null, '2026-02-04T09:30:00.000Z', '2026-02-04T10:00:00.000Z')
+    assert.deepEqual(r, {
+      id: t.id,
+      title: 'Editada',
+      tagId: null,
+      secondaryTagId: null,
+      startTime: '2026-02-04T09:30:00.000Z',
+      endTime: '2026-02-04T10:00:00.000Z',
+      studyNodeId: null,
+      projectId: p.id
+    })
+  })
 })
