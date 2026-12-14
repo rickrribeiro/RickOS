@@ -1,4 +1,4 @@
-import { getTransactions, applyRefundPairs } from '../database/queries'
+import { getTransactions, applyRefundPairs } from '../financas/repo'
 import { pairRefunds, REFUND_REASON, REFUNDED_REASON } from '../../shared/finance'
 
 /** Pareia estornos novos com as compras originais (as duas saem dos cálculos). Retorna quantos pares. */

@@ -1,19 +1,5 @@
-import {
-  createFinanceRule,
-  deleteRuleSuggestion,
-  getCategories,
-  getFinanceRules,
-  getRuleSuggestion,
-  getRuleSuggestions,
-  getSetting,
-  getTransactions,
-  insertRuleSuggestion,
-  setRuleSuggestionStatus,
-  updateFinanceRule,
-  updateRuleSuggestion,
-  type DbRuleSuggestionRow,
-  type DbTransaction
-} from '../database/queries'
+import { getSetting } from '../database/queries'
+import { createFinanceRule, deleteRuleSuggestion, getCategories, getFinanceRules, getRuleSuggestion, getRuleSuggestions, getTransactions, insertRuleSuggestion, setRuleSuggestionStatus, updateFinanceRule, updateRuleSuggestion, type DbRuleSuggestionRow, type DbTransaction } from '../financas/repo'
 import { countsInTotals, matchFinanceRule, normalizeText, parseKeywords, ruleToExtend, type FinanceRule, type FinanceRuleSuggestion } from '../../shared/finance'
 import { executarChamada } from '../ia/gateway'
 import { tt } from '../i18n'

@@ -1,4 +1,4 @@
-import { conexao, gravarAgora } from './database/sql'
+import { conexao, gravarAgora, type Conexao } from './database/sql'
 import { LEGACY_PREFIX, SENSITIVE_KEYS } from './services/secrets'
 
 /**
@@ -19,6 +19,14 @@ export async function setSetting(key: string, value: string): Promise<void> {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     [key, value]
   )
+}
+
+/**
+ * Apaga uma chave DENTRO da transação de quem chama: para o módulo dono da chave incluir a limpeza num tudo-ou-nada
+ * dele (ex.: o reset do importado de Finanças apaga `finance_default_account` junto com as tabelas).
+ */
+export function apagarConfiguracaoNaTransacao(c: Conexao, key: string): void {
+  c.run('DELETE FROM settings WHERE key = ?', [key])
 }
 
 /**

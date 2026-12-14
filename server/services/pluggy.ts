@@ -1,22 +1,5 @@
-import {
-  getSetting,
-  getTransactions,
-  bulkInsertTransactions,
-  applyExternalTransactionUpdate,
-  DbTransaction,
-  getInvestments,
-  createInvestment,
-  setInvestmentValue,
-  closeInvestment,
-  setInvestmentExternal,
-  getInvestmentLatest,
-  upsertExternalAccount,
-  assignAccountToUnlinked,
-  setSetting,
-  setTransactionInvestmentFlag,
-  upsertInvestmentMovements,
-  DbInvestmentMovement
-} from '../database/queries'
+import { getSetting, setSetting } from '../database/queries'
+import { getTransactions, bulkInsertTransactions, applyExternalTransactionUpdate, DbTransaction, getInvestments, createInvestment, setInvestmentValue, closeInvestment, setInvestmentExternal, getInvestmentLatest, upsertExternalAccount, assignAccountToUnlinked, setTransactionInvestmentFlag, upsertInvestmentMovements, DbInvestmentMovement } from '../financas/repo'
 import { decodeSecret } from './secrets'
 import {
   detectInvestmentMove,
