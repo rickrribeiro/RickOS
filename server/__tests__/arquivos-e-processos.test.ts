@@ -115,8 +115,9 @@ describe('programas sem shell', { skip: !POSIX }, () => {
 
   it('timeout mata o grupo inteiro (neto incluído)', async () => {
     const pidArq = path.join(base, 'neto.pid')
+    // 3 s de folga: com a suíte inteira em paralelo, 500 ms não bastavam para o filho chegar a criar o neto
     const lento = script('lento', `sleep 30 & echo $! > ${JSON.stringify(pidArq)}; wait`)
-    await assert.rejects(executarPrograma(lento, [], { cwd: base, timeoutMs: 500, env }), (e: unknown) => e instanceof FalhaDePrograma && e.tipo === 'timeout')
+    await assert.rejects(executarPrograma(lento, [], { cwd: base, timeoutMs: 3000, env }), (e: unknown) => e instanceof FalhaDePrograma && e.tipo === 'timeout')
     const neto = Number(fs.readFileSync(pidArq, 'utf8'))
     assert.ok(neto > 0)
     await new Promise((r) => setTimeout(r, 200))
