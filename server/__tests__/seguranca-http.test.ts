@@ -274,6 +274,26 @@ describe('segurança HTTP · credencial restrita do hook (6A.2)', () => {
   })
 })
 
+describe('segurança HTTP · credenciais de observação e de agente (6B.9)', () => {
+  it('cada token abre só as rotas da sua finalidade; um não vale pelo outro; nenhum responde decisão nem administra', async () => {
+    const com = (t: string): Record<string, string> => ({ authorization: `Bearer ${t}` })
+    seg.emitirToken('observacao')
+    seg.emitirToken('agente')
+    const obs = fs.readFileSync(seg.arquivoDoToken('observacao'), 'utf8').trim()
+    const ag = fs.readFileSync(seg.arquivoDoToken('agente'), 'utf8').trim()
+    assert.notEqual(obs, ag)
+    // fora do escopo: 403 na guarda, antes de qualquer handler
+    for (const canal of ['decisoes:solicitar', 'decisoes:responder', 'decisoes:listar', 'projects:getAll', 'conv:send', 'settings:set', 'app:exportDb', 'projects:claudeSession']) assert.equal((await rpc(canal, com(obs), [])).status, 403, `observação: ${canal}`)
+    for (const canal of ['decisoes:evento', 'decisoes:hook', 'decisoes:resultado', 'decisoes:responder', 'decisoes:listar', 'decisoes:encerrar', 'conv:respond', 'projects:getAll', 'settings:set']) assert.equal((await rpc(canal, com(ag), [])).status, 403, `agente: ${canal}`)
+    assert.equal((await req({ path: '/api/events', headers: com(ag), ateBytes: 1 })).status, 403, 'agente não assina eventos')
+    // dentro do escopo: passa da guarda (o handler decide o resto)
+    for (const [t, canal] of [[obs, 'decisoes:evento'], [ag, 'decisoes:consultar']] as const) assert.notEqual((await rpc(canal, com(t), [])).status, 403, canal)
+    seg.revogarToken('agente')
+    assert.equal((await rpc('decisoes:consultar', com(ag), [])).status, 401, 'revogado')
+    seg.revogarToken('observacao')
+  })
+})
+
 describe('segurança HTTP · política (fail-closed e PWA)', () => {
   it('origem extra inválida impede subir; dev:web só libera as duas origens do Vite', () => {
     process.env.RICKOS_ALLOWED_ORIGINS = 'javascript:alert(1)'

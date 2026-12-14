@@ -20,7 +20,7 @@ import { atualizarHookSeInstalado } from './services/claudeHook'
 import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { loadServerLocale, tt } from './i18n'
-import { autenticado, CANAIS_SO_LOCAIS, comOrigem, OperacaoSoLocal, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { autenticado, CANAIS_SO_LOCAIS, comOrigem, credencialDe, OperacaoSoLocal, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -128,7 +128,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
         return { ok: false, error: tt('rpc.operacaoSoLocal') }
       }
       try {
-        const result = await comOrigem(requisicaoLocal(req), () => callRpc(req.params.channel, args))
+        const result = await comOrigem(requisicaoLocal(req), () => callRpc(req.params.channel, args), credencialDe(req))
         return { ok: true, result: result === undefined ? null : result }
       } catch (e) {
         if (e instanceof OperacaoSoLocal) {

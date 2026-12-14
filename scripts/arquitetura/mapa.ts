@@ -46,6 +46,7 @@ export const MODULOS: Modulo[] = [
   { id: 'automacoes', categoria: 'dominio', caminhos: ['server/automacoes/', 'src/modules/automations/', 'shared/automacoes', 'shared/prompts/automacoes/'] },
   { id: 'braindump', categoria: 'dominio', caminhos: ['src/modules/braindump/', 'shared/prompts/braindump/'] },
   { id: 'calendario', categoria: 'dominio', caminhos: ['server/calendario/', 'src/modules/calendar/', 'server/services/google.ts'] },
+  { id: 'decisoes', categoria: 'dominio', caminhos: ['server/decisoes/', 'src/modules/decisoes/', 'shared/decisoes/', 'scripts/decisoes/', 'docs/decisoes/'] },
   { id: 'entretenimento', categoria: 'dominio', caminhos: ['server/entretenimento/', 'src/modules/entretenimento/', 'shared/entretenimento', 'shared/prompts/entretenimento/', 'docs/entretenimento.md'] },
   { id: 'estudos', categoria: 'dominio', caminhos: ['server/estudos/', 'src/modules/estudos/', 'shared/estudos', 'shared/prompts/estudos/', 'shared/aulaRica.ts', 'shared/aprovacaoCurriculo.ts', 'shared/autoriaExterna.ts', 'shared/briefingEstudo.ts', 'shared/calibracaoInicial.ts', 'shared/granularidade.ts', 'shared/planejamentoV2.ts', 'docs/estudos.md', 'docs/studies/'] },
   { id: 'financas', categoria: 'dominio', caminhos: ['shared/financas', 'server/financas/', 'src/modules/finance/', 'shared/finance.ts', 'shared/prompts/financas/', 'server/services/pluggy.ts', 'server/services/financeRules.ts', 'server/services/financeRuleSuggestions.ts', 'server/services/recurring.ts', 'server/services/refunds.ts'] },
