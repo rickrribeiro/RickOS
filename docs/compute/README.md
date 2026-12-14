@@ -79,8 +79,8 @@ Use `scripts/compute/medir-maquina.mjs`: um arquivo único, sem dependências e 
 ```bash
 # mesmo commit PUBLICADO nas duas máquinas (sha completo, nunca "main")
 node scripts/compute/medir-maquina.mjs --commit <sha> --origem . --relatorio ~/rickos-medicao   # Mac, linha de base
-node medir-maquina.mjs --commit <sha> --relatorio ~/rickos-medicao                              # Linux/WSL2, do repositório público
-node scripts/compute/medir-maquina.mjs --commit <sha> --sem-suite --sem-aquecido --transferir-para <Host do ~/.ssh/config>
+node medir-maquina.mjs --commit <sha> --origem <URL do repositório público> --relatorio ~/rickos-medicao   # Linux/WSL2
+node scripts/compute/medir-maquina.mjs --commit <sha> --origem . --sem-suite --sem-aquecido --transferir-para <Host do ~/.ssh/config>
 ```
 
 O script separa e mede cada etapa:

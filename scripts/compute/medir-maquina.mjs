@@ -6,7 +6,8 @@
  *   node medir-maquina.mjs --commit <sha completo> [opções]
  *
  *   --commit <sha>             OBRIGATÓRIO: o mesmo commit publicado nas duas máquinas (nunca "main")
- *   --origem <url|caminho>     de onde clonar; padrão: o repositório público. Caminho local = "modo local" (linha de base)
+ *   --origem <url|caminho>     OBRIGATÓRIO: de onde clonar (a URL do repositório público, ou um caminho local = "modo
+ *                              local", a linha de base). Sem padrão embutido: o script não carrega endereços.
  *   --relatorio <pasta>        onde gravar o relatório sanitizado; padrão ./rickos-medicao (fica depois da limpeza)
  *   --motores nativo,sqljs     motores da suíte; padrão os dois
  *   --sem-aquecido             pula a segunda rodada (cache do npm e node_modules já prontos)
@@ -34,7 +35,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const REPO_PUBLICO = 'https://github.com/rickrribeiro/RickOS.git'
 const VERSAO_DO_SCRIPT = 1
 
 // ── argumentos ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -46,11 +46,15 @@ const opt = (n) => {
 const flag = (n) => argv.includes(n)
 const commitPedido = opt('--commit')
 if (!commitPedido || !/^[0-9a-f]{40}$/i.test(commitPedido)) {
-  console.error('uso: node medir-maquina.mjs --commit <sha de 40 caracteres> [--origem ...] [--transferir-para ...]')
+  console.error('uso: node medir-maquina.mjs --commit <sha de 40 caracteres> --origem <url|caminho> [--transferir-para ...]')
   console.error('Use o MESMO commit publicado nas duas máquinas (git rev-parse <commit>), não um nome de branch.')
   process.exit(2)
 }
-const origem = opt('--origem') ?? REPO_PUBLICO
+const origem = opt('--origem')
+if (!origem) {
+  console.error('informe --origem <URL do repositório público | caminho local do repositório>')
+  process.exit(2)
+}
 const modoLocal = !/^(https?|ssh|git):\/\/|^[^/]+@[^:]+:/.test(origem)
 const pastaRelatorio = path.resolve(opt('--relatorio') ?? 'rickos-medicao')
 const motores = (opt('--motores') ?? 'nativo,sqljs').split(',').map((s) => s.trim()).filter(Boolean)
@@ -357,7 +361,7 @@ async function transferencia() {
 async function main() {
   console.log(`rickOS · medição de máquina (temporário: ${TMP})`)
   relatorio.maquina = ambienteDaMaquina()
-  relatorio.origem = modoLocal ? 'local (linha de base)' : origem === REPO_PUBLICO ? 'repositório público' : 'remota informada'
+  relatorio.origem = modoLocal ? 'local (linha de base)' : 'remota (URL informada)'
   console.log('\n▸ clone')
   const clone = await medir('git clone', 'git', ['clone', '-q', '--no-checkout', modoLocal ? path.resolve(origem) : origem, REPO], { cwd: TMP })
   relatorio.etapas.push(clone)
