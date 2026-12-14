@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Project, ProjectArea, ProjectStatus, ProjectSuggestion, ProjectSuggestionsResult } from '../../../types'
+import type { Project, ProjectArea, ProjectStatus, ProjectSuggestion, ProjectSuggestionsResult } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore } from '../../../store/uiStore'
 import { ProgressModal } from '../components/ProgressModal'

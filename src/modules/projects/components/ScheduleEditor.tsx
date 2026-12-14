@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { WEEKDAYS, parseWorkDays } from '../lib/constants'
 import { t } from '../../../i18n'

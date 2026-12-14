@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Contact } from '../../../types'
+import type { Contact } from '../../../../shared/chats'
 import { useContactStore } from '../store/contactStore'
 import { ContactEditor } from '../components/ContactEditor'
 import { BRAZIL, BRAZIL_STATES } from '../geo'

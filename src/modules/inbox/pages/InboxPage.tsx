@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Todo } from '../../../types'
+import type { Todo } from '../../../../shared/tarefas'
 import { useTodoStore } from '../../todo/store/todoStore'
 import { projetoFechado, useProjetos } from '../../_shared/projetos'
 import { TodoEditor } from '../../todo/components/TodoEditor'

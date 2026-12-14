@@ -35,17 +35,17 @@ export const MODULOS: Modulo[] = [
   // base do servidor: ambiente, configuração, permissões, segurança e cifra; não depende do banco (o banco depende dela)
   { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/arquivosSeguros.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/processos.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts'] },
   // serviços do servidor que usam o banco: configurações chave-valor, notificações, backup
-  { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/confirmacaoLocal.ts', 'server/jobs.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
+  { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/confirmacaoLocal.ts', 'server/jobs.ts', 'server/services/notifications.ts', 'server/backup/', 'shared/backup.ts', 'server/__tests__/'] },
   { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
   { id: 'plataforma:i18n', categoria: 'plataforma', caminhos: ['server/i18n/', 'src/i18n/', 'shared/i18n.ts'] },
-  { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts', 'shared/telemetriaDeAgentes.ts'] },
+  { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts', 'shared/telemetriaDeAgentes.ts', 'shared/ia.ts'] },
   { id: 'plataforma:front', categoria: 'plataforma', caminhos: ['src/api/', 'src/components/', 'src/icons/', 'src/store/', 'src/styles/', 'src/utils/', 'src/index.css', 'src/modules/_shared/', 'shared/recargaDeChunk.ts'] },
   { id: 'plataforma:ferramentas', categoria: 'plataforma', caminhos: ['scripts/', 'experiments/'] },
   // ── domínios ──
   { id: 'agentes', categoria: 'dominio', caminhos: ['server/agentes/', 'src/modules/agentes/', 'shared/agentes'] },
   { id: 'automacoes', categoria: 'dominio', caminhos: ['server/automacoes/', 'src/modules/automations/', 'shared/automacoes', 'shared/prompts/automacoes/'] },
   { id: 'braindump', categoria: 'dominio', caminhos: ['src/modules/braindump/', 'shared/prompts/braindump/'] },
-  { id: 'calendario', categoria: 'dominio', caminhos: ['server/calendario/', 'src/modules/calendar/', 'server/services/google.ts'] },
+  { id: 'calendario', categoria: 'dominio', caminhos: ['server/calendario/', 'src/modules/calendar/', 'server/services/google.ts', 'shared/calendario.ts'] },
   { id: 'decisoes', categoria: 'dominio', caminhos: ['server/decisoes/', 'src/modules/decisoes/', 'shared/decisoes/', 'scripts/decisoes/', 'docs/decisoes/'] },
   { id: 'entretenimento', categoria: 'dominio', caminhos: ['server/entretenimento/', 'src/modules/entretenimento/', 'shared/entretenimento', 'shared/prompts/entretenimento/', 'docs/entretenimento.md'] },
   { id: 'estudos', categoria: 'dominio', caminhos: ['server/estudos/', 'src/modules/estudos/', 'shared/estudos', 'shared/prompts/estudos/', 'shared/aulaRica.ts', 'shared/aprovacaoCurriculo.ts', 'shared/autoriaExterna.ts', 'shared/briefingEstudo.ts', 'shared/calibracaoInicial.ts', 'shared/granularidade.ts', 'shared/planejamentoV2.ts', 'docs/estudos.md', 'docs/studies/'] },
@@ -61,7 +61,7 @@ export const MODULOS: Modulo[] = [
   { id: 'configuracoes', categoria: 'dominio', caminhos: ['src/modules/settings/'] },
   { id: 'tarefas', categoria: 'dominio', caminhos: ['server/tarefas/', 'src/modules/todo/', 'src/modules/inbox/', 'shared/tarefas', 'shared/prompts/inbox/'] },
   { id: 'timetracker', categoria: 'dominio', caminhos: ['server/timetracker/', 'src/modules/timetracker/', 'shared/timetracker'] },
-  { id: 'viagens', categoria: 'dominio', caminhos: ['server/viagens/', 'src/modules/travel/', 'src/modules/travel-stays/', 'shared/prompts/viagens/'] },
+  { id: 'viagens', categoria: 'dominio', caminhos: ['server/viagens/', 'src/modules/travel/', 'src/modules/travel-stays/', 'shared/viagens.ts', 'shared/prompts/viagens/'] },
   // ── integradores ──
   { id: 'home', categoria: 'integrador', caminhos: ['src/modules/home/', 'shared/prompts/home/'] },
   { id: 'jarvis', categoria: 'integrador', caminhos: ['src/modules/jarvis/', 'shared/prompts/assistente/'] },

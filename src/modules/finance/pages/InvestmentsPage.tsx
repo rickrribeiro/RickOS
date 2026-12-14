@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { Investment, InvestmentHistory, InvestmentGroupDef } from '../../../types'
+import type { Investment, InvestmentHistory } from '../../../../shared/financas'
+import type { InvestmentGroupDef } from '../../../../shared/finance'
 import { useFinanceStore } from '../store/financeStore'
 import { MonthNav } from '../components/MonthNav'
 import { InvestmentSummary } from '../components/InvestmentSummary'

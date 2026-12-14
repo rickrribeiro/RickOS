@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import type { NextActionSize, Project, Todo } from '../../../types'
+import type { NextActionSize, Project } from '../../../../shared/projetos'
+import type { Todo } from '../../../../shared/tarefas'
 import { useProjectStore } from '../store/projectStore'
 import { projectContext, runJson } from '../lib/ai'
 import { SIZES } from '../lib/constants'

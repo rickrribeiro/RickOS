@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { Category, FinanceRule, FinanceRuleSuggestion, RulePreviewItem } from '../../../types'
+import type { Category, RulePreviewItem } from '../../../../shared/financas'
+import type { FinanceRule, FinanceRuleSuggestion } from '../../../../shared/finance'
 import { useFinanceStore } from '../store/financeStore'
 import { MonthNav } from '../components/MonthNav'
 import { formatMoney, monthLabel } from '../util'

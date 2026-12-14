@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { Contact } from '../../../types'
+import type { Contact } from '../../../../shared/chats'
 import { useContactStore } from '../store/contactStore'
 import { COUNTRIES, BRAZIL_STATES, BRAZIL, norm } from '../geo'
 import type { ChatLabel, PersonNetwork } from '../../../../shared/chats'

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { t, getLocale } from '../../../i18n'
-import type { BackupEstado, BackupTentativa } from '../../../types'
+import type { BackupEstado, BackupTentativa } from '../../../../shared/backup'
 
 function quando(iso?: string): string {
   if (!iso) return '—'

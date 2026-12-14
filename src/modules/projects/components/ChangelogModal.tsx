@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { ProjectCycle } from '../../../types'
+import type { ProjectCycle } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { renderMarkdown } from '../../../components/markdown'
 import { copyText } from '../git'

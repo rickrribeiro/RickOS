@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { StudyTopic, StudyQuizAttempt } from '../../../types'
+import type { StudyTopic, StudyQuizAttempt } from '../../../../shared/estudos'
 import { t, getLocale } from '../../../i18n'
 
 interface Question {

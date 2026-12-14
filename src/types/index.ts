@@ -8,6 +8,18 @@ export type { FinanceRule, FinanceRuleSuggestion, InvestmentGroupDef } from '../
 import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import type { StayFavorite, StayWatch, StayPricePoint, StaySearchHistory } from '../modules/travel-stays/types'
 
+import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyBundle, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
+import type { Contact } from '../../shared/chats'
+import type { Trip, TripDocument } from '../../shared/viagens'
+import type { CalendarEvent } from '../../shared/calendario'
+import type { BackupTentativa, BackupEstado, ExportDbResult } from '../../shared/backup'
+import type { AiChamadaConfig, AiUsage } from '../../shared/ia'
+export type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyBundle, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
+export type { Contact } from '../../shared/chats'
+export type { Trip, TripDocument } from '../../shared/viagens'
+export type { CalendarEvent } from '../../shared/calendario'
+export type { BackupTentativa, BackupEstado, ExportDbResult } from '../../shared/backup'
+export type { AiChamadaConfig, AiUsage } from '../../shared/ia'
 export type { DailyStats, StudyTopicHours, Tag, TagStats, Task, TaskWithTag } from '../../shared/timetracker'
 export type { Todo, TodoListFilters, TodoListResult } from '../../shared/tarefas'
 export type { ClaudeHookStatus, DelegationReview, GitBranch, GitBranchDetails, GitBranchStatus, GitPullRequest, GitRepo, GitScan, GithubIssue, NextActionSize, Project, ProjectAlert, ProjectArea, ProjectCommit, ProjectCycle, ProjectDelegation, ProjectEvent, ProjectMilestone, ProjectNote, ProjectOverview, ProjectPatch, ProjectRepo, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, ProjectSuggestion, ProjectSuggestionsResult, WorkspaceDuplicate } from '../../shared/projetos'
@@ -36,49 +48,6 @@ export interface AppNotificationInput {
   page?: Page | null
 }
 
-/** Configuração salva de uma chamada de IA (null = padrão). */
-export interface AiChamadaConfig {
-  id: string
-  template: string | null
-  sistema: string | null
-  /** Motor escolhido (null = padrão da chamada). */
-  motor: MotorIa | null
-  /** Modelo/effort escolhidos para o motor em uso (null = padrão). */
-  modelo: string | null
-  effort: string | null
-  updatedAt: string
-  /** false = o prompt personalizado não foi salvo neste computador e é ignorado (vale o padrão). */
-  promptConfirmado?: boolean
-}
-
-export interface AiUsage {
-  id: number
-  createdAt: string
-  source: string
-  projectId: number | null
-  projectName: string | null
-  projectColor: string | null
-  model: string | null
-  inputTokens: number
-  outputTokens: number
-  cacheReadTokens: number
-  cacheCreationTokens: number
-  costUsd: number
-  durationMs: number | null
-  numTurns: number | null
-  isError: number
-}
-
-/** Pasta da pasta de projetos do computador que parece um projeto e ainda não foi cadastrada. */
-export interface CalendarEvent {
-  id: number
-  title: string
-  startTime: string
-  endTime: string | null
-  location: string | null
-  source: string // manual | google
-}
-
 // Finanças: tipos de shared/financas.ts (contratos em shared/financasContrato.ts).
 export type {
   Account,
@@ -94,125 +63,6 @@ export type {
   RulePreviewItem,
   Transaction
 } from '../../shared/financas'
-
-/** Tentativa de backup (server/backup/servico.ts), sem caminhos nem segredos. */
-export interface BackupTentativa {
-  quando: string
-  motivo: string
-  ok: boolean
-  duracaoMs: number
-  bloqueioMs?: number
-  snapshot?: string
-  arquivos?: number
-  erro?: string
-  avisos?: string[]
-}
-export interface BackupEstado {
-  configurado: boolean
-  ativo: boolean
-  intervaloHoras: number
-  ultimaTentativa: BackupTentativa | null
-  ultimoSucesso: BackupTentativa | null
-}
-
-export interface ExportDbResult {
-  ok: boolean
-  target?: 'local' | 'drive'
-  message?: string
-  error?: string
-  link?: string | null
-}
-
-export interface Trip {
-  id: number
-  origin: string | null
-  destination: string
-  startDate: string | null
-  endDate: string | null
-  budget: number | null
-  currency: string
-  status: string
-}
-
-export interface TripDocument {
-  tripId: number
-  item: string
-  checked: number
-}
-
-export interface StudyTopic {
-  id: number
-  name: string
-  category: string | null
-  status: string // studying | planned | paused | completed
-  targetDate: string | null
-  priority: number
-  color: string
-  createdAt: string
-}
-export interface StudyNode {
-  id: number
-  topicId: number
-  parentId: number | null
-  title: string
-  description: string | null
-  status: string // todo | doing | done
-  orderIndex: number
-  estimatedHours: number | null
-  completedAt: string | null
-  createdAt: string
-}
-export interface StudyNote {
-  id: number
-  topicId: number
-  nodeId: number | null
-  content: string
-  updatedAt: string
-}
-export interface StudyFlashcard {
-  id: number
-  topicId: number
-  nodeId: number | null
-  front: string
-  back: string
-  easeFactor: number
-  intervalDays: number
-  repetitions: number
-  nextReviewAt: string | null
-  lastReviewedAt: string | null
-  createdAt: string
-}
-export interface StudyBundle {
-  topic: StudyTopic
-  nodes: StudyNode[]
-  notes: StudyNote[]
-  flashcards: StudyFlashcard[]
-}
-export interface StudyQuizAttempt {
-  id: number
-  topicId: number
-  score: number
-  total: number
-  durationMs: number | null
-  createdAt: string
-}
-export interface Contact {
-  id: number
-  name: string
-  location: string | null
-  country: string | null
-  state: string | null
-  birthday: string | null
-  interests: string | null
-  context: string | null
-  lastContactAt: string | null
-  nextFollowUp: string | null
-  createdAt: string
-  /** Central de Mensagens: prioridade do relacionamento e VIP. */
-  priority?: 'alta' | 'normal' | 'baixa' | null
-  vip?: number | null
-}
-export type StudyIoResult = { ok: boolean; topicId?: number; message?: string; error?: string }
 
 /** Páginas ainda registradas à mão (App.tsx `PAGINAS_LEGADAS`); as de módulos com manifesto vêm de src/modulos. */
 export type PaginaLegada =

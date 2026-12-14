@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { NextActionSize, Project, ProjectCycle, ProjectDelegation, ProjectMilestone, ProjectOverview, ProjectPatch, ProjectRepo, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, Tag } from '../../../types'
+import type { NextActionSize, Project, ProjectCycle, ProjectDelegation, ProjectMilestone, ProjectOverview, ProjectPatch, ProjectRepo, ProjectRepoInput, ProjectStatus, ProjectStatusPayload } from '../../../../shared/projetos'
+import type { Tag } from '../../../../shared/timetracker'
 import { useTaskStore } from '../../timetracker/store/taskStore'
 import { useTagStore } from '../../timetracker/store/tagStore'
 

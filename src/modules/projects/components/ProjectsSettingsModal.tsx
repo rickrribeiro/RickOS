@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { ClaudeHookStatus } from '../../../types'
+import type { ClaudeHookStatus } from '../../../../shared/projetos'
 import { timeAgo } from '../../../utils/dates'
 import { shortPath } from '../git'
 import { t } from '../../../i18n'

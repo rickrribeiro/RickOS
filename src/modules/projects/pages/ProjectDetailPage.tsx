@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { ProjectCycle, GitBranch, GithubIssue, ProjectCommit, ProjectEvent, ProjectNote, ProjectStatus, TaskWithTag, Todo, WorkspaceDuplicate } from '../../../types'
+import type { ProjectCycle, GitBranch, GithubIssue, ProjectCommit, ProjectEvent, ProjectNote, ProjectStatus, WorkspaceDuplicate } from '../../../../shared/projetos'
+import type { TaskWithTag } from '../../../../shared/timetracker'
+import type { Todo } from '../../../../shared/tarefas'
 import { useUIStore } from '../../../store/uiStore'
 import { reposOf, useProjectStore, workTagsFor } from '../store/projectStore'
 import { useTagStore } from '../../timetracker/store/tagStore'

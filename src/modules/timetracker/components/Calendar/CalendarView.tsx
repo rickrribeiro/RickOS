@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { DailyStats } from '@/types'
+import type { DailyStats } from '../../../../../shared/timetracker'
 import { localDateStr, localDayStartISO } from '@/utils/dates'
 import { useHabitosDoDia } from '../../../habits/publico'
 import { useContactStore } from '../../../crm/store/contactStore'

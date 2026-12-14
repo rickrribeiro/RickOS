@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { Project, ProjectArea, ProjectStatus, Todo } from '../../../types'
+import type { Project, ProjectArea, ProjectStatus } from '../../../../shared/projetos'
+import type { Todo } from '../../../../shared/tarefas'
 import { useProjectStore } from '../store/projectStore'
 import { AREAS, STAGES, STATUSES, fmtMinutes, isClosed } from '../lib/constants'
 import { suggestProjectByName, suggestProjectForText } from '../lib/match'

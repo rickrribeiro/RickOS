@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useContextPromptStore } from '../store/contextPromptStore'
 import { useProjectStore } from '../store/projectStore'
 import { fmtMinutes } from '../lib/constants'

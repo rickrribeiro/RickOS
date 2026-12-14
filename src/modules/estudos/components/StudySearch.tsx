@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { StudyTopic, StudyNode, StudyNote, StudyFlashcard } from '../../../types'
+import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard } from '../../../../shared/estudos'
 import { useStudyStore } from '../store/studyStore'
 import { useUIStore } from '../../../store/uiStore'
 import { t as tr } from '../../../i18n'

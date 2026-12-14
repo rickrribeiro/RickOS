@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react'
-import { TaskWithTag } from '@/types'
+import type { TaskWithTag } from '../../../../shared/timetracker'
 import { useTagStore } from '../store/tagStore'
 import { useUIStore } from '@/store/uiStore'
 import { localDateStr } from '@/utils/dates'

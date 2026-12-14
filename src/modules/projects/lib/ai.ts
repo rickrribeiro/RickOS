@@ -1,4 +1,5 @@
-import type { Project, ProjectMilestone, ProjectOverview, Todo } from '../../../types'
+import type { Project, ProjectMilestone, ProjectOverview } from '../../../../shared/projetos'
+import type { Todo } from '../../../../shared/tarefas'
 import { statusLabel, stageLabel, fmtMinutes } from './constants'
 import type { IdChamadaIa, ParamsDe } from '../../../../shared/prompts/catalogo'
 import { promptResumoProjeto } from '../../../../shared/prompts/projetos/resumoProjeto'

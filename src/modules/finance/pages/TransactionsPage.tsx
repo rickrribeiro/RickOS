@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Transaction } from '../../../types'
+import type { Transaction } from '../../../../shared/financas'
 import { useFinanceStore } from '../store/financeStore'
 import { MonthNav } from '../components/MonthNav'
 import { TransactionEditor } from '../components/TransactionEditor'

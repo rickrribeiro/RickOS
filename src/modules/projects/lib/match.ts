@@ -1,4 +1,4 @@
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 
 export function normName(s: string): string {
   return s

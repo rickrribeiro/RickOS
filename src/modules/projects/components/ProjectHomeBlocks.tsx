@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useUIStore } from '../../../store/uiStore'
 import { useProjectStore } from '../store/projectStore'
 import { NextActionModal } from './NextActionModal'

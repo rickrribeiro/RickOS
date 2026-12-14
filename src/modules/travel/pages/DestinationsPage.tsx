@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Trip } from '../../../types'
+import type { Trip } from '../../../../shared/viagens'
 import { useTripStore, daysUntil, isUpcoming } from '../store/tripStore'
 import { formatMoney } from '../../finance/util'
 import { TripsSidebar, TRIP_STATUS, byStart } from '../components/TripsSidebar'

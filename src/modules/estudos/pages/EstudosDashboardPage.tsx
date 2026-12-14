@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useUIStore } from '../../../store/uiStore'
 import type { ContinueAction, LibraryGroup, LibraryTopic, TimeOption, TopicRow, TopicStatus } from '../../../../shared/estudos'
-import type { StudyTopicHours } from '../../../types'
+import type { StudyTopicHours } from '../../../../shared/timetracker'
 import { useStudyStore } from '../store/studyStore'
 import { TopicEditor, TOPIC_STATUS_LABEL } from '../components/TopicEditor'
 import { NovoEstudoV2 } from '../v2/NovoEstudoV2'

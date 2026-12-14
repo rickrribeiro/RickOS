@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Transaction } from '../../../types'
+import type { Transaction } from '../../../../shared/financas'
 import { useFinanceStore } from '../store/financeStore'
 import { convertToBase, formatMoney, formatMoneyCompact, monthLabel, shiftMonth } from '../util'
 import { t as tr, getLocale } from '../../../i18n'

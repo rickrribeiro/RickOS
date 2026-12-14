@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Task, TaskWithTag } from '@/types'
+import type { Task, TaskWithTag } from '../../../../shared/timetracker'
 import { localDayStartISO, localDayEndISO } from '@/utils/dates'
 
 /** Sessão do timer que terminou ou foi trocada, para quem quer reagir (ex.: Projetos pede o contexto). */

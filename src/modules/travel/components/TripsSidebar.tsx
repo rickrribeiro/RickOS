@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Trip } from '../../../types'
+import type { Trip } from '../../../../shared/viagens'
 import { useTripStore, daysUntil, isUpcoming } from '../store/tripStore'
 import { formatMoney } from '../../finance/util'
 import { t as tr } from '../../../i18n'

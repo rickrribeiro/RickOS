@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { GithubIssue } from '../../../types'
+import type { GithubIssue } from '../../../../shared/projetos'
 import { useGithubStore, columnFor, parseLabels, repoFromUrl, BoardColumn } from '../store/githubStore'
 import { reposOf, useProjectStore } from '../store/projectStore'
 import { t, getLocale } from '../../../i18n'

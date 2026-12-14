@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Transaction } from '../../../types'
+import type { Transaction } from '../../../../shared/financas'
 import { useFinanceStore } from '../store/financeStore'
 import { formatMoney, monthLabel, shiftMonth, convertToBase, currentMonth } from '../util'
 import { CategoryCharts } from '../components/CategoryCharts'

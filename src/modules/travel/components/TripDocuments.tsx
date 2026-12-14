@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Trip } from '../../../types'
+import type { Trip } from '../../../../shared/viagens'
 import { t as tr } from '../../../i18n'
 
 const CHECKLIST = [

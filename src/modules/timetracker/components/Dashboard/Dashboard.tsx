@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { DailyStats, TagStats } from '@/types'
+import type { DailyStats, TagStats } from '../../../../../shared/timetracker'
 import { localDateStr, localDayStartISO, localDayEndISO } from '@/utils/dates'
 import { t as tr, getLocale } from '../../../../i18n'
 

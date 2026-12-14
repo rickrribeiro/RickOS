@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { DelegationReview, Project, ProjectDelegation } from '../../../types'
+import type { DelegationReview, Project, ProjectDelegation } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { renderMarkdown } from '../../../components/markdown'
 import { timeAgo } from '../../../utils/dates'

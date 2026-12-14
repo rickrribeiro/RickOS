@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Todo } from '../../../types'
+import type { Todo } from '../../../../shared/tarefas'
 import { useTodoStore } from '../store/todoStore'
 import { useProjetos } from '../../_shared/projetos'
 import { PRIORITIES, STATUSES, STATUS_LABELS, TODO_TYPES } from '../constants'

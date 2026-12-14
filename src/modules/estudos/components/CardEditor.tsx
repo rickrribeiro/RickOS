@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import type { CardOut, CategoryRow, CardType, TopicRow } from '../../../../shared/estudos'
-import type { StudyNode } from '../../../types'
+import type { StudyNode } from '../../../../shared/estudos'
 import { t } from '../../../i18n'
 
 /**

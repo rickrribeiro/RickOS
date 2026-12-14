@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useTagStore } from '../../store/tagStore'
-import { Tag } from '@/types'
+import type { Tag } from '../../../../../shared/timetracker'
 import { useProjetos } from '../../../_shared/projetos'
 import { t } from '../../../../i18n'
 

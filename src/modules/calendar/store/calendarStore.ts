@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { CalendarEvent } from '../../../types'
+import type { CalendarEvent } from '../../../../shared/calendario'
 
 interface CalendarState {
   upcoming: CalendarEvent[]

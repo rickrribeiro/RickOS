@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { Project, ProjectStatus } from '../../../types'
+import type { Project, ProjectStatus } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { statusDef, FOCUS_LIMIT_KEY } from '../lib/constants'
 import { ClosingRitualModal } from './ClosingRitualModal'

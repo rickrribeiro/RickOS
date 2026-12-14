@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { unnumberedRoadmapItems } from '../../../../shared/roadmap'
 import { MARK_ICON, MARK_LABEL, RoadmapMark, RoadmapNode, buildRoadmapDelegation, flattenRoadmap, isOpenItem, nextMark, openIds, parseRoadmap, roadmapStats } from '../lib/roadmap'
 import { t } from '../../../i18n'

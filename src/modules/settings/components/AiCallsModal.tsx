@@ -3,7 +3,7 @@ import { CATALOGO_IA, exemploMontado, type ChamadaIa, type ConfigIa, type IdCham
 import { motoresPermitidos, padraoDoMotor, variaveisDoTemplate } from '../../../../shared/prompts/definicao'
 import { EFFORTS_DO_MOTOR, MODELOS_SUGERIDOS } from '../../../../shared/prompts/motores'
 import { CONV_EFFORTS } from '../../../../shared/aiConversations'
-import type { AiChamadaConfig } from '../../../types'
+import type { AiChamadaConfig } from '../../../../shared/ia'
 import { t as tr, type MessageKey } from '../../../i18n'
 
 const MOTORES: Record<MotorIa, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini', chatgpt: 'ChatGPT (plano)' }

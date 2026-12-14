@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { renderMarkdown } from '../../../components/markdown'
 import { repoFromUrl } from '../store/githubStore'
 import { t } from '../../../i18n'

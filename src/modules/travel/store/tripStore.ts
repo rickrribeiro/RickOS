@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Trip } from '../../../types'
+import type { Trip } from '../../../../shared/viagens'
 
 interface TripState {
   trips: Trip[]

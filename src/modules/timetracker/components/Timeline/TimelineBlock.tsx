@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { TaskWithTag } from '@/types'
+import type { TaskWithTag } from '../../../../../shared/timetracker'
 import { t } from '../../../../i18n'
 
 interface Props {

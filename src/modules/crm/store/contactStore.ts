@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Contact } from '../../../types'
+import type { Contact } from '../../../../shared/chats'
 
 interface ContactState {
   contacts: Contact[]
