@@ -65,6 +65,15 @@ export async function dumpDoArquivo(arquivo: string): Promise<Dump> {
   }
 }
 
+/**
+ * Dump para embutir nas leituras: só tabelas com linhas e sem o registro de migrações por módulo. Tabela nova de
+ * outro módulo (vazia no roteiro) não muda o resultado, como já acontece na comparação de cima.
+ */
+export async function dumpEmbutido(arquivo: string): Promise<Dump> {
+  const d = await dumpDoArquivo(arquivo)
+  return Object.fromEntries(Object.entries(d).filter(([t, v]) => v.linhas > 0 && t !== 'rickos_migracoes'))
+}
+
 /** Compara com a referência (ou a grava, com RICKOS_GRAVAR_REFERENCIA=1). Tabela nova e vazia não é diferença. */
 export function compararComReferencia(atual: Dump, referencia: string): void {
   if (process.env.RICKOS_GRAVAR_REFERENCIA === '1') {

@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
-import { compararComReferencia, dumpDoArquivo, fixarRelogioEIds, leiturasNoDump } from '../../__tests__/fixtures/diferencial'
+import { compararComReferencia, dumpDoArquivo, dumpEmbutido, fixarRelogioEIds, leiturasNoDump } from '../../__tests__/fixtures/diferencial'
 
 process.env.TZ = 'UTC'
 const REFERENCIA = path.join(__dirname, 'fixtures', 'diferencial-topicos.json')
@@ -69,7 +69,7 @@ it('Estudos (tópicos, roteiro, notas, flashcards): mesmo roteiro → mesmo arqu
   await ler('quiz', () => q.getStudyQuizAttempts(ts.id))
   const pacote = (await q.getStudyBundle(ts.id))!
   leituras.push(['pacote', pacote])
-  leituras.push(['dumpAntesDaImportacao', await dumpDoArquivo(path.join(dir, 'timetracker.db'))])
+  leituras.push(['dumpAntesDaImportacao', await dumpEmbutido(path.join(dir, 'timetracker.db'))])
 
   await ler('importado', () => q.importStudyBundle(pacote))
   await q.deleteStudyTopic(outro.id)

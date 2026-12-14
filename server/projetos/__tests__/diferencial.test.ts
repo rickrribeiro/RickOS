@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
-import { compararComReferencia, dumpDoArquivo, fixarRelogioEIds, leiturasNoDump } from '../../__tests__/fixtures/diferencial'
+import { compararComReferencia, dumpDoArquivo, dumpEmbutido, fixarRelogioEIds, leiturasNoDump } from '../../__tests__/fixtures/diferencial'
 
 process.env.TZ = 'UTC'
 const REFERENCIA = path.join(__dirname, 'fixtures', 'diferencial.json')
@@ -108,7 +108,7 @@ it('Projetos: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async 
   await ler('delegacao', () => q.getDelegation(dele.id))
   await ler('delegacoes', () => q.getDelegations())
   await ler('refsDoVelho', () => q.projectRefCounts(velho.id))
-  leituras.push(['dumpAntesDaFusao', await dumpDoArquivo(path.join(dir, 'timetracker.db'))])
+  leituras.push(['dumpAntesDaFusao', await dumpEmbutido(path.join(dir, 'timetracker.db'))])
 
   // fusão e exclusão (destrutivas, por último)
   await sql.tx((c) => c.run("INSERT INTO todos (title, status, projectId, createdAt) VALUES ('do velho', 'todo', ?, '2026-05-01T00:00:00.000Z')", [velho.id]))

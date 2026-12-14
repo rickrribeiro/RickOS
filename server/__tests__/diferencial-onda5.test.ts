@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
-import { compararComReferencia, dumpDoArquivo, fixarRelogioEIds, leiturasNoDump } from './fixtures/diferencial'
+import { compararComReferencia, dumpDoArquivo, dumpEmbutido, fixarRelogioEIds, leiturasNoDump } from './fixtures/diferencial'
 
 process.env.TZ = 'UTC'
 const REFERENCIA = path.join(__dirname, 'fixtures', 'diferencial-onda5.json')
@@ -80,9 +80,7 @@ it('Onda 5 (viagens, estadias, CRM, issues, calendário): mesmo roteiro → mesm
   await ler('issues', () => q.getGithubIssues())
   await ler('proximos', () => q.getUpcomingEvents('2026-07-01T00:00:00.000Z', 10))
   await ler('intervalo', () => q.getEventsForRange('2026-06-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z'))
-  // só tabelas com linhas e sem o registro de migrações por módulo: tabela nova de outro módulo (vazia aqui) não muda o roteiro
-  const antes = await dumpDoArquivo(path.join(dir, 'timetracker.db'))
-  leituras.push(['dumpAntesDaExclusao', Object.fromEntries(Object.entries(antes).filter(([t, v]) => v.linhas > 0 && t !== 'rickos_migracoes'))])
+  leituras.push(['dumpAntesDaExclusao', await dumpEmbutido(path.join(dir, 'timetracker.db'))])
   await q.deleteTrip(t1.id)
   await ler('viagensDepois', () => q.getTrips())
 

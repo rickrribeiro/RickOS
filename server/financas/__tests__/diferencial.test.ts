@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
-import { compararComReferencia, dumpDoArquivo, fixarRelogioEIds, leiturasNoDump } from '../../__tests__/fixtures/diferencial'
+import { compararComReferencia, dumpDoArquivo, dumpEmbutido, fixarRelogioEIds, leiturasNoDump } from '../../__tests__/fixtures/diferencial'
 
 process.env.TZ = 'UTC'
 const REFERENCIA = path.join(__dirname, 'fixtures', 'diferencial.json')
@@ -135,7 +135,7 @@ it('Finanças: mesmo roteiro → mesmo arquivo gravado e mesmas leituras (valore
   await ler('saldos', () => q.getAccountBalanceHistory())
 
   // o arquivo inteiro antes das exclusões e do reset (que esvazia contas, transações e investimentos)
-  leituras.push(['dumpAntesDasExclusoes', await dumpDoArquivo(path.join(dir, 'timetracker.db'))])
+  leituras.push(['dumpAntesDasExclusoes', await dumpEmbutido(path.join(dir, 'timetracker.db'))])
 
   // exclusões e reset do importado (destrutivas, por último)
   await q.deleteRuleSuggestion(sug)
