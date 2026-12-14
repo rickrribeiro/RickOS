@@ -91,7 +91,9 @@ electron/**/*.d.ts
 .cache/
 .eslintcache
 
-.claude/
+# .claude/ fica fora do git, menos as skills do projeto (ex.: /analisar-logs)
+.claude/*
+!.claude/skills/
 
 # Build do servidor web (npm run build:web)
 dist-server/

@@ -12,6 +12,7 @@ app: o padrão é relatar, e apagar exige uma configuração local, desligada po
 | `pre-migracao-*.db`, `pre-substituicao-*.db` | 1 cópia por migração/substituição | **sem limite, de propósito**: são o caminho de volta (`docs/banco-integridade-e-operacao.md`); apagar é decisão do usuário |
 | `substituicao/<área>` | não | a área de cada operação é removida ao fim (`server/database/substituicao.ts`) |
 | `logs/passagens-chrome/` | não | mantém os 40 mais recentes (`server/flights/assisted.ts`) |
+| `logs/erros/` | **sim**, com os erros em runtime | **Fase 7.1**: rotação em 5 MB/24 h, retenção de 14 dias e no máximo 50 MB, mesmo sem análise (`docs/operacao/erros-em-runtime.md`) |
 | `estudos/preview-<id>` | **sim**: um clone inteiro por tentativa de vínculo Git não confirmada | **Fase 7D**: job `estudos.previasAbandonadas` relata as paradas há mais de 24 h; apaga só com `estudos.limparPreviasAbandonadas = 1` confirmado neste computador (`server/estudos/previas.ts`, teste com canários) |
 | `estudos/repo-antigo-*` | 1 por troca de vínculo | sem limite, de propósito: pode ter trabalho não enviado |
 | `estudos/divergencias/` | 1 por conflito de sincronização | sem limite, de propósito: é a cópia do usuário que divergiu |

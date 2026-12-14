@@ -7,7 +7,7 @@ Este é o único lugar do roadmap. Os detalhes de cada fase ficam no documento d
 | 0–5 | entregue | `README.md` desta pasta, `ciclos.md`, `contratos.md`, `propriedade-dados.md` |
 | 6A–6E | entregue | `docs/seguranca.md`, `docs/operacao/` (`agentes.md`, `persistencia.md`, `confiabilidade.md`), `docs/compute/` |
 | 7: consolidação, performance e dívidas | entregue (PR #5) | abaixo |
-| 7.1: Error Feedback Loop | **não iniciada** | — |
+| 7.1: Error Feedback Loop | entregue (PR #5) | `docs/operacao/erros-em-runtime.md`, skill `/analisar-logs` |
 | 8: integração e promoção | **não iniciada** | pendências em `docs/operacao/confiabilidade.md`, promoção em `docs/operacao/stable.md` |
 | 9: Jarvis | **não iniciada** | — |
 
@@ -30,11 +30,17 @@ Este é o único lugar do roadmap. Os detalhes de cada fase ficam no documento d
 - **Armazenamento:** inventário em `docs/operacao/armazenamento.md`. Prévias Git abandonadas de Estudos entram em relatório; apagar depende de uma opção local.
 - **Confiabilidade:** quatro pendências da 6E corrigidas (`docs/operacao/confiabilidade.md`).
 
+## Fase 7.1, em resumo
+
+- **Captura:** RPC com cara de defeito, jobs, integrações (Google, Pluggy, Mensagens, regras), fail-stop de
+  persistência, falha não tratada do processo e do front (`erros:registrar`). Condição esperada não vira registro.
+- **Formato:** JSONL em `<pasta de dados>/logs/erros/`, campos fechados e sanitizados, fingerprint determinístico.
+- **Limites:** 5 MB/24 h por arquivo, 14 dias, 50 MB no total, mesmo sem análise.
+- **Análise:** skill `/analisar-logs` (manual) sobre um lote congelado; issue só com confirmação, limpeza por grupo.
+- Detalhes: `docs/operacao/erros-em-runtime.md`.
+
 ## O que não entra sem pedido explícito
 
-- **7.1, Error Feedback Loop:** coletar erros do log e transformá-los em diagnóstico.
-  - A 7E só deixou visíveis os erros de regra, como aviso.
-  - O loop em si não foi antecipado.
 - **8, integração e promoção:**
   - merge do PR #5 e promoção para Stable (decisões do usuário);
   - jobs do agendador legado no invólucro instrumentado;
