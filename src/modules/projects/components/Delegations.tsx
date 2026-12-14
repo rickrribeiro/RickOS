@@ -5,7 +5,7 @@ import { renderMarkdown } from '../../estudos/markdown'
 import { timeAgo } from '../../../utils/dates'
 import { copyText, shortPath } from '../git'
 import { useUIStore } from '../../../store/uiStore'
-import { DRAFT_KEY } from '../../ai/pages/PromptRunnerPage'
+import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t as tr } from '../../../i18n'
 
 export const DELEGATION_STATUS: Record<ProjectDelegation['status'], { label: string; cls: string }> = {

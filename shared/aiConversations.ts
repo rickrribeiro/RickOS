@@ -342,3 +342,20 @@ export interface ClaudeUsageSnapshot {
   fetchedAt: string
   accounts: ClaudeUsageAccount[]
 }
+
+/**
+ * Entrada pública do Prompt Runner para outras telas (Histórico "reabrir", Skills do Claude Code, Projetos): grave um
+ * `RascunhoDoRunner` em JSON nesta chave do localStorage e navegue para `ai-runner`; o runner abre uma conversa nova
+ * com o prompt preenchido e apaga a chave.
+ */
+export const DRAFT_KEY = 'rickos:promptRunnerDraft'
+
+export interface RascunhoDoRunner {
+  agentId?: string | null
+  skillIds?: string[]
+  userPrompt?: string
+  projectId?: number | null
+  title?: string
+  useWorktree?: boolean
+  note?: string
+}

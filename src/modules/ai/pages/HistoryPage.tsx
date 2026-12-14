@@ -4,7 +4,7 @@ import { useExecutionStore } from '../store/executionStore'
 import { useAgentStore } from '../store/agentStore'
 import { parseTags } from '../store/skillStore'
 import { useUIStore } from '../../../store/uiStore'
-import { DRAFT_KEY } from './PromptRunnerPage'
+import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t } from '../../../i18n'
 
 function skillCount(e: PromptExecution): number {

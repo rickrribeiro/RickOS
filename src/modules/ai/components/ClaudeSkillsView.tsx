@@ -3,7 +3,7 @@ import type { ClaudeSkillInfo } from '../../../../shared/aiConversations'
 import { useUIStore } from '../../../store/uiStore'
 import { renderMarkdown } from '../../estudos/markdown'
 import { useSkillStore } from '../store/skillStore'
-import { DRAFT_KEY } from '../pages/PromptRunnerPage'
+import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import { t } from '../../../i18n'
 
 /** Corpo do arquivo sem o frontmatter (para copiar como skill do rickOS / pré-visualizar). */

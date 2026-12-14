@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { AiConversation, AiConversationPatch, AiImageInput, AiPromptResponse, ConvEffort, ConvPermissionMode, SlashCommandInfo } from '../../../../shared/aiConversations'
+import type { AiConversation, AiConversationPatch, AiImageInput, AiPromptResponse, ConvEffort, ConvPermissionMode, RascunhoDoRunner, SlashCommandInfo } from '../../../../shared/aiConversations'
+import { DRAFT_KEY } from '../../../../shared/aiConversations'
 import {
   CONV_DEFAULT_EFFORT_KEY,
   CONV_DEFAULT_MODEL_KEY,
@@ -30,9 +31,6 @@ import { t as tr, getLocale } from '../../../i18n'
  * e aprovação de permissões / respostas às perguntas do Claude pela interface.
  */
 
-// Hand-off de outras telas (Histórico "reabrir", Projetos): abre uma conversa nova com o
-// prompt preenchido.
-export const DRAFT_KEY = 'rickos:promptRunnerDraft'
 const LEGACY_TABS_KEY = 'rickos:promptRunnerTabs'
 const COMPOSER_KEY = (id: string | null): string => `rickos:runnerComposer:${id ?? 'new'}`
 const PROJECT_FILTER_KEY = 'rickos:runnerProjectFilter'
@@ -169,15 +167,7 @@ export function PromptRunnerPage(): React.ReactElement {
     })
 
     // hand-off de outras telas → conversa nova com o prompt preenchido
-    let handoff: {
-      agentId?: string | null
-      skillIds?: string[]
-      userPrompt?: string
-      projectId?: number | null
-      title?: string
-      useWorktree?: boolean
-      note?: string
-    } | null = null
+    let handoff: RascunhoDoRunner | null = null
     try {
       handoff = JSON.parse(readStorage(DRAFT_KEY) || 'null')
       if (!handoff) {
