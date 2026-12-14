@@ -45,7 +45,7 @@ export const MODULOS: Modulo[] = [
   { id: 'entretenimento', categoria: 'dominio', caminhos: ['server/entretenimento/', 'src/modules/entretenimento/', 'shared/entretenimento', 'shared/prompts/entretenimento/', 'docs/entretenimento.md'] },
   { id: 'estudos', categoria: 'dominio', caminhos: ['server/estudos/', 'src/modules/estudos/', 'shared/estudos', 'shared/prompts/estudos/', 'shared/aulaRica.ts', 'shared/aprovacaoCurriculo.ts', 'shared/autoriaExterna.ts', 'shared/briefingEstudo.ts', 'shared/calibracaoInicial.ts', 'shared/granularidade.ts', 'shared/planejamentoV2.ts', 'docs/estudos.md', 'docs/studies/'] },
   { id: 'financas', categoria: 'dominio', caminhos: ['src/modules/finance/', 'shared/finance.ts', 'shared/prompts/financas/', 'server/services/pluggy.ts', 'server/services/financeRules.ts', 'server/services/financeRuleSuggestions.ts', 'server/services/recurring.ts', 'server/services/refunds.ts'] },
-  { id: 'habitos', categoria: 'dominio', caminhos: ['server/habitos/', 'src/modules/habits/', 'src/modules/goals/'] },
+  { id: 'habitos', categoria: 'dominio', caminhos: ['server/habitos/', 'src/modules/habits/', 'src/modules/goals/', 'shared/habitos'] },
   { id: 'links', categoria: 'dominio', caminhos: ['server/links/', 'src/modules/links/', 'shared/links/', 'shared/prompts/links/', 'docs/links/'] },
   { id: 'memoria', categoria: 'dominio', caminhos: ['server/memory/', 'src/modules/memory/', 'shared/memory.ts', 'shared/prompts/memoria/', 'docs/memoria/'] },
   { id: 'mensagens', categoria: 'dominio', caminhos: ['server/chats/', 'src/modules/chats/', 'src/modules/crm/', 'shared/chats.ts', 'shared/prompts/mensagens/', 'shared/prompts/crm/', 'docs/mensagens.md'] },

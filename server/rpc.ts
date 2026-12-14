@@ -206,7 +206,6 @@ import {
   setAiChamadaMotor,
   setAiChamadaPrompt
 } from './database/queries'
-import { createGoal, createHabit, deleteGoal, deleteHabit, getGoals, getHabitCompletionsForDate, getHabitEntries, getHabitEntriesForRange, getHabits, toggleHabitEntry, updateGoal, updateHabit } from './habitos/repo'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
 import type { DbTransaction, DbSkill, DbAgent, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
@@ -563,14 +562,6 @@ ipcMain.handle(
 )
 
 ipcMain.handle('todos:delete', (_, id: number) => deleteTodo(id))
-
-// ── IPC: Metas ────────────────────────────────────────────────────────────────
-ipcMain.handle('goals:getForMonth', (_, month: string) => getGoals(month))
-ipcMain.handle('goals:create', (_, month: string, title: string, kind: string, refId: number | null, target: number, unit: string | null) =>
-  createGoal(month, title, kind, refId, target, unit))
-ipcMain.handle('goals:update', (_, id: number, title: string, target: number, current: number, unit: string | null, done: number) =>
-  updateGoal(id, title, target, current, unit, done))
-ipcMain.handle('goals:delete', (_, id: number) => deleteGoal(id))
 
 // ── IPC: Travel Stay Finder ───────────────────────────────────────────────────
 ipcMain.handle('stays:favorites', () => getStayFavorites())
@@ -935,33 +926,6 @@ ipcMain.handle('cycles:delete', (_, id: number) => deleteProjectCycle(id))
 ipcMain.handle('projectNotes:getAll', (_, projectId: number) => getProjectNotes(projectId))
 ipcMain.handle('projectNotes:save', (_, note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => saveProjectNote(note))
 ipcMain.handle('projectNotes:delete', (_, id: number) => deleteProjectNote(id))
-
-// ── IPC: Habits ───────────────────────────────────────────────────────────────
-
-ipcMain.handle('habits:getAll', () => getHabits())
-
-ipcMain.handle('habits:create', (_, name: string, frequency: string, target: number) =>
-  createHabit(name, frequency, target)
-)
-
-ipcMain.handle(
-  'habits:update',
-  (_, id: number, name: string, frequency: string, target: number, active: number) =>
-    updateHabit(id, name, frequency, target, active)
-)
-
-ipcMain.handle('habits:delete', (_, id: number) => deleteHabit(id))
-
-ipcMain.handle('habits:getEntries', (_, date: string) => getHabitEntries(date))
-
-ipcMain.handle('habits:getEntriesRange', (_, startDate: string, endDate: string) =>
-  getHabitEntriesForRange(startDate, endDate)
-)
-
-ipcMain.handle('habits:toggleEntry', (_, habitId: number, date: string, completed: number) =>
-  toggleHabitEntry(habitId, date, completed)
-)
-ipcMain.handle('habits:completionsForDate', (_, date: string) => getHabitCompletionsForDate(date))
 
 // ── IPC: Settings ───────────────────────────────────────────────────────────
 // Sensitive values (tokens) are encrypted at rest via safeStorage — see services/secrets.

@@ -1,6 +1,7 @@
 import { identidadesServidor, type ManifestoServidor } from './manifesto'
 import { montarRegistro } from '../shared/modulos/registro'
 import { manifesto as entretenimento } from './entretenimento/manifesto'
+import { manifesto as habitos } from './habitos/manifesto'
 
 /**
  * Raiz de composição dos módulos do servidor (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -9,6 +10,7 @@ import { manifesto as entretenimento } from './entretenimento/manifesto'
  */
 export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
   entretenimento,
+  habitos,
 ]
 
 let registro: ManifestoServidor[] | null = null

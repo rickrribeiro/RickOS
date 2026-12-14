@@ -963,12 +963,6 @@ declare global {
         update: (id: number, name: string, prompt: string, hour: number, enabled: number) => Promise<void>
         delete: (id: number) => Promise<void>
       }
-      goals: {
-        getForMonth: (month: string) => Promise<Goal[]>
-        create: (month: string, title: string, kind: string, refId: number | null, target: number, unit: string | null) => Promise<Goal>
-        update: (id: number, title: string, target: number, current: number, unit: string | null, done: number) => Promise<Goal>
-        delete: (id: number) => Promise<void>
-      }
       todos: {
         getAll: (status?: string) => Promise<Todo[]>
         list: (filters: TodoListFilters) => Promise<TodoListResult>
@@ -1094,16 +1088,6 @@ declare global {
         getAll: (projectId: number) => Promise<ProjectNote[]>
         save: (note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => Promise<ProjectNote>
         delete: (id: number) => Promise<void>
-      }
-      habits: {
-        getAll: () => Promise<Habit[]>
-        create: (name: string, frequency: string, target: number) => Promise<Habit>
-        update: (id: number, name: string, frequency: string, target: number, active: number) => Promise<Habit>
-        delete: (id: number) => Promise<void>
-        getEntries: (date: string) => Promise<HabitEntry[]>
-        getEntriesRange: (startDate: string, endDate: string) => Promise<HabitEntry[]>
-        toggleEntry: (habitId: number, date: string, completed: number) => Promise<void>
-        completionsForDate: (date: string) => Promise<HabitCompletion[]>
       }
       settings: {
         get: (key: string) => Promise<string | null>

@@ -3,6 +3,7 @@ import { montarRegistro } from '../../shared/modulos/registro'
 import { paginaPreguicosa } from '../components/PaginaPreguicosa'
 import { identidadesFront, type ApiDeModulo, type ItemDeNavegacao, type ManifestoFront } from './tipos'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
+import { manifesto as habitos } from '../modules/habits/manifesto'
 
 /**
  * Raiz de composição dos módulos do front (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -11,6 +12,7 @@ import { manifesto as entretenimento } from '../modules/entretenimento/manifesto
  */
 export const MANIFESTOS_FRONT = [
   entretenimento,
+  habitos,
 ] as const
 
 /** Páginas que vêm de módulos com manifesto (entram no union `Page`). */

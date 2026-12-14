@@ -242,14 +242,6 @@ export function createApi() {
       update: (id: number, name: string, prompt: string, hour: number, enabled: number) => invoke('jobs:update', id, name, prompt, hour, enabled),
       delete: (id: number) => invoke('jobs:delete', id)
     },
-    goals: {
-      getForMonth: (month: string) => invoke('goals:getForMonth', month),
-      create: (month: string, title: string, kind: string, refId: number | null, target: number, unit: string | null) =>
-        invoke('goals:create', month, title, kind, refId, target, unit),
-      update: (id: number, title: string, target: number, current: number, unit: string | null, done: number) =>
-        invoke('goals:update', id, title, target, current, unit, done),
-      delete: (id: number) => invoke('goals:delete', id)
-    },
     todos: {
       getAll: (status?: string) => invoke('todos:getAll', status),
       list: (filters: TodoListFilters) => invoke('todos:list', filters),
@@ -368,21 +360,6 @@ export function createApi() {
       getAll: (projectId: number) => invoke('projectNotes:getAll', projectId),
       save: (note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => invoke('projectNotes:save', note),
       delete: (id: number) => invoke('projectNotes:delete', id)
-    },
-    // Habits
-    habits: {
-      getAll: () => invoke('habits:getAll'),
-      create: (name: string, frequency: string, target: number) =>
-        invoke('habits:create', name, frequency, target),
-      update: (id: number, name: string, frequency: string, target: number, active: number) =>
-        invoke('habits:update', id, name, frequency, target, active),
-      delete: (id: number) => invoke('habits:delete', id),
-      getEntries: (date: string) => invoke('habits:getEntries', date),
-      getEntriesRange: (startDate: string, endDate: string) =>
-        invoke('habits:getEntriesRange', startDate, endDate),
-      toggleEntry: (habitId: number, date: string, completed: number) =>
-        invoke('habits:toggleEntry', habitId, date, completed),
-      completionsForDate: (date: string) => invoke('habits:completionsForDate', date)
     },
     // Settings (key-value)
     settings: {
