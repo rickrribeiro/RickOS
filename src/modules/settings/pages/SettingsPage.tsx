@@ -30,7 +30,7 @@ import { t as tr, getLocale } from '../../../i18n'
 import { IntegrationsGrid, type IntegrationItem, type IntegrationTone } from '../components/IntegrationsGrid'
 import { ExportDbModal } from '../../../components/ExportDbModal'
 import type { ChatsStatus } from '../../../../shared/chats'
-import { SETTINGS_TABS, SETTINGS_TAB_ICON, clearSettingsRequest, initialSettingsTab, rememberSettingsTab, type SettingsTab } from '../tabs'
+import { SETTINGS_TABS, SETTINGS_TAB_ICON, clearSettingsRequest, initialSettingsTab, rememberSettingsTab, type SettingsTab } from '../../../store/settingsTabs'
 
 const FX_CURRENCIES = ['BRL', 'USD', 'JPY', 'EUR']
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { t } from '../../../i18n'
-import { clearSettingsRequest, pendingIntegration } from '../tabs'
+import { clearSettingsRequest, pendingIntegration } from '../../../store/settingsTabs'
 
 export type IntegrationArea = 'trabalho' | 'financas' | 'comunicacao' | 'conteudo'
 export type IntegrationTone = 'ok' | 'warn' | 'err' | 'off'

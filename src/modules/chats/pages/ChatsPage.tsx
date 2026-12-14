@@ -8,7 +8,7 @@ import { TriageView } from '../components/TriageView'
 import { StatusBadge } from '../components/StatusBadge'
 import { useChatsStore } from '../store/chatsStore'
 import '../chats.css'
-import { openSettings } from '../../settings/tabs'
+import { openSettings } from '../../../store/settingsTabs'
 import { t, getLocale } from '../../../i18n'
 
 /** Central de Mensagens: inbox unificada (WhatsApp, Instagram, LinkedIn… via provedor). */

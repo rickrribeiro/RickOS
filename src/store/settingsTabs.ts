@@ -1,4 +1,9 @@
-import { useUIStore } from '../../store/uiStore'
+import { useUIStore } from './uiStore'
+
+/**
+ * Navegação para Configurações (plataforma): qualquer módulo pode abrir uma aba ou o modal de uma integração sem
+ * importar o módulo de Configurações (que é integrador: ele importa os módulos, não o contrário).
+ */
 
 /** Abas de Configurações, agrupadas por tipo de configuração (a ordem é a da tela). */
 export const SETTINGS_TABS = ['preferencias', 'integracoes', 'ia', 'dados'] as const
