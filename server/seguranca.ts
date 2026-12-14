@@ -230,11 +230,71 @@ const PUBLICAS = [/^\/api\/health$/, /^\/api\/session$/, /^\/api\/google\/callba
 /** O agente do Beeper autentica com a chave própria dele (X-RickOS-Agent-Key), em agentRelay. */
 const AGENTE = /^\/api\/chats\/agent\//
 
-export type Credencial = 'cookie' | 'bearer' | null
+export type Credencial = 'cookie' | 'bearer' | 'hook' | null
+
+// ── credencial de finalidade restrita: hook do Claude Code ────────────────────
+// Token próprio (≠ chave de acesso), em `hooks/hook.key` (0600), lido pelo script do hook em tempo de execução.
+// Vale SÓ para POST no canal de eventos de sessão; em qualquer outra rota é recusado (403). Emitido/rotacionado ao
+// instalar o hook, removido ao desinstalar. Arquivo com a chave geral (formato antigo) não vale como token do hook.
+
+/** Rotas que o token do hook pode chamar (método + caminho exato). */
+export const ROTAS_DO_HOOK: ReadonlySet<string> = new Set(['POST /api/rpc/projects:claudeSession'])
+export const arquivoTokenDoHook = (): string => path.join(dataDir(), 'hooks', 'hook.key')
+
+let tokenHookCache: { mtimeMs: number; valor: string | null } | null = null
+
+/** Token vigente do hook (null: não emitido, curto demais ou igual à chave geral). */
+export function tokenDoHook(): string | null {
+  const arq = arquivoTokenDoHook()
+  let mtimeMs: number
+  try {
+    mtimeMs = fs.statSync(arq).mtimeMs
+  } catch {
+    tokenHookCache = null
+    return null
+  }
+  if (tokenHookCache?.mtimeMs !== mtimeMs) {
+    let v: string | null = null
+    try {
+      v = fs.readFileSync(arq, 'utf8').trim()
+    } catch {
+      v = null
+    }
+    if (!v || v.length < 32 || iguais(v, chaveDeAcesso())) v = null
+    tokenHookCache = { mtimeMs, valor: v }
+  }
+  return tokenHookCache.valor
+}
+
+/** Emite (ou rotaciona) o token do hook. O anterior deixa de valer na hora. */
+export function emitirTokenDoHook(): void {
+  const arq = arquivoTokenDoHook()
+  fs.mkdirSync(path.dirname(arq), { recursive: true, mode: 0o700 })
+  const tmp = `${arq}.${process.pid}.tmp`
+  fs.writeFileSync(tmp, crypto.randomBytes(32).toString('base64url') + '\n', { mode: 0o600 })
+  fs.renameSync(tmp, arq)
+  fs.chmodSync(arq, 0o600)
+  tokenHookCache = null
+}
+
+/** Revoga o token do hook (apaga o arquivo). */
+export function revogarTokenDoHook(): void {
+  try {
+    fs.unlinkSync(arquivoTokenDoHook())
+  } catch {
+    /* já não existia */
+  }
+  tokenHookCache = null
+}
 
 export function credencialDe(req: FastifyRequest): Credencial {
   const h = req.headers.authorization ?? ''
-  if (h.startsWith('Bearer ') && iguais(h.slice(7), chaveDeAcesso())) return 'bearer'
+  if (h.startsWith('Bearer ')) {
+    const dado = h.slice(7)
+    if (iguais(dado, chaveDeAcesso())) return 'bearer'
+    const hook = tokenDoHook()
+    if (hook && iguais(dado, hook)) return 'hook'
+  }
   if (sessaoValida(cookieDaRequisicao(req))) return 'cookie'
   return null
 }
@@ -283,6 +343,7 @@ export async function guarda(req: FastifyRequest, reply: FastifyReply): Promise<
   if (AGENTE.test(url)) return
   const cred = credencialDe(req)
   if (!cred) return negar(reply, 401, 'sem credencial')
+  if (cred === 'hook' && !ROTAS_DO_HOOK.has(`${req.method} ${url.split('?')[0]}`)) return negar(reply, 403, 'escopo do hook')
   if (cred === 'cookie') {
     if (!METODOS_SEGUROS.has(req.method)) {
       // CSRF: navegador sempre manda Origin em POST; sem ele (ou fora da allowlist) não altera nada
@@ -295,7 +356,10 @@ export async function guarda(req: FastifyRequest, reply: FastifyReply): Promise<
 }
 
 /** Para respostas que precisam saber se a requisição vem de um cliente autenticado (ex.: health). */
-export const autenticado = (req: FastifyRequest): boolean => credencialDe(req) !== null
+export const autenticado = (req: FastifyRequest): boolean => {
+  const c = credencialDe(req)
+  return c === 'cookie' || c === 'bearer'
+}
 
 /**
  * Operações destrutivas (substituem ou apagam dados em bloco): só pedidas do PRÓPRIO computador do servidor.

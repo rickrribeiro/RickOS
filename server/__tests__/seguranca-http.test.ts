@@ -247,6 +247,33 @@ describe('segurança HTTP · negativos', () => {
   })
 })
 
+describe('segurança HTTP · credencial restrita do hook (6A.2)', () => {
+  it('token do hook só abre projects:claudeSession; em qualquer outra rota 403; rotacionar e revogar invalidam', async () => {
+    const arq = seg.arquivoTokenDoHook()
+    const comHook = (t: string): Record<string, string> => ({ authorization: `Bearer ${t}` })
+    // chave geral copiada no hook.key (formato antigo) não é token do hook: continua sendo só a chave geral
+    fs.mkdirSync(path.dirname(arq), { recursive: true })
+    fs.writeFileSync(arq, srv.chave + '\n', { mode: 0o600 })
+    assert.equal(seg.tokenDoHook(), null)
+    seg.emitirTokenDoHook()
+    const t1 = fs.readFileSync(arq, 'utf8').trim()
+    assert.notEqual(t1, srv.chave)
+    const ok = await rpc('projects:claudeSession', comHook(t1), [{ cwd: '/pasta-sintetica-inexistente' }])
+    assert.equal(ok.status, 200)
+    assert.equal(JSON.parse(ok.body).result.accepted, false)
+    for (const canal of ['projects:getAll', 'projects:hookUninstall', 'settings:getAll', 'app:exportDb']) assert.equal((await rpc(canal, comHook(t1), [])).status, 403, canal)
+    assert.equal((await req({ path: '/api/events', headers: comHook(t1), ateBytes: 1 })).status, 403)
+    assert.equal((await req({ method: 'POST', path: '/api/session', headers: { 'content-type': 'application/json', origin: BASE }, body: JSON.stringify({ chave: t1 }) })).status, 401, 'não abre sessão de navegador')
+    const h = JSON.parse((await req({ path: '/api/health', headers: comHook(t1) })).body) as Record<string, unknown>
+    assert.ok(!('build' in h), 'health não trata o hook como cliente autenticado')
+    seg.emitirTokenDoHook()
+    assert.equal((await rpc('projects:claudeSession', comHook(t1), [{ cwd: '/x' }])).status, 401, 'token anterior caiu na rotação')
+    const t2 = fs.readFileSync(arq, 'utf8').trim()
+    seg.revogarTokenDoHook()
+    assert.equal((await rpc('projects:claudeSession', comHook(t2), [{ cwd: '/x' }])).status, 401, 'revogado')
+  })
+})
+
 describe('segurança HTTP · política (fail-closed e PWA)', () => {
   it('origem extra inválida impede subir; dev:web só libera as duas origens do Vite', () => {
     process.env.RICKOS_ALLOWED_ORIGINS = 'javascript:alert(1)'

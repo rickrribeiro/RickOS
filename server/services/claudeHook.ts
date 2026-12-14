@@ -2,7 +2,10 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { getConfig, dataDir } from '../config'
-import { chaveDeAcesso } from '../seguranca'
+import { emitirTokenDoHook, revogarTokenDoHook, tokenDoHook } from '../seguranca'
+import { canonico, contidoEm, lerArquivoContido, lerPontasDoArquivoContido } from '../arquivosSeguros'
+import { mesmoCaminho, pastaDoProjeto } from '../projetos/caminhos'
+import { localizarTranscript } from '../aiconv/publico'
 import { getSetting, setSetting } from '../database/queries'
 import { getProjects, getProject, patchProject, addProjectEvent, DbProject } from '../projetos/repo'
 import { gitQuiet } from './gitscan'
@@ -36,7 +39,10 @@ function serverUrl(): string {
   return `http://${host}:${cfg.port}`
 }
 
-/** Credencial do hook num arquivo à parte (0600), lido em tempo de execução: o script não carrega segredo. */
+/**
+ * Credencial do hook num arquivo à parte (0600), lido em tempo de execução: o script não carrega segredo. É um token
+ * PRÓPRIO (seguranca.ts: emitirTokenDoHook), que só abre o canal projects:claudeSession; não é a chave de acesso.
+ */
 const hookKeyPath = (): string => path.join(dataDir(), 'hooks', 'hook.key')
 
 function hookScript(): string {
@@ -114,18 +120,23 @@ export async function claudeHookStatus(): Promise<ClaudeHookStatus> {
   }
 }
 
-function escreverHook(): void {
+/** Grava o script; `rotacionar` emite um token novo (instalação). Sem token válido, emite um. */
+function escreverHook(rotacionar: boolean): void {
   const script = hookScriptPath()
   fs.mkdirSync(path.dirname(script), { recursive: true, mode: 0o700 })
-  fs.writeFileSync(hookKeyPath(), chaveDeAcesso() + '\n', { mode: 0o600 })
-  fs.chmodSync(hookKeyPath(), 0o600)
+  if (rotacionar || !tokenDoHook()) emitirTokenDoHook()
   fs.writeFileSync(script, hookScript(), { mode: 0o755 })
 }
 
-/** No boot: um hook já instalado é regravado (script sem segredo + chave atual em hook.key). */
+/**
+ * No boot: hook instalado → script regravado e token próprio garantido (um `hook.key` antigo com a chave de acesso
+ * geral é substituído por um token restrito; o script lê o arquivo a cada sessão, então segue funcionando). Hook não
+ * instalado → um `hook.key` que tenha sobrado (desinstalações antigas não o apagavam) é removido.
+ */
 export function atualizarHookSeInstalado(): void {
   try {
-    if (fs.existsSync(hookScriptPath())) escreverHook()
+    if (fs.existsSync(hookScriptPath())) escreverHook(false)
+    else if (fs.existsSync(hookKeyPath())) revogarTokenDoHook()
   } catch {
     /* o hook nunca impede o servidor de subir */
   }
@@ -134,7 +145,7 @@ export function atualizarHookSeInstalado(): void {
 /** Escreve o script e registra o hook SessionEnd no ~/.claude/settings.json (preservando o resto). */
 export async function installClaudeHook(): Promise<ClaudeHookStatus> {
   const script = hookScriptPath()
-  escreverHook()
+  escreverHook(true)
   const settings = readSettings()
   const hooks = settings.hooks ?? {}
   const list = (hooks.SessionEnd ?? []).filter((e) => !isOurs(e))
@@ -161,29 +172,62 @@ export async function uninstallClaudeHook(): Promise<ClaudeHookStatus> {
   } catch {
     // já removido
   }
+  revogarTokenDoHook()
   return claudeHookStatus()
 }
 
 // ── Sessão terminou ──────────────────────────────────────────────────────────
-function expandHome(p: string): string {
-  return p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p
-}
-const norm = (p: string): string => path.resolve(expandHome(p)).replace(/\/+$/, '')
 
-/** Projeto dono do diretório: localPath igual/ancestral, ou o repo principal de um worktree. */
+/**
+ * Repositório principal de um worktree, lendo o arquivo `.git` (`gitdir: <repo>/.git/worktrees/<nome>`) do próprio
+ * diretório ou de um ancestral. Não roda git numa pasta qualquer só porque um evento a citou.
+ */
+function repoPrincipalDoWorktree(dir: string): string | null {
+  for (let d = dir; ; d = path.dirname(d)) {
+    const marca = path.join(d, '.git')
+    try {
+      const st = fs.lstatSync(marca)
+      if (st.isDirectory()) return null // repositório comum: não é worktree
+      if (st.isFile()) {
+        const m = lerArquivoContido(d, marca, 4096).match(/^gitdir:\s*(.+)$/m)
+        const alvo = m ? path.resolve(d, m[1].trim()) : ''
+        const i = alvo.lastIndexOf(`${path.sep}.git${path.sep}worktrees${path.sep}`)
+        return i > 0 ? alvo.slice(0, i) : null
+      }
+    } catch {
+      /* sem .git aqui: sobe */
+    }
+    if (path.dirname(d) === d) return null
+  }
+}
+
+/** Projeto dono do diretório: pasta do projeto igual/ancestral (canônicas), ou o repo principal de um worktree. */
 export async function projectForDir(cwd: string): Promise<DbProject | null> {
-  const projects = (await getProjects()).filter((p) => p.localPath)
-  const dir = norm(cwd)
-  const byPath = (d: string): DbProject | null =>
-    projects
-      .filter((p) => d === norm(p.localPath!) || d.startsWith(norm(p.localPath!) + '/'))
-      .sort((a, b) => norm(b.localPath!).length - norm(a.localPath!).length)[0] ?? null
+  let dir: string
+  try {
+    dir = canonico(cwd)
+  } catch {
+    return null
+  }
+  const pastas: { p: DbProject; raiz: string }[] = []
+  for (const p of (await getProjects()).filter((x) => x.localPath)) {
+    try {
+      pastas.push({ p, raiz: pastaDoProjeto(p.localPath) })
+    } catch {
+      /* pasta inexistente ou recusada: não casa */
+    }
+  }
+  const byPath = (d: string): DbProject | null => pastas.filter((x) => contidoEm(x.raiz, d)).sort((a, b) => b.raiz.length - a.raiz.length)[0]?.p ?? null
   const direct = byPath(dir)
   if (direct) return direct
-  // worktree fora do repo: --git-common-dir aponta para o .git do repositório principal
-  const common = await gitQuiet(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
-  if (common?.trim()) return byPath(norm(path.dirname(common.trim())))
-  return null
+  // worktree fora da pasta do projeto: o .git dele aponta para o repositório principal
+  const principal = repoPrincipalDoWorktree(dir)
+  if (!principal) return null
+  try {
+    return byPath(canonico(principal))
+  } catch {
+    return null
+  }
 }
 
 interface Transcript {
@@ -191,6 +235,7 @@ interface Transcript {
   replies: string[]
   startedAt: string | null
   branch: string | null
+  cwd: string | null
 }
 
 function textOf(content: unknown): string {
@@ -204,12 +249,23 @@ function textOf(content: unknown): string {
   return ''
 }
 
-function readTranscript(file: string): Transcript {
-  const t: Transcript = { prompts: [], replies: [], startedAt: null, branch: null }
-  if (!file || !fs.existsSync(file)) return t
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+/** Trechos lidos do transcript: começo (data de início, cwd) e fim (pedidos e respostas recentes). */
+const TRANSCRIPT_CABECA = 256 * 1024
+const TRANSCRIPT_CAUDA = 2 * 1024 * 1024
+const TRANSCRIPT_MAX = 512 * 1024 * 1024
+
+/**
+ * Lê o transcript já LOCALIZADO pelo servidor (raiz de transcripts + id da sessão), pelo descritor conferido.
+ * O conteúdo é dado não confiável: vira só texto recortado para o resumo, nunca instrução.
+ */
+function readTranscript(raiz: string, file: string): Transcript {
+  const t: Transcript = { prompts: [], replies: [], startedAt: null, branch: null, cwd: null }
+  const pontas = lerPontasDoArquivoContido(raiz, file, TRANSCRIPT_CABECA, TRANSCRIPT_CAUDA, TRANSCRIPT_MAX)
+  // linhas cortadas nas bordas dos trechos são descartadas pelo JSON.parse
+  const linhas = pontas.inteiro ? pontas.cabeca.split('\n') : [...pontas.cabeca.split('\n'), ...pontas.cauda.split('\n')]
+  for (const line of linhas) {
     if (!line.trim()) continue
-    let row: { type?: string; isMeta?: boolean; timestamp?: string; gitBranch?: string; message?: { role?: string; content?: unknown } }
+    let row: { type?: string; isMeta?: boolean; timestamp?: string; gitBranch?: string; cwd?: string; message?: { role?: string; content?: unknown } }
     try {
       row = JSON.parse(line)
     } catch {
@@ -217,6 +273,7 @@ function readTranscript(file: string): Transcript {
     }
     if (row.timestamp && !t.startedAt) t.startedAt = row.timestamp
     if (row.gitBranch) t.branch = row.gitBranch
+    if (row.cwd && !t.cwd) t.cwd = row.cwd
     if (row.isMeta) continue
     if (row.type === 'user') {
       const txt = textOf(row.message?.content).trim()
@@ -241,32 +298,48 @@ export interface SessionPayload {
   reason?: string | null
 }
 
-/** Chamado pelo hook. Responde na hora; o resumo roda em segundo plano. */
+/** Id de sessão do Claude Code (UUID). */
+const SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Chamado pelo hook (token restrito a este canal). Responde na hora; o resumo roda em segundo plano.
+ *
+ * O caminho do transcript NÃO é autoridade: o servidor o localiza pelo id da sessão, dentro das raízes de
+ * transcripts do Claude Code (`<config>/projects/*\/<id>.jsonl`). Um `transcriptPath` enviado pelo cliente só é
+ * conferido: se não for o mesmo arquivo (canônico), o evento é recusado sem ler nada.
+ */
 export async function handleClaudeSession(payload: SessionPayload): Promise<{ accepted: boolean; project: string | null; reason?: string }> {
   if (!payload?.cwd) return { accepted: false, project: null, reason: 'sem cwd' }
+  if (!payload.sessionId || !SESSAO.test(payload.sessionId)) return { accepted: false, project: null, reason: 'sessão inválida' }
   if ((await getSetting(AUTO_WHERE_KEY)) === '0') return { accepted: false, project: null, reason: 'desligado' }
   const project = await projectForDir(payload.cwd)
   if (!project) return { accepted: false, project: null, reason: 'pasta não pertence a nenhum projeto' }
-  const key = payload.sessionId || payload.transcriptPath || ''
-  if (key && seen.has(key) && Date.now() - seen.get(key)! < 10 * 60 * 1000) return { accepted: false, project: project.name, reason: 'repetido' }
-  if (key) seen.set(key, Date.now())
-  void summarize(project.id, payload).catch(async (e) => {
+  const achado = localizarTranscript(payload.sessionId)
+  if (!achado) return { accepted: false, project: project.name, reason: 'transcript não encontrado' }
+  if (payload.transcriptPath && !mesmoCaminho(payload.transcriptPath, achado.arquivo)) return { accepted: false, project: project.name, reason: 'transcript não confere' }
+  const key = payload.sessionId
+  if (seen.has(key) && Date.now() - seen.get(key)! < 10 * 60 * 1000) return { accepted: false, project: project.name, reason: 'repetido' }
+  seen.set(key, Date.now())
+  const cwd = canonico(payload.cwd)
+  void summarize(project.id, cwd, achado).catch(async (e) => {
     await setSetting(HOOK_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), project: project.name, status: `erro: ${e instanceof Error ? e.message : String(e)}` }))
   })
   return { accepted: true, project: project.name }
 }
 
-async function summarize(projectId: number, payload: SessionPayload): Promise<void> {
+async function summarize(projectId: number, cwd: string, transcript: { raiz: string; arquivo: string }): Promise<void> {
   const project = await getProject(projectId)
   if (!project) return
-  const tr = readTranscript(payload.transcriptPath ?? '')
+  const tr = readTranscript(transcript.raiz, transcript.arquivo)
   const markLast = (status: string): Promise<void> =>
     setSetting(HOOK_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), project: project.name, status }))
   if (!tr.prompts.length || tr.prompts[0].includes('[rickos:')) return void (await markLast('ignorada (sessão vazia ou interna)'))
+  // a sessão do transcript tem que ser deste projeto (o cwd gravado nele; dado não confiável, usado só para recusar)
+  if (tr.cwd && (await projectForDir(tr.cwd))?.id !== projectId) return void (await markLast('ignorada (sessão de outro projeto)'))
 
   const since = tr.startedAt ?? new Date(Date.now() - 3 * 3600 * 1000).toISOString()
-  const commits = ((await gitQuiet(payload.cwd!, ['log', `--since=${since}`, '--format=%h %s', '-20'])) ?? '').trim()
-  const status = ((await gitQuiet(payload.cwd!, ['status', '--short'])) ?? '').trim().split('\n').filter(Boolean)
+  const commits = ((await gitQuiet(cwd, ['log', `--since=${since}`, '--format=%h %s', '-20'])) ?? '').trim()
+  const status = ((await gitQuiet(cwd, ['status', '--short'])) ?? '').trim().split('\n').filter(Boolean)
 
   const params = {
     projeto: project.name,
