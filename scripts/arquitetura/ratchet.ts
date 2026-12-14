@@ -11,6 +11,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { cobertaPelaBaseline } from './regras'
 
 const raiz = path.resolve(import.meta.dirname, '../..')
 export const BASELINES = ['scripts/arquitetura/baseline-violacoes.json', 'scripts/arquitetura/baseline-dados.json', 'scripts/arquitetura/baseline-contratos.json', 'scripts/arquitetura/baseline-hubs.json']
@@ -26,7 +27,8 @@ export function aumentos(ref: string): { arquivo: string; novas: string[] }[] {
     }
     const agora: string[] = fs.existsSync(path.join(raiz, b)) ? JSON.parse(fs.readFileSync(path.join(raiz, b), 'utf8')) : []
     const set = new Set(antes)
-    const novas = agora.filter((k) => !set.has(k))
+    // ciclo que encolheu (subconjunto de um ciclo da referência) não é entrada nova: ver cobertaPelaBaseline
+    const novas = agora.filter((k) => !set.has(k) && !(b.endsWith('baseline-violacoes.json') && cobertaPelaBaseline(k, antes)))
     if (novas.length) out.push({ arquivo: b, novas })
   }
   return out

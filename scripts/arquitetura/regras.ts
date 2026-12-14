@@ -31,6 +31,27 @@ export interface Violacao {
 
 export const chave = (v: Violacao): string => `${v.regra} | ${v.de} -> ${v.para}`
 
+const CICLO = /^(ciclo-de-modulos|ciclo-de-arquivos) \| (.+) -> -$/
+
+/**
+ * A violação de chave `k` está coberta pela baseline: a mesma chave, ou um ciclo cujos membros são parte de um
+ * ciclo da baseline (da mesma regra). Tirar um módulo de um ciclo muda a chave do ciclo que sobra, mas não é
+ * violação nova: é o mesmo ciclo, menor. Um ciclo com qualquer membro fora continua novo.
+ */
+export function cobertaPelaBaseline(k: string, baseline: Iterable<string>): boolean {
+  const lista = [...baseline]
+  if (lista.includes(k)) return true
+  const c = CICLO.exec(k)
+  if (!c) return false
+  const membros = c[2].split(', ')
+  return lista.some((b) => {
+    const x = CICLO.exec(b)
+    if (!x || x[1] !== c[1]) return false
+    const doBaseline = new Set(x[2].split(', '))
+    return membros.length < doBaseline.size && membros.every((m) => doBaseline.has(m))
+  })
+}
+
 const ehTeste = (f: string): boolean => /(^|\/)__tests__\//.test(f) || /\.test\.tsx?$/.test(f) || f.startsWith('server/__tests__/')
 const isento = (f: string): boolean => ehTeste(f) || f.startsWith('scripts/') || f.startsWith('experiments/')
 

@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { arquivosDoRepo, construirGrafo } from '../../scripts/arquitetura/grafo'
-import { avaliar, chave, type Regra } from '../../scripts/arquitetura/regras'
+import { avaliar, chave, cobertaPelaBaseline, type Regra } from '../../scripts/arquitetura/regras'
 
 /**
  * GUARDRAIL das fronteiras entre módulos (Fase 3, entrega 3.3; regras em docs/arquitetura/README.md). Violação
@@ -20,7 +20,7 @@ describe('arquitetura · fronteiras entre módulos', () => {
   const baseline = new Set<string>(JSON.parse(fs.readFileSync(BASELINE, 'utf8')))
 
   it('nenhuma violação nova (fora da baseline do legado)', () => {
-    const novas = violacoes.filter((v) => !baseline.has(chave(v))).map((v) => `${chave(v)}${v.linha ? ` (linha ${v.linha})` : ''}`)
+    const novas = violacoes.filter((v) => !cobertaPelaBaseline(chave(v), baseline)).map((v) => `${chave(v)}${v.linha ? ` (linha ${v.linha})` : ''}`)
     assert.deepEqual(novas, [], `violações novas; ver docs/arquitetura/README.md:\n  ${novas.join('\n  ')}`)
   })
 
@@ -108,5 +108,18 @@ describe('arquitetura · exceção única da raiz de composição (ADR-A05)', ()
   it('import estático, ou de outro arquivo da plataforma, continua violação', () => {
     assert.deepEqual(regras(aresta('server/database/migracoesDeModulos.ts', 'valor')), ['plataforma-para-dominio'])
     assert.deepEqual(regras(aresta('server/database/sql.ts', 'dinamico')), ['plataforma-para-dominio'])
+  })
+})
+
+describe('arquitetura · ciclo que encolhe não é violação nova', () => {
+  const base = ['ciclo-de-modulos | a, b, c, d -> -', 'interno-de-outro-dominio | x.ts -> y.ts']
+  it('subconjunto estrito de um ciclo da baseline (mesma regra) está coberto', () => {
+    assert.ok(cobertaPelaBaseline('ciclo-de-modulos | b, c, d -> -', base))
+    assert.ok(cobertaPelaBaseline('ciclo-de-modulos | a, b, c, d -> -', base))
+  })
+  it('ciclo com membro novo, de outra regra ou violação comum fora da baseline continua nova', () => {
+    assert.ok(!cobertaPelaBaseline('ciclo-de-modulos | b, c, e -> -', base))
+    assert.ok(!cobertaPelaBaseline('ciclo-de-arquivos | b, c -> -', base))
+    assert.ok(!cobertaPelaBaseline('interno-de-outro-dominio | x.ts -> z.ts', base))
   })
 })
