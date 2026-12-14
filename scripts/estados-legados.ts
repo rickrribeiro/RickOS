@@ -1,6 +1,6 @@
 /**
- * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas, timetracker, financas) recusam quando a
- * interface os reenvia.
+ * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas, timetracker, financas; Fase 5b:
+ * projetos) recusam quando a interface os reenvia.
  * Só lê; imprime CONTAGENS (nunca conteúdo). Uso no ensaio sobre a cópia restaurada
  * (docs/operacao/ativacao-motor-nativo.md):
  *
@@ -21,6 +21,7 @@ import { validarArgs, type DefinicaoDeCanal, type Validador } from '../shared/co
 import { contratoTodos } from '../shared/tarefasContrato'
 import { contratoTags, contratoTasks } from '../shared/timetrackerContrato'
 import { contratoCategories, contratoFinanceRules, contratoInvestmentGroups, contratoInvestments, contratoTransactions } from '../shared/financasContrato'
+import { contratoCycles, contratoMilestones, contratoProjectNotes, contratoProjects } from '../shared/projetosContrato'
 
 export interface EstadoLegado {
   id: string
@@ -135,6 +136,39 @@ export const ESTADOS_LEGADOS: readonly EstadoLegado[] = [
     canal: 'investments:rename',
     efeito: 'nome > 500: renomear para o mesmo nome é recusado (renomear para um nome válido corrige)',
     porLinha: { sql: 'SELECT id, name FROM investments', canal: contratoInvestments.canais.rename, args: (r) => [r.id, r.name] }
+  },
+  {
+    id: 'projeto-campos',
+    canal: 'projects:update',
+    efeito: 'nome > 500, cor/estágio > 64, arquivado fora de 0/1 ou caminho > 4096: não dá para editar o projeto pelo formulário (patch campo a campo, situação e excluir continuam)',
+    porLinha: {
+      sql: 'SELECT id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath, stage, businessModel, pricing, audience FROM projects',
+      canal: contratoProjects.canais.update,
+      // como o ProjectEditor reenvia a linha
+      args: (r) => [r.id, r.name, r.description, r.githubRepoUrl, r.color, r.archived, r.claudeCommand, r.localPath, r.stage, r.businessModel, r.pricing, r.audience]
+    }
+  },
+  {
+    id: 'marco-campos',
+    canal: 'milestones:update',
+    efeito: 'título > 500, ciclo não positivo ou data > 64: não dá para editar o marco (marcar feito e excluir continuam)',
+    porLinha: { sql: 'SELECT id, title, targetDate, cycleId, description FROM project_milestones', canal: contratoMilestones.canais.update, args: (r) => [r.id, r.title, r.targetDate, r.cycleId, r.description] }
+  },
+  {
+    id: 'ciclo-campos',
+    canal: 'cycles:update',
+    efeito: 'nome > 500 ou prazo > 64: não dá para editar o ciclo (estender, encerrar e excluir continuam)',
+    porLinha: { sql: 'SELECT id, name, goal, dueDate FROM project_cycles', canal: contratoCycles.canais.update, args: (r) => [r.id, r.name, r.goal, r.dueDate] }
+  },
+  {
+    id: 'nota-de-projeto-campos',
+    canal: 'projectNotes:save',
+    efeito: 'tipo > 64, título > 500, fixada fora de 0/1 ou projeto não positivo: não dá para editar a nota (excluir continua)',
+    porLinha: {
+      sql: 'SELECT id, projectId, kind, title, body, url, pinned FROM project_notes',
+      canal: contratoProjectNotes.canais.save,
+      args: (r) => [{ id: r.id, projectId: r.projectId, kind: r.kind, title: r.title, body: r.body, url: r.url, pinned: r.pinned }]
+    }
   },
   { id: 'id-longo', canal: 'skills:*, agents:*', efeito: 'id > 200 caracteres: não dá para editar, favoritar, exportar nem excluir', sql: `SELECT (SELECT count(*) FROM skills WHERE ${longo('id', 200)}) + (SELECT count(*) FROM agents WHERE ${longo('id', 200)})` }
 ]

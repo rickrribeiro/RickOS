@@ -8,7 +8,7 @@ import * as dbm from '../database/db'
 import { ESTADOS_LEGADOS, contarEstadosLegados } from '../../scripts/estados-legados'
 
 /** O levantamento do runbook acha cada estado legado no schema real (uma coluna errada viraria 0 em silêncio). */
-describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
+describe('estados legados recusados pelos contratos (Fases 4, 5 e 5b)', () => {
   after(() => dbm.closeDb())
 
   it('banco novo: tudo zero; banco com um caso de cada: cada contagem > 0', async () => {
@@ -39,6 +39,11 @@ describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
     c.run(`INSERT INTO finance_rules (categoryId, keywords, active, position, createdAt) VALUES (1, 'ok', 1, 0, ?), (0, 'k', 0, 1, ?)`, [agora, agora])
     c.run(`INSERT INTO investment_groups (key, label, icon, sortOrder, builtin) VALUES ('gx', 'ok', ?, 99, 0)`, [x(65)])
     c.run(`INSERT INTO investments (name, amount, currency) VALUES ('ok', 1, 'BRL'), (?, 1, 'BRL')`, [x(501)])
+    // projetos: um válido de cada (não conta) e um legado
+    c.run(`INSERT INTO projects (name, color, archived, stage) VALUES ('ok', '#000000', 0, 'ideia'), ('arq', '#000000', 2, 'ideia')`)
+    c.run(`INSERT INTO project_milestones (projectId, title, cycleId, createdAt) VALUES (1, 'ok', NULL, ?), (1, 'm', 0, ?)`, [agora, agora])
+    c.run(`INSERT INTO project_cycles (projectId, name, startDate, createdAt) VALUES (1, 'ok', '2026-01-01', ?), (1, ?, '2026-01-01', ?)`, [agora, x(501), agora])
+    c.run(`INSERT INTO project_notes (projectId, kind, title, pinned, createdAt) VALUES (1, 'nota', 'ok', 0, ?), (1, 'tipo-antigo', 'ok', 0, ?), (1, 'nota', 'n', 5, ?)`, [agora, agora, agora])
     dbm.closeDb()
 
     const r = contarEstadosLegados(path.join(dir, 'timetracker.db'))
@@ -52,5 +57,9 @@ describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
     assert.equal(r['regra-financeira-campos'], 1)
     assert.equal(r['grupo-investimento-campos'], 1)
     assert.equal(r['investimento-nome'], 1)
+    assert.equal(r['projeto-campos'], 1)
+    assert.equal(r['marco-campos'], 1)
+    assert.equal(r['ciclo-campos'], 1)
+    assert.equal(r['nota-de-projeto-campos'], 1, 'tipo antigo continua editável; só fixada = 5 conta')
   })
 })

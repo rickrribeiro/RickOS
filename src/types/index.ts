@@ -4,15 +4,12 @@ import type { FlightMonApi } from '../modules/flights/api'
 import type { ChatsApi } from '../modules/chats/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
-import type { FinanceRule, FinanceRuleSuggestion, TransactionKind, InvestmentGroupDef } from '../../shared/finance'
 export type { FinanceRule, FinanceRuleSuggestion, InvestmentGroupDef } from '../../shared/finance'
 import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import type { StayFavorite, StayWatch, StayPricePoint, StaySearchHistory } from '../modules/travel-stays/types'
 
-import type { TaskWithTag } from '../../shared/timetracker'
 export type { DailyStats, StudyTopicHours, Tag, TagStats, Task, TaskWithTag } from '../../shared/timetracker'
 export type { Todo, TodoListFilters, TodoListResult } from '../../shared/tarefas'
-import type { ClaudeHookStatus, DelegationReview, GitBranch, GitBranchDetails, GitBranchStatus, GitPullRequest, GitRepo, GitScan, GithubIssue, NextActionSize, Project, ProjectAlert, ProjectArea, ProjectCommit, ProjectCycle, ProjectDelegation, ProjectEvent, ProjectMilestone, ProjectNote, ProjectOverview, ProjectPatch, ProjectRepo, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, ProjectSuggestion, ProjectSuggestionsResult, WorkspaceDuplicate } from '../../shared/projetos'
 export type { ClaudeHookStatus, DelegationReview, GitBranch, GitBranchDetails, GitBranchStatus, GitPullRequest, GitRepo, GitScan, GithubIssue, NextActionSize, Project, ProjectAlert, ProjectArea, ProjectCommit, ProjectCycle, ProjectDelegation, ProjectEvent, ProjectMilestone, ProjectNote, ProjectOverview, ProjectPatch, ProjectRepo, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, ProjectSuggestion, ProjectSuggestionsResult, WorkspaceDuplicate } from '../../shared/projetos'
 
 /** Uma execução do Claude CLI com o uso de tokens reportado pelo próprio CLI. */
@@ -325,125 +322,10 @@ declare global {
         delete: (id: number) => Promise<void>
         clear: (onlyRead?: boolean, scope?: NotificationScope) => Promise<void>
       }
-      projects: {
-        getAll: () => Promise<Project[]>
-        create: (
-          name: string,
-          description: string | null,
-          githubRepoUrl: string | null,
-          color: string,
-          claudeCommand: string | null,
-          localPath?: string | null,
-          stage?: string,
-          businessModel?: string | null,
-          pricing?: string | null,
-          audience?: string | null
-        ) => Promise<Project>
-        update: (
-          id: number,
-          name: string,
-          description: string | null,
-          githubRepoUrl: string | null,
-          color: string,
-          archived: number,
-          claudeCommand: string | null,
-          localPath?: string | null,
-          stage?: string,
-          businessModel?: string | null,
-          pricing?: string | null,
-          audience?: string | null
-        ) => Promise<Project>
-        setStage: (id: number, stage: string) => Promise<void>
-        delete: (id: number) => Promise<void>
-        suggestions: () => Promise<ProjectSuggestionsResult>
-        ignoreSuggestion: (path: string) => Promise<void>
-        restoreSuggestions: () => Promise<void>
-        repos: (projectId?: number) => Promise<ProjectRepo[]>
-        setRepos: (projectId: number, repos: ProjectRepoInput[]) => Promise<ProjectRepo[]>
-        detectRepos: (localPath: string) => Promise<{ rootIsRepo: boolean; repos: ProjectRepoInput[] }>
-        workspaceDuplicates: (projectId: number) => Promise<WorkspaceDuplicate[]>
-        absorb: (targetId: number, sourceId: number) => Promise<boolean>
-        get: (id: number) => Promise<Project | null>
-        patch: (id: number, fields: ProjectPatch) => Promise<Project>
-        setStatus: (id: number, status: ProjectStatus, payload?: ProjectStatusPayload) => Promise<Project>
-        completeNextAction: (id: number, next: string | null, size?: NextActionSize | null, todoId?: number | null) => Promise<Project>
-        setSchedule: (projectId: number, days: number[], start: string | null, minutes: number | null, syncCalendar: boolean) => Promise<{ eventLink: string | null }>
-        hookStatus: () => Promise<ClaudeHookStatus>
-        hookInstall: () => Promise<ClaudeHookStatus>
-        hookUninstall: () => Promise<ClaudeHookStatus>
-        hookConfig: (enabled: boolean, model: string | null) => Promise<ClaudeHookStatus>
-        overview: () => Promise<ProjectOverview[]>
-        events: (projectId?: number | null, limit?: number) => Promise<ProjectEvent[]>
-        addEvent: (projectId: number, kind: string, text: string | null) => Promise<void>
-        commits: (projectId: number, limit?: number) => Promise<ProjectCommit[]>
-        tasks: (projectId: number, limit?: number) => Promise<TaskWithTag[]>
-        hours: (from: string, to: string) => Promise<{ projectId: number; minutes: number }[]>
-        unlinkedTags: () => Promise<{ tagId: number; tagName: string; tagColor: string; minutes: number }[]>
-        linkTodos: (todoIds: number[], projectId: number | null, milestoneId?: number | null) => Promise<void>
-        setTodoMilestone: (todoId: number, milestoneId: number | null) => Promise<void>
-        linkTag: (tagId: number, projectId: number | null) => Promise<void>
-        roadmap: (projectId: number) => Promise<{ path: string | null; exists: boolean; content: string }>
-        roadmapSet: (projectId: number, line: number, expected: string, mark: ' ' | 'x' | '~' | '-') => Promise<{ content: string }>
-        roadmapCreate: (projectId: number) => Promise<{ content: string }>
-        roadmapSetMany: (projectId: number, items: { line: number; expected: string }[], mark: ' ' | 'x' | '~' | '-') => Promise<{ content: string }>
-        roadmapNumber: (projectId: number) => Promise<{ content: string; added: number }>
-        radarCheck: () => Promise<number>
-        onChanged: (cb: () => void) => () => void
-      }
-      milestones: {
-        getAll: () => Promise<ProjectMilestone[]>
-        create: (projectId: number, title: string, targetDate: string | null) => Promise<ProjectMilestone>
-        toggle: (id: number, done: number) => Promise<void>
-        delete: (id: number) => Promise<void>
-        update: (id: number, title: string, targetDate: string | null, cycleId: number | null, description: string | null) => Promise<void>
-      }
-      cycles: {
-        getAll: (projectId?: number | null) => Promise<ProjectCycle[]>
-        create: (projectId: number, name: string, goal: string | null, startDate: string, dueDate: string | null) => Promise<ProjectCycle>
-        update: (id: number, name: string, goal: string | null, dueDate: string | null) => Promise<void>
-        extend: (id: number, newDueDate: string, reason: string | null) => Promise<void>
-        close: (id: number, status: 'concluido' | 'cancelado', retrospective: string | null) => Promise<void>
-        delete: (id: number) => Promise<void>
-        changelog: (id: number, useAi: boolean) => Promise<string>
-        commits: (id: number) => Promise<{ hash: string; subject: string; date: string }[]>
-      }
-      delegations: {
-        getAll: (projectId?: number | null) => Promise<ProjectDelegation[]>
-        start: (projectId: number, action: string | null, instructions: string | null) => Promise<ProjectDelegation>
-        /** O Claude analisa a tarefa e devolve um prompt (nada é executado). */
-        draftPrompt: (projectId: number, action: string | null, instructions: string | null) => Promise<string>
-        cancel: (id: number) => Promise<void>
-        review: (id: number) => Promise<DelegationReview>
-        discard: (id: number) => Promise<void>
-        accept: (id: number) => Promise<void>
-        pr: (id: number) => Promise<{ url: string }>
-      }
-      projectNotes: {
-        getAll: (projectId: number) => Promise<ProjectNote[]>
-        save: (note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => Promise<ProjectNote>
-        delete: (id: number) => Promise<void>
-      }
       settings: {
         get: (key: string) => Promise<string | null>
         set: (key: string, value: string) => Promise<void>
         getAll: () => Promise<Record<string, string>>
-      }
-      github: {
-        getIssues: () => Promise<GithubIssue[]>
-        sync: () => Promise<number>
-        createLocal: (repo: string, title: string, body: string | null) => Promise<GithubIssue>
-        deleteIssue: (id: number) => Promise<void>
-        createOnGithub: (id: number) => Promise<GithubIssue>
-      }
-      git: {
-        scan: (opts?: { prs?: boolean; refreshPrs?: boolean }) => Promise<GitScan>
-        summary: () => Promise<GitScan>
-        details: (repoPath: string, branch: string | null, worktreePath: string | null) => Promise<GitBranchDetails>
-        prune: (repoPath: string) => Promise<string>
-        fetch: (repoPath: string) => Promise<string>
-        deleteBranch: (repoPath: string, branch: string) => Promise<string>
-        createPr: (repoPath: string, branch: string) => Promise<{ url: string }>
-        openPath: (target: string, app: 'vscode' | 'finder' | 'terminal') => Promise<void>
       }
       calendar: {
         upcoming: (fromISO: string, limit: number) => Promise<CalendarEvent[]>

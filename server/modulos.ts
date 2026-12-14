@@ -6,6 +6,7 @@ import { manifesto as entretenimento } from './entretenimento/manifesto'
 import { manifesto as financas } from './financas/manifesto'
 import { manifesto as habitos } from './habitos/manifesto'
 import { manifesto as links } from './links/manifesto'
+import { manifesto as projetos } from './projetos/manifesto'
 import { manifesto as tarefas } from './tarefas/manifesto'
 import { manifesto as timetracker } from './timetracker/manifesto'
 
@@ -21,6 +22,7 @@ export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
   financas,
   habitos,
   links,
+  projetos,
   tarefas,
   timetracker,
 ]

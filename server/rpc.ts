@@ -12,18 +12,15 @@ import { getSetting, setSetting, getAllSettings, getAiUsage, getNotifications, g
 import { getContacts, createContact, updateContact, logContact, deleteContact } from './chats/contatos'
 import { getTrips, createTrip, updateTrip, deleteTrip, getTripDocuments, setTripDocument, getStayFavorites, addStayFavorite, removeStayFavorite, getStayWatches, addStayWatch, updateStayWatchPrice, removeStayWatch, getStayPriceHistory, addStayPricePoint, getStaySearchHistory, addStaySearchHistory } from './viagens/repo'
 import { getUpcomingEvents, getEventsForRange, createCalendarEvent, deleteCalendarEvent } from './calendario/repo'
-import { getGithubIssues, createLocalIssue, deleteGithubIssue } from './projetos/issues'
 import { getStudyTopics, createStudyTopic, updateStudyTopic, deleteStudyTopic, getStudyNodes, getAllStudyNodes, getAllStudyNotes, createStudyNode, updateStudyNode, deleteStudyNode, moveStudyNode, reorderStudyNode, getStudyNote, saveStudyNote, getStudyFlashcards, getDueFlashcards, createStudyFlashcard, updateStudyFlashcard, deleteStudyFlashcard, reviewStudyFlashcard, getStudyReviewCountsByDay, getStudyQuizAttempts, createStudyQuizAttempt, getStudyBundle, importStudyBundle } from './estudos/topicos'
-import { getProjects, createProject, updateProject, setProjectStage, deleteProject, getProjectRepos, setProjectRepos, getProjectMilestones, createProjectMilestone, toggleProjectMilestone, deleteProjectMilestone, getProject, patchProject, setProjectStatus, completeNextAction, getProjectEvents, addProjectEvent, updateProjectMilestone, getProjectCycles, createProjectCycle, updateProjectCycle, extendProjectCycle, closeProjectCycle, deleteProjectCycle, getProjectNotes, saveProjectNote, deleteProjectNote, linkTodosToProject, setTodoMilestone, getProjectTasks, getProjectHours, getUnlinkedTagHours, getDelegations, getProjectCycle } from './projetos/repo'
+import { getProjects, getProjectRepos } from './projetos/repo'
 import { getAccountReservedHistory } from './financas/repo'
-import { setTagProject } from './timetracker/publico'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope } from './database/queries'
 import { configurarAutomacoes } from './automacoes/publico'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbStayFavorite, DbStayWatch, DbStayPricePoint } from './viagens/repo'
 import type { StudyBundle } from './estudos/topicos'
-import { syncGithubIssues, createIssueViaClaude } from './services/github'
 import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar } from './services/google'
 import { syncPluggyInvestments } from './services/pluggy'
 import { recomputeRecurring } from './services/recurring'
@@ -45,23 +42,10 @@ import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, ma
 import { ligarEvidenciaDasNoticias } from './memory/integrations'
 import { broadcast } from './events'
 import { notify, notificationsChanged } from './services/notifications'
-import { suggestProjects, ignoreProjectSuggestion, restoreProjectSuggestions } from './services/projectScan'
-import { detectChildRepos, repoTargets, repoTargetsFrom, localTargets, isWorkspace, workspaceDuplicates, absorbIntoWorkspace } from './services/projectRepos'
-import { projectsOverview, projectCommits, readRoadmap, setRoadmapItem, createRoadmapTemplate, numberRoadmapFile, setRoadmapItems, checkProjectRadar, generateCycleChangelog, cycleCommits, setProjectSchedule } from './services/projectHub'
-import { claudeHookStatus, installClaudeHook, uninstallClaudeHook, handleClaudeSession, AUTO_WHERE_KEY, HOOK_MODEL_KEY } from './services/claudeHook'
-import type { SessionPayload } from './services/claudeHook'
-import { delegateNextAction, draftDelegationPrompt, cancelDelegation, reviewDelegation, discardDelegation, acceptDelegation, prDelegation, recoverDelegations } from './services/delegation'
-import type { ProjectStatusPayload } from './projetos/repo'
-import {
-  scanGit,
-  cachedScan,
-  branchDetails,
-  pruneWorktrees,
-  fetchRepo,
-  deleteMergedBranch,
-  createPullRequest,
-  openPath
-} from './services/gitscan'
+import { repoTargets, repoTargetsFrom, localTargets, isWorkspace } from './services/projectRepos'
+import { checkProjectRadar } from './services/projectHub'
+import { recoverDelegations } from './services/delegation'
+import { cachedScan } from './services/gitscan'
 import { getConfig } from './config'
 import { convDefaultEffort, convDefaultModel } from '../shared/aiConversations'
 import { promptContextoProjeto } from '../shared/prompts/projetos/contextoProjeto'
@@ -344,150 +328,8 @@ ipcMain.handle('inbox:ocr', async (_, base64: string, ext: string) => {
   }
 })
 
-// ── IPC: Projects ─────────────────────────────────────────────────────────────
-
-ipcMain.handle('projects:getAll', () => getProjects())
-
-ipcMain.handle(
-  'projects:create',
-  (_, name: string, description: string | null, githubRepoUrl: string | null, color: string, claudeCommand: string | null, localPath?: string | null, stage?: string, businessModel?: string | null, pricing?: string | null, audience?: string | null) =>
-    createProject(name, description, githubRepoUrl, color, claudeCommand, localPath ?? null, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null)
-)
-
-ipcMain.handle(
-  'projects:update',
-  (
-    _,
-    id: number,
-    name: string,
-    description: string | null,
-    githubRepoUrl: string | null,
-    color: string,
-    archived: number,
-    claudeCommand: string | null,
-    localPath?: string | null,
-    stage?: string,
-    businessModel?: string | null,
-    pricing?: string | null,
-    audience?: string | null
-  ) => updateProject(id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath ?? null, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null)
-)
-
-ipcMain.handle('projects:setStage', (_, id: number, stage: string) => setProjectStage(id, stage))
-ipcMain.handle('projects:delete', (_, id: number) => deleteProject(id))
-// Sugestões: pastas da pasta de projetos do computador (padrão ~/Projects) ainda não cadastradas.
-ipcMain.handle('projects:suggestions', () => suggestProjects())
-ipcMain.handle('projects:ignoreSuggestion', (_, dir: string) => ignoreProjectSuggestion(dir))
-ipcMain.handle('projects:restoreSuggestions', () => restoreProjectSuggestions())
-// Projeto workspace: repositórios dentro da pasta raiz (front, back, infra…).
-ipcMain.handle('projects:repos', (_, projectId?: number) => getProjectRepos(projectId))
-ipcMain.handle('projects:setRepos', (_, projectId: number, repos: { name: string; path: string; githubRepoUrl: string | null }[]) =>
-  setProjectRepos(
-    projectId,
-    (repos ?? [])
-      .map((r) => ({ name: String(r.name ?? '').trim(), path: String(r.path ?? '').trim(), githubRepoUrl: r.githubRepoUrl?.trim() || null }))
-      .filter((r) => r.path)
-      .map((r) => ({ ...r, name: r.name || r.path.split('/').pop() || r.path }))
-  )
-)
-ipcMain.handle('projects:detectRepos', (_, localPath: string) => detectChildRepos(localPath))
-// Projetos cadastrados à parte que são repos deste workspace → incorporar (você confirma na tela).
-ipcMain.handle('projects:workspaceDuplicates', (_, projectId: number) => workspaceDuplicates(projectId))
-ipcMain.handle('projects:absorb', async (_, targetId: number, sourceId: number) => {
-  await absorbIntoWorkspace(targetId, sourceId)
-  projectsChanged(targetId)
-  return true
-})
-
-ipcMain.handle('milestones:getAll', () => getProjectMilestones())
-ipcMain.handle('milestones:create', (_, projectId: number, title: string, targetDate: string | null) => createProjectMilestone(projectId, title, targetDate))
-ipcMain.handle('milestones:toggle', (_, id: number, done: number) => toggleProjectMilestone(id, done))
-ipcMain.handle('milestones:delete', (_, id: number) => deleteProjectMilestone(id))
-ipcMain.handle('milestones:update', (_, id: number, title: string, targetDate: string | null, cycleId: number | null, description: string | null) =>
-  updateProjectMilestone(id, title, targetDate, cycleId, description)
-)
-
-// ── IPC: Central de Projetos ──────────────────────────────────────────────────
-const projectsChanged = (id?: number): void => broadcast('projects:updated', { id: id ?? null })
-ipcMain.handle('projects:get', (_, id: number) => getProject(id))
-ipcMain.handle('projects:patch', async (_, id: number, fields: Record<string, string | number | null>) => {
-  const p = await patchProject(id, fields, { linkTodo: true })
-  projectsChanged(id)
-  return p
-})
-ipcMain.handle('projects:setStatus', async (_, id: number, status: string, payload?: ProjectStatusPayload) => {
-  const p = await setProjectStatus(id, status, payload ?? {})
-  projectsChanged(id)
-  return p
-})
-ipcMain.handle('projects:completeNextAction', async (_, id: number, next: string | null, size?: string | null, todoId?: number | null) => {
-  const p = await completeNextAction(id, next, size ?? null, todoId ?? null)
-  projectsChanged(id)
-  return p
-})
-ipcMain.handle('projects:overview', () => projectsOverview())
-ipcMain.handle('projects:events', (_, projectId?: number | null, limit?: number) => getProjectEvents(projectId ?? null, limit ?? 200))
-ipcMain.handle('projects:addEvent', async (_, projectId: number, kind: string, text: string | null) => {
-  await addProjectEvent(projectId, kind, text)
-  projectsChanged(projectId)
-})
-ipcMain.handle('projects:commits', (_, projectId: number, limit?: number) => projectCommits(projectId, limit ?? 30))
-ipcMain.handle('projects:tasks', (_, projectId: number, limit?: number) => getProjectTasks(projectId, limit ?? 100))
-ipcMain.handle('projects:hours', (_, from: string, to: string) => getProjectHours(from, to))
-ipcMain.handle('projects:unlinkedTags', () => getUnlinkedTagHours())
-ipcMain.handle('projects:linkTodos', (_, todoIds: number[], projectId: number | null, milestoneId?: number | null) => linkTodosToProject(todoIds, projectId, milestoneId ?? null))
-ipcMain.handle('projects:setTodoMilestone', (_, todoId: number, milestoneId: number | null) => setTodoMilestone(todoId, milestoneId))
-ipcMain.handle('projects:linkTag', (_, tagId: number, projectId: number | null) => setTagProject(tagId, projectId))
-ipcMain.handle('projects:roadmap', (_, projectId: number) => readRoadmap(projectId))
-ipcMain.handle('projects:roadmapSet', (_, projectId: number, line: number, expected: string, mark: ' ' | 'x' | '~' | '-') => setRoadmapItem(projectId, line, expected, mark))
-ipcMain.handle('projects:roadmapCreate', (_, projectId: number) => createRoadmapTemplate(projectId))
-ipcMain.handle('projects:roadmapSetMany', (_, projectId: number, items: { line: number; expected: string }[], mark: ' ' | 'x' | '~' | '-') =>
-  setRoadmapItems(projectId, items, mark)
-)
-ipcMain.handle('projects:roadmapNumber', (_, projectId: number) => numberRoadmapFile(projectId))
-ipcMain.handle('projects:radarCheck', () => checkProjectRadar(true))
-ipcMain.handle('cycles:getAll', (_, projectId?: number | null) => getProjectCycles(projectId ?? null))
-ipcMain.handle('cycles:create', (_, projectId: number, name: string, goal: string | null, startDate: string, dueDate: string | null) => createProjectCycle(projectId, name, goal, startDate, dueDate))
-ipcMain.handle('cycles:update', (_, id: number, name: string, goal: string | null, dueDate: string | null) => updateProjectCycle(id, name, goal, dueDate))
-ipcMain.handle('cycles:extend', (_, id: number, newDueDate: string, reason: string | null) => extendProjectCycle(id, newDueDate, reason))
-ipcMain.handle('cycles:close', async (_, id: number, status: 'concluido' | 'cancelado', retrospective: string | null) => {
-  await closeProjectCycle(id, status, retrospective)
-  // sempre deixa um changelog (agrupado pelos commits) — a versão com IA é opcional
-  const c = await getProjectCycle(id)
-  if (status === 'concluido' && c && !c.changelog) await generateCycleChangelog(id, false).catch(() => undefined)
-})
-ipcMain.handle('cycles:changelog', (_, id: number, useAi: boolean) => generateCycleChangelog(id, !!useAi))
-ipcMain.handle('cycles:commits', (_, id: number) => cycleCommits(id))
-ipcMain.handle('projects:setSchedule', async (_, projectId: number, days: number[], start: string | null, minutes: number | null, syncCalendar: boolean) => {
-  const r = await setProjectSchedule(projectId, days, start, minutes, !!syncCalendar)
-  projectsChanged(projectId)
-  return r
-})
-// Hook do Claude Code ("onde parei" automático)
-ipcMain.handle('projects:claudeSession', (_, payload: SessionPayload) => handleClaudeSession(payload))
-ipcMain.handle('projects:hookStatus', () => claudeHookStatus())
-ipcMain.handle('projects:hookInstall', () => installClaudeHook())
-ipcMain.handle('projects:hookUninstall', () => uninstallClaudeHook())
-ipcMain.handle('projects:hookConfig', async (_, enabled: boolean, model: string | null) => {
-  await setSetting(AUTO_WHERE_KEY, enabled ? '1' : '0')
-  if (model != null) await setSetting(HOOK_MODEL_KEY, model.trim())
-  return claudeHookStatus()
-})
-// Delegar a próxima ação ao Claude (worktree isolado)
-ipcMain.handle('delegations:getAll', (_, projectId?: number | null) => getDelegations(projectId ?? null))
-ipcMain.handle('delegations:start', (_, projectId: number, action: string | null, instructions: string | null) => delegateNextAction(projectId, action, instructions))
-ipcMain.handle('delegations:draftPrompt', (_, projectId: number, action: string | null, instructions: string | null) =>
-  draftDelegationPrompt(projectId, action, instructions)
-)
-ipcMain.handle('delegations:cancel', (_, id: number) => cancelDelegation(id))
-ipcMain.handle('delegations:review', (_, id: number) => reviewDelegation(id))
-ipcMain.handle('delegations:discard', (_, id: number) => discardDelegation(id))
-ipcMain.handle('delegations:accept', (_, id: number) => acceptDelegation(id))
-ipcMain.handle('delegations:pr', (_, id: number) => prDelegation(id))
-ipcMain.handle('cycles:delete', (_, id: number) => deleteProjectCycle(id))
-ipcMain.handle('projectNotes:getAll', (_, projectId: number) => getProjectNotes(projectId))
-ipcMain.handle('projectNotes:save', (_, note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => saveProjectNote(note))
-ipcMain.handle('projectNotes:delete', (_, id: number) => deleteProjectNote(id))
+// ── Projetos: projects/milestones/cycles/delegations/projectNotes/github/git registrados pelo módulo
+// (server/projetos/manifesto.ts; contratos em shared/projetosContrato.ts).
 
 // ── IPC: Settings ───────────────────────────────────────────────────────────
 // Sensitive values (tokens) are encrypted at rest via safeStorage — see services/secrets.
@@ -520,27 +362,6 @@ ipcMain.handle('news:markRead', (_, url: string) => markNewsRead(String(url ?? '
 ipcMain.handle('news:generate', (_, targetDate: string, tzOffsetMin: number, only?: string[]) =>
   generateNewsDigest(targetDate, Number(tzOffsetMin), Array.isArray(only) ? only.map(String) : undefined)
 )
-
-// ── IPC: GitHub ───────────────────────────────────────────────────────────────
-
-ipcMain.handle('github:getIssues', () => getGithubIssues())
-ipcMain.handle('github:sync', () => syncGithubIssues(true))
-ipcMain.handle('github:createLocal', (_, repo: string, title: string, body: string | null) =>
-  createLocalIssue(repo, title, body)
-)
-ipcMain.handle('github:deleteIssue', (_, id: number) => deleteGithubIssue(id))
-ipcMain.handle('github:createOnGithub', (_, id: number) => createIssueViaClaude(id))
-
-// ── IPC: Git (worktrees & branches) ─────────────────────────────────────────
-ipcMain.handle('git:scan', (_, opts?: { prs?: boolean; refreshPrs?: boolean }) => scanGit(opts ?? {}))
-ipcMain.handle('git:summary', () => cachedScan(10 * 60 * 1000))
-ipcMain.handle('git:details', (_, repoPath: string, branch: string | null, worktreePath: string | null) =>
-  branchDetails(repoPath, branch, worktreePath))
-ipcMain.handle('git:prune', (_, repoPath: string) => pruneWorktrees(repoPath))
-ipcMain.handle('git:fetch', (_, repoPath: string) => fetchRepo(repoPath))
-ipcMain.handle('git:deleteBranch', (_, repoPath: string, branch: string) => deleteMergedBranch(repoPath, branch))
-ipcMain.handle('git:createPr', (_, repoPath: string, branch: string) => createPullRequest(repoPath, branch))
-ipcMain.handle('git:openPath', (_, target: string, app: 'vscode' | 'finder' | 'terminal') => openPath(target, app))
 
 // ── IPC: Calendar ─────────────────────────────────────────────────────────────
 
