@@ -44,6 +44,10 @@ describe('estados legados recusados pelos contratos (Fases 4, 5 e 5b)', () => {
     c.run(`INSERT INTO project_milestones (projectId, title, cycleId, createdAt) VALUES (1, 'ok', NULL, ?), (1, 'm', 0, ?)`, [agora, agora])
     c.run(`INSERT INTO project_cycles (projectId, name, startDate, createdAt) VALUES (1, 'ok', '2026-01-01', ?), (1, ?, '2026-01-01', ?)`, [agora, x(501), agora])
     c.run(`INSERT INTO project_notes (projectId, kind, title, pinned, createdAt) VALUES (1, 'nota', 'ok', 0, ?), (1, 'tipo-antigo', 'ok', 0, ?), (1, 'nota', 'n', 5, ?)`, [agora, agora, agora])
+    // contatos e viagens (Fase 7): um válido de cada (não conta) e um legado
+    c.run(`INSERT INTO contacts (name, createdAt) VALUES ('ok', ?), (?, ?)`, [agora, x(501), agora])
+    c.run(`INSERT INTO trips (destination, currency, status) VALUES ('ok', 'BRL', 'planned'), ('d', ?, 'planned')`, [x(65)])
+    c.run(`INSERT INTO trip_documents (tripId, item, checked) VALUES (1, 'ok', 0), (1, ?, 1)`, [x(501)])
     dbm.closeDb()
 
     const r = contarEstadosLegados(path.join(dir, 'timetracker.db'))
@@ -61,5 +65,8 @@ describe('estados legados recusados pelos contratos (Fases 4, 5 e 5b)', () => {
     assert.equal(r['marco-campos'], 1)
     assert.equal(r['ciclo-campos'], 1)
     assert.equal(r['nota-de-projeto-campos'], 1, 'tipo antigo continua editável; só fixada = 5 conta')
+    assert.equal(r['contato-campos'], 1)
+    assert.equal(r['viagem-campos'], 1, 'status e moeda são texto livre: só a moeda longa conta')
+    assert.equal(r['documento-de-viagem-item'], 1)
   })
 })

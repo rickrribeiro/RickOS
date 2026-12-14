@@ -144,15 +144,6 @@ export function createApi() {
       searchHistory: () => invoke('stays:searchHistory'),
       addSearchHistory: (filters: string) => invoke('stays:addSearchHistory', filters)
     },
-    contacts: {
-      getAll: () => invoke('contacts:getAll'),
-      create: (name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, nextFollowUp: string | null) =>
-        invoke('contacts:create', name, location, country, state, birthday, interests, context, nextFollowUp),
-      update: (id: number, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, lastContactAt: string | null, nextFollowUp: string | null) =>
-        invoke('contacts:update', id, name, location, country, state, birthday, interests, context, lastContactAt, nextFollowUp),
-      log: (id: number) => invoke('contacts:log', id),
-      delete: (id: number) => invoke('contacts:delete', id)
-    },
     notifications: {
       list: (limit?: number) => invoke('notifications:list', limit),
       unreadCount: () => invoke('notifications:unreadCount'),
@@ -169,13 +160,6 @@ export function createApi() {
       getAll: () => invoke('settings:getAll')
     },
     // Calendar
-    calendar: {
-      upcoming: (fromISO: string, limit: number) => invoke('calendar:upcoming', fromISO, limit),
-      range: (startISO: string, endISO: string) => invoke('calendar:range', startISO, endISO),
-      create: (title: string, startTime: string, endTime: string | null, location: string | null) =>
-        invoke('calendar:create', title, startTime, endTime, location),
-      delete: (id: number) => invoke('calendar:delete', id)
-    },
     // Google Calendar (OAuth)
     google: {
       connect: () => connectGoogle(),
@@ -186,14 +170,6 @@ export function createApi() {
       sync: () => invoke('google:sync')
     },
     // Finance
-    trips: {
-      getAll: () => invoke('trips:getAll'),
-      create: (origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-        invoke('trips:create', origin, destination, startDate, endDate, budget, currency, status),
-      update: (id: number, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-        invoke('trips:update', id, origin, destination, startDate, endDate, budget, currency, status),
-      delete: (id: number) => invoke('trips:delete', id)
-    },
     // Central de Mensagens (server/chats/rpc.ts)
     chats: chatsApi(),
     memory: memoryApi(),
@@ -239,10 +215,6 @@ export function createApi() {
       testProvider: (id: string) => invoke('flightMon:testProvider', id),
       onChanged: (cb: (p: { monitorId: number | null; runId: number | null }) => void) =>
         subscribe('flights:updated', (p) => cb(p as { monitorId: number | null; runId: number | null }))
-    },
-    tripDocs: {
-      get: (tripId: number) => invoke('tripDocs:get', tripId),
-      set: (tripId: number, item: string, checked: number) => invoke('tripDocs:set', tripId, item, checked)
     },
     // IA library
     links: linksApi(),

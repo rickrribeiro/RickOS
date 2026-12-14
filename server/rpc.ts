@@ -12,9 +12,7 @@ import { getSetting, setSetting, getAllSettings } from './configuracoes'
 import { getAiUsage } from './ia/uso'
 import { getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, deleteNotification, clearNotifications } from './services/notifications'
 import { getAiChamadas, getAiChamada, setAiChamadaModelo, setAiChamadaMotor, setAiChamadaPrompt } from './ia/chamadas'
-import { getContacts, createContact, updateContact, logContact, deleteContact } from './chats/contatos'
-import { getTrips, createTrip, updateTrip, deleteTrip, getTripDocuments, setTripDocument, getStayFavorites, addStayFavorite, removeStayFavorite, getStayWatches, addStayWatch, updateStayWatchPrice, removeStayWatch, getStayPriceHistory, addStayPricePoint, getStaySearchHistory, addStaySearchHistory } from './viagens/repo'
-import { getUpcomingEvents, getEventsForRange, createCalendarEvent, deleteCalendarEvent } from './calendario/repo'
+import { getStayFavorites, addStayFavorite, removeStayFavorite, getStayWatches, addStayWatch, updateStayWatchPrice, removeStayWatch, getStayPriceHistory, addStayPricePoint, getStaySearchHistory, addStaySearchHistory } from './viagens/repo'
 import { getStudyTopics, createStudyTopic, updateStudyTopic, deleteStudyTopic, getStudyNodes, getAllStudyNodes, getAllStudyNotes, createStudyNode, updateStudyNode, deleteStudyNode, moveStudyNode, reorderStudyNode, getStudyNote, saveStudyNote, getStudyFlashcards, getDueFlashcards, createStudyFlashcard, updateStudyFlashcard, deleteStudyFlashcard, reviewStudyFlashcard, getStudyReviewCountsByDay, getStudyQuizAttempts, createStudyQuizAttempt, getStudyBundle, importStudyBundle } from './estudos/topicos'
 import { getProjects, getProjectRepos } from './projetos/repo'
 import { getAccountReservedHistory } from './financas/repo'
@@ -272,14 +270,6 @@ ipcMain.handle('stays:addPricePoint', (_, p: DbStayPricePoint) => addStayPricePo
 ipcMain.handle('stays:searchHistory', () => getStaySearchHistory())
 ipcMain.handle('stays:addSearchHistory', (_, filters: string) => addStaySearchHistory(filters))
 
-// ── IPC: CRM (contatos) ───────────────────────────────────────────────────────
-ipcMain.handle('contacts:getAll', () => getContacts())
-ipcMain.handle('contacts:create', (_, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, nextFollowUp: string | null) =>
-  createContact(name, location, country, state, birthday, interests, context, nextFollowUp))
-ipcMain.handle('contacts:update', (_, id: number, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, lastContactAt: string | null, nextFollowUp: string | null) =>
-  updateContact(id, name, location, country, state, birthday, interests, context, lastContactAt, nextFollowUp))
-ipcMain.handle('contacts:log', (_, id: number) => logContact(id))
-ipcMain.handle('contacts:delete', (_, id: number) => deleteContact(id))
 
 // Automações (regras + agentes agendados): módulo automacoes (server/automacoes/manifesto.ts).
 
@@ -372,20 +362,6 @@ ipcMain.handle('news:generate', (_, targetDate: string, tzOffsetMin: number, onl
   generateNewsDigest(targetDate, Number(tzOffsetMin), Array.isArray(only) ? only.map(String) : undefined)
 )
 
-// ── IPC: Calendar ─────────────────────────────────────────────────────────────
-
-ipcMain.handle('calendar:upcoming', (_, fromISO: string, limit: number) =>
-  getUpcomingEvents(fromISO, limit)
-)
-ipcMain.handle('calendar:range', (_, startISO: string, endISO: string) =>
-  getEventsForRange(startISO, endISO)
-)
-ipcMain.handle(
-  'calendar:create',
-  (_, title: string, startTime: string, endTime: string | null, location: string | null) =>
-    createCalendarEvent(title, startTime, endTime, location)
-)
-ipcMain.handle('calendar:delete', (_, id: number) => deleteCalendarEvent(id))
 
 // ── IPC: Google Calendar ──────────────────────────────────────────────────────
 
@@ -400,16 +376,9 @@ ipcMain.handle('google:sync', () => runGoogleSync())
 // Finanças e Open Finance: contratos accounts/categories/transactions/finance/financeRules/budgets/investments/
 // investmentGroups/pluggy registrados pelo módulo (server/financas/manifesto.ts).
 
-// ── IPC: Travel ───────────────────────────────────────────────────────────────
 
-ipcMain.handle('trips:getAll', () => getTrips())
-ipcMain.handle('trips:create', (_, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-  createTrip(origin, destination, startDate, endDate, budget, currency, status)
-)
-ipcMain.handle('trips:update', (_, id: number, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-  updateTrip(id, origin, destination, startDate, endDate, budget, currency, status)
-)
-ipcMain.handle('trips:delete', (_, id: number) => deleteTrip(id))
+// CRM (contacts), Calendário (calendar) e Viagens (trips, tripDocs): contratos dos módulos mensagens, calendario e
+// viagens (server/*/manifesto.ts).
 
 // Monitoramento de passagens: canais `flightMon:*` (server/flights/rpc.ts).
 registerFlightRpc((channel, fn) => ipcMain.handle(channel, fn))
@@ -424,10 +393,6 @@ for (const m of modulosDoServidor()) m.registrarRpc?.((channel, fn) => ipcMain.h
 registerEstudosRpc((channel, fn) => ipcMain.handle(channel, fn))
 registerChatgptRpc((channel, fn) => ipcMain.handle(channel, fn))
 
-ipcMain.handle('tripDocs:get', (_, tripId: number) => getTripDocuments(tripId))
-ipcMain.handle('tripDocs:set', (_, tripId: number, item: string, checked: number) =>
-  setTripDocument(tripId, item, checked)
-)
 
 // IA library (skills / agents / executions): módulo agentes (server/agentes/manifesto.ts).
 

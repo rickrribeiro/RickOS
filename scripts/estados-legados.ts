@@ -1,6 +1,6 @@
 /**
  * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas, timetracker, financas; Fase 5b:
- * projetos) recusam quando a interface os reenvia.
+ * projetos; Fase 7: contatos, viagens; calendar não reenvia nada gravado) recusam quando a interface os reenvia.
  * Só lê; imprime CONTAGENS (nunca conteúdo). Uso no ensaio sobre a cópia restaurada
  * (docs/operacao/ativacao-motor-nativo.md):
  *
@@ -22,6 +22,8 @@ import { contratoTodos } from '../shared/tarefasContrato'
 import { contratoTags, contratoTasks } from '../shared/timetrackerContrato'
 import { contratoCategories, contratoFinanceRules, contratoInvestmentGroups, contratoInvestments, contratoTransactions } from '../shared/financasContrato'
 import { contratoCycles, contratoMilestones, contratoProjectNotes, contratoProjects } from '../shared/projetosContrato'
+import { contratoContacts } from '../shared/contatosContrato'
+import { contratoTripDocs, contratoTrips } from '../shared/viagensContrato'
 
 export interface EstadoLegado {
   id: string
@@ -169,6 +171,32 @@ export const ESTADOS_LEGADOS: readonly EstadoLegado[] = [
       canal: contratoProjectNotes.canais.save,
       args: (r) => [{ id: r.id, projectId: r.projectId, kind: r.kind, title: r.title, body: r.body, url: r.url, pinned: r.pinned }]
     }
+  },
+  {
+    id: 'contato-campos',
+    canal: 'contacts:update',
+    efeito: 'nome > 500, local > 480, país/estado > 120, datas > 40 ou interesses/contexto > 20000: não dá para editar o contato (registrar conversa e excluir continuam)',
+    porLinha: {
+      sql: 'SELECT id, name, location, country, state, birthday, interests, context, lastContactAt, nextFollowUp FROM contacts',
+      canal: contratoContacts.canais.update,
+      args: (r) => [r.id, r.name, r.location, r.country, r.state, r.birthday, r.interests, r.context, r.lastContactAt, r.nextFollowUp]
+    }
+  },
+  {
+    id: 'viagem-campos',
+    canal: 'trips:update',
+    efeito: 'origem/destino > 500, datas > 32, orçamento não numérico ou moeda/status > 64: não dá para editar a viagem (excluir continua)',
+    porLinha: {
+      sql: 'SELECT id, origin, destination, startDate, endDate, budget, currency, status FROM trips',
+      canal: contratoTrips.canais.update,
+      args: (r) => [r.id, r.origin, r.destination, r.startDate, r.endDate, r.budget, r.currency, r.status]
+    }
+  },
+  {
+    id: 'documento-de-viagem-item',
+    canal: 'tripDocs:set',
+    efeito: 'item > 500 ou viagem não positiva: não dá para marcar/desmarcar o item (ele continua listado)',
+    porLinha: { sql: 'SELECT tripId, item FROM trip_documents', canal: contratoTripDocs.canais.set, args: (r) => [r.tripId, r.item, 1] }
   },
   { id: 'id-longo', canal: 'skills:*, agents:*', efeito: 'id > 200 caracteres: não dá para editar, favoritar, exportar nem excluir', sql: `SELECT (SELECT count(*) FROM skills WHERE ${longo('id', 200)}) + (SELECT count(*) FROM agents WHERE ${longo('id', 200)})` }
 ]

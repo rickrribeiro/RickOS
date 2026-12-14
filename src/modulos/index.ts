@@ -4,14 +4,17 @@ import { paginaPreguicosa } from '../components/PaginaPreguicosa'
 import { identidadesFront, type ApiDeModulo, type ItemDeNavegacao, type ManifestoFront } from './tipos'
 import { manifesto as agentes } from '../modules/agentes/manifesto'
 import { manifesto as automacoes } from '../modules/automations/manifesto'
+import { manifesto as calendario } from '../modules/calendar/manifesto'
 import { manifesto as decisoes } from '../modules/decisoes/manifesto'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
 import { manifesto as financas } from '../modules/finance/manifesto'
 import { manifesto as habitos } from '../modules/habits/manifesto'
+import { manifesto as mensagens } from '../modules/crm/manifesto'
 import { manifesto as projetos } from '../modules/projects/manifesto'
 import { manifesto as promptRunner } from '../modules/promptRunner/manifesto'
 import { manifesto as tarefas } from '../modules/todo/manifesto'
 import { manifesto as timetracker } from '../modules/timetracker/manifesto'
+import { manifesto as viagens } from '../modules/travel/manifesto'
 
 /**
  * Raiz de composição dos módulos do front (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -21,14 +24,17 @@ import { manifesto as timetracker } from '../modules/timetracker/manifesto'
 export const MANIFESTOS_FRONT = [
   agentes,
   automacoes,
+  calendario,
   decisoes,
   entretenimento,
   financas,
   habitos,
+  mensagens,
   projetos,
   promptRunner,
   tarefas,
   timetracker,
+  viagens,
 ] as const
 
 /** Páginas que vêm de módulos com manifesto (entram no union `Page`). */

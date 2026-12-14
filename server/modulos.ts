@@ -2,14 +2,17 @@ import { identidadesServidor, type ManifestoServidor } from './manifesto'
 import { montarRegistro } from '../shared/modulos/registro'
 import { manifesto as agentes } from './agentes/manifesto'
 import { manifesto as automacoes } from './automacoes/manifesto'
+import { manifesto as calendario } from './calendario/manifesto'
 import { manifesto as decisoes } from './decisoes/manifesto'
 import { manifesto as entretenimento } from './entretenimento/manifesto'
 import { manifesto as financas } from './financas/manifesto'
 import { manifesto as habitos } from './habitos/manifesto'
 import { manifesto as links } from './links/manifesto'
+import { manifesto as mensagens } from './chats/manifesto'
 import { manifesto as projetos } from './projetos/manifesto'
 import { manifesto as tarefas } from './tarefas/manifesto'
 import { manifesto as timetracker } from './timetracker/manifesto'
+import { manifesto as viagens } from './viagens/manifesto'
 
 /**
  * Raiz de composição dos módulos do servidor (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -19,14 +22,17 @@ import { manifesto as timetracker } from './timetracker/manifesto'
 export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
   agentes,
   automacoes,
+  calendario,
   decisoes,
   entretenimento,
   financas,
   habitos,
   links,
+  mensagens,
   projetos,
   tarefas,
   timetracker,
+  viagens,
 ]
 
 let registro: ManifestoServidor[] | null = null

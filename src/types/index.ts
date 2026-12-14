@@ -9,9 +9,6 @@ import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, A
 import type { StayFavorite, StayWatch, StayPricePoint, StaySearchHistory } from '../modules/travel-stays/types'
 
 import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
-import type { Contact } from '../../shared/chats'
-import type { Trip, TripDocument } from '../../shared/viagens'
-import type { CalendarEvent } from '../../shared/calendario'
 import type { BackupTentativa, BackupEstado, ExportDbResult } from '../../shared/backup'
 import type { AiChamadaConfig, AiUsage } from '../../shared/ia'
 export type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyBundle, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
@@ -158,13 +155,6 @@ declare global {
         searchHistory: () => Promise<StaySearchHistory[]>
         addSearchHistory: (filters: string) => Promise<void>
       }
-      contacts: {
-        getAll: () => Promise<Contact[]>
-        create: (name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, nextFollowUp: string | null) => Promise<Contact>
-        update: (id: number, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, lastContactAt: string | null, nextFollowUp: string | null) => Promise<Contact>
-        log: (id: number) => Promise<Contact>
-        delete: (id: number) => Promise<void>
-      }
       notifications: {
         list: (limit?: number) => Promise<AppNotification[]>
         unreadCount: () => Promise<number>
@@ -179,12 +169,6 @@ declare global {
         set: (key: string, value: string) => Promise<void>
         getAll: () => Promise<Record<string, string>>
       }
-      calendar: {
-        upcoming: (fromISO: string, limit: number) => Promise<CalendarEvent[]>
-        range: (startISO: string, endISO: string) => Promise<CalendarEvent[]>
-        create: (title: string, startTime: string, endTime: string | null, location: string | null) => Promise<CalendarEvent>
-        delete: (id: number) => Promise<void>
-      }
       google: {
         connect: () => Promise<boolean>
         status: () => Promise<boolean>
@@ -192,12 +176,6 @@ declare global {
         disconnect: () => Promise<void>
         disconnectAccount: (email: string) => Promise<void>
         sync: () => Promise<number>
-      }
-      trips: {
-        getAll: () => Promise<Trip[]>
-        create: (origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) => Promise<Trip>
-        update: (id: number, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) => Promise<void>
-        delete: (id: number) => Promise<void>
       }
       flightMon: FlightMonApi
       chats: ChatsApi & {
@@ -228,10 +206,6 @@ declare global {
         onEstado: (cb: (e: import('../../shared/chatgpt').EstadoChatgpt) => void) => () => void
         onRun: (cb: (r: import('../../shared/chatgpt').MetaExecucaoChatgpt & { texto: string }) => void) => () => void
         onDelta: (cb: (d: { runId: string; texto: string }) => void) => () => void
-      }
-      tripDocs: {
-        get: (tripId: number) => Promise<TripDocument[]>
-        set: (tripId: number, item: string, checked: number) => Promise<void>
       }
       ai: {
         /** Execução única de uma chamada do catálogo (o servidor monta o prompt e escolhe o motor). */
