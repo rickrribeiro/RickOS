@@ -1,17 +1,14 @@
-/**
- * Portas do módulo `automacoes`: o que os motores (regras e agentes agendados) precisam de outros domínios, que
- * ainda não têm API pública no servidor. Quem compõe o servidor (hoje o legado `server/rpc.ts`) as liga uma vez, no
- * boot, com `configurarAutomacoes`; o módulo não importa hubs. Motor sem portas ligadas falha alto, não some calado.
- * Quando cada domínio tiver `publico.ts`, a porta dele vira um import direto (já são: o Inbox, em ./inbox.ts
- * por server/tarefas/publico.ts, a fila de revisão, por server/estudos/publico.ts, as tarefas do dia, por
- * server/timetracker/publico.ts, e orçamentos/transações/categorias, por server/financas/publico.ts).
- */
+import { comandoGlobalDoClaude } from '../ia/comando'
+import { branchesEscaneadas, type BranchEscaneada } from '../projetos/publico'
 
-export interface BranchEscaneada {
-  status: string
-  idleDays?: number | null
-  repoName: string
-}
+/**
+ * Fontes de outros domínios que os motores (regras e agentes agendados) leem, por parâmetro: os jobs do manifesto
+ * usam `PORTAS_PADRAO` (APIs públicas de Projetos e da plataforma de IA, importadas direto); os testes passam fontes
+ * falsas. Até a Fase 5b eram ligadas no boot pelo hub `server/rpc.ts` (`configurarAutomacoes`); o resto já era
+ * import direto (Inbox por server/tarefas/publico.ts, fila de revisão por server/estudos/publico.ts, tarefas do dia
+ * por server/timetracker/publico.ts, orçamentos/transações/categorias por server/financas/publico.ts).
+ */
+export type { BranchEscaneada }
 
 export interface PortasDasAutomacoes {
   /** Branches locais com status e dias parada (varredura em cache, até 30 min). */
@@ -20,13 +17,7 @@ export interface PortasDasAutomacoes {
   comandoDoClaude(): Promise<string>
 }
 
-let portas: PortasDasAutomacoes | null = null
-
-export function configurarAutomacoes(p: PortasDasAutomacoes): void {
-  portas = p
-}
-
-export function portasDasAutomacoes(): PortasDasAutomacoes {
-  if (!portas) throw new Error('[rickOS] automações: portas não configuradas (configurarAutomacoes no boot do servidor)')
-  return portas
+export const PORTAS_PADRAO: PortasDasAutomacoes = {
+  branches: () => branchesEscaneadas(30 * 60 * 1000),
+  comandoDoClaude: () => comandoGlobalDoClaude()
 }

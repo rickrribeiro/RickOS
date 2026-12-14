@@ -297,11 +297,13 @@ describe('automações · regra de foco com tarefas reais do Time Tracker', () =
 })
 
 describe('automações · dependência indisponível e configuração inválida', () => {
-  it('portas não ligadas no boot: o job do manifesto falha alto no log, não derruba, não grava nem dispara nada', async () => {
+  it('o job do manifesto roda sem nada ligado pelo hub (fontes padrão = APIs públicas)', async () => {
+    // Até a Fase 5b, sem `configurarAutomacoes` no boot (server/rpc.ts) o job falhava com "portas não configuradas".
+    // Regra que não precisa de git (cartões vencidos): o tick conclui sem erro, sem importar server/rpc.ts.
     const repo = await import('../repo')
     const { JOB_REGRAS } = await import('../manifesto')
     for (const r of await repo.getRules()) await repo.deleteRule(r.id)
-    const r = await repo.createRule('due_flashcards', JSON.stringify({ count: 0 }))
+    const r = await repo.createRule('due_flashcards', JSON.stringify({ count: 1_000_000 }))
     mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
     const erros = mock.method(console, 'error', () => undefined)
     try {
@@ -309,13 +311,12 @@ describe('automações · dependência indisponível e configuração inválida'
       mock.timers.tick(15_000)
       await esvaziar()
       assert.equal(JOB_REGRAS.rodando(), false, 'o tick terminou')
-      assert.ok(erros.mock.calls.some((c) => /portas não configuradas/.test(String(c.arguments[1]))), 'erro explícito no log')
+      assert.deepEqual(erros.mock.calls.map((c) => String(c.arguments[1] ?? c.arguments[0])), [], 'nenhum erro no log')
       desligar()
     } finally {
       erros.mock.restore()
       mock.timers.reset()
     }
-    assert.equal((await repo.getRules()).find((x) => x.id === r.id)!.lastFiredAt, null)
     await repo.deleteRule(r.id)
   })
 

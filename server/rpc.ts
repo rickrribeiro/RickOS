@@ -17,7 +17,6 @@ import { getProjects, getProjectRepos } from './projetos/repo'
 import { getAccountReservedHistory } from './financas/repo'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope } from './database/queries'
-import { configurarAutomacoes } from './automacoes/publico'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbStayFavorite, DbStayWatch, DbStayPricePoint } from './viagens/repo'
 import type { StudyBundle } from './estudos/topicos'
@@ -45,7 +44,6 @@ import { notify, notificationsChanged } from './services/notifications'
 import { repoTargets, repoTargetsFrom, localTargets, isWorkspace } from './services/projectRepos'
 import { checkProjectRadar } from './services/projectHub'
 import { recoverDelegations } from './services/delegation'
-import { cachedScan } from './services/gitscan'
 import { getConfig } from './config'
 import { convDefaultEffort, convDefaultModel } from '../shared/aiConversations'
 import { promptContextoProjeto } from '../shared/prompts/projetos/contextoProjeto'
@@ -557,14 +555,9 @@ async function resolveClaudeCommand(projectId?: number): Promise<string> {
   return (await getSetting('claude_command')) || 'claude'
 }
 
-// Automações (server/automacoes): os motores leem outros domínios por portas, ligadas aqui até eles terem API pública.
 // Memória Pessoal: a produção de sugestões a partir das Notícias lê a evidência pelo módulo Notícias (sem ciclo).
 ligarEvidenciaDasNoticias(newsReadingEvidence)
 
-configurarAutomacoes({
-  branches: async () => (await cachedScan(30 * 60 * 1000)).branches,
-  comandoDoClaude: () => resolveClaudeCommand()
-})
 
 /** The project's local path (cwd for the CLI), if configured. */
 async function resolveProjectCwd(projectId?: number | null): Promise<string | undefined> {

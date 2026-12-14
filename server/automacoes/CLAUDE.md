@@ -27,9 +27,11 @@ Piloto B da Fase 4, no formato do módulo de referência (`docs/arquitetura/modu
 
 ## Portas (dependências de outros domínios)
 
-Tarefas, flashcards, branches, orçamentos/transações/categorias, criar item no Inbox e o comando do Claude chegam
-por `PortasDasAutomacoes`, ligadas no boot pela composição legada (`server/rpc.ts`, `configurarAutomacoes`). O
-módulo não importa hubs. Quando um desses domínios ganhar `publico.ts`, a porta vira import direto.
+Tarefas, flashcards, orçamentos/transações/categorias e criar item no Inbox são imports diretos das APIs públicas
+(`server/<domínio>/publico.ts`). Branches (Projetos, `branchesEscaneadas`) e o comando do Claude (plataforma de IA,
+`comandoGlobalDoClaude`) chegam aos motores por parâmetro (`PortasDasAutomacoes`): os jobs do manifesto usam
+`PORTAS_PADRAO`, os testes passam fontes falsas (sem git, gh nem IA reais). Nada é ligado pelo hub `server/rpc.ts`.
+O módulo não importa hubs.
 
 ## Validar
 
