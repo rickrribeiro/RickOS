@@ -1,9 +1,5 @@
-import type { FinanceRule, TransactionKind, InvestmentGroupDef } from '../../shared/finance'
 import { escritasIndependentes } from './autocommit'
 import { conexao, gravarAgora, tx, type Conexao } from './sql'
-import { tt } from '../i18n'
-import { spawnRecurrenceIfNeeded, type DbTodo } from '../tarefas/repo'
-import { TASK_WITH_TAG_SQL, type DbTaskWithTag } from '../timetracker/repo'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -20,11 +16,6 @@ function getAll<T>(db: Conexao, sql: string, params: (string | number | null)[] 
 
 function run(db: Conexao, sql: string, params: (string | number | null)[] = []): void {
   gravarAgora(db, sql, params)
-}
-
-/** rowid do último INSERT (a camada o guarda: o export do sql.js ao gravar o zeraria). */
-function lastInsertId(db: Conexao): number {
-  return db.ultimoId
 }
 
 // ── Settings (key-value) ──────────────────────────────────────────────────────
