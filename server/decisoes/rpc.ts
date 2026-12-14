@@ -1,11 +1,12 @@
 import crypto from 'node:crypto'
 import { eventoDoHook, filtrarPayloadDeHook } from '../../shared/decisoes/adaptadores'
 import { contratoDecisoes, type RespostaDoRegistro } from '../../shared/decisoes/contrato'
-import { MOTORES, VERSAO_DO_ENVELOPE, validarEnvelope, type EnvelopeDeEvento, type Motor } from '../../shared/decisoes/modelo'
+import { MOTORES, VERSAO_DO_ENVELOPE, estadoExibido, validarEnvelope, type EnvelopeDeEvento, type Motor } from '../../shared/decisoes/modelo'
 import { registrarContrato, type Handle } from '../contratos'
 import { aoTelemetria, type TelemetriaDeExecucao } from '../ia/telemetria'
 import { projetoDaPasta } from '../projetos/publico'
 import { chamadaRemota } from '../seguranca'
+import { cancelar, consultar, encerrar, entregar, listar, responder, sessoesAguardandoDecisao, solicitar } from './decisoes'
 import { ativarCredenciais, credenciaisAtivas, revogarCredenciais } from './credenciais'
 import { instanciaLocal, paraInterface, registrarEvento, sessoes, type Correlacao } from './observacao'
 
@@ -87,8 +88,20 @@ export function registerDecisoesRpc(handle: Handle): void {
     hook: (x) => doHook(x),
     sessoes: async () => {
       const remoto = chamadaRemota()
-      return (await sessoes()).map((s) => paraInterface(s, remoto))
+      const aguardando = await sessoesAguardandoDecisao()
+      return (await sessoes()).map((s) => {
+        const x = paraInterface(s, remoto)
+        return { ...x, estado: estadoExibido(x.estadoObservado, { decisaoBloqueantePendente: aguardando.has(`${s.motor}|${s.sessao}`), validando: false }) }
+      })
     },
+    solicitar: (p) => solicitar(p),
+    consultar: (id, ticket) => consultar(id, ticket),
+    cancelar: (id, ticket) => cancelar(id, ticket),
+    pendentes: () => listar('pendentes'),
+    historico: () => listar('historico'),
+    responder: (id, r) => responder(id, r),
+    encerrar: (id) => encerrar(id),
+    entregar: (id) => entregar(id),
     credenciais: () => ({ ativas: credenciaisAtivas() }),
     ativarCredenciais: () => ativarCredenciais(),
     revogarCredenciais: () => revogarCredenciais()

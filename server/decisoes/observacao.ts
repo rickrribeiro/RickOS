@@ -138,7 +138,7 @@ export async function registrarEvento(e: EnvelopeDeEvento, c: Correlacao): Promi
 }
 
 /** Sessão para a interface. Cliente remoto não vê caminho: só o nome da pasta. */
-export function paraInterface(s: LinhaSessao, remoto: boolean): SessaoObservada {
+export function paraInterface(s: LinhaSessao, remoto: boolean): Omit<SessaoObservada, 'estado'> {
   return {
     id: s.id,
     motor: s.motor,

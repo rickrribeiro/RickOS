@@ -36,6 +36,7 @@
     "verificar:intervalo": "tsx scripts/verificar-intervalo.ts",
     "verificar:snapshot": "node --import tsx scripts/verificar-snapshot.ts",
     "integrar": "node --import tsx scripts/integrar-tarefa.ts",
+    "decisoes": "node scripts/decisoes/rickos-decisoes.mjs",
     "tarefas": "node --import tsx scripts/pesado.ts --estado",
     "arquitetura:baseline": "tsx scripts/arquitetura/baseline.ts",
     "test:disco-cheio": "RICKOS_TESTE_DISCO_CHEIO=1 node --import tsx scripts/pesado.ts --descricao test:disco-cheio -- tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/disco-cheio-real.test.ts",

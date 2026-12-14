@@ -16,3 +16,12 @@ export function localizarTranscript(sessionId: string): { raiz: string; arquivo:
   const achado = findTranscript(sessionId)
   return achado ? { raiz: path.join(achado.configDir, 'projects'), arquivo: achado.file } : null
 }
+
+/**
+ * Mensagem escrita por uma PESSOA a uma conversa (ex.: a resposta registrada na Central de Decisões), com as mesmas
+ * regras de `conv:send`: fila se a conversa está rodando; pedida de fora deste computador = turno remoto.
+ */
+export async function enviarMensagemDaPessoa(conversaId: string, texto: string): Promise<void> {
+  const { sendMessage } = await import('./runner')
+  await sendMessage(conversaId, texto)
+}
