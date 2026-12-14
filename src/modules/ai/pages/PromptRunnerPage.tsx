@@ -13,7 +13,7 @@ import {
   convDefaultModel
 } from '../../../../shared/aiConversations'
 import type { Agent, Skill } from '../../../../shared/agentes'
-import { useProjectStore } from '../../projects/store/projectStore'
+import { useProjetos } from '../../_shared/projetos'
 import { isUnseen, useConvStore } from '../store/convStore'
 import { timeAgo } from '../../../utils/dates'
 import { ContextMeter, fmtCost, fmtTokens, TurnView } from '../components/runner/TurnView'
@@ -96,7 +96,7 @@ const isTouch = (): boolean => typeof window !== 'undefined' && !!window.matchMe
 
 export function PromptRunnerPage(): React.ReactElement {
   const { skills, agents, refreshSkills, refreshAgents } = useCatalogoDeAgentes()
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const projects = useProjetos()
   const store = useConvStore()
   const { conversations, archived, showArchived, selectedId, turns, results } = store
 
@@ -175,7 +175,6 @@ export function PromptRunnerPage(): React.ReactElement {
       .catch(() => {})
     refreshSkills()
     refreshAgents()
-    refreshProjects()
     store.listen()
     store.setViewing(true)
     store.refresh().then(() => {

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTaskStore } from '../../store/taskStore'
 import { useTagStore } from '../../store/tagStore'
 import { PomodoroWidget } from './PomodoroWidget'
-import { useProjectStore } from '../../../projects/store/projectStore'
+import { projetoFechado, useProjetos } from '../../../_shared/projetos'
 import { useUIStore } from '../../../../store/uiStore'
 import { t as tr } from '../../../../i18n'
 
@@ -29,9 +29,9 @@ export function ActiveTask(): React.ReactElement {
   const [newSecondaryTagId, setNewSecondaryTagId] = useState<number | null>(null)
   const [newStudyNodeId, setNewStudyNodeId] = useState<number | null>(null)
   const [newProjectId, setNewProjectId] = useState<number | null>(null)
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const projects = useProjetos()
   const { openProject } = useUIStore()
-  const openProjects = projects.filter((p) => p.status !== 'concluido' && p.status !== 'encerrado')
+  const openProjects = projects.filter((p) => !projetoFechado(p))
   const [studyOptions, setStudyOptions] = useState<StudyOption[]>([])
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
   // Phone: the switch form is collapsed behind a "Trocar" button (CSS < 900px only).
@@ -40,7 +40,6 @@ export function ActiveTask(): React.ReactElement {
   // One option per study topic. The session still links to a node (tasks.studyNodeId): the
   // topic's first top-level node, so the time counts toward the topic like before.
   useEffect(() => {
-    if (!projects.length) void refreshProjects()
     Promise.all([window.api.study.topics(), window.api.study.allNodes()]).then(([topics, nodes]) => {
       const rank = (n: { parentId: number | null; orderIndex: number; id: number }): [number, number, number] => [n.parentId == null ? 0 : 1, n.orderIndex, n.id]
       const before = (a: (typeof nodes)[number], b: (typeof nodes)[number]): boolean => {

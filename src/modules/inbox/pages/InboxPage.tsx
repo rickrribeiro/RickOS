@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Todo } from '../../../types'
 import { useTodoStore } from '../../todo/store/todoStore'
-import { projetoFechado, useProjetos } from '../../todo/projetos'
+import { projetoFechado, useProjetos } from '../../_shared/projetos'
 import { TodoEditor } from '../../todo/components/TodoEditor'
 import { OcrCapture } from '../components/OcrCapture'
 import { timeAgo } from '../../../utils/dates'

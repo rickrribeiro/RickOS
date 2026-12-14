@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Todo } from '../../../types'
 import { useTodoStore, DONE_PAGE } from '../store/todoStore'
-import { useProjetos } from '../projetos'
+import { useProjetos } from '../../_shared/projetos'
 import { TodoEditor } from '../components/TodoEditor'
 import { TodoBoard } from '../components/TodoBoard'
 import { AiPlanModal } from '../components/AiPlanModal'

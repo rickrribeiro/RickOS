@@ -1,7 +1,19 @@
 import { create } from 'zustand'
 import { Task, TaskWithTag } from '@/types'
 import { localDayStartISO, localDayEndISO } from '@/utils/dates'
-import { maybeAskContext } from '../../projects/store/contextPromptStore'
+
+/** Sessão do timer que terminou ou foi trocada, para quem quer reagir (ex.: Projetos pede o contexto). */
+export type SessaoAnterior = { projectId?: number | null; title: string; startTime: string } | null
+export type AoTrocarSessao = (anterior: SessaoAnterior, proximoProjetoId: number | null) => void
+const ouvintes = new Set<AoTrocarSessao>()
+/** Registra quem reage ao fim/troca de sessão; devolve o cancelamento. */
+export function aoTrocarSessao(f: AoTrocarSessao): () => void {
+  ouvintes.add(f)
+  return () => void ouvintes.delete(f)
+}
+const avisarTroca: AoTrocarSessao = (anterior, proximo) => {
+  for (const f of ouvintes) f(anterior, proximo)
+}
 
 interface TaskState {
   activeTask: TaskWithTag | null
@@ -52,7 +64,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     const prev = get().activeTask
     await window.api.tasks.start(title, tagId, secondaryTagId, undefined, studyNodeId, projectId)
     await get().refreshActive()
-    maybeAskContext(prev, get().activeTask?.projectId ?? null)
+    avisarTroca(prev, get().activeTask?.projectId ?? null)
   },
 
   stopActiveTask: async () => {
@@ -61,14 +73,14 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     await window.api.tasks.stop(activeTask.id)
     await get().refreshActive()
     // ao encerrar o timer de um projeto: sugere salvar "onde parei" + próximo passo
-    maybeAskContext(activeTask, null)
+    avisarTroca(activeTask, null)
   },
 
   switchTask: async (title: string, tagId: number | null, secondaryTagId: number | null = null, studyNodeId: number | null = null, projectId: number | null = null) => {
     const prev = get().activeTask
     await window.api.tasks.start(title, tagId, secondaryTagId, undefined, studyNodeId, projectId)
     await get().refreshActive()
-    maybeAskContext(prev, get().activeTask?.projectId ?? null)
+    avisarTroca(prev, get().activeTask?.projectId ?? null)
   },
 
   deleteTask: async (id: number) => {

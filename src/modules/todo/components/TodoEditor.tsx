@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Todo } from '../../../types'
 import { useTodoStore } from '../store/todoStore'
-import { useProjetos } from '../projetos'
+import { useProjetos } from '../../_shared/projetos'
 import { PRIORITIES, STATUSES, STATUS_LABELS, TODO_TYPES } from '../constants'
 import { t as tr } from '../../../i18n'
 

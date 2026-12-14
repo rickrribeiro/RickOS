@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { aoTrocarSessao } from '../../timetracker/publico'
 
 /** Pedido de "salvar contexto" ao encerrar uma sessão do timer vinculada a um projeto. */
 export interface ContextPrompt {
@@ -26,3 +27,6 @@ export function maybeAskContext(prev: { projectId?: number | null; title: string
   if (minutes < 5) return
   useContextPromptStore.getState().ask({ projectId: prev.projectId, taskTitle: prev.title, minutes })
 }
+
+// O Time Tracker avisa o fim/troca de sessão; este módulo é carregado no boot (SaveContextModal fica no App).
+aoTrocarSessao(maybeAskContext)
