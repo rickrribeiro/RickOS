@@ -50,3 +50,45 @@ export const MIGRACAO_OBSERVACAO: MigracaoDeModulo = {
     'CREATE INDEX IF NOT EXISTS idx_dec_sessoes_atualizada ON dec_sessoes(atualizadaEm)'
   ]
 }
+
+/**
+ * Decisões pedidas por agentes e respondidas por pessoas. Nunca apagadas pela retenção. O ticket do agente é guardado
+ * só como hash. Datas separadas para o que a interface distingue: respondida, consultada pelo agente, entregue à
+ * execução controlada e execução retomada.
+ */
+export const MIGRACAO_DECISOES: MigracaoDeModulo = {
+  id: '0002-decisoes',
+  descricao: 'Central de Decisões: pedidos de decisão de agentes e respostas humanas',
+  sql: [
+    `CREATE TABLE IF NOT EXISTS dec_decisoes (
+      id TEXT PRIMARY KEY,
+      tipo TEXT NOT NULL,
+      pergunta TEXT NOT NULL,
+      contexto TEXT,
+      alternativas TEXT NOT NULL DEFAULT '[]',
+      recomendacao TEXT,
+      consequencias TEXT,
+      bloqueante INTEGER NOT NULL,
+      motor TEXT NOT NULL,
+      sessao TEXT NOT NULL,
+      projetoId INTEGER,
+      tarefa TEXT,
+      artefato TEXT,
+      estado TEXT NOT NULL DEFAULT 'pendente',
+      ticketHash TEXT NOT NULL,
+      solicitadaPor TEXT NOT NULL,
+      criadaEm TEXT NOT NULL,
+      respostaAlternativa INTEGER,
+      respostaTexto TEXT,
+      respondidaPor TEXT,
+      respondidaEm TEXT,
+      consultadaEm TEXT,
+      entregueEm TEXT,
+      retomadaEm TEXT,
+      canceladaEm TEXT,
+      encerradaEm TEXT
+    )`,
+    'CREATE INDEX IF NOT EXISTS idx_dec_decisoes_estado ON dec_decisoes(estado, bloqueante, criadaEm)',
+    'CREATE INDEX IF NOT EXISTS idx_dec_decisoes_sessao ON dec_decisoes(motor, sessao)'
+  ]
+}

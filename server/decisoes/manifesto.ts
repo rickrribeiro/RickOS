@@ -1,6 +1,6 @@
 import { contratoDecisoes } from '../../shared/decisoes/contrato'
 import { definirModuloServidor } from '../manifesto'
-import { MIGRACAO_OBSERVACAO } from './migracoes'
+import { MIGRACAO_DECISOES, MIGRACAO_OBSERVACAO } from './migracoes'
 import { JOB_RETENCAO } from './retencao'
 import { registerDecisoesRpc } from './rpc'
 
@@ -10,5 +10,5 @@ export const manifesto = definirModuloServidor({
   contratos: [contratoDecisoes],
   registrarRpc: registerDecisoesRpc,
   jobs: [JOB_RETENCAO],
-  migracoes: [MIGRACAO_OBSERVACAO]
+  migracoes: [MIGRACAO_OBSERVACAO, MIGRACAO_DECISOES]
 })
