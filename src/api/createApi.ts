@@ -151,50 +151,6 @@ interface SaveHandle {
  */
 export function createApi() {
   const api = {
-    // Tags
-    tags: {
-      getAll: () => invoke('tags:getAll'),
-      create: (name: string, color: string, isProductive: number) =>
-        invoke('tags:create', name, color, isProductive),
-      update: (id: number, name: string, color: string, isProductive: number) =>
-        invoke('tags:update', id, name, color, isProductive),
-      delete: (id: number) => invoke('tags:delete', id)
-    },
-    // Tasks
-    tasks: {
-      getAll: () => invoke('tasks:getAll'),
-      getForRange: (startDate: string, endDate: string) =>
-        invoke('tasks:getForRange', startDate, endDate),
-      getActive: () => invoke('tasks:getActive'),
-      start: (title: string, tagId: number | null, secondaryTagId: number | null, startTime?: string, studyNodeId?: number | null, projectId?: number | null) =>
-        invoke('tasks:start', title, tagId, secondaryTagId, startTime || new Date().toISOString(), studyNodeId ?? null, projectId ?? null),
-      setProject: (taskId: number, projectId: number | null) => invoke('tasks:setProject', taskId, projectId),
-      stop: (id: number, endTime?: string) =>
-        invoke('tasks:stop', id, endTime),
-      update: (
-        id: number,
-        title: string,
-        tagId: number | null,
-        secondaryTagId: number | null,
-        startTime: string,
-        endTime: string | null
-      ) => invoke('tasks:update', id, title, tagId, secondaryTagId, startTime, endTime),
-      delete: (id: number) => invoke('tasks:delete', id),
-      add: (title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, endTime: string | null, studyNodeId?: number | null) =>
-        invoke('tasks:add', title, tagId, secondaryTagId, startTime, endTime, studyNodeId ?? null),
-      stopAll: (endTime: string) => invoke('tasks:stopAll', endTime),
-      studyHours: () => invoke('tasks:studyHours')
-    },
-    stats: {
-      daily: (startDate: string, endDate: string) =>
-        invoke('stats:daily', startDate, endDate),
-      byTag: (startDate: string, endDate: string) =>
-        invoke('stats:byTag', startDate, endDate)
-    },
-    dayConfig: {
-      update: (date: string, isWorkDay: number) =>
-        invoke('dayConfig:update', date, isWorkDay)
-    },
     // Todos (Inbox + TODO)
     inbox: {
       ocr: (base64: string, ext: string) => invoke('inbox:ocr', base64, ext)

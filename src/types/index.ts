@@ -9,62 +9,8 @@ export type { FinanceRule, FinanceRuleSuggestion, InvestmentGroupDef } from '../
 import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import type { StayFavorite, StayWatch, StayPricePoint, StaySearchHistory } from '../modules/travel-stays/types'
 
-export interface Tag {
-  id: number
-  name: string
-  color: string
-  isProductive: number // 1 = true, 0 = false, 2 = semi-productive, 3 = productive-eros
-  projectId?: number | null // tarefas com este tag contam horas para o projeto
-}
-
-export interface Task {
-  id: number
-  title: string
-  tagId: number | null
-  secondaryTagId: number | null
-  startTime: string
-  endTime: string | null
-  studyNodeId: number | null
-  projectId?: number | null
-}
-
-export interface TaskWithTag extends Task {
-  projectName?: string | null
-  projectColor?: string | null
-  tagName: string | null
-  tagColor: string | null
-  tagIsProductive: number | null
-  secondaryTagName: string | null
-  secondaryTagColor: string | null
-  studyNodeTitle: string | null
-  studyTopicId: number | null
-  studyTopicName: string | null
-  studyTopicColor: string | null
-}
-
-export interface StudyTopicHours {
-  topicId: number
-  topicName: string
-  minutes: number
-}
-
-export interface DailyStats {
-  date: string
-  totalMinutes: number
-  productiveMinutes: number
-  semiProductiveMinutes: number
-  productiveErosMinutes: number
-  isWorkDay: number
-}
-
-export interface TagStats {
-  tagId: number | null
-  tagName: string | null
-  tagColor: string | null
-  isProductive: number | null
-  totalMinutes: number
-}
-
+import type { TaskWithTag } from '../../shared/timetracker'
+export type { DailyStats, StudyTopicHours, Tag, TagStats, Task, TaskWithTag } from '../../shared/timetracker'
 export type { Todo, TodoListFilters, TodoListResult } from '../../shared/tarefas'
 
 /** Uma execução do Claude CLI com o uso de tokens reportado pelo próprio CLI. */
@@ -745,46 +691,6 @@ declare global {
     desktop?: DesktopBridge
     /** Namespaces legados (declarados aqui) + os dos manifestos de módulo (`ApiDosModulos`, src/modulos). */
     api: import('../modulos').ApiDosModulos & {
-      tags: {
-        getAll: () => Promise<Tag[]>
-        create: (name: string, color: string, isProductive: number) => Promise<Tag>
-        update: (id: number, name: string, color: string, isProductive: number) => Promise<Tag>
-        delete: (id: number) => Promise<void>
-      }
-      tasks: {
-        getAll: () => Promise<TaskWithTag[]>
-        getForRange: (startDate: string, endDate: string) => Promise<TaskWithTag[]>
-        getActive: () => Promise<TaskWithTag | null>
-        start: (title: string, tagId: number | null, secondaryTagId: number | null, startTime?: string, studyNodeId?: number | null, projectId?: number | null) => Promise<Task>
-        setProject: (taskId: number, projectId: number | null) => Promise<void>
-        stop: (id: number, endTime?: string) => Promise<Task>
-        update: (
-          id: number,
-          title: string,
-          tagId: number | null,
-          secondaryTagId: number | null,
-          startTime: string,
-          endTime: string | null
-        ) => Promise<Task>
-        delete: (id: number) => Promise<void>
-        add: (
-          title: string,
-          tagId: number | null,
-          secondaryTagId: number | null,
-          startTime: string,
-          endTime: string | null,
-          studyNodeId?: number | null
-        ) => Promise<Task>
-        stopAll: (endTime: string) => Promise<void>
-        studyHours: () => Promise<StudyTopicHours[]>
-      }
-      stats: {
-        daily: (startDate: string, endDate: string) => Promise<DailyStats[]>
-        byTag: (startDate: string, endDate: string) => Promise<TagStats[]>
-      }
-      dayConfig: {
-        update: (date: string, isWorkDay: number) => Promise<void>
-      }
       inbox: {
         ocr: (base64: string, ext: string) => Promise<{ ok: boolean; output?: string; error?: string }>
       }

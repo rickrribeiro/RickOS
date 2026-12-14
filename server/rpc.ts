@@ -158,26 +158,7 @@ import {
   setAiChamadaMotor,
   setAiChamadaPrompt
 } from './database/queries'
-import {
-  getAllTags,
-  getAllTasks,
-  createTag,
-  updateTag,
-  deleteTag,
-  getTasksForRange,
-  getActiveTask,
-  createTask,
-  getStudyHoursByTopic,
-  updateTask,
-  stopTask,
-  deleteTask,
-  stopAllActiveTasks,
-  getDailyStats,
-  getTagStats,
-  updateDayConfig,
-  setTagProject,
-  setTaskProject
-} from './timetracker/repo'
+import { setTagProject } from './timetracker/publico'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope } from './database/queries'
 import { configurarAutomacoes } from './automacoes/publico'
@@ -423,72 +404,7 @@ export function startScheduler(): void {
   repetir(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
 }
 
-// ── IPC: Tags ─────────────────────────────────────────────────────────────────
-
-ipcMain.handle('tags:getAll', () => getAllTags())
-
-ipcMain.handle('tags:create', (_, name: string, color: string, isProductive: number) =>
-  createTag(name, color, isProductive)
-)
-
-ipcMain.handle('tags:update', (_, id: number, name: string, color: string, isProductive: number) =>
-  updateTag(id, name, color, isProductive)
-)
-
-ipcMain.handle('tags:delete', (_, id: number) => deleteTag(id))
-
-// ── IPC: Tasks ────────────────────────────────────────────────────────────────
-
-ipcMain.handle('tasks:getAll', () => getAllTasks())
-
-ipcMain.handle('tasks:getForRange', (_, startDate: string, endDate: string) =>
-  getTasksForRange(startDate, endDate)
-)
-
-ipcMain.handle('tasks:getActive', () => getActiveTask())
-
-ipcMain.handle('tasks:start', async (_, title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, studyNodeId?: number | null, projectId?: number | null) => {
-  const now = startTime || new Date().toISOString()
-  await stopAllActiveTasks(now)
-  return createTask(title, tagId, secondaryTagId, now, null, studyNodeId ?? null, projectId ?? null)
-})
-ipcMain.handle('tasks:setProject', (_, taskId: number, projectId: number | null) => setTaskProject(taskId, projectId))
-
-ipcMain.handle('tasks:stop', async (_, id: number, endTime?: string) => {
-  const now = endTime || new Date().toISOString()
-  await stopTask(id, now)
-})
-
-ipcMain.handle(
-  'tasks:update',
-  (_, id: number, title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, endTime: string | null) =>
-    updateTask(id, title, tagId, secondaryTagId, startTime, endTime)
-)
-
-ipcMain.handle('tasks:delete', (_, id: number) => deleteTask(id))
-
-ipcMain.handle(
-  'tasks:add',
-  (_, title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, endTime: string | null, studyNodeId?: number | null) =>
-    createTask(title, tagId, secondaryTagId, startTime, endTime, studyNodeId ?? null)
-)
-
-ipcMain.handle('tasks:stopAll', (_, endTime: string) => stopAllActiveTasks(endTime))
-ipcMain.handle('tasks:studyHours', () => getStudyHoursByTopic())
-
-// ── IPC: Stats ────────────────────────────────────────────────────────────────
-
-ipcMain.handle('stats:daily', (_, startDate: string, endDate: string) =>
-  getDailyStats(startDate, endDate)
-)
-
-ipcMain.handle('stats:byTag', (_, startDate: string, endDate: string) =>
-  getTagStats(startDate, endDate)
-)
-
-ipcMain.handle('dayConfig:update', (_, date: string, isWorkDay: number) =>
-  updateDayConfig(date, isWorkDay)
-)
+// Time Tracker: contratos tags/tasks/stats/dayConfig registrados pelo módulo (server/timetracker/manifesto.ts).
 
 // ── IPC: Todos (Inbox + TODO) ───────────────────────────────────────────────
 

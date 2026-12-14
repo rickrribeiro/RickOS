@@ -6,6 +6,7 @@ import { manifesto as entretenimento } from './entretenimento/manifesto'
 import { manifesto as habitos } from './habitos/manifesto'
 import { manifesto as links } from './links/manifesto'
 import { manifesto as tarefas } from './tarefas/manifesto'
+import { manifesto as timetracker } from './timetracker/manifesto'
 
 /**
  * Raiz de composição dos módulos do servidor (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -19,6 +20,7 @@ export const MANIFESTOS_SERVIDOR: readonly ManifestoServidor[] = [
   habitos,
   links,
   tarefas,
+  timetracker,
 ]
 
 let registro: ManifestoServidor[] | null = null

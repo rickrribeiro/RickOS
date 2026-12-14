@@ -56,7 +56,7 @@ export const MODULOS: Modulo[] = [
   { id: 'promptRunner', categoria: 'dominio', caminhos: ['server/aiconv/', 'shared/aiConversations.ts', 'shared/prompts/promptRunner/', 'src/modules/ai/pages/PromptRunnerPage.tsx', 'src/modules/ai/components/runner/', 'src/modules/ai/compose.ts', 'src/modules/ai/images.ts', 'src/modules/ai/runner.css', 'src/modules/ai/store/convStore.ts'] },
   { id: 'configuracoes', categoria: 'dominio', caminhos: ['src/modules/settings/'] },
   { id: 'tarefas', categoria: 'dominio', caminhos: ['server/tarefas/', 'src/modules/todo/', 'src/modules/inbox/', 'shared/tarefas', 'shared/prompts/inbox/'] },
-  { id: 'timetracker', categoria: 'dominio', caminhos: ['server/timetracker/', 'src/modules/timetracker/'] },
+  { id: 'timetracker', categoria: 'dominio', caminhos: ['server/timetracker/', 'src/modules/timetracker/', 'shared/timetracker'] },
   { id: 'viagens', categoria: 'dominio', caminhos: ['src/modules/travel/', 'src/modules/travel-stays/', 'shared/prompts/viagens/'] },
   // ── integradores ──
   { id: 'home', categoria: 'integrador', caminhos: ['src/modules/home/', 'shared/prompts/home/'] },

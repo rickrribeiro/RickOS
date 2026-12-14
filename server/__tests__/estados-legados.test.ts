@@ -30,6 +30,8 @@ describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
     c.run(`INSERT INTO agents (id, name, systemPrompt, createdAt, updatedAt, projectId) VALUES ('a1', 'a', '', ?, ?, 0)`, [agora, agora])
     // tarefas: uma válida (não conta), uma com prioridade real, uma com título de 1001 emojis (2002 unidades UTF-16,
     // 1001 caracteres para o length() do SQLite: só o validador real a pega)
+    c.run(`INSERT INTO tags (name, color, isProductive) VALUES (?, '#000000', 1), ('ok', '#000000', 7)`, ['x'.repeat(501)])
+    c.run(`INSERT INTO tasks (title, tagId, startTime) VALUES ('ok', 1, '2026-01-01T10:00:00.000Z'), ('tag zero', 0, '2026-01-01T10:00:00.000Z')`)
     c.run(`INSERT INTO todos (title, status, priority, createdAt) VALUES ('ok', 'todo', 1, ?), ('p', 'todo', 1.5, ?), (?, 'inbox', 0, ?)`, [agora, agora, '😀'.repeat(1_001), agora])
     dbm.closeDb()
 
@@ -37,5 +39,7 @@ describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
     for (const e of ESTADOS_LEGADOS) assert.ok(r[e.id] > 0, `${e.id} não detectado`)
     assert.equal(r['agendamento-hora-fora-0-23'], 1)
     assert.equal(r['tarefa-campos'], 2)
+    assert.equal(r['tag-campos'], 1, 'produtividade 7 é inteiro: continua editável; só o nome longo conta')
+    assert.equal(r['tarefa-cronometrada-campos'], 1)
   })
 })

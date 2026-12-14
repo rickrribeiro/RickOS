@@ -1,5 +1,5 @@
 /**
- * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas) recusam quando a
+ * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas, timetracker) recusam quando a
  * interface os reenvia.
  * Só lê; imprime CONTAGENS (nunca conteúdo). Uso no ensaio sobre a cópia restaurada
  * (docs/operacao/ativacao-motor-nativo.md):
@@ -19,6 +19,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { validarArgs, type DefinicaoDeCanal, type Validador } from '../shared/contratos/rpc'
 import { contratoTodos } from '../shared/tarefasContrato'
+import { contratoTags, contratoTasks } from '../shared/timetrackerContrato'
 
 export interface EstadoLegado {
   id: string
@@ -79,6 +80,23 @@ export const ESTADOS_LEGADOS: readonly EstadoLegado[] = [
       canal: contratoTodos.canais.update,
       // como o todoStore (setStatus/update) e o editor reenviam a linha
       args: (r) => [r.id, r.title, r.notes, r.status, r.priority, r.dueDate, r.projectId, r.recurrence, r.type]
+    }
+  },
+  {
+    id: 'tag-campos',
+    canal: 'tags:update',
+    efeito: 'nome > 500, cor > 64 ou produtividade não inteira: não dá para editar a tag',
+    porLinha: { sql: 'SELECT id, name, color, isProductive FROM tags', canal: contratoTags.canais.update, args: (r) => [r.id, r.name, r.color, r.isProductive] }
+  },
+  {
+    id: 'tarefa-cronometrada-campos',
+    canal: 'tasks:update',
+    efeito: 'título > 2000, tag/tag secundária não positiva ou horários > 64: não dá para editar a tarefa na linha do tempo (parar e excluir continuam)',
+    porLinha: {
+      sql: 'SELECT id, title, tagId, secondaryTagId, startTime, endTime FROM tasks',
+      canal: contratoTasks.canais.update,
+      // como o editor da linha do tempo reenvia a linha
+      args: (r) => [r.id, r.title, r.tagId, r.secondaryTagId, r.startTime, r.endTime]
     }
   },
   { id: 'id-longo', canal: 'skills:*, agents:*', efeito: 'id > 200 caracteres: não dá para editar, favoritar, exportar nem excluir', sql: `SELECT (SELECT count(*) FROM skills WHERE ${longo('id', 200)}) + (SELECT count(*) FROM agents WHERE ${longo('id', 200)})` }

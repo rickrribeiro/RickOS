@@ -1,3 +1,4 @@
+import type { DailyStats, DayConfig, StudyTopicHours, Tag, TagStats, Task, TaskWithTag } from '../../shared/timetracker'
 import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
 
 /**
@@ -23,60 +24,11 @@ function lastInsertId(db: Conexao): number {
   return db.ultimoId
 }
 
-export interface DbTag {
-  id: number
-  name: string
-  color: string
-  isProductive: number
-  projectId?: number | null
-}
-
-export interface DbTask {
-  id: number
-  title: string
-  tagId: number | null
-  secondaryTagId: number | null
-  startTime: string
-  endTime: string | null
-  studyNodeId: number | null
-  projectId?: number | null
-}
-
-export interface DbTaskWithTag extends DbTask {
-  projectName?: string | null
-  projectColor?: string | null
-  tagName: string | null
-  tagColor: string | null
-  tagIsProductive: number | null
-  secondaryTagName: string | null
-  secondaryTagColor: string | null
-  studyNodeTitle: string | null
-  studyTopicId: number | null
-  studyTopicName: string | null
-  studyTopicColor: string | null
-}
-
-export interface DailyStats {
-  date: string
-  totalMinutes: number
-  productiveMinutes: number
-  semiProductiveMinutes: number
-  productiveErosMinutes: number
-  isWorkDay: number
-}
-
-export interface DayConfig {
-  date: string
-  isWorkDay: number
-}
-
-export interface TagStats {
-  tagId: number | null
-  tagName: string | null
-  tagColor: string | null
-  isProductive: number | null
-  totalMinutes: number
-}
+export type { DailyStats, DayConfig, StudyTopicHours, TagStats }
+/** Linhas das tabelas do módulo (tipos públicos em shared/timetracker.ts). */
+export type DbTag = Tag
+export type DbTask = Task
+export type DbTaskWithTag = TaskWithTag
 
 // ── Tags ──────────────────────────────────────────────────────────────────────
 
@@ -189,11 +141,6 @@ export async function createTask(
 }
 
 /** Total focused minutes per study topic (from tasks linked to a study node). */
-export interface StudyTopicHours {
-  topicId: number
-  topicName: string
-  minutes: number
-}
 export async function getStudyHoursByTopic(): Promise<StudyTopicHours[]> {
   const db = await conexao()
   return getAll<StudyTopicHours>(
