@@ -3,8 +3,8 @@
  * ainda não têm API pública no servidor. Quem compõe o servidor (hoje o legado `server/rpc.ts`) as liga uma vez, no
  * boot, com `configurarAutomacoes`; o módulo não importa hubs. Motor sem portas ligadas falha alto, não some calado.
  * Quando cada domínio tiver `publico.ts`, a porta dele vira um import direto (já são: o Inbox, em ./inbox.ts
- * por server/tarefas/publico.ts, a fila de revisão, por server/estudos/publico.ts, e as tarefas do dia, por
- * server/timetracker/publico.ts).
+ * por server/tarefas/publico.ts, a fila de revisão, por server/estudos/publico.ts, as tarefas do dia, por
+ * server/timetracker/publico.ts, e orçamentos/transações/categorias, por server/financas/publico.ts).
  */
 
 export interface BranchEscaneada {
@@ -12,24 +12,10 @@ export interface BranchEscaneada {
   idleDays?: number | null
   repoName: string
 }
-export interface Orcamento {
-  categoryId: number | null
-  amount: number
-}
-export interface TransacaoDoMes {
-  type: string
-  categoryId: number | null
-  amount: number
-  /** Conta nos totais (regras de transferência/estorno de Finanças, aplicadas por quem fornece). */
-  contaNosTotais: boolean
-}
 
 export interface PortasDasAutomacoes {
   /** Branches locais com status e dias parada (varredura em cache, até 30 min). */
   branches(): Promise<BranchEscaneada[]>
-  orcamentos(mes: string): Promise<Orcamento[]>
-  transacoes(mes: string): Promise<TransacaoDoMes[]>
-  nomeDaCategoria(id: number): Promise<string | null>
   /** Comando do Claude Code configurado pelo usuário (global). */
   comandoDoClaude(): Promise<string>
 }

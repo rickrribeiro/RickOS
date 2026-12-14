@@ -3,6 +3,7 @@ import { notify } from '../services/notifications'
 import type { Rule } from '../../shared/automacoes'
 import { contarRevisoesVencidas } from '../estudos/publico'
 import { getTasksForRange } from '../timetracker/publico'
+import { nomeDaCategoria, orcamentosDoMes, transacoesDoMes } from '../financas/publico'
 import { criarNoInbox } from './inbox'
 import { getRules, setRuleFired } from './repo'
 import type { PortasDasAutomacoes } from './portas'
@@ -90,13 +91,13 @@ async function avaliar(p: PortasDasAutomacoes, r: Rule, params: Params, last: nu
     const percent = params.percent ?? 80
     if (now - last < 24 * 3600 * 1000) return
     const month = mesDe(agora)
-    const budgets = await p.orcamentos(month)
+    const budgets = await orcamentosDoMes(month)
     if (!budgets.length) return
     const spent: Record<number, number> = {}
-    for (const t of await p.transacoes(month)) if (t.type === 'expense' && t.categoryId != null && t.contaNosTotais) spent[t.categoryId] = (spent[t.categoryId] ?? 0) + t.amount
+    for (const t of await transacoesDoMes(month)) if (t.type === 'expense' && t.categoryId != null && t.contaNosTotais) spent[t.categoryId] = (spent[t.categoryId] ?? 0) + t.amount
     const crossed = budgets.filter((b) => b.categoryId != null && b.amount > 0 && ((spent[b.categoryId] ?? 0) / b.amount) * 100 > percent)
     if (crossed.length) {
-      const names = await Promise.all(crossed.map(async (b) => (await p.nomeDaCategoria(b.categoryId!)) ?? `#${b.categoryId}`))
+      const names = await Promise.all(crossed.map(async (b) => (await nomeDaCategoria(b.categoryId!)) ?? `#${b.categoryId}`))
       await criarNoInbox(`Revisar orçamento: ${names.join(', ')} passou de ${percent}%`, 'Gerado por regra automática', 'rule', 2)
       notificar('💸 Orçamento estourando', `${names.join(', ')} passou de ${percent}%.`, 'budget')
       await disparou()

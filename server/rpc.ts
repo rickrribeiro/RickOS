@@ -24,7 +24,7 @@ import { categorizeNew, previewFinanceRules } from './services/financeRules'
 import { approveRuleSuggestion, isAnalyzingRules, listRuleSuggestions, rejectRuleSuggestion, suggestFinanceRules } from './services/financeRuleSuggestions'
 import { recomputeRecurring, recurringSuggestions } from './services/recurring'
 import { reconcileRefunds } from './services/refunds'
-import { countsInTotals, firstBusinessDay, type TransactionKind } from '../shared/finance'
+import { firstBusinessDay, type TransactionKind } from '../shared/finance'
 import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
@@ -836,9 +836,6 @@ ligarEvidenciaDasNoticias(newsReadingEvidence)
 
 configurarAutomacoes({
   branches: async () => (await cachedScan(30 * 60 * 1000)).branches,
-  orcamentos: (mes) => getBudgets(mes),
-  transacoes: async (mes) => (await getTransactions(mes)).map((t) => ({ type: t.type, categoryId: t.categoryId, amount: t.amount, contaNosTotais: countsInTotals(t) })),
-  nomeDaCategoria: async (id) => (await getCategories()).find((c) => c.id === id)?.name ?? null,
   comandoDoClaude: () => resolveClaudeCommand()
 })
 

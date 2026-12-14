@@ -48,6 +48,31 @@ async function cartoesVencidos(n: number): Promise<number> {
     return topico
   })
 }
+/**
+ * Finanças sintéticas do mês `mes` (banco real do teste, lido pela API pública de Finanças): duas categorias com
+ * orçamento 100; 90 gastos na primeira, 500 na segunda mas por transferência (fora dos totais) e 500 de receita.
+ */
+async function financasDoMes(mes: string): Promise<{ estourada: string; limpar: () => Promise<void> }> {
+  const sql = await import('../../database/sql')
+  const ids = await sql.tx((c) => {
+    const a = c.run("INSERT INTO categories (name, type, color) VALUES ('Categoria Sintética A', 'expense', '#111111')").lastInsertRowid
+    const b = c.run("INSERT INTO categories (name, type, color) VALUES ('Categoria Sintética B', 'expense', '#222222')").lastInsertRowid
+    for (const cat of [a, b]) c.run('INSERT INTO budgets (categoryId, month, amount) VALUES (?, ?, 100)', [cat, mes])
+    c.run("INSERT INTO transactions (categoryId, amount, type, description, date) VALUES (?, 90, 'expense', 'Gasto sintético', ?)", [a, `${mes}-05`])
+    c.run("INSERT INTO transactions (categoryId, amount, type, description, date, transfer) VALUES (?, 500, 'expense', 'Transferência sintética', ?, 1)", [b, `${mes}-06`])
+    c.run("INSERT INTO transactions (categoryId, amount, type, description, date) VALUES (?, 500, 'income', 'Receita sintética', ?)", [b, `${mes}-07`])
+    return [a, b]
+  })
+  return {
+    estourada: 'Categoria Sintética A',
+    limpar: () =>
+      sql.tx((c) => {
+        c.run(`DELETE FROM transactions WHERE categoryId IN (${ids.join(',')})`)
+        c.run(`DELETE FROM budgets WHERE categoryId IN (${ids.join(',')})`)
+        c.run(`DELETE FROM categories WHERE id IN (${ids.join(',')})`)
+      })
+  }
+}
 const apagarTopico = async (id: number): Promise<void> => {
   const sql = await import('../../database/sql')
   await sql.tx((c) => {
@@ -60,9 +85,6 @@ const apagarTopico = async (id: number): Promise<void> => {
 function portasFalsas(sobre: Partial<PortasDasAutomacoes> = {}): PortasDasAutomacoes {
   return {
     branches: async () => [],
-    orcamentos: async () => [],
-    transacoes: async () => [],
-    nomeDaCategoria: async (id) => `Categoria ${id}`,
     comandoDoClaude: async () => 'claude-falso',
     ...sobre
   }
@@ -218,22 +240,17 @@ describe('automações · regras (portas falsas)', () => {
     const { avaliarRegras } = await import('../regras')
     for (const r of await repo.getRules()) await repo.deleteRule(r.id)
     const r = await repo.createRule('budget_threshold', JSON.stringify({ percent: 80 }))
-    const p = portasFalsas({
-      orcamentos: async () => [{ categoryId: 7, amount: 100 }, { categoryId: 8, amount: 100 }],
-      transacoes: async () => [
-        { type: 'expense', categoryId: 7, amount: 90, contaNosTotais: true },
-        { type: 'expense', categoryId: 8, amount: 500, contaNosTotais: false },
-        { type: 'income', categoryId: 8, amount: 500, contaNosTotais: true }
-      ]
-    })
+    const p = portasFalsas()
+    const fin = await financasDoMes('2026-05')
     const agora = new Date(2026, 4, 10, 12, 0)
     const inbox = await inboxDesde()
     await avaliarRegras(p, agora)
-    assert.deepEqual(await inbox(), [{ titulo: 'Revisar orçamento: Categoria 7 passou de 80%', corpo: 'Gerado por regra automática', origem: 'rule', prioridade: 2, geradoPorIa: 1 }])
+    assert.deepEqual(await inbox(), [{ titulo: `Revisar orçamento: ${fin.estourada} passou de 80%`, corpo: 'Gerado por regra automática', origem: 'rule', prioridade: 2, geradoPorIa: 1 }])
     assert.equal((await repo.getRules()).find((x) => x.id === r.id)!.lastFiredAt, agora.toISOString())
     await avaliarRegras(p, new Date(agora.getTime() + 23 * 3600_000))
     assert.equal((await inbox()).length, 1)
     await repo.deleteRule(r.id)
+    await fin.limpar()
   })
 
   it('erro numa regra não impede as outras; regra desligada e fora do horário não disparam', async () => {
