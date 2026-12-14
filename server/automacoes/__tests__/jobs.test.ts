@@ -234,6 +234,46 @@ describe('automações · regras (portas falsas)', () => {
   })
 })
 
+describe('automações · dependência indisponível e configuração inválida', () => {
+  it('portas não ligadas no boot: o job do manifesto falha alto no log, não derruba, não grava nem dispara nada', async () => {
+    const repo = await import('../repo')
+    const { JOB_REGRAS } = await import('../manifesto')
+    for (const r of await repo.getRules()) await repo.deleteRule(r.id)
+    const r = await repo.createRule('due_flashcards', JSON.stringify({ count: 0 }))
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+    const erros = mock.method(console, 'error', () => undefined)
+    try {
+      const desligar = JOB_REGRAS.iniciar()
+      mock.timers.tick(15_000)
+      await esvaziar()
+      assert.equal(JOB_REGRAS.rodando(), false, 'o tick terminou')
+      assert.ok(erros.mock.calls.some((c) => /portas não configuradas/.test(String(c.arguments[1]))), 'erro explícito no log')
+      desligar()
+    } finally {
+      erros.mock.restore()
+      mock.timers.reset()
+    }
+    assert.equal((await repo.getRules()).find((x) => x.id === r.id)!.lastFiredAt, null)
+    await repo.deleteRule(r.id)
+  })
+
+  it('params com JSON quebrado usam os padrões; tipo desconhecido não faz nada; uma não atrapalha a outra', async () => {
+    const repo = await import('../repo')
+    const { avaliarRegras } = await import('../regras')
+    for (const r of await repo.getRules()) await repo.deleteRule(r.id)
+    const quebrada = await repo.createRule('due_flashcards', '{não é json')
+    const estranha = await repo.createRule('tipo_que_nao_existe', '{}')
+    const agora = new Date(2026, 4, 10, 12, 0)
+    await avaliarRegras(portasFalsas({ flashcardsVencidos: async () => 30 }), agora)
+    const lida = async (id: number): Promise<string | null> => (await repo.getRules()).find((x) => x.id === id)!.lastFiredAt
+    assert.equal(await lida(quebrada.id), null, '30 vencidos não passam do padrão (30)')
+    await avaliarRegras(portasFalsas({ flashcardsVencidos: async () => 31 }), agora)
+    assert.equal(await lida(quebrada.id), agora.toISOString(), '31 passam do padrão')
+    assert.equal(await lida(estranha.id), null)
+    for (const x of [quebrada, estranha]) await repo.deleteRule(x.id)
+  })
+})
+
 describe('automações · fail-stop', () => {
   it('persistência interrompida: o tick termina sem chamar a IA nem criar item, e o erro não escapa do job', async () => {
     const repo = await import('../repo')
