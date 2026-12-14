@@ -126,6 +126,30 @@ describe('plataforma · invólucro dos jobs', () => {
       erro.mock.restore()
     }
   })
+
+  it('gravação do diagnóstico lenta não segura o job: o disparo seguinte roda normalmente', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+    const { usarGravadorDeJobs } = await import('../jobs')
+    usarGravadorDeJobs(() => new Promise<void>(() => undefined)) // nunca termina
+    try {
+      let execucoes = 0
+      const { j, estado } = await job('teste.gravacao-lenta', async () => {
+        execucoes++
+        if (execucoes === 1) throw new Error('primeira falha (grava o diagnóstico)')
+      })
+      const desligar = j.iniciar()
+      mock.timers.tick(10)
+      await esvaziar()
+      assert.equal((await estado()).emCurso, false)
+      mock.timers.tick(10)
+      await esvaziar()
+      assert.equal(execucoes, 2, 'o disparo de t=20 roda, com a gravação de t=10 ainda pendente')
+      assert.equal((await estado()).disparosIgnorados, 1, 'só o disparo que coincide com o primeiro em t=10 (o tick ainda rodava)')
+      desligar()
+    } finally {
+      usarGravadorDeJobs(null)
+    }
+  })
 })
 
 describe('decisões · retenção por dia local', () => {

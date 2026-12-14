@@ -54,6 +54,8 @@ async function carregar(): Promise<void> {
 }
 
 async function persistir(): Promise<void> {
+  // carregar antes: sem isso, a primeira gravação do processo apagaria o diagnóstico dos jobs que ainda não rodaram
+  await carregar().catch(() => undefined)
   const tudo: Record<string, Persistido> = {}
   for (const e of estados.values()) {
     if (!e.fimEm) continue
@@ -94,10 +96,12 @@ export function jobPeriodico(id: string, descricao: string, primeiroMs: number, 
   estados.set(id, estado)
   let sucessoNesteProcesso = false
 
-  /** Registra o desfecho; só persiste quando o diagnóstico muda. Nunca lança. */
-  const registrarFim = async (desfecho: DesfechoDoJob, inicio: number, erro?: unknown): Promise<void> => {
+  /**
+   * Registra o desfecho na memória (síncrono: o job fica livre para o próximo disparo na hora) e, só quando o
+   * diagnóstico muda, grava em segundo plano. Nunca lança; falha ao gravar só vai para o log.
+   */
+  const registrarFim = (desfecho: DesfechoDoJob, inicio: number, erro?: unknown): void => {
     try {
-      await carregar().catch(() => undefined)
       const agora = new Date().toISOString()
       const vinhaDeFalha = estado.falhasSeguidas > 0
       estado.fimEm = agora
@@ -114,9 +118,9 @@ export function jobPeriodico(id: string, descricao: string, primeiroMs: number, 
         estado.ultimaFalha = { em: agora, mensagem: mensagemCurta(erro) }
         mudou = true
       }
-      if (mudou) await persistir()
+      if (mudou) void persistir().catch((e) => console.error(`[${id}] diagnóstico não gravado:`, mensagemCurta(e)))
     } catch (e) {
-      console.error(`[${id}] diagnóstico não gravado:`, mensagemCurta(e))
+      console.error(`[${id}] diagnóstico não registrado:`, mensagemCurta(e))
     }
   }
 
@@ -128,6 +132,8 @@ export function jobPeriodico(id: string, descricao: string, primeiroMs: number, 
       if (desligar) return desligar
       let ligado = true
       estado.ligado = true
+      // o diagnóstico do reinício anterior chega antes do primeiro tick (segundos depois de ligar)
+      void carregar().catch(() => undefined)
       const proxima = (ms: number): void => {
         estado.proximaVerificacaoEm = new Date(Date.now() + ms).toISOString()
       }
