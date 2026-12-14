@@ -33,7 +33,7 @@ export const MODULOS: Modulo[] = [
   // ── plataforma ──
   { id: 'plataforma:banco', categoria: 'plataforma', caminhos: ['server/database/'] },
   // base do servidor: ambiente, configuração, permissões, segurança e cifra; não depende do banco (o banco depende dela)
-  { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts'] },
+  { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/arquivosSeguros.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/processos.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts'] },
   // serviços do servidor que usam o banco: configurações chave-valor, notificações, backup
   { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
   { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
