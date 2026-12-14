@@ -8,6 +8,7 @@ import { conexao } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
+import { encerrarProgramasAtivos } from './processos'
 import { canalSoLocal, ErroDeContrato } from './contratos'
 import { modulosDoServidor } from './modulos'
 import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
@@ -19,7 +20,7 @@ import { atualizarHookSeInstalado } from './services/claudeHook'
 import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { loadServerLocale, tt } from './i18n'
-import { autenticado, CANAIS_SO_LOCAIS, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { autenticado, CANAIS_SO_LOCAIS, comOrigem, OperacaoSoLocal, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -127,9 +128,13 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
         return { ok: false, error: tt('rpc.operacaoSoLocal') }
       }
       try {
-        const result = await callRpc(req.params.channel, args)
+        const result = await comOrigem(requisicaoLocal(req), () => callRpc(req.params.channel, args))
         return { ok: true, result: result === undefined ? null : result }
       } catch (e) {
+        if (e instanceof OperacaoSoLocal) {
+          reply.code(403)
+          return { ok: false, error: tt('rpc.operacaoSoLocal') }
+        }
         // argumento recusado pelo contrato é erro do cliente (400), não do servidor
         reply.code(e instanceof ErroDeContrato ? 400 : handlers.has(req.params.channel) ? 500 : 404)
         return { ok: false, error: e instanceof Error ? e.message : String(e) }
@@ -239,6 +244,8 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       stopAssisted()
       // Prompt Runner: mata os processos do Claude e grava os turnos como interrompidos
       await stopAllRuns().catch(() => undefined)
+      // agentes do gateway (delegações, IA agentic) e outros processos longos: grupo inteiro, com graça curta
+      await encerrarProgramasAtivos().catch(() => undefined)
       // 2. requisições em andamento terminam (até 3 s) e a porta fecha
       const closing = app.close()
       app.server.closeAllConnections?.()

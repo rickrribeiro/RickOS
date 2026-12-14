@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'async_hooks'
 import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
@@ -379,4 +380,26 @@ export function requisicaoLocal(req: { socket: { remoteAddress?: string }; heade
   const ip = req.socket.remoteAddress ?? ''
   const loopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'
   return loopback && !CABECALHOS_DE_PROXY.some((h) => req.headers[h] !== undefined)
+}
+
+// ── Origem da chamada RPC (Fase 6B.0) ──────────────────────────────────────────────────────────────────────────────
+/**
+ * Contexto da requisição HTTP em curso: `local` = veio deste computador (`requisicaoLocal`). Fora de uma requisição
+ * (agendador, boot, testes que chamam `callRpc` direto) não há cliente remoto, e `chamadaRemota()` é falso.
+ * Serve às políticas POR CAMPO (o canal é remoto, mas um campo dele não pode vir de fora: `bypassPermissions`,
+ * comando do agente, pastas que viram execução); o canal inteiro só local continua sendo `visibilidade: 'local'`.
+ */
+const origemDaChamada = new AsyncLocalStorage<{ local: boolean }>()
+export const comOrigem = <T>(local: boolean, f: () => T): T => origemDaChamada.run({ local }, f)
+export const chamadaRemota = (): boolean => origemDaChamada.getStore()?.local === false
+
+/** Recusa de política por origem: o servidor responde 403 com a mensagem traduzida de "só neste computador". */
+export class OperacaoSoLocal extends Error {
+  constructor(public readonly oque: string) {
+    super(`operação só local: ${oque}`)
+    this.name = 'OperacaoSoLocal'
+  }
+}
+export function exigirChamadaLocal(oque: string): void {
+  if (chamadaRemota()) throw new OperacaoSoLocal(oque)
 }
