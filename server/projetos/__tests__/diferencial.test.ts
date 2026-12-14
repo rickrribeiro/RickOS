@@ -73,9 +73,7 @@ it('Projetos: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async 
   await q.addProjectEvent(lab.id, 'nota', 'evento manual', null, null)
 
   // notas, TODOs, horas e delegações
-  // BUG registrado (Fase 5, não corrigido): nota 'decisao' grava também o evento e devolve a linha de
-  // project_notes com o id do EVENTO (lastInsertId depois do segundo INSERT): outra nota ou null. O retorno
-  // atual fica fixado na referência ('retornoDaDecisao'); a nota em si é gravada certo.
+  // nota 'decisao' grava também o evento; o retorno é a própria nota (até a Fase 5b era a linha com o id do evento)
   leituras.push(['retornoDaDecisao', await q.saveProjectNote({ projectId: app.id, kind: 'decisao', title: 'Decisão', body: 'corpo', url: null, pinned: 1 })])
   const nota = await q.saveProjectNote({ projectId: app.id, kind: 'nota', title: 'Nota', body: 'corpo', url: null, pinned: 1 })
   await q.saveProjectNote({ id: nota.id, projectId: app.id, kind: 'nota', title: 'Nota editada', body: 'corpo 2', url: 'https://example.com/doc' })

@@ -619,10 +619,12 @@ export async function saveProjectNote(note: { id?: number | null; projectId: num
     run(db, 'INSERT INTO project_notes (projectId, kind, title, body, url, pinned, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [
       note.projectId, note.kind, note.title, note.body, note.url, note.pinned ?? 0, now
     ])
+    // o id da nota é lido antes do evento: depois dele, o último id inserido seria o do evento (bug até a Fase 5b)
+    const id = lastInsertId(db)
     if (note.kind === 'decisao') {
       run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [note.projectId, 'decisao', note.title, now])
     }
-    return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [lastInsertId(db)])!
+    return getOne<DbProjectNote>(db, 'SELECT * FROM project_notes WHERE id = ?', [id])!
   })
 }
 
