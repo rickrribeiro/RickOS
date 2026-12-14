@@ -79,6 +79,21 @@ A promoção autoriza a migração como sempre: `RICKOS_AUTORIZAR_MIGRACAO=v<de>
 release. O `rollback.mjs` pede a cópia `pre-migracao-v<nível do release>-v…` quando o banco está acima do nível do
 release de destino.
 
+## Registro das migrações publicadas
+
+Nível num banco que já estava em v53 e recebe todas, na ordem em que entraram na branch (a ordem de aplicação num
+banco novo segue o registro dos módulos; o que conta é o conjunto, ver "Limites conhecidos"). Para conciliar com
+outra frente de desenvolvimento, compare o conjunto, não só o número.
+
+| Migração | Nível | Entrega | Promoção a partir do nível anterior |
+|---|---|---|---|
+| `decisoes:0001-observacao` | v54 | 6B.2 | `--autorizar-migracao v53-v54` (fecha a reversão de motor, acima) |
+| `decisoes:0002-decisoes` | v55 | 6B.2 | `v54-v55` |
+| `decisoes:0003-resultados` | v56 | 6B | `v55-v56` |
+| `automacoes:0001-estado-dos-agendados` | v57 | 6E.1 | `v56-v57`; só `ALTER TABLE scheduled_jobs ADD COLUMN` (4 colunas nulas), sem mudança de dados |
+
+Um Stable em v53 promovido para um release com as quatro passa direto com `--autorizar-migracao v53-v57`.
+
 ## Limites conhecidos
 
 - Migrações de módulos diferentes evoluem independentes: o aplicado **não** precisa ser prefixo da ordem canônica.

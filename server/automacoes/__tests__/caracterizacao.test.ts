@@ -33,7 +33,9 @@ describe('automações · caracterização pelos canais', () => {
 
   it('agentes agendados: criar liga e devolve a linha; editar; lista em ordem de id; excluir', async () => {
     const j = await rpc('jobs:create', 'Job sintético', 'resuma o dia', 8)
-    assert.deepEqual({ ...j, id: 0, createdAt: '' }, { id: 0, name: 'Job sintético', prompt: 'resuma o dia', hour: 8, enabled: 1, lastRunAt: null, createdAt: '' })
+    // 6E.1: a linha ganhou o estado da última execução (campos novos, todos nulos até a primeira execução)
+    const estadoInicial = { estado: null, estadoEm: null, ultimoSucessoEm: null, ultimoErro: null }
+    assert.deepEqual({ ...j, id: 0, createdAt: '' }, { id: 0, name: 'Job sintético', prompt: 'resuma o dia', hour: 8, enabled: 1, lastRunAt: null, createdAt: '', ...estadoInicial })
     assert.equal(await rpc('jobs:update', j.id, 'Editado', 'outro', 9, 0), undefined)
     const [e] = (await rpc('jobs:getAll')).filter((x: { id: number }) => x.id === j.id)
     assert.deepEqual([e.name, e.prompt, e.hour, e.enabled], ['Editado', 'outro', 9, 0])

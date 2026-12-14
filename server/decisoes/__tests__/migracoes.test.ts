@@ -8,6 +8,7 @@ import { after, describe, it } from 'node:test'
 import { setConfig } from '../../config'
 import * as dbm from '../../database/db'
 import { checksumDaMigracao, prepararMigracoesDeModulos, usarMigracoesDeModulos } from '../../database/migracoesDeModulos'
+import { modulosDoServidor } from '../../modulos'
 import { manifesto } from '../manifesto'
 
 const L = dbm.VERSAO_LEGADA
@@ -44,7 +45,8 @@ describe('migrações do módulo decisoes', () => {
     usarMigracoesDeModulos(null)
     await prepararMigracoesDeModulos()
     await dbm.getDb()
-    const declaradas = manifesto.migracoes.length
+    // o nível conta as migrações de TODOS os módulos (automacoes também tem, desde a 6E.1)
+    const declaradas = modulosDoServidor().reduce((n, m) => n + (m.migracoes?.length ?? 0), 0)
     assert.equal(await nivel(), L + declaradas)
     assert.deepEqual(await tabelas(), ['dec_decisoes', 'dec_eventos', 'dec_resultados', 'dec_sessoes'])
     assert.equal((await dbm.getDb()).exec("SELECT COUNT(*) FROM todos WHERE title = 'tarefa sintética'")[0].values[0][0], 1)
