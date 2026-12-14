@@ -5,7 +5,7 @@ import { useProjectStore } from '../../projects/store/projectStore'
 import { TodoEditor } from '../../todo/components/TodoEditor'
 import { OcrCapture } from '../components/OcrCapture'
 import { timeAgo } from '../../../utils/dates'
-import { runJson } from '../../projects/lib/ai'
+import { executarJson } from '../../../api/ia'
 import { isClosed } from '../../projects/lib/constants'
 import { t as tr, getLocale } from '../../../i18n'
 
@@ -41,7 +41,7 @@ export function InboxPage(): React.ReactElement {
     setAiRunning(true)
     setAiError('')
     try {
-      const r = await runJson<{ items: { id: number; projectId: number | null }[] }>(
+      const r = await executarJson<{ items: { id: number; projectId: number | null }[] }>(
         'inbox.classificar', { projetos: openProjects, itens: pending },
         'inbox'
       )

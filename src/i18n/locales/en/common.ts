@@ -1,4 +1,6 @@
 export const common = {
+  'common.iaNaoDevolveuJson': 'The AI didn\'t return JSON.',
+  'common.jsonIncompleto': 'Incomplete JSON in the AI response.',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',

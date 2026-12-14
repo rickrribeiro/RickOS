@@ -173,7 +173,6 @@
  "interno-de-outro-dominio | src/modules/home/pages/HomePage.tsx -> src/modules/todo/constants.ts",
  "interno-de-outro-dominio | src/modules/home/pages/HomePage.tsx -> src/modules/todo/store/todoStore.ts",
  "interno-de-outro-dominio | src/modules/home/pages/HomePage.tsx -> src/modules/travel/store/tripStore.ts",
- "interno-de-outro-dominio | src/modules/inbox/pages/InboxPage.tsx -> src/modules/projects/lib/ai.ts",
  "interno-de-outro-dominio | src/modules/inbox/pages/InboxPage.tsx -> src/modules/projects/lib/constants.ts",
  "interno-de-outro-dominio | src/modules/inbox/pages/InboxPage.tsx -> src/modules/projects/store/projectStore.ts",
  "interno-de-outro-dominio | src/modules/jarvis/pages/JarvisPage.tsx -> src/modules/calendar/store/calendarStore.ts",

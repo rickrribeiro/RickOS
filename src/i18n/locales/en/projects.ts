@@ -1,6 +1,4 @@
 export const projects = {
-  'projects.iaNaoDevolveuJson': 'The AI didn\'t return JSON.',
-  'projects.jsonIncompleto': 'Incomplete JSON in the AI response.',
   'projects.age.months': '{count} month|{count} months',
   'projects.age.years': '{count} year|{count} years',
   'projects.ago.today': 'today',
