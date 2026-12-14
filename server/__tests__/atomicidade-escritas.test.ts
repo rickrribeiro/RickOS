@@ -514,21 +514,18 @@ describe('fusão de projetos · falha ao mover uma tabela vinculada', () => {
   })
 })
 
-describe('próxima ação pelo patch · comportamento atual registrado (Fase 5, não corrigido)', () => {
-  it('patchProject com linkTodo grava tarefa, projeto e histórico em autocommits separados (o detector acusa)', async () => {
-    // BUG registrado: patchProject cria/aponta a tarefa da próxima ação (todos), atualiza o projeto e grava o
-    // histórico (project_events) com `run` separados, sem tx(): uma interrupção no meio deixa parte gravada. Em
-    // produção o detector está desligado e a operação segue; em teste ele para na segunda escrita. Correção
-    // sugerida (Fase 6 ou ao mover Projetos com contrato): envolver as escritas numa tx() síncrona.
-    const ac = await import('../database/autocommit')
+describe('próxima ação pelo patch (linkTodo)', () => {
+  it('interrompida no histórico, desfaz a tarefa criada e o projeto; sem interrupção, grava as três coisas', async () => {
+    // Antes da Fase 5b: tarefa, projeto e histórico em autocommits separados (o detector acusava; em produção uma
+    // interrupção deixava a tarefa criada e o projeto sem histórico).
     const p = await projeto()
-    await assert.rejects(projetos.patchProject(p.id, { nextAction: 'passo sintético' }, { linkTodo: true }), ac.ErroDeAutocommit)
-    ac.definirModoDoDetector('desligado')
-    try {
-      const r = await projetos.patchProject(p.id, { nextAction: 'passo sintético 2' }, { linkTodo: true })
-      assert.ok(r.nextActionTodoId, 'como em produção: conclui e vincula a tarefa')
-    } finally {
-      ac.definirModoDoDetector(null)
-    }
+    await interrompido('BEFORE INSERT ON project_events', () => projetos.patchProject(p.id, { nextAction: 'passo sintético' }, { linkTodo: true }))
+    const r = await projetos.patchProject(p.id, { nextAction: 'passo sintético' }, { linkTodo: true })
+    assert.ok(r.nextActionTodoId)
+    const gravado = await sql.ler((c) => ({
+      tarefa: c.one<{ title: string; projectId: number }>('SELECT title, projectId FROM todos WHERE id = ?', [r.nextActionTodoId!]),
+      eventos: c.all<{ kind: string }>('SELECT kind FROM project_events WHERE projectId = ?', [p.id]).map((e) => e.kind)
+    }))
+    assert.deepEqual(gravado, { tarefa: { title: 'passo sintético', projectId: p.id }, eventos: ['proxima_acao'] })
   })
 })

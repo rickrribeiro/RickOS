@@ -359,40 +359,43 @@ export async function patchProject(
   fields: Record<string, string | number | null>,
   opts: { linkTodo?: boolean } = {}
 ): Promise<DbProject> {
-  const db = await conexao()
-  const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
-  if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
-  const cols: string[] = []
-  const params: (string | number | null)[] = []
-  const now = new Date().toISOString()
-  for (const [k, v] of Object.entries(fields)) {
-    if (!PROJECT_PATCHABLE.has(k)) continue
-    cols.push(`${k} = ?`)
-    params.push(typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v)
-  }
-  if ('nextAction' in fields) {
-    cols.push(`nextActionAt = '${now}'`)
-    // Vindo do usuário, a próxima ação vira (ou aponta para) uma tarefa do projeto.
-    const text = typeof fields.nextAction === 'string' ? fields.nextAction.trim() : ''
-    if (!text) cols.push('nextActionTodoId = NULL')
-    else if (opts.linkTodo) {
-      const wanted = typeof fields.nextActionTodoId === 'number' ? fields.nextActionTodoId : null
-      cols.push('nextActionTodoId = ?')
-      params.push(ensureNextActionTodo(db, id, text, wanted))
-    } else if (text !== prev.nextAction) cols.push('nextActionTodoId = NULL') // texto novo sem vínculo: não aponta para a tarefa antiga
-  }
-  if ('whereLeftOff' in fields) cols.push(`whereLeftOffAt = '${now}'`)
-  if (!cols.length) return prev
-  params.push(id)
-  run(db, `UPDATE projects SET ${cols.join(', ')} WHERE id = ?`, params)
-  const next = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
-  const log = (kind: string, text: string | null): void =>
-    run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, kind, text, now])
-  if ('nextAction' in fields && next.nextAction !== prev.nextAction && next.nextAction) log('proxima_acao', next.nextAction)
-  if ('whereLeftOff' in fields && next.whereLeftOff !== prev.whereLeftOff && next.whereLeftOff) log('onde_parei', next.whereLeftOff)
-  if ('blocker' in fields && next.blocker !== prev.blocker) log('bloqueio', next.blocker ? `Bloqueado: ${next.blocker}${next.blockerNeed ? ` — precisa: ${next.blockerNeed}` : ''}` : 'Bloqueio resolvido')
-  if ('finishLine' in fields && next.finishLine !== prev.finishLine && next.finishLine) log('decisao', `Linha de chegada: ${next.finishLine}`)
-  return next
+  // Tudo numa transação síncrona: tarefa da próxima ação (pelo dono, tarefas), projeto e histórico ficam juntos ou
+  // não ficam (antes eram autocommits separados).
+  return tx((db) => {
+    const prev = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])
+    if (!prev) throw new Error(tt('db.projetoNaoEncontrado2'))
+    const cols: string[] = []
+    const params: (string | number | null)[] = []
+    const now = new Date().toISOString()
+    for (const [k, v] of Object.entries(fields)) {
+      if (!PROJECT_PATCHABLE.has(k)) continue
+      cols.push(`${k} = ?`)
+      params.push(typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v)
+    }
+    if ('nextAction' in fields) {
+      cols.push(`nextActionAt = '${now}'`)
+      // Vindo do usuário, a próxima ação vira (ou aponta para) uma tarefa do projeto.
+      const text = typeof fields.nextAction === 'string' ? fields.nextAction.trim() : ''
+      if (!text) cols.push('nextActionTodoId = NULL')
+      else if (opts.linkTodo) {
+        const wanted = typeof fields.nextActionTodoId === 'number' ? fields.nextActionTodoId : null
+        cols.push('nextActionTodoId = ?')
+        params.push(ensureNextActionTodo(db, id, text, wanted))
+      } else if (text !== prev.nextAction) cols.push('nextActionTodoId = NULL') // texto novo sem vínculo: não aponta para a tarefa antiga
+    }
+    if ('whereLeftOff' in fields) cols.push(`whereLeftOffAt = '${now}'`)
+    if (!cols.length) return prev
+    params.push(id)
+    run(db, `UPDATE projects SET ${cols.join(', ')} WHERE id = ?`, params)
+    const next = getOne<DbProject>(db, 'SELECT * FROM projects WHERE id = ?', [id])!
+    const log = (kind: string, text: string | null): void =>
+      run(db, 'INSERT INTO project_events (projectId, kind, text, createdAt) VALUES (?, ?, ?, ?)', [id, kind, text, now])
+    if ('nextAction' in fields && next.nextAction !== prev.nextAction && next.nextAction) log('proxima_acao', next.nextAction)
+    if ('whereLeftOff' in fields && next.whereLeftOff !== prev.whereLeftOff && next.whereLeftOff) log('onde_parei', next.whereLeftOff)
+    if ('blocker' in fields && next.blocker !== prev.blocker) log('bloqueio', next.blocker ? `Bloqueado: ${next.blocker}${next.blockerNeed ? ` — precisa: ${next.blockerNeed}` : ''}` : 'Bloqueio resolvido')
+    if ('finishLine' in fields && next.finishLine !== prev.finishLine && next.finishLine) log('decisao', `Linha de chegada: ${next.finishLine}`)
+    return next
+  })
 }
 
 export interface ProjectStatusPayload {

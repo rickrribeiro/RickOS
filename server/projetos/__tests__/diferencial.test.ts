@@ -5,8 +5,8 @@
  * git, rede nem arquivo: caminhos são sintéticos. Referência gerada ANTES de mover o código; regerar só com
  * mudança intencional: RICKOS_GRAVAR_REFERENCIA=1.
  *
- * O detector de autocommit fica como em produção (desligado): patchProject grava mais de uma vez fora de tx
- * (registrado em atomicidade-escritas.test.ts) e o diferencial compara comportamento, não atomicidade.
+ * O detector de autocommit fica ligado (modo de teste): desde a Fase 5b nenhuma operação do roteiro grava mais de
+ * uma vez fora de tx.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -28,7 +28,6 @@ async function proj() {
 it('Projetos: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {
   const q = await proj()
   const sql = await import('../../database/sql')
-  ;(await import('../../database/autocommit')).definirModoDoDetector('desligado')
   const tarefas = await import('../../tarefas/repo')
   const tt = await import('../../timetracker/repo')
   const leituras: unknown[] = []
