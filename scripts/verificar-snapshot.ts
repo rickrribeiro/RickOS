@@ -14,19 +14,16 @@
  * Saída: 0 aprovado; 1 falhou; 2 recusado antes de rodar (dependências/index); 3 aprovado, mas o index mudou durante a
  * validação (o próximo commit NÃO é o que foi validado).
  */
-import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { aprovacaoDe, arvoreDoIndex, commitDe, SnapshotRecusado, validarSnapshot, type Alvo, type Verificacao } from './snapshot/snapshot'
-import { pastaPadrao } from './tarefas/vagas'
+import { aprovacaoDe, arvoreDoIndex, commitDe, SnapshotRecusado, validarSnapshot, type Alvo } from './snapshot/snapshot'
+import { verificacoesPadrao } from './snapshot/verificacoes'
 
 const repo = path.resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
 const tem = (f: string): boolean => args.includes(f)
 const valor = (f: string): string | undefined => (args.indexOf(f) >= 0 ? args[args.indexOf(f) + 1] : undefined)
 
-function alterados(dir: string): string[] {
-  return execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], { cwd: dir, encoding: 'utf8' }).split('\n').filter(Boolean)
-}
+const autorizados = (): string[] => args.flatMap((a, i) => (args[i - 1] === '--autorizar' ? [a] : []))
 
 async function main(): Promise<number> {
   if (tem('--conferir')) {
@@ -38,33 +35,11 @@ async function main(): Promise<number> {
   }
   const rev = valor('--commit')
   const alvo: Alvo = rev ? { tipo: 'commit', rev, base: valor('--base') } : { tipo: 'index' }
-  const node = process.execPath
-  const vaga = (descricao: string, cmd: string[]): Verificacao['args'] => ['--import', 'tsx', path.join(repo, 'scripts/pesado.ts'), '--descricao', descricao, '--', ...cmd]
-  // a vaga é a da ORIGEM (o snapshot é outro caminho e teria outra pasta de vagas)
-  let tarefas: string | undefined
-  try {
-    tarefas = pastaPadrao(repo)
-  } catch {
-    tarefas = undefined
-  }
-  const envVaga = tarefas ? { RICKOS_TAREFAS_DIR: tarefas } : {}
   const rel = await validarSnapshot({
     repo,
     alvo,
     log: (m) => console.log(m),
-    verificacoes: (snap) => {
-      const tsx = path.join(snap.dir, 'node_modules/.bin/tsx')
-      const v: Verificacao[] = []
-      const verificar = [tsx, 'scripts/verificar.ts']
-      const escopo = valor('--escopo')
-      if (escopo) verificar.push('--escopo', escopo, ...args.flatMap((a, i) => (args[i - 1] === '--autorizar' ? ['--autorizar', a] : [])))
-      if (valor('--motor') === 'sqljs') verificar.push('--motor', 'sqljs')
-      v.push({ nome: 'verificar (typecheck, ratchet, arquitetura, relacionados)', cmd: node, args: vaga('verificar:snapshot', verificar), env: envVaga })
-      const lintaveis = alterados(snap.dir).filter((f) => /\.(ts|tsx|mjs|js)$/.test(f))
-      if (!tem('--sem-lint') && lintaveis.length) v.push({ nome: `eslint (${lintaveis.length} arquivo(s))`, cmd: path.join(snap.dir, 'node_modules/.bin/eslint'), args: ['--no-warn-ignored', ...lintaveis] })
-      if (!tem('--sem-privacidade')) v.push({ nome: 'check:privacy', cmd: node, args: ['scripts/checar-privacidade.mjs'] })
-      return v
-    }
+    verificacoes: (snap) => verificacoesPadrao(snap, repo, { escopo: valor('--escopo'), autorizados: autorizados(), motor: valor('--motor'), semLint: tem('--sem-lint'), semPrivacidade: tem('--sem-privacidade') })
   })
   for (const r of rel.resultados) if (!r.ok) console.log(r.saida.split('\n').slice(-60).join('\n'))
   if (rel.recusa) {

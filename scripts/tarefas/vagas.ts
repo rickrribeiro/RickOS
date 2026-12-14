@@ -36,18 +36,28 @@ export interface Opcoes {
 }
 
 /**
+ * `RICKOS_TAREFAS_REPO`: o repositório de ORIGEM quando o comando roda noutra pasta (snapshot de verificação,
+ * scripts/snapshot/snapshot.ts): as vagas continuam as da origem, com a mesma conferência de dono da pasta.
+ *
  * Pasta comum a todas as worktrees do repositório e gravável pelas sandboxes do Claude Code e do Codex
  * (verificado: o `.git` comum fica fora da área gravável do Codex; `/tmp` está dentro das duas):
  * `/tmp/rickos-tarefas-<uid>/<hash do git common dir>`. `/tmp` é compartilhado entre usuários, então a pasta
  * do usuário precisa ser dele, sem link simbólico e com modo 700 (`exigirPastaPropria`).
  */
-export function pastaPadrao(cwd = process.cwd()): string {
+export function pastaPadrao(cwd = process.env.RICKOS_TAREFAS_REPO ?? process.cwd()): string {
   if (process.env.RICKOS_TAREFAS_DIR) return path.resolve(process.env.RICKOS_TAREFAS_DIR)
   const comum = fs.realpathSync(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim())
   const base = process.platform === 'win32' ? os.tmpdir() : '/tmp'
   const usuario = typeof process.getuid === 'function' ? String(process.getuid()) : os.userInfo().username
   return path.join(base, `rickos-tarefas-${usuario}`, crypto.createHash('sha256').update(comum).digest('hex').slice(0, 16))
 }
+
+/**
+ * Fila nomeada com UMA vaga (ex.: 'integracao': integrações de tarefas em série no mesmo repositório), ao lado das
+ * vagas de tarefa pesada e com a mesma trava. Separada delas: uma integração segura a fila enquanto a validação dela
+ * ocupa uma vaga pesada, sem deadlock.
+ */
+export const pastaDaFila = (nome: string, cwd?: string): string => path.join(pastaPadrao(cwd), `fila-${nome.replace(/[^a-z0-9-]/gi, '')}`)
 
 /** Cria (ou confere) a pasta: dona = este usuário, não é link simbólico, sem acesso de outros. */
 export function exigirPastaPropria(dir: string): void {

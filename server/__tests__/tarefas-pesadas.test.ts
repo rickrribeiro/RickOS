@@ -149,6 +149,15 @@ describe('tarefas pesadas · vagas entre sessões', { timeout: 120_000 }, () => 
       const p = pastaPadrao(ROOT)
       assert.match(p, process.platform === 'win32' ? /rickos-tarefas-/ : /^\/tmp\/rickos-tarefas-[^/]+\/[0-9a-f]{16}$/)
       assert.equal(pastaPadrao(path.join(ROOT, 'server')), p, 'mesmo repositório, mesmo lugar')
+      // comando rodando noutra pasta (snapshot de verificação): RICKOS_TAREFAS_REPO aponta a origem → mesmas vagas
+      process.env.RICKOS_TAREFAS_REPO = ROOT
+      try {
+        assert.equal(pastaPadrao(), p)
+      } finally {
+        delete process.env.RICKOS_TAREFAS_REPO
+      }
+      const { pastaDaFila } = await import('../../scripts/tarefas/vagas')
+      assert.equal(pastaDaFila('integracao', ROOT), path.join(p, 'fila-integracao'), 'fila nomeada ao lado das vagas, separada delas')
     } finally {
       if (antes !== undefined) process.env.RICKOS_TAREFAS_DIR = antes
     }
