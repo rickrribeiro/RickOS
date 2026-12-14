@@ -1,9 +1,7 @@
 [
  "ciclo-de-arquivos | server/database/queries.ts, server/i18n/index.ts -> -",
- "ciclo-de-arquivos | server/memory/integrations.ts, server/services/news.ts -> -",
  "ciclo-de-arquivos | src/modules/chats/components/AiPanel.tsx, src/modules/chats/components/ChatView.tsx -> -",
  "ciclo-de-arquivos | src/modules/estudos/v2/CurriculoV2.tsx, src/modules/estudos/v2/FormacaoV2.tsx, src/modules/estudos/v2/UnidadeV2.tsx -> -",
- "ciclo-de-modulos | memoria, noticias -> -",
  "dominio-para-hub | server/aiconv/runner.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/agentRelay.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/ai.ts -> shared/prompts/catalogo.ts",
@@ -140,7 +138,6 @@
  "dominio-para-hub | src/modules/travel/pages/DestinationsPage.tsx -> src/types/index.ts",
  "dominio-para-hub | src/modules/travel/store/tripStore.ts -> src/types/index.ts",
  "dominio-para-shell-ou-integrador | src/modules/settings/components/ModulesSection.tsx -> src/navigation.ts",
- "interno-de-outro-dominio | server/memory/integrations.ts -> server/services/news.ts",
  "interno-de-outro-dominio | server/services/delegation.ts -> server/aiconv/git.ts",
  "interno-de-outro-dominio | server/services/news.ts -> server/memory/integrations.ts",
  "interno-de-outro-dominio | server/services/projectHub.ts -> server/services/google.ts",

@@ -184,7 +184,8 @@ import { startChatsEngine, stopChatsEngine } from './chats/sync'
 import { schedulerTick as flightsTick, bootFlights } from './flights/runner'
 import { encodeSecret, decodeSecret, SERVER_ONLY_KEYS } from './services/secrets'
 import { legacySecrets } from './configuracoes'
-import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, setNewsCategories } from './services/news'
+import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, newsReadingEvidence, setNewsCategories } from './services/news'
+import { ligarEvidenciaDasNoticias } from './memory/integrations'
 import { broadcast } from './events'
 import { notify, notificationsChanged } from './services/notifications'
 import { suggestProjects, ignoreProjectSuggestion, restoreProjectSuggestions } from './services/projectScan'
@@ -977,6 +978,9 @@ async function resolveClaudeCommand(projectId?: number): Promise<string> {
 }
 
 // Automações (server/automacoes): os motores leem outros domínios por portas, ligadas aqui até eles terem API pública.
+// Memória Pessoal: a produção de sugestões a partir das Notícias lê a evidência pelo módulo Notícias (sem ciclo).
+ligarEvidenciaDasNoticias(newsReadingEvidence)
+
 configurarAutomacoes({
   branches: async () => (await cachedScan(30 * 60 * 1000)).branches,
   orcamentos: (mes) => getBudgets(mes),
