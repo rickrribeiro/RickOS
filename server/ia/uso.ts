@@ -41,3 +41,33 @@ export async function recordAiUsage(u: AiUsageInput): Promise<void> {
 export function reatribuirProjetoDoUsoNaTransacao(c: Conexao, de: number, para: number): void {
   gravarAgora(c, 'UPDATE ai_usage SET projectId = ? WHERE projectId = ?', [para, de])
 }
+
+/** Leitura para a tela de uso (Configurações → IA), com o nome do projeto quando houver. */
+export interface DbAiUsage {
+  id: number
+  createdAt: string
+  source: string
+  projectId: number | null
+  projectName: string | null
+  projectColor: string | null
+  model: string | null
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheCreationTokens: number
+  costUsd: number
+  durationMs: number | null
+  numTurns: number | null
+  isError: number
+}
+/** Execuções no intervalo [from, to) (ISO), com o nome do projeto quando houver. */
+export async function getAiUsage(from: string, to: string): Promise<DbAiUsage[]> {
+  const db = await conexao()
+  return db.all<DbAiUsage>(
+    `SELECT u.*, p.name AS projectName, p.color AS projectColor
+       FROM ai_usage u LEFT JOIN projects p ON p.id = u.projectId
+      WHERE u.createdAt >= ? AND u.createdAt < ?
+      ORDER BY u.createdAt DESC`,
+    [from, to]
+  )
+}

@@ -1,7 +1,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { getProjects, getProjectRepos } from '../projetos/repo'
 
 /**

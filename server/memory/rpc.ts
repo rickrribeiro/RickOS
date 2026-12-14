@@ -1,6 +1,6 @@
 import type { FeedbackVerdict, MemoryFilter, MemoryInput, MemoryStatus, ProposedMemory, RelationKind, SuggestionFilter } from '../../shared/memory'
 import { RELATION_KINDS } from '../../shared/memory'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { broadcast } from '../events'
 import { callsToday } from './ai'
 import { analyzeMemories, extractFromText } from './agent'

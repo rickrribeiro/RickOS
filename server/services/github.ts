@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { replaceGithubIssues, upsertGithubIssues, getGithubIssues, markIssueOnGithub, DbGithubIssue } from '../projetos/issues'
 import { ambienteMinimo, executarPrograma, FalhaDePrograma } from '../processos'
 import os from 'os'

@@ -1,6 +1,6 @@
 import type { MemoryType, Sensitivity } from '../../shared/memory'
 import { MEMORY_TYPES, SENS_RANK, SENSITIVITIES } from '../../shared/memory'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 
 /**
  * Política de acesso da Memória Pessoal — DENY BY DEFAULT.

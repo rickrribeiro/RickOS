@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { getGithubIssues } from '../projetos/issues'
 import { getProjects, getProject, getProjectRepos, getProjectNumbers, getProjectMilestones, getProjectCycles, patchProject, addProjectEvent, getProjectCycle, setCycleChangelog, DbProject, DbProjectCycle } from '../projetos/repo'
 import { getTodos } from '../tarefas/publico'

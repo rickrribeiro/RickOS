@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { getTransactions, bulkInsertTransactions, applyExternalTransactionUpdate, DbTransaction, getInvestments, createInvestment, setInvestmentValue, closeInvestment, setInvestmentExternal, getInvestmentLatest, upsertExternalAccount, assignAccountToUnlinked, setTransactionInvestmentFlag, upsertInvestmentMovements, DbInvestmentMovement } from '../financas/repo'
 import { decodeSecret } from './secrets'
 import {

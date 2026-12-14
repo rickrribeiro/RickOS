@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import type { ProposedMemory, SuggestionOp } from '../../shared/memory'
 import { SENS_RANK, normText } from '../../shared/memory'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import type { MemoryAiOp } from './ai'
 import { callAi, chamadaDeExtracao, parseJsonObject } from './ai'
 import type { ConsumeRule, ProduceRule } from './policy'

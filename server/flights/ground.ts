@@ -1,5 +1,5 @@
 import type { GroundEstimate, LocationRef, NearbyAirport } from '../../shared/flights'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { airportsNear, getAirport, haversineKm, refCenter } from './geo'
 import * as repo from './repo'
 

@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { recordAiUsage } from '../../database/queries'
+import { recordAiUsage } from '../uso'
 import { tt } from '../../i18n'
 import { API, http_, tokenDeAcesso } from '../chatgpt/conta'
 import type { MotorExecutor } from './tipos'

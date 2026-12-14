@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import type { ConsumeRule, MemoryPolicy } from './policy'
 import { POLICY_VERSION, getPolicy, loadOverrides, narrowConsume, resolveConsume } from './policy'
 import { currentOwner, exec, nowIso, one, touchUsageSync } from './repo'

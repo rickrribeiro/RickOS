@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { broadcast } from '../events'
 import { notify } from '../services/notifications'
 import { AiBudgetError } from './ai'

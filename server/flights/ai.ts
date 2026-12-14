@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import type { AiDraft, FlightMonitor, MonitorConfig } from '../../shared/flights'
 import { defaultMonitorConfig, formatMoney, toMinor } from '../../shared/flights'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { executarChamada } from '../ia/gateway'
 import type { ParamsDe } from '../../shared/prompts/catalogo'
 import { todayLocal } from './dates'

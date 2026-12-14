@@ -1,6 +1,6 @@
 import os from 'os'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { montarChamada } from '../ia/gateway'
 import { criarMotor } from '../ia/motores'
 

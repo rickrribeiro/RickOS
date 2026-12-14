@@ -9,7 +9,7 @@
  *   `memory:produceNews`, só quando o usuário clica em "Sugerir memórias".
  */
 import { GoogleGenAI, Type } from '@google/genai'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { decodeSecret } from './secrets'
 import { broadcast } from '../events'
 import { newsDigestContext } from '../memory/integrations'

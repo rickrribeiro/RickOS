@@ -1,4 +1,4 @@
-import { conexao, gravarAgora, type Conexao } from './database/sql'
+import { conexao, gravarAgora, tx, type Conexao } from './database/sql'
 import { LEGACY_PREFIX, SENSITIVE_KEYS } from './services/secrets'
 
 /**
@@ -19,6 +19,22 @@ export async function setSetting(key: string, value: string): Promise<void> {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     [key, value]
   )
+}
+
+/** Várias chaves que formam um estado só (ex.: "última sincronização" + "último erro"): gravam juntas ou nada. */
+export async function setSettings(entries: Record<string, string>): Promise<void> {
+  await tx((db) => {
+    for (const [key, value] of Object.entries(entries))
+      db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, value])
+  })
+}
+
+export async function getAllSettings(): Promise<Record<string, string>> {
+  const db = await conexao()
+  const rows = db.all<{ key: string; value: string }>('SELECT key, value FROM settings')
+  const out: Record<string, string> = {}
+  for (const r of rows) out[r.key] = r.value
+  return out
 }
 
 /**

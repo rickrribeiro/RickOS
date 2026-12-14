@@ -113,7 +113,7 @@ export async function executarPrompt(p: PedidoBruto): Promise<Bruto> {
     return { status: 'seco', erro: null, bruta: '', efetivo, metricas: { ...metricas, observacao: 'execução seca: nada foi enviado ao modelo' }, arquivos }
   }
 
-  const q = await import('../../database/queries')
+  const q = { ...(await import('../../configuracoes')), ...(await import('../../ia/chamadas')) }
   const { executarChamada } = await import('../../ia/gateway')
   const captura = fs.mkdtempSync(path.join(dataDir, 'captura-'))
   await q.setSetting('codex_command', WRAPPER)

@@ -6,7 +6,7 @@ import { emitirTokenDoHook, revogarTokenDoHook, tokenDoHook } from '../seguranca
 import { canonico, contidoEm, lerArquivoContido, lerPontasDoArquivoContido } from '../arquivosSeguros'
 import { mesmoCaminho, pastaDoProjeto } from '../projetos/caminhos'
 import { localizarTranscript } from '../aiconv/publico'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { getProjects, getProject, patchProject, addProjectEvent, DbProject } from '../projetos/repo'
 import { gitQuiet } from './gitscan'
 import { broadcast } from '../events'

@@ -1,5 +1,5 @@
 import fs from 'fs'
-import { recordAiUsage } from '../database/queries'
+import { recordAiUsage } from '../ia/uso'
 import { tt } from '../i18n'
 import { ambienteDoAgente, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
 import { FalhaDePrograma, iniciarPrograma } from '../processos'

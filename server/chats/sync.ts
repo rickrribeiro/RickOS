@@ -1,7 +1,7 @@
 import type { ChatsStatus, ProviderState } from '../../shared/chats'
 import { NO_CAPABILITIES } from '../../shared/chats'
 import { broadcast } from '../events'
-import { getSetting, setSetting, setSettings } from '../database/queries'
+import { getSetting, setSetting, setSettings } from '../configuracoes'
 import { notify } from '../services/notifications'
 import { agentDetails, agentOnline } from './agentRelay'
 import { K, loadConfig } from './config'
