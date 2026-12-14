@@ -111,6 +111,8 @@ Exceções explícitas: `escritasIndependentes(motivo, fn)`, com motivo obrigat�
 `server/__tests__/arquitetura-banco.test.ts` (que também proíbe `tx(async` e controle de transação fora da camada).
 Hoje: as podas idempotentes de notificações e do histórico de buscas de hospedagem, e os desfechos dos jobs/lotes
 da memória (gravados depois de E/S de IA; a retomada vem da reconciliação de interrompidos).
+Os agentes agendados e as regras também têm a sua (reivindicação antes da IA e desfecho depois; avisos
+independentes): política por job em [`confiabilidade.md`](confiabilidade.md).
 
 ### Linux e Windows
 
