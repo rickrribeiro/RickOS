@@ -1,6 +1,4 @@
 [
- "ciclo-de-arquivos | src/modules/chats/components/AiPanel.tsx, src/modules/chats/components/ChatView.tsx -> -",
- "ciclo-de-arquivos | src/modules/estudos/v2/CurriculoV2.tsx, src/modules/estudos/v2/FormacaoV2.tsx, src/modules/estudos/v2/UnidadeV2.tsx -> -",
  "dominio-para-hub | server/aiconv/runner.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/agentRelay.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/ai.ts -> shared/prompts/catalogo.ts",

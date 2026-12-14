@@ -22,3 +22,14 @@ Padrões que resolveram:
 3. **Plataforma que precisa de código de domínio** (passos de migração): o domínio entrega pelo manifesto.
 4. **Domínio A precisa reagir a um evento de B, e B já depende de A**: B publica (registro de ouvintes na API
    pública dele) e A assina; ou a composição do servidor liga a função (porta), quando o import direto fecharia um ciclo.
+
+## Ciclos entre arquivos (Fase 5, Onda 6)
+
+| Ciclo | Causa | Solução |
+|---|---|---|
+| `database/queries.ts` ↔ `i18n` | import de `tt` que sobrou depois que os domínios saíram do hub | import removido (o hub ficou só com plataforma) |
+| `chats/components/AiPanel.tsx` ↔ `ChatView.tsx` | `ConfirmSend` morava em `ChatView`, mas só o painel de IA e o lote o usam | `ConfirmSend.tsx` próprio |
+| `estudos/v2/FormacaoV2.tsx` ↔ `CurriculoV2.tsx` / `UnidadeV2.tsx` | a tela-mãe exportava `rodando`/`StatusRun` para as filhas | `v2/StatusRun.tsx` (a mãe importa as filhas; as filhas, só o componente) |
+
+5. **Componente compartilhado por irmãos que mora dentro do pai**: arquivo próprio; o pai importa os filhos, nunca
+   o contrário.
