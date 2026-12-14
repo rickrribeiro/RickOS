@@ -198,7 +198,6 @@ import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
 import { modulosDoServidor } from './modulos'
-import { registerLinksRpc } from './links/rpc'
 import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
 import { memoryTick } from './memory/jobs'
@@ -965,9 +964,7 @@ ipcMain.handle('tripDocs:set', (_, tripId: number, item: string, checked: number
 // IA library (skills / agents / executions): módulo agentes (server/agentes/manifesto.ts).
 
 
-// ── IPC: Links ────────────────────────────────────────────────────────────────
-// Links V2: canais `links:*` (server/links/rpc.ts), inclusive os seis legados, que passam pelo repositório V2.
-registerLinksRpc((channel, fn) => ipcMain.handle(channel, fn))
+// Links V2: canais `links:*` registrados pelo módulo links (server/links/manifesto.ts).
 
 // ── IPC: Estudos (Learning OS) ────────────────────────────────────────────────
 ipcMain.handle('study:topics', () => getStudyTopics())

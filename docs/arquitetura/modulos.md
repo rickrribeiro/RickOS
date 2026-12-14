@@ -9,6 +9,12 @@ Cada módulo declara o que traz em manifestos estáticos, um por lado:
 
 Migrações por módulo entram no manifesto do servidor na entrega 3.7.
 
+`passosDeMigracaoLegada` (servidor, opcional): código de migrações **centrais antigas** de `db.ts` (por `PRAGMA
+user_version`) que dependem do módulo. Número e rótulo ficam congelados em `db.ts`, que chama
+`passoDeMigracaoLegada(n)`; o código vem do manifesto, pelo mesmo carregamento dinâmico dos manifestos, para a
+plataforma de banco não importar o domínio. Número repetido entre módulos é recusado pelo registro; passo ausente é
+erro alto na abertura. Só para migrações que já existem (Links V2: 50–52); migração nova vai em `migracoes`.
+
 ## Registro
 
 - Raízes de composição: `server/modulos.ts` e `src/modulos/index.ts`. **Uma linha por módulo, em ordem

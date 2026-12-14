@@ -8,13 +8,12 @@ import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
-import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../links/migracao'
 import { endurecerPermissoes } from '../permissoes'
 import type { BancoSql } from './bancoSql'
 import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
 import { exigirPastaNaoSincronizada } from './pastaSincronizada'
 import * as nativo from './nativo'
-import { aplicarMigracoesDeModulos, migracoesDeModulos, prepararMigracoesDeModulos } from './migracoesDeModulos'
+import { aplicarMigracoesDeModulos, migracoesDeModulos, passoDeMigracaoLegada, prepararMigracoesDeModulos } from './migracoesDeModulos'
 
 /** sql.js (em memória, arquivo inteiro a cada gravação) ou node:sqlite (nativo, WAL). Ver motorDoBanco(). */
 export type MotorBanco = 'sqljs' | 'nativo'
@@ -716,18 +715,19 @@ const MIGRATIONS: Migration[] = [
   {
     version: 50,
     label: 'Links V2: finalidade, arquivamento, metadados, busca e tags reutilizáveis (LK-102)',
-    // Aditiva, num SAVEPOINT; erro inesperado propaga (nada de try/catch genérico). Ver server/links/migracao.ts.
-    run: (db) => migrarLinksV2(db)
+    // Aditiva, num SAVEPOINT; erro inesperado propaga (nada de try/catch genérico). Código: server/links/migracao.ts,
+    // entregue pelo manifesto do módulo links (passosDeMigracaoLegada), para o banco não importar o domínio.
+    run: (db) => passoDeMigracaoLegada(50)(db)
   },
   {
     version: 51,
     label: 'Links V2: origem das importações (importId, originGroup) (LK-303)',
-    run: (db) => migrarLinksV2Importacao(db)
+    run: (db) => passoDeMigracaoLegada(51)(db)
   },
   {
     version: 52,
     label: 'Links V2: recorrência, consumo e fila prioritária (L4)',
-    run: (db) => migrarLinksV2Rotina(db)
+    run: (db) => passoDeMigracaoLegada(52)(db)
   },
   {
     version: 53,

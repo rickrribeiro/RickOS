@@ -122,15 +122,30 @@ export function ordenarMigracoes(modulos: readonly MigracoesDoModulo[]): Migraca
 // ── Fonte das migrações (os manifestos dos módulos) ────────────────────────────────────────────────────────────
 
 let carregadas: MigracaoOrdenada[] | null = null
+let passosLegados: ReadonlyMap<number, (db: BancoSql) => void> | null = null
 
 /**
  * Lê as migrações dos manifestos (server/modulos.ts) e valida. Import dinâmico: o banco não depende, em tempo de
  * carga, do código dos módulos (sem ciclo). Chamado na abertura do banco e por quem precisa de `versaoAlvo()`.
  */
 export async function prepararMigracoesDeModulos(): Promise<void> {
-  if (carregadas) return
+  if (carregadas && passosLegados) return
   const { modulosDoServidor } = await import('../modulos')
-  carregadas = ordenarMigracoes(modulosDoServidor().map((m) => ({ modulo: m.id, migracoes: m.migracoes ?? [] })))
+  const modulos = modulosDoServidor()
+  // o registro já recusa o mesmo número em dois módulos (identidade `passoDeMigracaoLegada`)
+  passosLegados ??= new Map(modulos.flatMap((m) => Object.entries(m.passosDeMigracaoLegada ?? {}).map(([v, f]) => [Number(v), f] as const)))
+  carregadas ??= ordenarMigracoes(modulos.map((m) => ({ modulo: m.id, migracoes: m.migracoes ?? [] })))
+}
+
+/**
+ * Passo de uma migração central antiga que roda código de um módulo (`passosDeMigracaoLegada` do manifesto). Falta
+ * = erro alto: rodar a migração sem o passo deixaria o banco no nível novo com os dados velhos.
+ */
+export function passoDeMigracaoLegada(versao: number): (db: BancoSql) => void {
+  if (!passosLegados) throw new ErroDeMigracao('migrações de módulo não carregadas: chame prepararMigracoesDeModulos() antes de abrir o banco')
+  const passo = passosLegados.get(versao)
+  if (!passo) throw new ErroDeMigracao(`a migração central v${versao} precisa do passo de um módulo e nenhum manifesto o declara; nada foi gravado`)
+  return passo
 }
 
 /** Só testes e ferramentas: usa esta lista no lugar dos manifestos (null volta a ler dos manifestos). */
