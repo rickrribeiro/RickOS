@@ -23,6 +23,7 @@ async function dom() {
 
 it('Onda 5 (viagens, estadias, CRM, issues, calendário): mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {
   const q = await dom()
+  ;(await import('../flights/publico')).ligarPassagensAsViagens() // como no boot (registerFlightRpc)
   const leituras: unknown[] = []
   const ler = async (nome: string, f: () => Promise<unknown>): Promise<void> => void leituras.push([nome, await f()])
 

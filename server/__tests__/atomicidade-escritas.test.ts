@@ -208,6 +208,45 @@ describe('time tracker · começar uma tarefa', () => {
   })
 })
 
+describe('viagens · apagar uma viagem', () => {
+  // como no boot: Passagens se liga à exclusão de viagens ao registrar os canais dela
+  before(async () => (await import('../flights/publico')).ligarPassagensAsViagens())
+  const montar = async (): Promise<number> => {
+    const t = await viagens.createTrip(null, 'Destino sintético', null, null, null, 'BRL', 'planned')
+    await viagens.setTripDocument(t.id, 'passaporte', 1)
+    await viagens.setTripDocument(t.id, 'visto', 0)
+    await inserir("INSERT INTO flight_monitors (name, tripId, config, createdAt, updatedAt) VALUES ('monitor sintético', ?, '{}', 'x', 'x')", [t.id])
+    await inserir("INSERT INTO flight_watches (tripId, origin, destination) VALUES (?, 'AAA', 'BBB')", [t.id])
+    return t.id
+  }
+  const restos = (id: number): Promise<unknown> =>
+    sql.ler((c) => ({
+      viagem: c.one<{ n: number }>('SELECT COUNT(*) AS n FROM trips WHERE id = ?', [id])!.n,
+      documentos: c.one<{ n: number }>('SELECT COUNT(*) AS n FROM trip_documents WHERE tripId = ?', [id])!.n,
+      monitores: c.all<{ tripId: number | null }>("SELECT tripId FROM flight_monitors WHERE name = 'monitor sintético'").filter((m) => m.tripId === id).length,
+      alertas: c.one<{ n: number }>('SELECT COUNT(*) AS n FROM flight_watches WHERE tripId = ?', [id])!.n,
+      fkCheck: c.all('PRAGMA foreign_key_check').length
+    }))
+  for (const fk of ['OFF', 'ON'] as const) {
+    it(`com foreign_keys ${fk}: documentos e alertas antigos saem, monitores perdem o vínculo, nada órfão`, async () => {
+      // Antes da Fase 5b, com as FKs desligadas (padrão), os documentos da viagem ficavam órfãos.
+      const id = await montar()
+      const banco = await dbm.getDb()
+      banco.run(`PRAGMA foreign_keys = ${fk}`)
+      try {
+        await viagens.deleteTrip(id)
+      } finally {
+        banco.run('PRAGMA foreign_keys = OFF')
+      }
+      assert.deepEqual(await restos(id), { viagem: 0, documentos: 0, monitores: 0, alertas: 0, fkCheck: 0 })
+    })
+  }
+  it('interrompida na exclusão da viagem, nada fica gravado', async () => {
+    const id = await montar()
+    await interrompido('BEFORE DELETE ON trips', () => viagens.deleteTrip(id))
+  })
+})
+
 rodarCasos('atomicidade · finanças', [
   {
     nome: 'deleteCategory',

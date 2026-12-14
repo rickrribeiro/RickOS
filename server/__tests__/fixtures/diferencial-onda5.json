@@ -148,8 +148,8 @@
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "flight_watches": {
-    "linhas": 1,
-    "sha256": "02d6780dbc77144c7e608f7bece7d8a02bcca197c794a59d9401ba6429f86634"
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "github_issues": {
     "linhas": 2,
@@ -528,8 +528,8 @@
     "sha256": "4f75b248148eaffd93a4bf73766800cbb357e7db3b4380ce5096eb3f9b343b03"
   },
   "trip_documents": {
-    "linhas": 2,
-    "sha256": "8d1f4c566941535a9d68f65b7c1934c0782762b5b223006eed90254550a91165"
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "trips": {
     "linhas": 1,

@@ -1,5 +1,6 @@
 import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
 import { escritasIndependentes } from '../database/autocommit'
+import { limparDependentesDaViagemNaTransacao } from './publico'
 
 /**
  * Viagens: viagens, checklist de documentos, alertas de voo antigos e estadias (favoritos, monitores, histórico de preço e de busca); tabelas do módulo viagens.
@@ -76,9 +77,17 @@ export async function updateTrip(
     [origin, destination, startDate, endDate, budget, currency, status, id]
   )
 }
+/**
+ * Apaga a viagem com o que depende dela, numa transação: checklist de documentos (só linhas; não há arquivo físico) e
+ * o que os dependentes registraram em `aoApagarViagem` (Passagens: monitores e alertas antigos). Os filhos saem explicitamente para o resultado não depender de PRAGMA
+ * foreign_keys (antes, com as FKs desligadas, os documentos ficavam órfãos).
+ */
 export async function deleteTrip(id: number): Promise<void> {
-  const db = await conexao()
-  run(db, 'DELETE FROM trips WHERE id = ?', [id])
+  await tx((db) => {
+    run(db, 'DELETE FROM trip_documents WHERE tripId = ?', [id])
+    limparDependentesDaViagemNaTransacao(db, id)
+    run(db, 'DELETE FROM trips WHERE id = ?', [id])
+  })
 }
 
 // ── Trip documents (per-trip checklist) ─────────────────────────────────────────
