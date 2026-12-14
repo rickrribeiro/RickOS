@@ -209,7 +209,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
+}).catch((e) => console.error('[rickOS] inicialização:', e))
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()

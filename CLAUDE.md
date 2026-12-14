@@ -11,6 +11,7 @@ npm run dev        # Development: servidor :4320 + Vite :5320 + Electron (só cl
 npm run dev:web    # Development: servidor (tsx watch) em :4320 + Vite em http://127.0.0.1:5320, dados em .rickos-dev/dados
 npx tsc -p tsconfig.node.json --noEmit   # typecheck servidor + electron
 npx tsc -p tsconfig.web.json  --noEmit   # typecheck front
+npm run lint       # promessas sem tratamento (typescript-eslint com tipos): erro no servidor/electron; no front, teto que só desce
 npm run build:web && npm start           # produção web (dist/ + dist-server/)
 npm run screenshots                      # prints desktop×celular×skins em docs/screenshots/ (exige dev:web rodando)
 ```

@@ -26,6 +26,7 @@
     "bench:persistencia": "node --import tsx scripts/pesado.ts --exclusiva --descricao bench:persistencia -- tsx scripts/bench/persistencia.ts",
     "bench:final": "node --import tsx scripts/pesado.ts --exclusiva --descricao bench:final -- tsx scripts/bench/final.ts",
     "backup": "tsx scripts/backup.ts",
+    "lint": "eslint . --max-warnings 202",
     "test": "node --import tsx scripts/pesado.ts --descricao 'npm test' -- tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/*.test.ts server/*/__tests__/*.test.ts",
     "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
     "test:nativo": "RICKOS_MOTOR_BANCO=nativo npm test",
@@ -66,10 +67,12 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "eslint": "^10.17.0",
     "playwright": "^1.65.0",
     "sql.js": "^1.12.0",
     "tsx": "^4.23.15",
     "typescript": "^5.3.3",
+    "typescript-eslint": "^8.75.0",
     "vite": "^7.3.8"
   },
   "build": {
