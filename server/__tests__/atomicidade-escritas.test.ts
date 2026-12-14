@@ -494,24 +494,23 @@ rodarCasos('atomicidade · multi-domínio', [
   }
 ])
 
-describe('fusão de projetos · comportamento atual registrado (Fase 5, não corrigido)', () => {
-  it('falha ao mover uma tabela vinculada é engolida (try/catch de "tabela ausente"): a fusão conclui e os marcos do antigo ficam órfãos', async () => {
-    // BUG registrado: o try/catch por tabela em absorbProject existe para banco antigo sem a tabela, mas engole
-    // QUALQUER erro. Se mover project_milestones falhar, a fusão segue e apaga o projeto antigo; os marcos dele ficam
-    // apontando para um projeto que não existe (órfãos, fora da interface; o reparo de órfãos os encontra).
-    // Correção sugerida (Fase 6): só ignorar "no such table". Este teste documenta o atual.
+describe('fusão de projetos · falha ao mover uma tabela vinculada', () => {
+  it('desfaz a fusão inteira: nada de órfãos, o projeto antigo continua lá, e o erro chega a quem chamou', async () => {
+    // Antes da Fase 5b um try/catch por tabela engolia o erro: a fusão concluía e os marcos do antigo ficavam órfãos.
     const destino = await projeto()
     const antigo = await projeto()
     await inserir("INSERT INTO project_milestones (projectId, title, createdAt) VALUES (?, 'marco do antigo', '2026-01-01T00:00:00.000Z')", [antigo.id])
-    await sql.tx((c) => c.run(`CREATE TRIGGER teste_interromper BEFORE UPDATE ON project_milestones BEGIN SELECT RAISE(ABORT, 'interrompido pelo teste'); END`))
-    try {
-      await projetos.absorbProject(destino.id, antigo.id) // não rejeita
-    } finally {
-      await sql.tx((c) => c.run('DROP TRIGGER IF EXISTS teste_interromper'))
-    }
+    await inserir("INSERT INTO todos (title, projectId, createdAt) VALUES ('tarefa do antigo', ?, '2026-01-01T00:00:00.000Z')", [antigo.id])
+    await interrompido('BEFORE UPDATE ON project_milestones', () => projetos.absorbProject(destino.id, antigo.id))
     const marcos = await sql.ler((c) => c.all<{ projectId: number }>("SELECT projectId FROM project_milestones WHERE title = 'marco do antigo'"))
-    assert.deepEqual(marcos, [{ projectId: antigo.id }], 'comportamento mudou: atualize o registro (e o PROGRESSO da Fase 5)')
-    assert.equal(await sql.ler((c) => c.one<{ n: number }>('SELECT COUNT(*) AS n FROM projects WHERE id = ?', [antigo.id])!.n), 0)
+    assert.deepEqual(marcos, [{ projectId: antigo.id }])
+    await projetos.absorbProject(destino.id, antigo.id)
+    const depois = await sql.ler((c) => ({
+      marcos: c.all<{ projectId: number }>("SELECT projectId FROM project_milestones WHERE title = 'marco do antigo'"),
+      tarefas: c.all<{ projectId: number }>("SELECT projectId FROM todos WHERE title = 'tarefa do antigo'"),
+      antigo: c.one<{ n: number }>('SELECT COUNT(*) AS n FROM projects WHERE id = ?', [antigo.id])!.n
+    }))
+    assert.deepEqual(depois, { marcos: [{ projectId: destino.id }], tarefas: [{ projectId: destino.id }], antigo: 0 })
   })
 })
 

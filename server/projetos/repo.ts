@@ -13,9 +13,8 @@ import { TASK_WITH_TAG_SQL, type DbTaskWithTag } from '../timetracker/publico'
 /**
  * Persistência de Projetos (projetos, repositórios de workspace, marcos, situação/próxima ação, histórico, ciclos,
  * notas, vínculos, números e delegações; tabelas do módulo `projetos`). Movido de server/database/queries.ts sem
- * mudança de comportamento (Fase 5, Onda 4; diferencial em __tests__/diferencial.test.ts). Bugs conhecidos ficaram
- * como estavam e estão registrados nos testes (patchProject sem tx; retorno de saveProjectNote 'decisao'; try/catch
- * de absorbProject).
+ * mudança de comportamento (Fase 5, Onda 4; diferencial em __tests__/diferencial.test.ts). Os bugs registrados
+ * na Fase 5 foram corrigidos na Fase 5b, cada um com teste.
  */
 
 function getOne<T>(db: Conexao, sql: string, params: (string | number | null)[] = []): T | null {
@@ -247,13 +246,10 @@ export async function absorbProject(targetId: number, sourceId: number): Promise
   const texts = ABSORB_TEXT_FIELDS.map(([k, label]) => [label, source[k]] as const).filter(([, v]) => typeof v === 'string' && v.trim())
   await tx((c) => {
     const exec = (sql: string, params: (string | number | null)[]): void => void c.run(sql, params)
-    for (const t of PROJECT_REF_TABLES) {
-      try {
-        exec(`UPDATE ${t} SET projectId = ? WHERE projectId = ?`, [targetId, sourceId])
-      } catch {
-        // tabela ausente em banco antigo
-      }
-    }
+    // Todas as tabelas da lista nascem em schema.ts, que roda no boot antes das migrações: não existe mais "tabela
+    // ausente". Qualquer erro aqui é falha real e desfaz a fusão inteira (antes um try/catch o engolia e o projeto
+    // antigo era apagado deixando linhas órfãs).
+    for (const t of PROJECT_REF_TABLES) exec(`UPDATE ${t} SET projectId = ? WHERE projectId = ?`, [targetId, sourceId])
     // configurações que o destino ainda não tem
     if (!target.claudeCommand && source.claudeCommand) exec('UPDATE projects SET claudeCommand = ? WHERE id = ?', [source.claudeCommand, targetId])
     if (target.workTagId == null && source.workTagId != null)
