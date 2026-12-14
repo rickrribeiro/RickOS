@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Medição de uma máquina para a Fase 6C (Compute): quanto custa preparar, validar e transferir um commit do rickOS.
- * Arquivo único, sem dependências além de Node e git, e não precisa do rickOS rodando. Roda em Linux, WSL2 e macOS.
+ * Medição de uma máquina para a Fase 6C (Compute), PERFIL rickOS: quanto custa preparar, validar e transferir um commit
+ * do rickOS. É referência de infraestrutura e de carga pequena; tarefas de outros projetos (e cargas sintéticas longas)
+ * se medem com medir-tarefas.mjs. Sem dependências além de Node e git; não precisa do rickOS rodando.
  *
- *   node medir-maquina.mjs --commit <sha completo> [opções]
+ *   node medir-maquina.mjs --commit <sha completo> --origem <url|caminho> [opções]
  *
  *   --commit <sha>             OBRIGATÓRIO: o mesmo commit publicado nas duas máquinas (nunca "main")
  *   --origem <url|caminho>     OBRIGATÓRIO: de onde clonar (a URL do repositório público, ou um caminho local = "modo
@@ -13,6 +14,10 @@
  *   --sem-aquecido             pula a segunda rodada (cache do npm e node_modules já prontos)
  *   --sem-suite                pula a suíte (só instalação, typecheck e build)
  *   --suites-concorrentes      também mede as suítes dos dois motores AO MESMO TEMPO
+ *   --carga-de-fundo <spec>    cenário "máquina em uso": carga sintética durante tudo, ex.: cpu:4,io:2,mem:2048
+ *                              (N processos de CPU, N escritores com fsync, um processo segurando MB). Só processos
+ *                              criados pelo script; nada de fora é tocado.
+ *   --sem-sonda                desliga a sonda de responsividade
  *   --transferir-para <alvo>   mede a transferência de um git bundle por SSH para <alvo> (um Host do SEU ~/.ssh/config
  *                              ou usuario@host). Sem esta opção, a transferência fica "pendente". Nada é configurado:
  *                              usa o SSH como está, com BatchMode (sem senha interativa), sem encaminhar o agente e sem
@@ -24,26 +29,20 @@
  * tokens, chaves de IA, credenciais de nuvem). O relatório não leva caminhos, nome de usuário, nome da máquina,
  * endereço do destino nem IPs. No fim, a pasta temporária é apagada (também em erro e Ctrl-C).
  *
- * Medidas: parede de cada etapa; CPU (usuário + sistema) e maior processo (RSS) via /usr/bin/time quando existe
- * (Linux: pacote "time"); sem ele, CPU pelos contadores do /proc (Linux) ou "indisponível". Durante cada etapa,
- * amostra por segundo a menor memória disponível (Linux: MemAvailable; macOS: indisponível) e a maior carga (loadavg).
- * Os typechecks rodam sem o cache incremental do tsc (limpo antes), mais uma medida com ele.
+ * Medidas: ver nucleo.mjs (parede, CPU, maior processo, pico da árvore, memória disponível × pressão × swap, carga,
+ * responsividade). As vagas do pesado.ts ficam na pasta temporária: a suíte nunca espera por sessões de fora; a
+ * espera pela vaga e a execução aparecem separadas. Os typechecks rodam sem o cache incremental do tsc (limpo antes),
+ * mais uma medida com ele. Contagem de testes: rodapé do runner (agrupadores "describe" à parte), conferido item a item.
  */
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { argumentos, ambienteCurto, arred, cabecalhoDaMaquina, criarSessao, descreverMaquina, emParalelo, gravarRelatorio, iniciarCargaDeFundo, lerTap, medir as medirNucleo, referenciaDaSonda, secaoDeTestes, tabelaDeEtapas } from './nucleo.mjs'
 
-const VERSAO_DO_SCRIPT = 1
-
-// ── argumentos ────────────────────────────────────────────────────────────────────────────────────────────────────
-const argv = process.argv.slice(2)
-const opt = (n) => {
-  const i = argv.indexOf(n)
-  return i >= 0 ? argv[i + 1] : undefined
-}
-const flag = (n) => argv.includes(n)
+const VERSAO_DO_SCRIPT = 2
+const { opt, flag } = argumentos()
 const commitPedido = opt('--commit')
 if (!commitPedido || !/^[0-9a-f]{40}$/i.test(commitPedido)) {
   console.error('uso: node medir-maquina.mjs --commit <sha de 40 caracteres> --origem <url|caminho> [--transferir-para ...]')
@@ -62,36 +61,17 @@ for (const m of motores) if (!['nativo', 'sqljs'].includes(m)) (console.error(`m
 const alvoSsh = opt('--transferir-para')
 if (alvoSsh && !/^[A-Za-z0-9._@-]+$/.test(alvoSsh)) (console.error('--transferir-para: use só o nome do Host (ou usuario@host), sem opções'), process.exit(2))
 
-// ── sanitização: nada de caminho, usuário, máquina, destino ou IP no relatório ───────────────────────────────────
-const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-medicao-')))
-const trocas = [
-  [TMP, '<tmp>'],
-  [os.tmpdir(), '<tmpdir>'],
-  [os.homedir(), '~'],
-  [process.cwd(), '<cwd>'],
-  ...(alvoSsh ? [[alvoSsh, '<destino>']] : []),
-  ...(modoLocal ? [[path.resolve(origem), '<origem-local>']] : []),
-  [os.hostname(), '<maquina>'],
-  [os.userInfo().username, '<usuario>']
-].filter(([de]) => de && de.length > 2)
-function sanitizar(texto) {
-  let s = String(texto)
-  for (const [de, para] of trocas) s = s.split(de).join(para)
-  s = s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '<ip>').replace(/\b[0-9a-f]{0,4}(:[0-9a-f]{0,4}){3,7}\b/gi, (m) => (m.includes('::') || m.split(':').length > 4 ? '<ip>' : m))
-  return s
-}
-
-// ── ambiente isolado ──────────────────────────────────────────────────────────────────────────────────────────────
+const { TMP, sanitizar, limpar, aoLimpar } = criarSessao({
+  prefixo: 'rickos-medicao-',
+  manter: flag('--manter'),
+  trocasExtras: [...(alvoSsh ? [[alvoSsh, '<destino>']] : []), ...(modoLocal ? [[path.resolve(origem), '<origem-local>']] : [])]
+})
 const HOME_FALSO = path.join(TMP, 'home')
 const CACHE_NPM = path.join(TMP, 'npm-cache')
 const REPO = path.join(TMP, 'repo')
 for (const d of [HOME_FALSO, CACHE_NPM]) fs.mkdirSync(d, { recursive: true })
-const PASSA = ['PATH', 'LANG', 'LC_ALL', 'TERM', 'TZ', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'SystemRoot', 'ComSpec']
 function ambiente(extra = {}) {
-  const env = {}
-  for (const k of PASSA) if (process.env[k] !== undefined) env[k] = process.env[k]
-  return {
-    ...env,
+  return ambienteCurto({
     HOME: HOME_FALSO,
     USERPROFILE: HOME_FALSO,
     TMPDIR: path.join(TMP, 'tmp'),
@@ -103,142 +83,16 @@ function ambiente(extra = {}) {
     RICKOS_TAREFAS_DIR: path.join(TMP, 'vagas'),
     CI: '1',
     ...extra
-  }
-}
-fs.mkdirSync(path.join(TMP, 'tmp'), { recursive: true })
-
-// ── medição de um comando ─────────────────────────────────────────────────────────────────────────────────────────
-const TIME = ['/usr/bin/time'].find((f) => fs.existsSync(f)) ?? null
-const TIME_GNU = TIME ? spawnSync(TIME, ['-f', '%e', 'true'], { encoding: 'utf8' }).status === 0 : false
-const PROC = fs.existsSync('/proc/self/stat')
-function cpuDosFilhosProc() {
-  // campos 16 e 17 (cutime, cstime) do /proc/self/stat: CPU dos filhos já coletados, em ticks
-  try {
-    const f = fs.readFileSync('/proc/self/stat', 'utf8').split(') ')[1].split(' ')
-    const tck = Number(spawnSync('getconf', ['CLK_TCK'], { encoding: 'utf8' }).stdout.trim()) || 100
-    return (Number(f[13]) + Number(f[14])) / tck
-  } catch {
-    return null
-  }
-}
-
-/** Roda e mede. Nunca lança: devolve o resultado com o código. */
-function medir(nome, cmd, args, { cwd = REPO, env = ambiente(), log } = {}) {
-  return new Promise((resolve) => {
-    let programa = cmd
-    let lista = args
-    if (TIME && TIME_GNU) [programa, lista] = [TIME, ['-f', '__MEDIDA__ %e %U %S %M', cmd, ...args]]
-    else if (TIME && process.platform === 'darwin') [programa, lista] = [TIME, ['-l', cmd, ...args]]
-    const cpuAntes = !TIME && PROC ? cpuDosFilhosProc() : null
-    const amostras = { livreMin: memoriaDisponivel(), cargaMax: os.loadavg()[0] }
-    const amostrador = setInterval(() => {
-      const m = memoriaDisponivel()
-      if (m != null) amostras.livreMin = Math.min(amostras.livreMin ?? m, m)
-      amostras.cargaMax = Math.max(amostras.cargaMax, os.loadavg()[0])
-    }, 1000)
-    const ini = process.hrtime.bigint()
-    const saidaLog = log ? fs.openSync(log, 'w') : 'ignore'
-    const filho = spawn(programa, lista, { cwd, env, stdio: ['ignore', saidaLog, 'pipe'] })
-    let err = ''
-    filho.stderr.on('data', (d) => {
-      err += d
-      if (err.length > 4_000_000) err = err.slice(-2_000_000)
-      if (log) fs.appendFileSync(log, d)
-    })
-    filho.on('close', (codigo) => {
-      clearInterval(amostrador)
-      if (typeof saidaLog === 'number') fs.closeSync(saidaLog)
-      const parede = Number(process.hrtime.bigint() - ini) / 1e9
-      let cpu = null
-      let rssMb = null
-      const gnu = err.match(/__MEDIDA__ ([\d.]+) ([\d.]+) ([\d.]+) (\d+)/)
-      if (gnu) {
-        cpu = Number(gnu[2]) + Number(gnu[3])
-        rssMb = Number(gnu[4]) / 1024
-      } else if (TIME && process.platform === 'darwin') {
-        const l = err.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/)
-        const r = err.match(/(\d+)\s+maximum resident set size/)
-        if (l) cpu = Number(l[2]) + Number(l[3])
-        if (r) rssMb = Number(r[1]) / 1024 / 1024
-      } else if (cpuAntes != null) {
-        const depois = cpuDosFilhosProc()
-        if (depois != null) cpu = depois - cpuAntes
-      }
-      const r = {
-        etapa: nome,
-        codigo,
-        paredeS: arred(parede),
-        cpuS: cpu == null ? 'indisponível' : arred(cpu),
-        paralelismoMedio: cpu == null ? 'indisponível' : arred(cpu / parede),
-        maiorProcessoMb: rssMb == null ? 'indisponível' : Math.round(rssMb),
-        menorMemoriaDisponivelMb: amostras.livreMin == null ? 'indisponível' : Math.round(amostras.livreMin / 1024 / 1024),
-        maiorCarga1min: arred(amostras.cargaMax)
-      }
-      console.log(`  ${codigo === 0 ? 'ok ' : 'ERRO'} ${nome}: ${r.paredeS} s de parede, CPU ${r.cpuS} s`)
-      resolve(r)
-    })
-    filho.on('error', (e) => {
-      clearInterval(amostrador)
-      resolve({ etapa: nome, codigo: -1, erro: sanitizar(e.message), paredeS: 0 })
-    })
   })
 }
-const arred = (n) => Math.round(n * 10) / 10
-
-/**
- * Memória disponível de verdade: no Linux, MemAvailable do /proc/meminfo (o os.freemem é o MemFree, que ignora o
- * cache). No macOS não há equivalente simples sem privilégios: null = "indisponível" (o os.freemem lá fica sempre perto de zero).
- */
-function memoriaDisponivel() {
-  if (process.platform !== 'linux') return null
-  try {
-    const m = fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+) kB/m)
-    return m ? Number(m[1]) * 1024 : null
-  } catch {
-    return null
-  }
-}
-
-// ── limpeza garantida ─────────────────────────────────────────────────────────────────────────────────────────────
-let limpo = false
-function limpar() {
-  if (limpo || flag('--manter')) return
-  limpo = true
-  try {
-    fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 3 })
-  } catch {
-    /* melhor esforço; o relatório diz se sobrou */
-  }
-}
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => (console.error(`\n${s}: limpando a pasta temporária`), limpar(), process.exit(130)))
+let sonda = null
+const medir = (nome, cmd, args, o = {}) => medirNucleo(nome, cmd, args, { cwd: REPO, env: ambiente(), referencia: sonda, sanitizar, ...o })
 
 // ── etapas ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const relatorio = { versaoDoScript: VERSAO_DO_SCRIPT, iniciadoEm: new Date().toISOString(), etapas: [], avisos: [] }
 const versao = (c, a) => {
   const r = spawnSync(c, a, { encoding: 'utf8', env: ambiente() })
   return r.status === 0 ? r.stdout.trim().split('\n')[0] : 'indisponível'
-}
-
-function ambienteDaMaquina() {
-  const wsl = process.platform === 'linux' && /microsoft/i.test(fs.existsSync('/proc/version') ? fs.readFileSync('/proc/version', 'utf8') : '')
-  const cpus = os.cpus()
-  if (wsl && (TMP.startsWith('/mnt/') || process.cwd().startsWith('/mnt/'))) relatorio.avisos.push('pasta em /mnt/ (disco do Windows): I/O muito mais lento; rode a partir de ~ dentro do Linux')
-  if (!TIME) relatorio.avisos.push('/usr/bin/time ausente: maior processo indisponível' + (PROC ? '; CPU pelo /proc' : '; CPU indisponível') + ' (Debian/Ubuntu: sudo apt install time)')
-  return {
-    so: `${os.type()} ${os.release()}`,
-    plataforma: process.platform,
-    arquitetura: process.arch,
-    wsl,
-    cpu: cpus[0]?.model?.trim() ?? 'indisponível',
-    nucleosLogicos: os.availableParallelism?.() ?? cpus.length,
-    memoriaTotalMb: Math.round(os.totalmem() / 1024 / 1024),
-    memoriaDisponivelInicialMb: memoriaDisponivel() == null ? 'indisponível' : Math.round(memoriaDisponivel() / 1024 / 1024),
-    cargaInicial: os.loadavg().map(arred),
-    node: process.version,
-    npm: versao('npm', ['-v']),
-    git: versao('git', ['--version']),
-    medidaDeCpu: TIME ? (TIME_GNU ? 'GNU time' : 'BSD time -l') : PROC ? '/proc (sem pico de memória)' : 'indisponível'
-  }
 }
 
 const globsDaSuite = () => {
@@ -252,26 +106,6 @@ const globsDaSuite = () => {
   return arqs.sort()
 }
 
-/** Pulados e falhos de um TAP (só itens do tipo teste; o TAP do Node 24 não diz o arquivo), sanitizados. */
-function lerTap(arq) {
-  const out = { total: 0, passaram: 0, falharam: [], pulados: [] }
-  if (!fs.existsSync(arq)) return out
-  const linhas = fs.readFileSync(arq, 'utf8').split('\n')
-  for (let i = 0; i < linhas.length; i++) {
-    const m = linhas[i].match(/^\s*(not ok|ok) \d+ - (.*?)(\s+#\s+(SKIP|TODO)\b.*)?$/)
-    if (!m) continue
-    let tipo = null
-    for (let j = i + 1; j < Math.min(i + 12, linhas.length) && !tipo; j++) tipo = linhas[j].match(/^\s*type: '(\w+)'/)?.[1] ?? null
-    if (tipo !== 'test') continue
-    out.total++
-    const nome = sanitizar(m[2])
-    if (m[4] === 'SKIP') out.pulados.push(`${nome}${m[3] ? ` (${sanitizar(m[3].replace(/^\s+#\s+SKIP\s*/, ''))})` : ''}`)
-    else if (m[1] === 'not ok') out.falharam.push(nome)
-    else out.passaram++
-  }
-  return out
-}
-
 async function suite(rotulo, motor) {
   const tap = path.join(TMP, `suite-${rotulo}-${motor}.tap`)
   const r = await medir(`suite ${motor} (${rotulo})`, process.execPath, [
@@ -279,7 +113,7 @@ async function suite(rotulo, motor) {
     'tsx', '--test', '--test-reporter=tap', `--test-reporter-destination=${tap}`, '--test-reporter=dot', '--test-reporter-destination=stdout',
     '--import', './server/__tests__/isolamento.ts', ...globsDaSuite()
   ], { env: ambiente({ RICKOS_MOTOR_BANCO: motor, PATH: `${path.join(REPO, 'node_modules', '.bin')}${path.delimiter}${process.env.PATH}` }) })
-  return { ...r, testes: lerTap(tap) }
+  return { ...r, testes: lerTap(tap, sanitizar) }
 }
 
 async function rodada(rotulo) {
@@ -305,23 +139,14 @@ async function rodada(rotulo) {
   etapas.push(...seq)
   // concorrente: as mesmas três etapas ao mesmo tempo
   limparIncremental()
-  const ini = Date.now()
-  const conc = await Promise.all([tscS(), tscW(), build()])
-  etapas.push({
-    etapa: `typecheck ×2 + build:web CONCORRENTES (${rotulo})`,
-    codigo: conc.every((c) => c.codigo === 0) ? 0 : 1,
-    paredeS: arred((Date.now() - ini) / 1000),
-    somaSequencialS: arred(seq.reduce((a, e) => a + e.paredeS, 0)),
-    partes: conc
-  })
+  const conc = await emParalelo(`typecheck ×2 + build:web CONCORRENTES (${rotulo})`, [tscS, tscW, build])
+  etapas.push({ ...conc, somaSequencialS: arred(seq.reduce((a, e) => a + e.paredeS, 0)) })
   // o caso comum numa worktree que já compilou antes: com o cache incremental
   etapas.push(await medir(`typecheck servidor INCREMENTAL (${rotulo})`, 'tsc', ['-p', 'tsconfig.node.json', '--noEmit'], { env: comBin }))
   if (!flag('--sem-suite')) {
     for (const m of motores) etapas.push(await suite(rotulo, m))
     if (flag('--suites-concorrentes') && motores.length > 1) {
-      const ini2 = Date.now()
-      const partes = await Promise.all(motores.map((m) => suite(`${rotulo}-concorrente`, m)))
-      etapas.push({ etapa: `suítes ${motores.join(' + ')} CONCORRENTES (${rotulo})`, codigo: partes.every((p) => p.codigo === 0) ? 0 : 1, paredeS: arred((Date.now() - ini2) / 1000), partes })
+      etapas.push(await emParalelo(`suítes ${motores.join(' + ')} CONCORRENTES (${rotulo})`, motores.map((m) => () => suite(`${rotulo}-concorrente`, m))))
     }
   }
   return etapas
@@ -360,7 +185,11 @@ async function transferencia() {
 
 async function main() {
   console.log(`rickOS · medição de máquina (temporário: ${TMP})`)
-  relatorio.maquina = ambienteDaMaquina()
+  relatorio.maquina = { ...descreverMaquina(relatorio.avisos, TMP), npm: versao(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['-v']) }
+  if (!flag('--sem-sonda')) relatorio.sonda = sonda = referenciaDaSonda()
+  const fundo = iniciarCargaDeFundo(opt('--carga-de-fundo'), path.join(TMP, 'tmp'))
+  aoLimpar(fundo.parar)
+  relatorio.cargaDeFundo = fundo.descricao
   relatorio.origem = modoLocal ? 'local (linha de base)' : 'remota (URL informada)'
   console.log('\n▸ clone')
   const clone = await medir('git clone', 'git', ['clone', '-q', '--no-checkout', modoLocal ? path.resolve(origem) : origem, REPO], { cwd: TMP })
@@ -390,37 +219,17 @@ try {
   relatorio.cargaFinal = os.loadavg().map(arred)
   limpar()
   relatorio.temporarioRemovido = !fs.existsSync(TMP)
-  fs.mkdirSync(pastaRelatorio, { recursive: true })
-  const nome = `medicao-${relatorio.maquina?.plataforma ?? process.platform}-${relatorio.iniciadoEm.replace(/[:.]/g, '-')}`
-  const json = sanitizar(JSON.stringify(relatorio, null, 2))
-  fs.writeFileSync(path.join(pastaRelatorio, `${nome}.json`), json)
-  fs.writeFileSync(path.join(pastaRelatorio, `${nome}.md`), resumo(JSON.parse(json)))
-  console.log(`\nRelatório sanitizado: ${path.join(pastaRelatorio, nome)}.{json,md}`)
-  console.log('Confira o arquivo antes de compartilhar.')
+  gravarRelatorio(pastaRelatorio, 'medicao', relatorio, sanitizar, resumo)
   process.exitCode = falha ? 1 : 0
 }
 
 function resumo(r) {
   const linhas = [`# Medição rickOS (${r.maquina?.plataforma ?? '?'} ${r.maquina?.arquitetura ?? ''})`, '']
-  const m = r.maquina ?? {}
-  linhas.push(`- Commit: \`${r.commit ?? '?'}\` · lockfile sha256 \`${(r.lockfileSha256 ?? '?').slice(0, 16)}…\` · origem: ${r.origem}`)
-  linhas.push(`- ${m.so} · ${m.cpu} · ${m.nucleosLogicos} núcleos · ${m.memoriaTotalMb} MB · WSL: ${m.wsl ? 'sim' : 'não'}`)
-  linhas.push(`- Node ${m.node} · npm ${m.npm} · ${m.git} · CPU medida por: ${m.medidaDeCpu}`)
-  linhas.push(`- Carga inicial ${m.cargaInicial?.join(' / ')} · final ${r.cargaFinal?.join(' / ')} · arquivos de teste: ${r.arquivosDeTeste ?? '?'}`)
-  if (r.erro) linhas.push(`- **ERRO:** ${r.erro}`)
-  for (const a of r.avisos ?? []) linhas.push(`- Aviso: ${a}`)
-  linhas.push('', '| Etapa | Código | Parede (s) | CPU (s) | CPU/parede | Maior processo (MB) | Menor disponível (MB) | Carga máx. |', '|---|---|---|---|---|---|---|---|')
-  const linha = (e) => linhas.push(`| ${e.etapa} | ${e.codigo} | ${e.paredeS} | ${e.cpuS ?? '—'} | ${e.paralelismoMedio ?? '—'} | ${e.maiorProcessoMb ?? '—'} | ${e.menorMemoriaDisponivelMb ?? '—'} | ${e.maiorCarga1min ?? '—'} |`)
-  for (const e of r.etapas ?? []) {
-    linha(e)
-    if (e.somaSequencialS != null) linhas.push(`| ↳ soma das mesmas etapas em sequência | | ${e.somaSequencialS} | | | | | |`)
-  }
-  for (const e of (r.etapas ?? []).filter((x) => x.testes)) {
-    const t = e.testes
-    linhas.push('', `## ${e.etapa}: ${t.total} testes · ${t.passaram} ok · ${t.falharam.length} falharam · ${t.pulados.length} pulados`)
-    for (const f of t.falharam) linhas.push(`- FALHOU: ${f}`)
-    for (const p of t.pulados) linhas.push(`- pulado: ${p}`)
-  }
+  linhas.push(`- Commit: \`${r.commit ?? '?'}\` · lockfile sha256 \`${(r.lockfileSha256 ?? '?').slice(0, 16)}…\` · origem: ${r.origem} · npm ${r.maquina?.npm} · arquivos de teste: ${r.arquivosDeTeste ?? '?'}`)
+  linhas.push(...cabecalhoDaMaquina(r), '', ...tabelaDeEtapas(r.etapas ?? []))
+  linhas.push('', 'Leitura: "disponível"/"livre" baixos com pressão normal e sem swap é cache em uso; pressão em aviso/crítico ou swap subindo é falta real de memória. Sonda: quantas vezes mais lento um trabalho fixo (CPU) e a partida de um processo ficaram, comparado com o início.')
+  const comTestes = (r.etapas ?? []).flatMap((e) => [e, ...(e.partes ?? [])]).filter((x) => x.testes)
+  for (const e of comTestes) linhas.push(...secaoDeTestes(e))
   const tr = r.transferencia ?? { estado: 'não executada' }
   linhas.push('', `## Transferência: ${tr.estado}`)
   if (tr.motivo) linhas.push(`- ${tr.motivo}`)
