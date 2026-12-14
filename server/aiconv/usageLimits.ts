@@ -87,17 +87,29 @@ export function parseUsageOutput(out: string, now = new Date()): ClaudeUsageLimi
   return limits
 }
 
-async function runUsage(configDir: string): Promise<string> {
+/** Resultado do `claude -p /usage`: stdout, stderr e código separados (código ≠ 0 não apaga o que veio no stdout). */
+export interface LeituraDeUso {
+  stdout: string
+  stderr: string
+  codigo: number
+}
+
+/** Mensagem de erro de uma leitura que não trouxe limites: última linha do stderr ou o código. */
+export const erroDaLeitura = (l: LeituraDeUso): string => l.stderr.trim().split('\n').pop() || tt('aiconv.claudeSaiuComCodigo', { code: l.codigo })
+
+/** Exportado para os testes (CLI falso). */
+export async function runUsage(configDir: string): Promise<LeituraDeUso> {
   const prog = await resolverCli('claude', 'claude')
   const config = configDir === `${os.homedir()}/.claude` ? null : pastaDeConfigDoClaude(configDir)
   const env = ambienteDoAgente('claude', config ? { CLAUDE_CONFIG_DIR: config } : {})
   try {
-    const { stdout } = await executarPrograma(prog.programa, ['-p', '/usage', '--no-session-persistence'], { cwd: os.tmpdir(), env, timeoutMs: TIMEOUT_MS })
-    return stdout
+    const { stdout, stderr } = await executarPrograma(prog.programa, ['-p', '/usage', '--no-session-persistence'], { cwd: os.tmpdir(), env, timeoutMs: TIMEOUT_MS })
+    return { stdout, stderr, codigo: 0 }
   } catch (e) {
     if (e instanceof FalhaDePrograma && e.tipo === 'timeout') throw new Error(tt('aiconv.oClaudeCliDemorouDemais'))
     if (e instanceof FalhaDePrograma && e.tipo === 'nao-encontrado') throw new Error(tt('aiconv.claudeCliNaoEncontradoNo'))
-    if (e instanceof FalhaDePrograma && e.tipo === 'codigo') throw new Error(e.stderr.trim().split('\n').pop() || tt('aiconv.claudeSaiuComCodigo', { code: e.codigo }))
+    // o CLI às vezes sai com código ≠ 0 e ainda escreve o /usage no stdout: quem decide é o parser, não o código
+    if (e instanceof FalhaDePrograma && e.tipo === 'codigo') return { stdout: e.stdout, stderr: e.stderr, codigo: e.codigo ?? 1 }
     throw e
   }
 }
@@ -111,14 +123,18 @@ async function fetchAccount(configDir: string): Promise<ClaudeUsageAccount> {
   const label = configLabel(configDir)
   try {
     let out = ''
+    let leitura: LeituraDeUso | null = null
     let limits: ClaudeUsageLimit[] = []
     // o CLI às vezes omite as linhas "Current …" (só traz "What's contributing…"): tenta de novo
     for (let i = 0; i <= RETRIES; i++) {
       if (i) await wait(1500)
-      out = await runUsage(configDir)
+      leitura = await runUsage(configDir)
+      out = leitura.stdout
       limits = parseUsageOutput(out)
       if (limits.length) break
     }
+    // código ≠ 0 sem nada aproveitável no stdout: é erro (antes da 6B.0 era assim; o stderr diz o motivo)
+    if (!limits.length && leitura && leitura.codigo !== 0 && !out.trim()) throw new Error(erroDaLeitura(leitura))
     if (limits.length) {
       lastGood.set(configDir, { limits, at: new Date().toISOString() })
       return { provider: 'claude', configDir, label, limits, raw: null, error: null }

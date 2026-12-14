@@ -3,9 +3,19 @@ import { spawn, type ChildProcess } from 'child_process'
 /**
  * Execução de programas externos (plataforma): programa + argumentos estruturados, SEM shell (nada de `-c`, `-ilc`,
  * expansão ou scripts de inicialização), ambiente mínimo explícito, diretório fixo, timeout obrigatório e saída
- * limitada. No POSIX o filho abre um grupo de processos próprio: timeout, estouro de saída e saída do servidor
- * matam o GRUPO (netos incluídos) enquanto o filho ainda está vivo. Depois que o filho termina, o grupo não é
- * mais tocado (o número poderia ser reutilizado por outro processo).
+ * limitada. No POSIX o filho abre um grupo de processos próprio: timeout, estouro de saída, cancelamento e saída do
+ * servidor matam o GRUPO (netos incluídos).
+ *
+ * Sobreviventes (6C.0): quando o processo principal termina, quem ainda estiver no grupo (um `sleep &`, um servidor que
+ * o agente deixou rodando) é morto NA HORA, dentro do próprio evento de saída. É seguro porque, pelo POSIX, o número de
+ * um grupo não é reutilizado enquanto o grupo tiver membros: se há sobrevivente, o grupo ainda é desta execução. Sem
+ * sobrevivente, o sinal volta ESRCH. Resta uma janela teórica (microssegundos entre a coleta do líder e o sinal, com
+ * o grupo já vazio e o número reutilizado por um processo novo que se torne líder de grupo), por isso o sinal sai uma
+ * vez só, de imediato, nunca depois de uma espera.
+ *
+ * Limitação: processo que sai do grupo de propósito (`setsid`, daemon que se desliga do terminal, contêiner criado
+ * pelo daemon do Docker, serviço do launchd) não é alcançado. Não é rastreado por PID avulso: matar por PID depois
+ * que o dono pode ter saído arriscaria atingir um processo alheio.
  */
 
 export interface OpcoesDePrograma {
@@ -21,7 +31,9 @@ export class FalhaDePrograma extends Error {
     message: string,
     public readonly tipo: 'nao-encontrado' | 'timeout' | 'saida-grande' | 'codigo' | 'erro',
     public readonly codigo: number | null = null,
-    public readonly stderr = ''
+    public readonly stderr = '',
+    /** Saída padrão até a falha (código diferente de zero não apaga o que o programa escreveu). */
+    public readonly stdout = ''
   ) {
     super(message)
     this.name = 'FalhaDePrograma'
@@ -38,6 +50,20 @@ function matarGrupo(pid: number): void {
     else process.kill(pid, 'SIGKILL')
   } catch {
     /* já saiu */
+  }
+}
+
+/**
+ * Chamado no evento de saída do processo principal: mata quem ficou no grupo. Devolve se havia sobrevivente.
+ * Só POSIX (no Windows não há grupo; os filhos órfãos não são alcançados).
+ */
+function matarSobreviventes(pid: number | undefined): boolean {
+  if (!POSIX || !pid) return false
+  try {
+    process.kill(-pid, 'SIGKILL')
+    return true
+  } catch {
+    return false // ESRCH: ninguém ficou
   }
 }
 
@@ -105,10 +131,14 @@ export function executarPrograma(programa: string, args: readonly string[], o: O
     child.on('error', (e: NodeJS.ErrnoException) =>
       terminar(() => reject(new FalhaDePrograma(e.code === 'ENOENT' ? `${programa}: não encontrado` : e.message, e.code === 'ENOENT' ? 'nao-encontrado' : 'erro')))
     )
+    // o principal saiu: sobrevivente do grupo segura o stdout aberto e o 'close' nunca viria; morre agora
+    child.once('exit', () => {
+      matarSobreviventes(pid)
+    })
     child.on('close', (code) => {
       const stdout = Buffer.concat(out).toString('utf8')
       const stderr = Buffer.concat(err).toString('utf8')
-      terminar(() => (code === 0 ? resolve({ stdout, stderr }) : reject(new FalhaDePrograma(stderr.trim() || `${programa}: código ${code}`, 'codigo', code, stderr))))
+      terminar(() => (code === 0 ? resolve({ stdout, stderr }) : reject(new FalhaDePrograma(stderr.trim() || `${programa}: código ${code}`, 'codigo', code, stderr, stdout))))
     })
   })
 }
@@ -137,8 +167,8 @@ export interface ProcessoIniciado {
   encerrar(): void
   /** SIGKILL no grupo já. */
   matar(): void
-  /** Resolve quando o processo principal sai. */
-  readonly terminou: Promise<{ codigo: number | null; sinal: NodeJS.Signals | null }>
+  /** Resolve quando o processo principal sai. `sobreviventes`: havia processos do grupo vivos e foram mortos. */
+  readonly terminou: Promise<{ codigo: number | null; sinal: NodeJS.Signals | null; sobreviventes: boolean }>
   readonly esgotou: () => boolean
 }
 
@@ -147,7 +177,8 @@ const vivos = new Set<ProcessoIniciado>()
 /**
  * Inicia um programa de longa duração com stdout/stderr em fluxo, sem shell (programa + args), ambiente dado pelo
  * chamador (use `ambienteMinimo`) e grupo de processos próprio no POSIX: encerrar, matar, timeout e a saída do servidor
- * atingem o grupo inteiro (ferramentas que o agente abriu, servidores MCP) enquanto o processo principal vive.
+ * atingem o grupo inteiro (ferramentas que o agente abriu, servidores MCP); quando o principal sai, o que restou no
+ * grupo é morto na hora (ver o topo do arquivo).
  * Programa inexistente rejeita com `FalhaDePrograma('nao-encontrado')`, sem tentar shell.
  */
 export function iniciarPrograma(programa: string, args: readonly string[], o: OpcoesDeInicio): Promise<ProcessoIniciado> {
@@ -175,13 +206,15 @@ export function iniciarPrograma(programa: string, args: readonly string[], o: Op
         /* já saiu */
       }
     }
-    const terminou = new Promise<{ codigo: number | null; sinal: NodeJS.Signals | null }>((res) =>
+    const terminou = new Promise<{ codigo: number | null; sinal: NodeJS.Signals | null; sobreviventes: boolean }>((res) =>
       child.once('exit', (codigo, sinal) => {
+        // primeiro, ainda no evento de saída: o grupo com membros não pode ter o número reutilizado
+        const sobreviventes = matarSobreviventes(pid)
         saiu = true
         if (timer) clearTimeout(timer)
         if (forcar) clearTimeout(forcar)
         vivos.delete(p)
-        res({ codigo, sinal })
+        res({ codigo, sinal, sobreviventes })
       })
     )
     const p: ProcessoIniciado = {

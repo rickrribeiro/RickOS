@@ -65,6 +65,7 @@ if (nome.startsWith('codex')) {
 } else if (args.includes('json')) {
   out({ type: 'result', result: 'resposta-claude-falsa', usage: { input_tokens: 1, output_tokens: 1 } })
 } else if (args.includes('/usage')) {
+  if (fs.existsSync(path.join(process.env.HOME, 'usage-codigo'))) { console.log('Current session: 7% used'); console.error('aviso-do-cli'); process.exit(2) }
   console.log('Current session: 1% used')
 } else if (process.env.CLI_FALSO_DORME) {
   setTimeout(() => {}, 60000)
@@ -226,6 +227,25 @@ describe('6B.0 · programas dos agentes sem shell e com ambiente mínimo', () =>
     assert.equal(await tempoMaximoDaDelegacao(), 0)
     await cfg.setSetting('projects_delegation_timeout_min', 'lixo')
     assert.equal(await tempoMaximoDaDelegacao(), 120 * 60_000)
+  })
+})
+
+describe('6C.0 · leitura de limites (/usage) com código de saída ≠ 0', () => {
+  it('stdout, stderr e código chegam separados; o stdout não se perde', async () => {
+    const { runUsage, parseUsageOutput } = await import('../aiconv/usageLimits')
+    const marca = path.join(HOME, 'usage-codigo')
+    fs.writeFileSync(marca, '1')
+    try {
+      const l = await runUsage(path.join(HOME, '.claude'))
+      assert.equal(l.codigo, 2)
+      assert.equal(l.stdout.trim(), 'Current session: 7% used')
+      assert.equal(l.stderr.trim(), 'aviso-do-cli')
+      assert.equal(parseUsageOutput(l.stdout)[0]?.percent, 7)
+    } finally {
+      fs.rmSync(marca, { force: true })
+    }
+    const ok = await runUsage(path.join(HOME, '.claude'))
+    assert.deepEqual([ok.codigo, ok.stdout.trim()], [0, 'Current session: 1% used'])
   })
 })
 
