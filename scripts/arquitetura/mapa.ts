@@ -32,7 +32,10 @@ export const MODULOS: Modulo[] = [
   { id: 'hub:catalogoIa', categoria: 'hub', caminhos: ['shared/prompts/catalogo.ts', 'shared/prompts/exemplos.ts', 'server/ia/__tests__/guardrails.test.ts'] },
   // ── plataforma ──
   { id: 'plataforma:banco', categoria: 'plataforma', caminhos: ['server/database/'] },
-  { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/build.ts', 'server/config.ts', 'server/configuracoes.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
+  // base do servidor: ambiente, configuração, permissões, segurança e cifra; não depende do banco (o banco depende dela)
+  { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts'] },
+  // serviços do servidor que usam o banco: configurações chave-valor, notificações, backup
+  { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
   { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
   { id: 'plataforma:i18n', categoria: 'plataforma', caminhos: ['server/i18n/', 'src/i18n/', 'shared/i18n.ts'] },
   { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts'] },
@@ -45,7 +48,7 @@ export const MODULOS: Modulo[] = [
   { id: 'calendario', categoria: 'dominio', caminhos: ['src/modules/calendar/', 'server/services/google.ts'] },
   { id: 'entretenimento', categoria: 'dominio', caminhos: ['server/entretenimento/', 'src/modules/entretenimento/', 'shared/entretenimento', 'shared/prompts/entretenimento/', 'docs/entretenimento.md'] },
   { id: 'estudos', categoria: 'dominio', caminhos: ['server/estudos/', 'src/modules/estudos/', 'shared/estudos', 'shared/prompts/estudos/', 'shared/aulaRica.ts', 'shared/aprovacaoCurriculo.ts', 'shared/autoriaExterna.ts', 'shared/briefingEstudo.ts', 'shared/calibracaoInicial.ts', 'shared/granularidade.ts', 'shared/planejamentoV2.ts', 'docs/estudos.md', 'docs/studies/'] },
-  { id: 'financas', categoria: 'dominio', caminhos: ['src/modules/finance/', 'shared/finance.ts', 'shared/prompts/financas/', 'server/services/pluggy.ts', 'server/services/financeRules.ts', 'server/services/financeRuleSuggestions.ts', 'server/services/recurring.ts', 'server/services/refunds.ts'] },
+  { id: 'financas', categoria: 'dominio', caminhos: ['server/financas/', 'src/modules/finance/', 'shared/finance.ts', 'shared/prompts/financas/', 'server/services/pluggy.ts', 'server/services/financeRules.ts', 'server/services/financeRuleSuggestions.ts', 'server/services/recurring.ts', 'server/services/refunds.ts'] },
   { id: 'habitos', categoria: 'dominio', caminhos: ['server/habitos/', 'src/modules/habits/', 'src/modules/goals/', 'shared/habitos'] },
   { id: 'links', categoria: 'dominio', caminhos: ['server/links/', 'src/modules/links/', 'shared/links/', 'shared/prompts/links/', 'docs/links/'] },
   { id: 'memoria', categoria: 'dominio', caminhos: ['server/memory/', 'src/modules/memory/', 'shared/memory.ts', 'shared/prompts/memoria/', 'docs/memoria/'] },

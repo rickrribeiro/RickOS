@@ -6,7 +6,6 @@ import crypto from 'crypto'
 import os from 'os'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
-import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 import { endurecerPermissoes } from '../permissoes'
 import type { BancoSql } from './bancoSql'
@@ -446,37 +445,12 @@ const MIGRATIONS: Migration[] = [
   {
     version: 31,
     label: 'Transações: forma de pagamento (preenche as existentes pela descrição)',
-    run: (db) => {
-      try { db.run('ALTER TABLE transactions ADD COLUMN paymentMethod TEXT;') } catch { /* exists */ }
-      try {
-        const sel = db.prepare('SELECT id, description FROM transactions WHERE paymentMethod IS NULL')
-        const rows: { id: number; description: string | null }[] = []
-        while (sel.step()) rows.push(sel.getAsObject() as unknown as { id: number; description: string | null })
-        sel.free()
-        const upd = db.prepare('UPDATE transactions SET paymentMethod = ? WHERE id = ?')
-        for (const r of rows) {
-          const pm = detectPaymentMethod(r.description)
-          if (pm) upd.run([pm, r.id])
-        }
-        upd.free()
-      } catch { /* tabela ausente */ }
-    }
+    run: (db) => passoDeMigracaoLegada(31)(db)
   },
   {
     version: 32,
     label: 'Transações: desfaz "depósito" detectado em nome de loja (regra mais estrita)',
-    run: (db) => {
-      try {
-        const sel = db.prepare("SELECT id, description FROM transactions WHERE paymentMethod = 'deposito' AND externalId IS NULL")
-        const ids: number[] = []
-        while (sel.step()) {
-          const r = sel.getAsObject() as unknown as { id: number; description: string | null }
-          if (detectPaymentMethod(r.description) !== 'deposito') ids.push(r.id)
-        }
-        sel.free()
-        for (const id of ids) db.run('UPDATE transactions SET paymentMethod = NULL WHERE id = ?', [id])
-      } catch { /* tabela ausente */ }
-    }
+    run: (db) => passoDeMigracaoLegada(32)(db)
   },
   {
     version: 33,
@@ -565,25 +539,7 @@ const MIGRATIONS: Migration[] = [
   {
     version: 41,
     label: 'Investimentos: grupos dinâmicos (padrão + criados pelo usuário) e grupo escolhido por investimento',
-    run: (db) => {
-      try {
-        db.run(`CREATE TABLE IF NOT EXISTS investment_groups (
-          key TEXT PRIMARY KEY,
-          label TEXT NOT NULL,
-          icon TEXT NOT NULL DEFAULT '📦',
-          sortOrder INTEGER NOT NULL DEFAULT 0,
-          builtin INTEGER NOT NULL DEFAULT 0
-        );`)
-      } catch { /* exists */ }
-      INVESTMENT_GROUPS.forEach((g, i) => {
-        const stmt = db.prepare('INSERT OR IGNORE INTO investment_groups (key, label, icon, sortOrder, builtin) VALUES (?, ?, ?, ?, 1)')
-        stmt.run([g.id, g.label, g.icon, g.id === 'outros' ? 1000 : (i + 1) * 10])
-        stmt.free()
-      })
-      try {
-        db.run('ALTER TABLE investments ADD COLUMN groupKey TEXT')
-      } catch { /* exists */ }
-    }
+    run: (db) => passoDeMigracaoLegada(41)(db)
   },
   {
     version: 42,

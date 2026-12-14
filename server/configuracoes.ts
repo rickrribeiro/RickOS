@@ -1,4 +1,5 @@
 import { conexao, gravarAgora } from './database/sql'
+import { LEGACY_PREFIX, SENSITIVE_KEYS } from './services/secrets'
 
 /**
  * Configurações chave-valor (tabela `settings`, dona: plataforma:servidor). API pública da plataforma: módulos
@@ -18,4 +19,18 @@ export async function setSetting(key: string, value: string): Promise<void> {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     [key, value]
   )
+}
+
+/**
+ * Values still encrypted by the old Electron build (`enc:` + OS keychain), as
+ * `{ key: base64 }`. Only the desktop app can decrypt them (safeStorage); it then
+ * saves the plaintext back through `settings:set`, which re-encrypts with AES.
+ */
+export async function legacySecrets(): Promise<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const key of SENSITIVE_KEYS) {
+    const v = await getSetting(key)
+    if (v && v.startsWith(LEGACY_PREFIX)) out[key] = v.slice(LEGACY_PREFIX.length)
+  }
+  return out
 }

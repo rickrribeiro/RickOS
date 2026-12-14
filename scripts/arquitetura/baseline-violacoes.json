@@ -3,7 +3,6 @@
  "ciclo-de-arquivos | server/memory/integrations.ts, server/services/news.ts -> -",
  "ciclo-de-arquivos | src/modules/chats/components/AiPanel.tsx, src/modules/chats/components/ChatView.tsx -> -",
  "ciclo-de-arquivos | src/modules/estudos/v2/CurriculoV2.tsx, src/modules/estudos/v2/FormacaoV2.tsx, src/modules/estudos/v2/UnidadeV2.tsx -> -",
- "ciclo-de-modulos | financas, plataforma:banco, plataforma:ia, plataforma:servidor -> -",
  "ciclo-de-modulos | memoria, noticias -> -",
  "dominio-para-hub | server/aiconv/runner.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/agentRelay.ts -> server/database/queries.ts",
@@ -186,6 +185,5 @@
  "interno-de-outro-dominio | src/modules/timetracker/components/Calendar/CalendarView.tsx -> src/modules/crm/store/contactStore.ts",
  "interno-de-outro-dominio | src/modules/travel-stays/pages/StayFinderPage.tsx -> src/modules/finance/util.ts",
  "interno-de-outro-dominio | src/modules/travel/components/TripsSidebar.tsx -> src/modules/finance/util.ts",
- "interno-de-outro-dominio | src/modules/travel/pages/DestinationsPage.tsx -> src/modules/finance/util.ts",
- "plataforma-para-dominio | server/database/db.ts -> shared/finance.ts"
+ "interno-de-outro-dominio | src/modules/travel/pages/DestinationsPage.tsx -> src/modules/finance/util.ts"
 ]
