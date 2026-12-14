@@ -38,7 +38,7 @@ after(() => {
 })
 
 async function roteiro(): Promise<void> {
-  const q = await import('../database/queries')
+  const q = { ...(await import('../database/queries')), ...(await import('../tarefas/repo')) }
   const tTrabalho = await q.createTag('Trabalho', '#336699', 1)
   const tLazer = await q.createTag('Lazer', '#993366', 0)
   await q.updateTag(tLazer.id, 'Lazer e descanso', '#993366', 0)

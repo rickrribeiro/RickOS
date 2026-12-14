@@ -25,11 +25,6 @@ import {
   getDailyStats,
   getTagStats,
   updateDayConfig,
-  getTodos,
-  listTodos,
-  createTodo,
-  updateTodo,
-  deleteTodo,
   getProjects,
   createProject,
   updateProject,
@@ -182,7 +177,8 @@ import {
   setAiChamadaPrompt
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
-import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
+import type { NotificationInput, NotificationScope } from './database/queries'
+import { createTodo, deleteTodo, getTodos, listTodos, updateTodo, type TodoListFilters } from './tarefas/repo'
 import { configurarAutomacoes } from './automacoes/publico'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'

@@ -11,6 +11,7 @@ import { setConfig } from '../config'
 import * as dbm from '../database/db'
 import * as sql from '../database/sql'
 import * as q from '../database/queries'
+import * as tarefas from '../tarefas/repo'
 import * as agentes from '../agentes/repo'
 
 before(() => {
@@ -160,8 +161,8 @@ rodarCasos('atomicidade · projetos e tags', [
     gatilho: 'BEFORE UPDATE OF projectId ON todos WHEN NEW.title = ' + "'segunda'",
     preparar: async () => {
       const p = await projeto()
-      const a = await q.createTodo('primeira', null, 'todo', 'manual')
-      const b = await q.createTodo('segunda', null, 'todo', 'manual')
+      const a = await tarefas.createTodo('primeira', null, 'todo', 'manual')
+      const b = await tarefas.createTodo('segunda', null, 'todo', 'manual')
       return () => q.linkTodosToProject([a.id, b.id], p.id)
     }
   }

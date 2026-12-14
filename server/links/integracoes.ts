@@ -3,7 +3,7 @@
  * só há associações. Remover uma associação nunca exclui o link. Tarefas só por ação explícita do usuário.
  * (Projetos já usam `link_projects` desde a L1: seletor no editor, filtro, lote e seção na página do projeto.)
  */
-import { createTodo } from '../database/queries'
+import { createTodo } from '../tarefas/publico'
 import { tt } from '../i18n'
 import type { EstudoResumo } from '../../shared/links/tipos'
 import { agora, all, exec, idValido, idsValidos, ler, linhaOuFalhar, one, texto, tx } from './repo'

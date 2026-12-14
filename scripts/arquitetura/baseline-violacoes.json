@@ -25,7 +25,6 @@
  "dominio-para-hub | server/flights/rpc.ts -> server/database/queries.ts",
  "dominio-para-hub | server/flights/runner.ts -> server/database/queries.ts",
  "dominio-para-hub | server/flights/views.ts -> server/database/queries.ts",
- "dominio-para-hub | server/links/integracoes.ts -> server/database/queries.ts",
  "dominio-para-hub | server/memory/agent.ts -> server/database/queries.ts",
  "dominio-para-hub | server/memory/ai.ts -> server/database/queries.ts",
  "dominio-para-hub | server/memory/ai.ts -> shared/prompts/catalogo.ts",

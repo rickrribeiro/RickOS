@@ -9,7 +9,6 @@ import {
   getProjectMilestones,
   getProjectCycles,
   getGithubIssues,
-  getTodos,
   getSetting,
   setSetting,
   patchProject,
@@ -19,6 +18,7 @@ import {
   DbProject,
   DbProjectCycle
 } from '../database/queries'
+import { getTodos } from '../tarefas/publico'
 import { upsertRecurringBlock, deleteRecurringBlock } from './google'
 import { gitQuiet } from './gitscan'
 import { notify } from './notifications'
