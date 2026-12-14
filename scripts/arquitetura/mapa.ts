@@ -39,7 +39,8 @@ export const MODULOS: Modulo[] = [
   { id: 'plataforma:front', categoria: 'plataforma', caminhos: ['src/api/', 'src/components/', 'src/icons/', 'src/store/', 'src/styles/', 'src/utils/', 'src/index.css', 'src/modules/_shared/', 'shared/recargaDeChunk.ts'] },
   { id: 'plataforma:ferramentas', categoria: 'plataforma', caminhos: ['scripts/', 'experiments/'] },
   // ── domínios ──
-  { id: 'agentes', categoria: 'dominio', caminhos: ['src/modules/ai/', 'shared/prompts/automacoes/', 'src/modules/automations/'] },
+  { id: 'agentes', categoria: 'dominio', caminhos: ['server/agentes/', 'src/modules/ai/', 'shared/agentes'] },
+  { id: 'automacoes', categoria: 'dominio', caminhos: ['server/automacoes/', 'src/modules/automations/', 'shared/automacoes', 'shared/prompts/automacoes/'] },
   { id: 'braindump', categoria: 'dominio', caminhos: ['src/modules/braindump/', 'shared/prompts/braindump/'] },
   { id: 'calendario', categoria: 'dominio', caminhos: ['src/modules/calendar/', 'server/services/google.ts'] },
   { id: 'entretenimento', categoria: 'dominio', caminhos: ['server/entretenimento/', 'src/modules/entretenimento/', 'shared/entretenimento', 'shared/prompts/entretenimento/', 'docs/entretenimento.md'] },
@@ -52,7 +53,7 @@ export const MODULOS: Modulo[] = [
   { id: 'noticias', categoria: 'dominio', caminhos: ['src/modules/news/', 'server/services/news.ts', 'shared/news.ts', 'shared/prompts/noticias/'] },
   { id: 'passagens', categoria: 'dominio', caminhos: ['server/flights/', 'src/modules/flights/', 'shared/flights.ts', 'shared/prompts/passagens/', 'docs/passagens.md'] },
   { id: 'projetos', categoria: 'dominio', caminhos: ['src/modules/projects/', 'shared/roadmap.ts', 'shared/prompts/projetos/', 'shared/prompts/github/', 'server/services/github.ts', 'server/services/gitscan.ts', 'server/services/projectHub.ts', 'server/services/projectRepos.ts', 'server/services/projectScan.ts', 'server/services/delegation.ts', 'server/services/claudeHook.ts', 'docs/ROADMAP_RICKOS.md'] },
-  { id: 'promptRunner', categoria: 'dominio', caminhos: ['server/aiconv/', 'shared/aiConversations.ts', 'shared/prompts/promptRunner/', 'src/modules/ai/pages/PromptRunnerPage.tsx', 'src/modules/ai/components/runner/', 'src/modules/ai/compose.ts', 'src/modules/ai/images.ts', 'src/modules/ai/runner.css', 'src/modules/ai/store/convStore.ts', 'src/modules/ai/components/ClaudeSkillsView.tsx'] },
+  { id: 'promptRunner', categoria: 'dominio', caminhos: ['server/aiconv/', 'shared/aiConversations.ts', 'shared/prompts/promptRunner/', 'src/modules/ai/pages/PromptRunnerPage.tsx', 'src/modules/ai/components/runner/', 'src/modules/ai/compose.ts', 'src/modules/ai/images.ts', 'src/modules/ai/runner.css', 'src/modules/ai/store/convStore.ts'] },
   { id: 'configuracoes', categoria: 'dominio', caminhos: ['src/modules/settings/'] },
   { id: 'tarefas', categoria: 'dominio', caminhos: ['src/modules/todo/', 'src/modules/inbox/', 'shared/prompts/inbox/'] },
   { id: 'timetracker', categoria: 'dominio', caminhos: ['src/modules/timetracker/'] },

@@ -16,7 +16,8 @@ export interface Tabela {
 const de = (dono: string, nomes: string[], extra: Omit<Tabela, 'dono'> = {}): [string, Tabela][] => nomes.map((n) => [n, { dono, ...extra }])
 
 export const TABELAS: Record<string, Tabela> = Object.fromEntries([
-  ...de('agentes', ['agents', 'skills', 'rules', 'scheduled_jobs', 'prompt_executions']),
+  ...de('agentes', ['agents', 'skills', 'prompt_executions']),
+  ...de('automacoes', ['rules', 'scheduled_jobs']),
   ...de('calendario', ['calendar_events']),
   ...de('entretenimento', ['ent_ai_queries', 'ent_cycles', 'ent_events', 'ent_franchises', 'ent_news', 'ent_releases', 'ent_works']),
   ...de('estudos', [
