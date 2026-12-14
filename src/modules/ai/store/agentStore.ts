@@ -1,5 +1,18 @@
 import { create } from 'zustand'
-import { Agent } from '../../../types'
+import type { Agent } from '../../../../shared/agentes'
+
+/** Projeto ao qual um agente pode pertencer: só o que o catálogo mostra (vem de window.api.projects). */
+export interface ProjetoDoAgente {
+  id: number
+  name: string
+  archived: number
+}
+
+/** Projetos para o seletor e o agrupamento dos agentes, lidos uma vez pela API pública de Projetos. */
+export const useProjetosDosAgentes = create<{ projects: ProjetoDoAgente[]; refresh: () => Promise<void> }>((set) => ({
+  projects: [],
+  refresh: async () => set({ projects: (await window.api.projects.getAll()).map((p) => ({ id: p.id, name: p.name, archived: p.archived })) })
+}))
 
 interface AgentState {
   agents: Agent[]

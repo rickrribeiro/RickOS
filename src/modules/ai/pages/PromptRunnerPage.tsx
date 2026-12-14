@@ -12,8 +12,7 @@ import {
   convDefaultEffort,
   convDefaultModel
 } from '../../../../shared/aiConversations'
-import { useSkillStore, parseTags } from '../store/skillStore'
-import { useAgentStore } from '../store/agentStore'
+import type { Agent, Skill } from '../../../../shared/agentes'
 import { useProjectStore } from '../../projects/store/projectStore'
 import { isUnseen, useConvStore } from '../store/convStore'
 import { timeAgo } from '../../../utils/dates'
@@ -30,6 +29,25 @@ import { t as tr, getLocale } from '../../../i18n'
  * CLI (continuada com --resume), com histórico salvo, tokens/contexto, fila de mensagens
  * e aprovação de permissões / respostas às perguntas do Claude pela interface.
  */
+
+/** Lista JSON em texto (tags, skills padrão do agente); inválida → vazia. */
+function parseTags(json: string): string[] {
+  try {
+    const v = JSON.parse(json)
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+
+/** Agentes e skills do catálogo (módulo agentes), lidos pelo contrato `window.api.agents` / `window.api.skills`. */
+function useCatalogoDeAgentes(): { agents: Agent[]; skills: Skill[]; refreshAgents: () => Promise<void>; refreshSkills: () => Promise<void> } {
+  const [agents, setAgents] = useState<Agent[]>([])
+  const [skills, setSkills] = useState<Skill[]>([])
+  const refreshAgents = useCallback(async () => setAgents(await window.api.agents.getAll()), [])
+  const refreshSkills = useCallback(async () => setSkills(await window.api.skills.getAll()), [])
+  return { agents, skills, refreshAgents, refreshSkills }
+}
 
 const LEGACY_TABS_KEY = 'rickos:promptRunnerTabs'
 const COMPOSER_KEY = (id: string | null): string => `rickos:runnerComposer:${id ?? 'new'}`
@@ -77,8 +95,7 @@ function writeStorage(key: string, v: string): void {
 const isTouch = (): boolean => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 
 export function PromptRunnerPage(): React.ReactElement {
-  const { skills, refresh: refreshSkills } = useSkillStore()
-  const { agents, refresh: refreshAgents } = useAgentStore()
+  const { skills, agents, refreshSkills, refreshAgents } = useCatalogoDeAgentes()
   const { projects, refresh: refreshProjects } = useProjectStore()
   const store = useConvStore()
   const { conversations, archived, showArchived, selectedId, turns, results } = store

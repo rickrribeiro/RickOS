@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { PromptExecution } from '../../../types'
+import type { PromptExecution } from '../../../../shared/agentes'
 
 interface ExecutionState {
   executions: PromptExecution[]

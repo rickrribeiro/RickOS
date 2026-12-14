@@ -578,44 +578,6 @@ export interface TripDocument {
   checked: number
 }
 
-export interface Skill {
-  id: string
-  name: string
-  description: string | null
-  category: string | null
-  tags: string // JSON array
-  content: string
-  isFavorite: number
-  usageCount: number
-  createdAt: string
-  updatedAt: string
-}
-
-export interface Agent {
-  id: string
-  name: string
-  description: string | null
-  role: string | null
-  systemPrompt: string
-  defaultSkillIds: string // JSON array
-  tags: string // JSON array
-  isFavorite: number
-  /** Projeto do agente; null = genérico. */
-  projectId: number | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface PromptExecution {
-  id: string
-  createdAt: string
-  agentId: string | null
-  skillIds: string // JSON array
-  userPrompt: string
-  finalPrompt: string
-  response: string | null
-}
-
 export interface StudyTopic {
   id: number
   name: string

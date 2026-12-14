@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { PromptExecution } from '../../../types'
+import type { PromptExecution } from '../../../../shared/agentes'
 import { useExecutionStore } from '../store/executionStore'
 import { useAgentStore } from '../store/agentStore'
 import { parseTags } from '../store/skillStore'

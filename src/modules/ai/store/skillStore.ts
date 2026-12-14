@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Skill } from '../../../types'
+import type { Skill } from '../../../../shared/agentes'
 
 interface SkillState {
   skills: Skill[]

@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Agent } from '../../../types'
-import { useAgentStore } from '../store/agentStore'
+import type { Agent } from '../../../../shared/agentes'
+import { useAgentStore, useProjetosDosAgentes } from '../store/agentStore'
 import { useSkillStore, parseTags } from '../store/skillStore'
-import { useProjectStore } from '../../projects/store/projectStore'
 import { t as tr } from '../../../i18n'
 import '../runner.css'
 
@@ -20,7 +19,7 @@ const empty: FormState = { name: '', description: '', role: '', systemPrompt: ''
 function AgentEditor({ agent, onClose }: { agent: Agent | null; onClose: () => void }): React.ReactElement {
   const { create, update } = useAgentStore()
   const { skills } = useSkillStore()
-  const { projects } = useProjectStore()
+  const { projects } = useProjetosDosAgentes()
   const [form, setForm] = useState<FormState>(
     agent
       ? { name: agent.name, description: agent.description ?? '', role: agent.role ?? '', systemPrompt: agent.systemPrompt, defaultSkillIds: parseTags(agent.defaultSkillIds), tags: parseTags(agent.tags), projectId: agent.projectId ?? null }
@@ -112,7 +111,7 @@ function AgentEditor({ agent, onClose }: { agent: Agent | null; onClose: () => v
 export function AgentsPage(): React.ReactElement {
   const { agents, refresh, remove, toggleFavorite, duplicate, exportOne, importOne } = useAgentStore()
   const { skills, refresh: refreshSkills } = useSkillStore()
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const { projects, refresh: refreshProjects } = useProjetosDosAgentes()
   const [search, setSearch] = useState('')
   const [projectFilter, setProjectFilter] = useState('all')
   const [editing, setEditing] = useState<Agent | null>(null)
