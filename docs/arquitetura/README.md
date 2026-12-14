@@ -39,6 +39,7 @@ domínio com papel transversal por desenho (só se integra por política, `docs/
 2. **Plataforma não conhece domínio.** Precisou chamar um domínio a partir da infraestrutura? Inverta: o domínio
    se registra (função de registro chamada pelo shell) e a plataforma chama o que foi registrado.
 3. **Sem ciclos**: nenhum ciclo entre módulos (fora shell e hubs) e nenhum ciclo de import de valor entre arquivos.
+   Como os ciclos da Onda 2 da Fase 5 foram cortados: [ciclos.md](ciclos.md).
 4. **Driver do banco** (`node:sqlite`, `sql.js`) só em `server/database/` (e testes/scripts de banco). Domínio
    acessa o banco por `server/database/sql.ts` (`tx`, `ler`); nunca pelo driver.
 5. **Electron** só em `electron/`. O front nunca importa `server/` nem Node; `shared/` não importa `server/` nem `src/`.
