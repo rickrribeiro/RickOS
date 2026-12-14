@@ -21,7 +21,7 @@ process.env.RICKOS_DATA_DIR = dir
 fixarRelogioEIds('2026-01-15T12:00:00.000Z')
 
 async function roteiro(): Promise<void> {
-  const q = { ...(await import('../database/queries')), ...(await import('../tarefas/repo')) }
+  const q = { ...(await import('../database/queries')), ...(await import('../tarefas/repo')), ...(await import('../timetracker/repo')) }
   const tTrabalho = await q.createTag('Trabalho', '#336699', 1)
   const tLazer = await q.createTag('Lazer', '#993366', 0)
   await q.updateTag(tLazer.id, 'Lazer e descanso', '#993366', 0)

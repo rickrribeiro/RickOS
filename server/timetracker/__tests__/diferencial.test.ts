@@ -19,7 +19,7 @@ fixarRelogioEIds('2026-03-10T15:00:00.000Z')
 
 /** Funções do domínio, de onde estiverem (o roteiro não muda quando o código muda de arquivo). */
 async function tt() {
-  return { ...(await import('../../database/queries')) }
+  return { ...(await import('../../database/queries')), ...(await import('../repo')) }
 }
 
 it('Time Tracker: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {
@@ -65,7 +65,7 @@ it('Time Tracker: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', as
   await ler('vinculoSemTag', () => q.projectForTag(null))
   await q.stopAllActiveTasks('2026-03-10T10:30:00.000Z')
   await ler('semAtiva', () => q.getActiveTask())
-  await q.deleteTag(apagar.id) // t3 fica sem tag
+  await q.deleteTag(apagar.id) // t3 volta para a tag 1
   await ler('tags', () => q.getAllTags())
   await ler('todas', () => q.getAllTasks())
   await ler('intervalo', () => q.getTasksForRange('2026-03-09T00:00:00.000Z', '2026-03-10T00:00:00.000Z'))

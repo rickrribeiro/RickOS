@@ -1,0 +1,364 @@
+import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
+
+/**
+ * Persistência do Time Tracker (tabelas `tags`, `tasks` e `day_configs`, donas do módulo `timetracker`): tags,
+ * tarefas cronometradas, estatísticas, configuração do dia e os vínculos de tag/tarefa com projeto. Movido de
+ * server/database/queries.ts sem mudança de comportamento (Fase 5, Onda 1; diferencial em
+ * __tests__/diferencial.test.ts). As junções só LEEM projects e study_* (donos: projetos e estudos).
+ */
+
+function getOne<T>(db: Conexao, sql: string, params: (string | number | null)[] = []): T | null {
+  return db.one<T>(sql, params)
+}
+
+function getAll<T>(db: Conexao, sql: string, params: (string | number | null)[] = []): T[] {
+  return db.all<T>(sql, params)
+}
+
+function run(db: Conexao, sql: string, params: (string | number | null)[] = []): void {
+  gravarAgora(db, sql, params)
+}
+
+function lastInsertId(db: Conexao): number {
+  return db.ultimoId
+}
+
+export interface DbTag {
+  id: number
+  name: string
+  color: string
+  isProductive: number
+  projectId?: number | null
+}
+
+export interface DbTask {
+  id: number
+  title: string
+  tagId: number | null
+  secondaryTagId: number | null
+  startTime: string
+  endTime: string | null
+  studyNodeId: number | null
+  projectId?: number | null
+}
+
+export interface DbTaskWithTag extends DbTask {
+  projectName?: string | null
+  projectColor?: string | null
+  tagName: string | null
+  tagColor: string | null
+  tagIsProductive: number | null
+  secondaryTagName: string | null
+  secondaryTagColor: string | null
+  studyNodeTitle: string | null
+  studyTopicId: number | null
+  studyTopicName: string | null
+  studyTopicColor: string | null
+}
+
+export interface DailyStats {
+  date: string
+  totalMinutes: number
+  productiveMinutes: number
+  semiProductiveMinutes: number
+  productiveErosMinutes: number
+  isWorkDay: number
+}
+
+export interface DayConfig {
+  date: string
+  isWorkDay: number
+}
+
+export interface TagStats {
+  tagId: number | null
+  tagName: string | null
+  tagColor: string | null
+  isProductive: number | null
+  totalMinutes: number
+}
+
+// ── Tags ──────────────────────────────────────────────────────────────────────
+
+export async function getAllTags(): Promise<DbTag[]> {
+  const db = await conexao()
+  return getAll<DbTag>(db, 'SELECT * FROM tags ORDER BY id')
+}
+
+export async function createTag(name: string, color: string, isProductive: number): Promise<DbTag> {
+  const db = await conexao()
+  run(db, 'INSERT INTO tags (name, color, isProductive) VALUES (?, ?, ?)', [
+    name,
+    color,
+    isProductive
+  ])
+  const id = lastInsertId(db)
+  return getOne<DbTag>(db, 'SELECT * FROM tags WHERE id = ?', [id])!
+}
+
+export async function updateTag(
+  id: number,
+  name: string,
+  color: string,
+  isProductive: number
+): Promise<DbTag> {
+  const db = await conexao()
+  run(db, 'UPDATE tags SET name = ?, color = ?, isProductive = ? WHERE id = ?', [
+    name,
+    color,
+    isProductive,
+    id
+  ])
+  return getOne<DbTag>(db, 'SELECT * FROM tags WHERE id = ?', [id])!
+}
+
+export async function deleteTag(id: number): Promise<void> {
+  return tx((db) => {
+    run(db, 'UPDATE tasks SET tagId = 1 WHERE tagId = ?', [id])
+    run(db, 'DELETE FROM tags WHERE id = ?', [id])
+  })
+}
+
+// ── Tasks ─────────────────────────────────────────────────────────────────────
+
+export const TASK_WITH_TAG_SQL = `
+  SELECT t.id, t.title, t.tagId, t.secondaryTagId, t.startTime, t.endTime, t.studyNodeId,
+         COALESCE(t.projectId, tg.projectId) as projectId, pj.name as projectName, pj.color as projectColor,
+         tg.name as tagName, tg.color as tagColor, tg.isProductive as tagIsProductive,
+         stg.name as secondaryTagName, stg.color as secondaryTagColor,
+         sn.title as studyNodeTitle, st.id as studyTopicId, st.name as studyTopicName, st.color as studyTopicColor
+  FROM tasks t
+  LEFT JOIN tags tg ON t.tagId = tg.id
+  LEFT JOIN tags stg ON t.secondaryTagId = stg.id
+  LEFT JOIN study_nodes sn ON t.studyNodeId = sn.id
+  LEFT JOIN study_topics st ON sn.topicId = st.id
+  LEFT JOIN projects pj ON pj.id = COALESCE(t.projectId, tg.projectId)
+`
+
+export async function getTasksForRange(startDate: string, endDate: string): Promise<DbTaskWithTag[]> {
+  const db = await conexao()
+  return getAll<DbTaskWithTag>(
+    db,
+    `${TASK_WITH_TAG_SQL}
+     WHERE t.startTime >= ? AND t.startTime < ?
+     ORDER BY t.startTime ASC`,
+    [startDate, endDate]
+  )
+}
+
+export async function getAllTasks(): Promise<DbTaskWithTag[]> {
+  const db = await conexao()
+  return getAll<DbTaskWithTag>(
+    db,
+    `${TASK_WITH_TAG_SQL} ORDER BY t.startTime DESC`
+  )
+}
+
+export async function getActiveTask(): Promise<DbTaskWithTag | null> {
+  const db = await conexao()
+  return getOne<DbTaskWithTag>(
+    db,
+    `${TASK_WITH_TAG_SQL}
+     WHERE t.endTime IS NULL
+     ORDER BY t.startTime DESC
+     LIMIT 1`
+  )
+}
+
+export async function createTask(
+  title: string,
+  tagId: number | null,
+  secondaryTagId: number | null,
+  startTime: string,
+  endTime: string | null = null,
+  studyNodeId: number | null = null,
+  projectId: number | null = null
+): Promise<DbTask> {
+  const db = await conexao()
+  run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+    title,
+    tagId,
+    secondaryTagId,
+    startTime,
+    endTime,
+    studyNodeId,
+    projectId
+  ])
+  const id = lastInsertId(db)
+  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId }
+}
+
+/** Total focused minutes per study topic (from tasks linked to a study node). */
+export interface StudyTopicHours {
+  topicId: number
+  topicName: string
+  minutes: number
+}
+export async function getStudyHoursByTopic(): Promise<StudyTopicHours[]> {
+  const db = await conexao()
+  return getAll<StudyTopicHours>(
+    db,
+    `SELECT st.id as topicId, st.name as topicName,
+            CAST(ROUND(SUM((julianday(COALESCE(t.endTime, 'now')) - julianday(t.startTime)) * 24 * 60)) AS INTEGER) as minutes
+     FROM tasks t
+     JOIN study_nodes sn ON t.studyNodeId = sn.id
+     JOIN study_topics st ON sn.topicId = st.id
+     WHERE t.studyNodeId IS NOT NULL
+     GROUP BY st.id, st.name
+     ORDER BY minutes DESC`
+  )
+}
+
+export async function updateTask(
+  id: number,
+  title: string,
+  tagId: number | null,
+  secondaryTagId: number | null,
+  startTime: string,
+  endTime: string | null
+): Promise<DbTask> {
+  const db = await conexao()
+  run(
+    db,
+    'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ? WHERE id = ?',
+    [title, tagId, secondaryTagId, startTime, endTime, id]
+  )
+  // studyNodeId is preserved (not touched by this UPDATE)
+  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId FROM tasks WHERE id = ?', [id])!
+}
+
+export async function stopTask(id: number, endTime: string): Promise<void> {
+  const db = await conexao()
+  run(db, 'UPDATE tasks SET endTime = ? WHERE id = ?', [endTime, id])
+}
+
+export async function deleteTask(id: number): Promise<void> {
+  const db = await conexao()
+  run(db, 'DELETE FROM tasks WHERE id = ?', [id])
+}
+
+export async function stopAllActiveTasks(endTime: string): Promise<void> {
+  const db = await conexao()
+  run(db, 'UPDATE tasks SET endTime = ? WHERE endTime IS NULL', [endTime])
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+
+/** Format a Date as YYYY-MM-DD using the machine's LOCAL time (matches the renderer's localDateStr) */
+function localDateKey(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export async function getDailyStats(startDate: string, endDate: string): Promise<DailyStats[]> {
+  const db = await conexao()
+
+  // startDate/endDate are UTC ISO instants; buckets are LOCAL calendar days, so
+  // grouping has to happen in JS (substr on an ISO string would bucket by UTC day
+  // and leak the neighbouring month's days into the range).
+  const rows = getAll<{ startTime: string; endTime: string | null; isProductive: number | null }>(
+    db,
+    `SELECT t.startTime, t.endTime, tg.isProductive
+     FROM tasks t
+     LEFT JOIN tags tg ON t.tagId = tg.id
+     WHERE t.startTime >= ? AND t.startTime < ?`,
+    [startDate, endDate]
+  )
+
+  const firstDay = localDateKey(new Date(startDate))
+  const lastDay = localDateKey(new Date(new Date(endDate).getTime() - 1))
+
+  const byDate = new Map<string, DailyStats>()
+  const bucket = (date: string): DailyStats => {
+    let entry = byDate.get(date)
+    if (!entry) {
+      entry = {
+        date,
+        totalMinutes: 0,
+        productiveMinutes: 0,
+        semiProductiveMinutes: 0,
+        productiveErosMinutes: 0,
+        isWorkDay: 0
+      }
+      byDate.set(date, entry)
+    }
+    return entry
+  }
+
+  for (const row of rows) {
+    const date = localDateKey(new Date(row.startTime))
+    if (date < firstDay || date > lastDay) continue
+    const entry = bucket(date)
+    if (!row.endTime) continue
+    const minutes = Math.trunc(
+      (new Date(row.endTime).getTime() - new Date(row.startTime).getTime()) / 60000
+    )
+    entry.totalMinutes += minutes
+    if (row.isProductive === 1) entry.productiveMinutes += minutes
+    else if (row.isProductive === 2) entry.semiProductiveMinutes += minutes
+    else if (row.isProductive === 3) entry.productiveErosMinutes += minutes
+  }
+
+  const configs = getAll<DayConfig>(
+    db,
+    'SELECT date, isWorkDay FROM day_configs WHERE date >= ? AND date <= ?',
+    [firstDay, lastDay]
+  )
+  for (const config of configs) {
+    bucket(config.date).isWorkDay = config.isWorkDay
+  }
+
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export async function getTagStats(startDate: string, endDate: string): Promise<TagStats[]> {
+  const db = await conexao()
+  return getAll<TagStats>(
+    db,
+    `SELECT tagId, tagName, tagColor, isProductive, SUM(minutes) as totalMinutes
+     FROM (
+       SELECT t.tagId, tg.name as tagName, tg.color as tagColor, tg.isProductive,
+              CAST((julianday(t.endTime) - julianday(t.startTime)) * 24 * 60 AS INTEGER) as minutes
+       FROM tasks t
+       JOIN tags tg ON t.tagId = tg.id
+       WHERE t.endTime IS NOT NULL AND t.startTime >= ? AND t.startTime < ?
+       
+       UNION ALL
+       
+       SELECT t.secondaryTagId as tagId, tg.name as tagName, tg.color as tagColor, tg.isProductive,
+              CAST((julianday(t.endTime) - julianday(t.startTime)) * 24 * 60 AS INTEGER) as minutes
+       FROM tasks t
+       JOIN tags tg ON t.secondaryTagId = tg.id
+       WHERE t.endTime IS NOT NULL AND t.startTime >= ? AND t.startTime < ?
+     )
+     GROUP BY tagId
+     ORDER BY totalMinutes DESC`,
+    [startDate, endDate, startDate, endDate]
+  )
+}
+
+// ── Day Configs ──────────────────────────────────────────────────────────────
+export async function updateDayConfig(date: string, isWorkDay: number): Promise<void> {
+  const db = await conexao()
+  run(db, 'INSERT OR REPLACE INTO day_configs (date, isWorkDay) VALUES (?, ?)', [date, isWorkDay])
+}
+
+export async function setTagProject(tagId: number, projectId: number | null): Promise<void> {
+  const db = await conexao()
+  run(db, 'UPDATE tags SET projectId = ? WHERE id = ?', [projectId, tagId])
+}
+
+export async function setTaskProject(taskId: number, projectId: number | null): Promise<void> {
+  const db = await conexao()
+  run(db, 'UPDATE tasks SET projectId = ? WHERE id = ?', [projectId, taskId])
+}
+
+/** Projeto de um tag (para tarefas do timer iniciadas sem projeto explícito). */
+export async function projectForTag(tagId: number | null): Promise<number | null> {
+  if (tagId == null) return null
+  const db = await conexao()
+  const r = getOne<{ projectId: number | null }>(db, 'SELECT projectId FROM tags WHERE id = ?', [tagId])
+  return r?.projectId ?? null
+}

@@ -12,6 +12,7 @@ import * as dbm from '../database/db'
 import * as sql from '../database/sql'
 import * as q from '../database/queries'
 import * as tarefas from '../tarefas/repo'
+import * as timetracker from '../timetracker/repo'
 import * as agentes from '../agentes/repo'
 
 before(() => {
@@ -68,9 +69,9 @@ rodarCasos('atomicidade · projetos e tags', [
     nome: 'deleteTag',
     gatilho: 'BEFORE DELETE ON tags',
     preparar: async () => {
-      const tag = await q.createTag(`t-${Math.random()}`, '#111111', 1)
+      const tag = await timetracker.createTag(`t-${Math.random()}`, '#111111', 1)
       await inserir('INSERT INTO tasks (title, tagId, startTime) VALUES (?, ?, ?)', ['tarefa', tag.id, '2026-01-01T10:00:00.000Z'])
-      return () => q.deleteTag(tag.id)
+      return () => timetracker.deleteTag(tag.id)
     }
   },
   {

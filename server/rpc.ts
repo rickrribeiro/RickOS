@@ -9,22 +9,6 @@ import { sincronizarArquivo } from './database/sql'
 import { substituirBanco } from './database/substituicao'
 import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
 import {
-  getAllTags,
-  getAllTasks,
-  createTag,
-  updateTag,
-  deleteTag,
-  getTasksForRange,
-  getActiveTask,
-  createTask,
-  getStudyHoursByTopic,
-  updateTask,
-  stopTask,
-  deleteTask,
-  stopAllActiveTasks,
-  getDailyStats,
-  getTagStats,
-  updateDayConfig,
   getProjects,
   createProject,
   updateProject,
@@ -54,8 +38,6 @@ import {
   deleteProjectNote,
   linkTodosToProject,
   setTodoMilestone,
-  setTagProject,
-  setTaskProject,
   getProjectTasks,
   getProjectHours,
   getUnlinkedTagHours,
@@ -176,6 +158,26 @@ import {
   setAiChamadaMotor,
   setAiChamadaPrompt
 } from './database/queries'
+import {
+  getAllTags,
+  getAllTasks,
+  createTag,
+  updateTag,
+  deleteTag,
+  getTasksForRange,
+  getActiveTask,
+  createTask,
+  getStudyHoursByTopic,
+  updateTask,
+  stopTask,
+  deleteTask,
+  stopAllActiveTasks,
+  getDailyStats,
+  getTagStats,
+  updateDayConfig,
+  setTagProject,
+  setTaskProject
+} from './timetracker/repo'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope } from './database/queries'
 import { configurarAutomacoes } from './automacoes/publico'
