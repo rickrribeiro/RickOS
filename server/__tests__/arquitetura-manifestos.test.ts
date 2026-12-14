@@ -35,6 +35,19 @@ function raiz(arquivo: string, lista: string): { importados: string[]; linhas: s
   return { importados: importados.sort(), linhas }
 }
 
+/** Itens de navegação dos manifestos com grupo inexistente na sidebar base ou âncora (`depoisDe`) que não é página. */
+function navegacaoInvalida(nav: string, manifestos: Record<string, string>): string[] {
+  const paginas = new Set([...nav.matchAll(/id: '([^']+)'/g), ...Object.values(manifestos).flatMap((src) => [...src.matchAll(/pagina: '([^']+)'/g)])].map((m) => m[1]))
+  const erros: string[] = []
+  for (const [f, src] of Object.entries(manifestos))
+    for (const m of src.matchAll(/\{ grupo: '([^']+)'([^}]*)\}/g)) {
+      if (!nav.includes(`key: '${m[1]}'`)) erros.push(`${f}: grupo "${m[1]}" não existe em src/navigation.ts`)
+      const ancora = /depoisDe: '([^']+)'/.exec(m[2])?.[1]
+      if (ancora && !paginas.has(ancora)) erros.push(`${f}: âncora "${ancora}" não existe`)
+    }
+  return erros
+}
+
 describe('arquitetura · manifestos e registro de módulos', () => {
   for (const [lado, base, arquivo, lista] of [
     ['servidor', 'server', 'server/modulos.ts', 'MANIFESTOS_SERVIDOR'],
@@ -115,12 +128,17 @@ describe('arquitetura · manifestos e registro de módulos', () => {
     assert.throws(() => encaixarNavegacao(grupos, [{ grupo: 'G', item: { id: 'a' } }]), /já está na sidebar/)
   })
 
-  it('o grupo e a âncora de cada item de navegação dos manifestos existem na sidebar base', () => {
-    const nav = ler('src/navigation.ts')
-    for (const f of noDisco('src/modules'))
-      for (const m of ler(f).matchAll(/\{ grupo: '([^']+)'[^}]*?(?:depoisDe: '([^']+)')?[^}]*\}/g)) {
-        assert.ok(nav.includes(`key: '${m[1]}'`), `${f}: grupo "${m[1]}" não existe em src/navigation.ts`)
-        if (m[2]) assert.ok(nav.includes(`id: '${m[2]}'`), `${f}: âncora "${m[2]}" não existe`)
-      }
+  it('o grupo e a âncora de cada item de navegação dos manifestos existem (sidebar base ou página de um manifesto)', () => {
+    const manifestos = Object.fromEntries(noDisco('src/modules').map((f) => [f, ler(f)]))
+    assert.deepEqual(navegacaoInvalida(ler('src/navigation.ts'), manifestos), [])
+  })
+
+  it('a checagem de navegação pega grupo e âncora inexistentes (e aceita âncora de outro manifesto)', () => {
+    const nav = "{ key: 'G', items: [{ id: 'a' }] }"
+    const m = {
+      'x.ts': "paginas: [{ id: 'p' }], navegacao: [{ grupo: 'G', pagina: 'p', depoisDe: 'a' }, { grupo: 'G', pagina: 'q', depoisDe: 'p' }]",
+      'y.ts': "navegacao: [{ grupo: 'H', pagina: 'r' }, { grupo: 'G', pagina: 's', icon: 'i', depoisDe: 'zz' }]"
+    }
+    assert.deepEqual(navegacaoInvalida(nav, m), ['y.ts: grupo "H" não existe em src/navigation.ts', 'y.ts: âncora "zz" não existe'])
   })
 })
