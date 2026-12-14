@@ -8,6 +8,7 @@
       "ES2022"
     ],
     "strict": true,
+    "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": [
