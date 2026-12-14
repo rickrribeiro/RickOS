@@ -8,7 +8,7 @@ export type { FinanceRule, FinanceRuleSuggestion, InvestmentGroupDef } from '../
 import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import type { StayFavorite, StayWatch, StayPricePoint, StaySearchHistory } from '../modules/travel-stays/types'
 
-import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyBundle, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
+import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
 import type { Contact } from '../../shared/chats'
 import type { Trip, TripDocument } from '../../shared/viagens'
 import type { CalendarEvent } from '../../shared/calendario'

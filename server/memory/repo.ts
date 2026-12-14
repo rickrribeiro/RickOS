@@ -16,7 +16,7 @@ import type {
   Sensitivity
 } from '../../shared/memory'
 import { MEMORY_LAYERS, MEMORY_STATUSES, MEMORY_TYPES, RELATION_KINDS, SENSITIVITIES, STABILITIES, defaultLayer, maxSensitivity, normText } from '../../shared/memory'
-import { all, one, exec, lastId, tx, ler as read, type Conexao, conexao, persistirAgora } from '../database/sql'
+import { all, one, exec, lastId, tx, ler as read, type Conexao, conexao } from '../database/sql'
 export { all, one, exec, lastId, tx, read }
 
 /**

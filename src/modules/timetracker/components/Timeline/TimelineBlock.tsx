@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import type { TaskWithTag } from '../../../../../shared/timetracker'
 import { t } from '../../../../i18n'
 

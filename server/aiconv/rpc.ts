@@ -1,6 +1,6 @@
 import os from 'os'
 import path from 'path'
-import type { AiConversationPatch, AiImageInput, AiPromptResponse, AiTurn, ConvEffort, ConvListQuery, ConvPermissionMode, TerminalSession } from '../../shared/aiConversations'
+import type { AiConversationPatch, AiImageInput, AiTurn, ConvEffort, ConvPermissionMode, TerminalSession } from '../../shared/aiConversations'
 import { CONV_TURNS_PAGE_SIZE, IMAGE_MEDIA_TYPES, MAX_IMAGES_PER_MESSAGE } from '../../shared/aiConversations'
 import { executarChamada } from '../ia/gateway'
 import * as gitc from './git'

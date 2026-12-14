@@ -3,7 +3,7 @@ import { contratoClaudeSkills, contratoConv } from '../../shared/promptRunnerCon
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
 import { apisDosModulos } from '../modulos'
 import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBase64, saveFolder } from './files'
-import type { BackupEstado, BackupTentativa, TodoListFilters } from '../types'
+import type { BackupEstado, BackupTentativa } from '../types'
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
 import { LINKS_METHODS, type LinksWindowApi } from '../modules/links/api'

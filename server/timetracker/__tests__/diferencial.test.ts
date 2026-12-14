@@ -51,7 +51,7 @@ it('Time Tracker: mesmo roteiro → mesmo arquivo gravado e mesmas leituras', as
   await q.stopTask(t2.id, '2026-03-09T11:40:00.000Z')
   await q.createTask('Reunião registrada depois', pausa.id, null, '2026-03-09T13:00:00.000Z', '2026-03-09T13:45:00.000Z', null)
   await q.createTask('Na fronteira do dia', foco.id, null, '2026-03-09T23:30:00.000Z', '2026-03-10T00:30:00.000Z')
-  const t3 = await iniciar('Revisar', apagar.id, null, '2026-03-10T09:00:00.000Z', null, projeto.id)
+  await iniciar('Revisar', apagar.id, null, '2026-03-10T09:00:00.000Z', null, projeto.id)
   await q.updateTask(t1.id, 'Escrever relatório', foco.id, null, '2026-03-09T08:05:00.000Z', '2026-03-09T10:15:00.000Z')
   await q.setTaskProject(t1.id, projeto.id)
   const descartada = await q.createTask('Descartada', null, null, '2026-03-08T09:00:00.000Z', '2026-03-08T09:10:00.000Z')

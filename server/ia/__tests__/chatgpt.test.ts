@@ -179,7 +179,6 @@ describe('Sign in with ChatGPT · OAuth oficial', () => {
     limpar()
     await conectar()
     // força expiração
-    const arq = conta.credenciaisDeTeste.arquivo()
     const c = lerC()
     gravarC({ ...c, expires_at: Date.now() - 1000 })
     let n = 0
@@ -332,7 +331,6 @@ describe('Sign in with ChatGPT · Responses API', () => {
   it('segurança: trava de refresh entre processos — espera a trava e usa o token já renovado pelo outro processo', async () => {
     limpar()
     await conectar()
-    const arq = conta.credenciaisDeTeste.arquivo()
     const c = lerC()
     gravarC({ ...c, expires_at: Date.now() - 1000 })
     const trava = path.join(DIR, 'chatgpt', 'refresh.lock')

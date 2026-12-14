@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useStayStore } from '../store/stayStore'
 import { StayMap } from '../components/StayMap'
 import {
@@ -6,7 +6,6 @@ import {
   ACCOMMODATION_LABELS,
   Amenity,
   AMENITY_LABELS,
-  ProviderName,
   StayResult,
   StayWatch,
   StayPricePoint
@@ -150,7 +149,6 @@ export function StayFinderPage(): React.ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const best = results[0]
 
   async function runAi(): Promise<void> {
     if (!results.length) return

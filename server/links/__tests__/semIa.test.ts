@@ -43,7 +43,7 @@ after(() => {
 
 describe('zero IA e zero rede em todas as operações da L1', () => {
   it('todos os canais registrados', async () => {
-    const db = (await import('../../database/db'))
+    await import('../../database/db')
     ;(await camadaSql.conexao()).run("INSERT INTO projects (name) VALUES ('Projeto sintético')")
     const projeto = Number(Object.values((await camadaSql.conexao()).one('SELECT max(id) FROM projects') ?? {})[0])
     const usados = new Set<string>()

@@ -175,7 +175,6 @@ export async function suggestBatch(reqs: AiSuggestRequest[], onResult?: (r: AiSu
 }
 
 export async function summarize(chatId: number, messageIds: string[], includeNotes: boolean): Promise<AiSummary> {
-  const cfg = await loadConfig()
   const p = await prepare(chatId, messageIds, includeNotes)
   const out = await completar('mensagens.resumo', {
     conversa: p.type === 'group' ? `no grupo "${p.chatTitle}"` : `com ${p.contactName || p.chatTitle}`,

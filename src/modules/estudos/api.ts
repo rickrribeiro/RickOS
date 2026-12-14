@@ -14,7 +14,6 @@ import type {
   StartMode,
   PlanRow,
   RunRow,
-  TurnRow,
   AdoptApply,
   AdoptPreview,
   GitConfig,

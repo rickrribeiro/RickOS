@@ -10,7 +10,7 @@ import { isolateDb } from './helpers'
  * preservando notas e cartões, artefatos com ponteiro único, eventos idempotentes e
  * exportação/importação sem referências penduradas. Tudo em banco temporário.
  */
-const dir = isolateDb('estudos-v2-dados')
+isolateDb('estudos-v2-dados')
 const RAIZ = path.resolve(__dirname, '../../..')
 /** Caminho pessoal fictício (montado, para não parecer um caminho real no repositório). */
 const HOME_FICTICIO = ['', 'Users', 'alguem'].join('/')

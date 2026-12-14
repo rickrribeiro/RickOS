@@ -12,13 +12,12 @@ process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-link
 let exp: typeof import('../exportacao')
 let imp: typeof import('../importacao')
 let repo: typeof import('../repo')
-let db: typeof import('../../database/db')
 
 before(async () => {
   exp = await import('../exportacao')
   imp = await import('../importacao')
   repo = await import('../repo')
-  db = await import('../../database/db')
+  await import('../../database/db')
 })
 
 const limpar = async (): Promise<void> => {

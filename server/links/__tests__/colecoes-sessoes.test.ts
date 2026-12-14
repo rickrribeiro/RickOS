@@ -12,13 +12,12 @@ process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-link
 let col: typeof import('../colecoes')
 let ses: typeof import('../sessoes')
 let repo: typeof import('../repo')
-let db: typeof import('../../database/db')
 
 before(async () => {
   col = await import('../colecoes')
   ses = await import('../sessoes')
   repo = await import('../repo')
-  db = await import('../../database/db')
+  await import('../../database/db')
 })
 beforeEach(async () => {
   await camadaSql.tx((d) => {

@@ -26,7 +26,6 @@ import { ehData, validarRegra, type RegraRecorrencia } from '../../shared/links/
 
 // ── SQL ──────────────────────────────────────────────────────────────────────
 
-type Row = Record<string, unknown>
 
 export const ph = (n: number): string => Array(n).fill('?').join(', ')
 

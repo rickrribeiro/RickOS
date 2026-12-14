@@ -12,7 +12,7 @@ import { VERIFICATION_RANK } from './evaluate'
 import type { TaskLite, TaskSpec } from './planner'
 import { normalizeConfig } from './validate'
 import { tt } from '../i18n'
-import { all, one, exec, lastId, tx, ler as read, type Conexao } from '../database/sql'
+import { all, one, exec, lastId, tx, ler as read } from '../database/sql'
 export { tx, read }
 
 /**
@@ -20,7 +20,6 @@ export { tx, read }
  * (que exportam o arquivo a cada instrução), aqui as escritas em lote rodam numa
  * transação e o arquivo é salvo UMA vez — uma busca pode gravar centenas de ofertas.
  */
-type P = (string | number | null)[]
 
 
 /** Executa `fn` numa transação e salva o arquivo uma vez no fim. */

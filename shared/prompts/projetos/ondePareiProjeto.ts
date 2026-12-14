@@ -1,4 +1,4 @@
-import { definirChamada, ex } from '../definicao'
+import { definirChamada } from '../definicao'
 import { ALT_CODEX, CLAUDE_MODEL } from '../padroes'
 import { EX_PROJETO } from '../exemplos'
 

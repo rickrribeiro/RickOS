@@ -16,12 +16,11 @@ process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
 let sql: typeof import('../sql')
 let bundle: typeof import('../bundle')
 let transf: typeof import('../transferencia')
-let dbm: typeof import('../../database/db')
 before(async () => {
   sql = await import('../sql')
   bundle = await import('../bundle')
   transf = await import('../transferencia')
-  dbm = await import('../../database/db')
+  await import('../../database/db')
 })
 
 async function topicoComPlano(nome: string, uid: string): Promise<number> {

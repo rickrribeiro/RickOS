@@ -24,7 +24,6 @@ const RAIZ = path.resolve(__dirname, '../../..')
 const FONTES = 'shared/prompts/estudos/v2/fontes'
 const DIR = path.join(RAIZ, FONTES)
 const lerJson = (p: string): Record<string, unknown> => JSON.parse(fs.readFileSync(path.join(DIR, p), 'utf8')) as Record<string, unknown>
-const sha = (p: string): string => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, p))).digest('hex')
 
 import { expansoes, fase, K, mapa, U } from './fixtures-planejamento'
 

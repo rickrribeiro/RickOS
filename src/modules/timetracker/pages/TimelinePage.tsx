@@ -29,7 +29,7 @@ function offsetDate(dateStr: string, days: number): string {
 export function TimelinePage(): React.ReactElement {
   const { selectedDate, setSelectedDate } = useUIStore()
   const { todayTasks, refreshTasks, startTask, activeTask } = useTaskStore()
-  const { tags } = useTagStore()
+  useTagStore()
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [habitMarks, setHabitMarks] = useState<HabitCompletion[]>([])
 

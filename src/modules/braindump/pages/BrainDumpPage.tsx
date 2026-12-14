@@ -30,7 +30,6 @@ interface Plan {
   calendar: PlanEvent[]
 }
 
-const EMPTY_PLAN: Plan = { tasks: [], projects: [], nextSteps: [], calendar: [] }
 
 function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : []

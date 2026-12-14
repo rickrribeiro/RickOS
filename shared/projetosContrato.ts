@@ -16,7 +16,6 @@ import type {
   ProjectPatch,
   ProjectRepo,
   ProjectRepoInput,
-  ProjectStatusPayload,
   ProjectSuggestionsResult,
   WorkspaceDuplicate
 } from './projetos'
@@ -61,7 +60,6 @@ const DESFECHOS_DE_CICLO = ['concluido', 'cancelado'] as const
 const APPS = ['vscode', 'finder', 'terminal'] as const
 
 const textoOuNada = v.anulavel(v.texto(TEXTO))
-const nomeOuNada = v.anulavel(v.texto(NOME))
 const urlOuNada = v.anulavel(v.texto(URL))
 const dataOuNada = v.anulavel(v.texto(DATA))
 const idOuNada = v.anulavel(v.id())

@@ -14,7 +14,6 @@ const dataDir = isolateDb('estudos-etapa2')
 const work = fs.mkdtempSync(path.join(path.dirname(dataDir), 'rickos-git-'))
 const bare = path.join(work, 'remote.git')
 const seed = path.join(work, 'seed')
-const other = path.join(work, 'other')
 
 const g = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=teste', '-c', 'user.email=teste@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim()
@@ -221,7 +220,6 @@ describe('restauração em instalação vazia', () => {
     const before = await repo.listCards({ topicId })
     const fwd = before.find((c) => c.front === '明天几点见面？')!.states.find((s) => s.direction === 'forward')!
     // "instalação vazia": apaga tudo de Estudos e os arquivos de anexo
-    const { conexao: getDb } = await import('../../database/sql')
     await (await import('../../database/sql')).tx((db) => {
       for (const t of ['study_attempts', 'study_questions', 'study_checkpoints', 'study_sources', 'study_review_log', 'study_card_states', 'study_flashcards', 'study_notes', 'study_nodes', 'study_origins', 'study_topics', 'study_attachments']) db.run(`DELETE FROM ${t}`)
     })

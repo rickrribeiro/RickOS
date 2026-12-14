@@ -89,7 +89,7 @@ describe('tarefas pesadas · vagas entre sessões', { timeout: 120_000 }, () => 
   })
 
   it('trava órfã (dono morto com SIGKILL) é retomada pela próxima', async () => {
-    const { dir, env } = ambiente()
+    const { env } = ambiente()
     const log = path.join(base, `d${n}.log`)
     const pidFilho = path.join(base, `d${n}.pid`)
     const a = iniciar(env, [], [process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(pidFilho)},String(process.pid));setTimeout(()=>{},60000)`])

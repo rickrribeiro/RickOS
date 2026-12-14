@@ -16,7 +16,7 @@
  * de falha nem de sucesso.
  */
 
-import { MOTORES, FONTES, type Fonte, type MetaDoEvento, type Motor, type OrigemDaSessao } from '../telemetriaDeAgentes'
+import { MOTORES, FONTES, type Fonte, type MetaDoEvento, type Motor } from '../telemetriaDeAgentes'
 
 export { FONTES, MOTORES, ORIGENS_DE_SESSAO, TIPOS_DE_EVENTO, type Fonte, type MetaDoEvento, type Motor, type OrigemDaSessao, type TipoDeEvento } from '../telemetriaDeAgentes'
 
