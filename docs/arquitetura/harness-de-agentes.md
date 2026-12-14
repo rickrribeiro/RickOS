@@ -38,7 +38,11 @@ token no topo do arquivo; o sonnet o viu na primeira tentativa.
 | `npm run escopo -- <modulo> [--base <ref>] [--autorizar <caminho>]` | falha se a mudança sair do módulo; lista o dono de cada arquivo fora |
 | `npm run verificar -- --escopo <modulo>` | o mesmo, antes do typecheck e dos testes |
 | `npm run verificar -- --dominio <modulo>` | valida o módulo: typechecks, arquitetura, ratchet e os testes de quem depende dele |
-| `npm run verificar` | antes de cada commit: o que está staged |
+| `npm run verificar` | rápido, na pasta de trabalho: o que está staged (mas enxerga a worktree inteira) |
+| `npm run verificar:snapshot [-- --escopo <modulo>]` | antes de cada commit, com outros agentes por perto: valida a **árvore exata do index** num mini-repositório descartável (só o staged; nada unstaged, não rastreado ou ignorado), com o node_modules da origem só se o lockfile bater; grava a aprovação por (base, árvore) |
+| `npm run verificar:snapshot -- --conferir` | o index atual já foi aprovado? (mudou um byte, não) |
+| `npm run verificar:snapshot -- --commit <rev>` | a árvore de um commit (ex.: resultado integrado de uma tarefa) contra o pai |
+| `npm run verificar:intervalo` | antes do push: typecheck de cada commit publicado do intervalo + ratchet |
 | `npm run arquitetura:demonstracao` | prova que canal, página e migração novos ficam no Entretenimento |
 | `npm run check:privacy` | dados pessoais e segredos (repo público) |
 
@@ -50,3 +54,16 @@ Descartado: caminhos declarados no próprio manifesto (duplicaria o mapa, que co
 manifesto, e poria caminhos de arquivo no bundle do front); hook de git instalado automaticamente (mexeria na
 configuração local sem pedir; o comando roda no `verificar` e na CI quando o usuário quiser); Nx/Turborepo
 (exigiria reestruturar o repo em pacotes, fora do escopo).
+
+### Verificação por snapshot (6A.4)
+
+`scripts/snapshot/snapshot.ts`. A árvore do index sai de `write-tree` sobre uma cópia do index (o real não é
+regravado). O snapshot é um repositório descartável em `$TMPDIR/rickos-snapshot-<uid>/<pid>-<hex>`: `git init
+--template=`, objetos da origem por `alternates`, `read-tree` + `checkout-index`, `HEAD` = base, hooks desligados e
+configuração global/de sistema ignorada. Lá dentro `git diff --cached` é exatamente a mudança, então `verificar.ts`,
+`eslint` (arquivos alterados) e `check:privacy` rodam sem adaptação, com pasta de dados temporária e na vaga de
+tarefa pesada da origem. Lockfile do snapshot diferente do instalado (`node_modules/.package-lock.json`), ou
+package.json que não bate com o lockfile: recusa antes de rodar (saída 2). Index que muda durante a validação:
+aprovação só da árvore validada e saída 3. SIGINT/SIGTERM limpam a pasta; pasta de processo morto por SIGKILL é
+removida na execução seguinte. Escolhido em vez de worktree temporária (`git worktree add` registra a worktree no
+repositório e dispara `post-checkout`) e de cópia da worktree (levaria o que não está staged).
