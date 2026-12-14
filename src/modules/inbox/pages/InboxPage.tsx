@@ -1,23 +1,22 @@
 import React, { useEffect, useState } from 'react'
 import { Todo } from '../../../types'
 import { useTodoStore } from '../../todo/store/todoStore'
-import { useProjectStore } from '../../projects/store/projectStore'
+import { projetoFechado, useProjetos } from '../../todo/projetos'
 import { TodoEditor } from '../../todo/components/TodoEditor'
 import { OcrCapture } from '../components/OcrCapture'
 import { timeAgo } from '../../../utils/dates'
 import { executarJson } from '../../../api/ia'
-import { isClosed } from '../../projects/lib/constants'
 import { t as tr, getLocale } from '../../../i18n'
 
 type SourceFilter = 'all' | 'ai' | 'manual'
 
 export function InboxPage(): React.ReactElement {
   const { todos, refresh, create, setStatus, remove } = useTodoStore()
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const projects = useProjetos()
   const [aiSugg, setAiSugg] = useState<Record<number, number>>({})
   const [aiRunning, setAiRunning] = useState(false)
   const [aiError, setAiError] = useState('')
-  const openProjects = projects.filter((p) => !isClosed(p))
+  const openProjects = projects.filter((p) => !projetoFechado(p))
   const projectOf = (id: number | null): (typeof projects)[number] | undefined => projects.find((p) => p.id === id)
   const [text, setText] = useState('')
   const [processing, setProcessing] = useState<Todo | null>(null)
@@ -25,7 +24,6 @@ export function InboxPage(): React.ReactElement {
 
   useEffect(() => {
     refresh()
-    refreshProjects()
   }, [])
 
   const inboxItems = todos.filter((t) => t.status === 'inbox')

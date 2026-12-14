@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Todo } from '../../../types'
 import { useTodoStore } from '../store/todoStore'
-import { useProjectStore } from '../../projects/store/projectStore'
+import { useProjetos } from '../projetos'
 import { PRIORITIES, STATUSES, STATUS_LABELS, TODO_TYPES } from '../constants'
 import { t as tr } from '../../../i18n'
 
@@ -13,7 +13,7 @@ interface TodoEditorProps {
 /** Modal to edit every field of a todo. Shared by the TODO list and Inbox processing. */
 export function TodoEditor({ todo, onClose }: TodoEditorProps): React.ReactElement {
   const { update } = useTodoStore()
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const projects = useProjetos()
 
   const [title, setTitle] = useState(todo.title)
   const [notes, setNotes] = useState(todo.notes ?? '')
@@ -39,9 +39,6 @@ export function TodoEditor({ todo, onClose }: TodoEditorProps): React.ReactEleme
   const [recN, setRecN] = useState<number>(parsedRec?.n ?? 7)
   const [recDay, setRecDay] = useState<number>(parsedRec?.day ?? 1)
 
-  useEffect(() => {
-    if (projects.length === 0) refreshProjects()
-  }, [])
 
   function buildRecurrence(): string | null {
     if (!recType) return null

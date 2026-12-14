@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Todo } from '../../../types'
 import { useTodoStore, DONE_PAGE } from '../store/todoStore'
-import { useProjectStore } from '../../projects/store/projectStore'
+import { useProjetos } from '../projetos'
 import { TodoEditor } from '../components/TodoEditor'
 import { TodoBoard } from '../components/TodoBoard'
 import { AiPlanModal } from '../components/AiPlanModal'
@@ -13,7 +13,7 @@ type StatusFilter = 'all' | 'todo' | 'doing' | 'done'
 
 export function TodoPage(): React.ReactElement {
   const { list, listLoading, loadList, loadMoreDone, closeList, create, setStatus, update, remove } = useTodoStore()
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const projects = useProjetos()
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -71,7 +71,6 @@ export function TodoPage(): React.ReactElement {
   }, [search])
 
   useEffect(() => {
-    refreshProjects()
     return () => closeList()
   }, [])
 
