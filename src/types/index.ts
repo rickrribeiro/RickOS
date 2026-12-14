@@ -808,8 +808,6 @@ export type PaginaLegada =
   | 'inbox'
   | 'todo'
   | 'braindump'
-  | 'habits'
-  | 'goals'
   | 'automations'
   // Pessoal
   | 'memory'

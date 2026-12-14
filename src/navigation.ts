@@ -42,8 +42,6 @@ const GRUPOS_BASE: NavGroup[] = [
       { id: 'inbox', labelKey: 'nav.page.inbox', icon: 'inbox' },
       { id: 'todo', labelKey: 'nav.page.todo', icon: 'todo' },
       { id: 'braindump', labelKey: 'nav.page.braindump', icon: 'braindump' },
-      { id: 'goals', labelKey: 'nav.page.goals', icon: 'goals' },
-      { id: 'habits', labelKey: 'nav.page.habits', icon: 'habits' },
       { id: 'automations', labelKey: 'nav.page.automations', icon: 'automations' }
     ]
   },

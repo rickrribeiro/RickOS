@@ -27,7 +27,6 @@ const HomePage = paginaPreguicosa(() => import('./modules/home/pages/HomePage').
 const InboxPage = paginaPreguicosa(() => import('./modules/inbox/pages/InboxPage').then((m) => m.InboxPage))
 const TodoPage = paginaPreguicosa(() => import('./modules/todo/pages/TodoPage').then((m) => m.TodoPage))
 const BrainDumpPage = paginaPreguicosa(() => import('./modules/braindump/pages/BrainDumpPage').then((m) => m.BrainDumpPage))
-const GoalsPage = paginaPreguicosa(() => import('./modules/goals/pages/GoalsPage').then((m) => m.GoalsPage))
 const AutomationsPage = paginaPreguicosa(() => import('./modules/automations/pages/AutomationsPage').then((m) => m.AutomationsPage))
 const CrmPage = paginaPreguicosa(() => import('./modules/crm/pages/CrmPage').then((m) => m.CrmPage))
 const ChatsPage = paginaPreguicosa(() => import('./modules/chats/pages/ChatsPage').then((m) => m.ChatsPage))
@@ -42,7 +41,6 @@ const FlightsDashboardPage = paginaPreguicosa(() => import('./modules/flights/pa
 const FlightMonitorPage = paginaPreguicosa(() => import('./modules/flights/pages/FlightMonitorPage').then((m) => m.FlightMonitorPage))
 const IssuesPage = paginaPreguicosa(() => import('./modules/projects/pages/IssuesPage').then((m) => m.IssuesPage))
 const WorktreesPage = paginaPreguicosa(() => import('./modules/projects/pages/WorktreesPage').then((m) => m.WorktreesPage))
-const HabitsPage = paginaPreguicosa(() => import('./modules/habits/pages/HabitsPage').then((m) => m.HabitsPage))
 const MemoryPage = paginaPreguicosa(() => import('./modules/memory/pages/MemoryPage').then((m) => m.MemoryPage))
 const SettingsPage = paginaPreguicosa(() => import('./modules/settings/pages/SettingsPage').then((m) => m.SettingsPage))
 const LinksPage = paginaPreguicosa(() => import('./modules/links/pages/LinksPage').then((m) => m.LinksPage))
@@ -70,7 +68,6 @@ const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   inbox: InboxPage,
   todo: TodoPage,
   braindump: BrainDumpPage,
-  goals: GoalsPage,
   automations: AutomationsPage,
   crm: CrmPage,
   chats: ChatsPage,
@@ -82,7 +79,6 @@ const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   project: ProjectDetailPage,
   issues: IssuesPage,
   worktrees: WorktreesPage,
-  habits: HabitsPage,
   memory: MemoryPage,
   'finance-dashboard': FinanceDashboardPage,
   transactions: TransactionsPage,
