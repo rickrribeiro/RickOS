@@ -11,9 +11,9 @@ Piloto B da Fase 4, no formato do módulo de referência (`docs/arquitetura/modu
   atual em `server/database/schema.ts` (sem migração nesta fase). `importAgent` lê `projects` (só leitura, para não
   guardar projeto de outra instalação).
 - Código: `server/agentes/` (`repo.ts`, `rpc.ts`, `publico.ts`, `manifesto.ts`), `shared/agentes.ts`,
-  `shared/agentesContrato.ts`; no front, os arquivos de `src/modules/ai/` que não são do Prompt Runner (páginas
-  Skills, Agentes, Histórico, `ClaudeSkillsView`, stores `agentStore`/`skillStore`/`executionStore`, `agentesApi.ts`,
-  `manifesto.ts`). A pasta `src/modules/ai/` é compartilhada com o `promptRunner`: confira o dono no mapa.
+  `shared/agentesContrato.ts`; no front, `src/modules/agentes/` (páginas Skills, Agentes, Histórico,
+  `ClaudeSkillsView`, stores `agentStore`/`skillStore`/`executionStore`, `agentesApi.ts`, `skills.css`,
+  `manifesto.ts`). O Prompt Runner tem a própria pasta (`src/modules/promptRunner/`).
 
 ## Invariantes
 
@@ -27,7 +27,7 @@ Piloto B da Fase 4, no formato do módulo de referência (`docs/arquitetura/modu
 
 - Servidor: `server/agentes/manifesto.ts` (contratos `skills`, `agents`, `executions`; sem jobs nem migrações).
   Outros módulos do servidor: `server/agentes/publico.ts` (`agenteESkills`, `registrarExecucao`).
-- Front: `src/modules/ai/manifesto.ts` (páginas `ai-skills`, `ai-agents` antes do Runner e `ai-history` depois;
+- Front: `src/modules/agentes/manifesto.ts` (páginas `ai-skills`, `ai-agents` e `ai-history`; o Runner entra depois de `ai-agents`;
   `window.api.skills/agents/executions`). Outros módulos do front: `window.api.*` e os tipos de `shared/agentes.ts`,
   nunca os stores. O Prompt Runner lê o catálogo assim (não importa os stores).
 - Dependências autorizadas: plataforma; `window.api.projects` (nomes dos projetos); a entrada pública do Prompt

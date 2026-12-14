@@ -42,7 +42,7 @@ export const MODULOS: Modulo[] = [
   { id: 'plataforma:front', categoria: 'plataforma', caminhos: ['src/api/', 'src/components/', 'src/icons/', 'src/store/', 'src/styles/', 'src/utils/', 'src/index.css', 'src/modules/_shared/', 'shared/recargaDeChunk.ts'] },
   { id: 'plataforma:ferramentas', categoria: 'plataforma', caminhos: ['scripts/', 'experiments/'] },
   // ── domínios ──
-  { id: 'agentes', categoria: 'dominio', caminhos: ['server/agentes/', 'src/modules/ai/', 'shared/agentes'] },
+  { id: 'agentes', categoria: 'dominio', caminhos: ['server/agentes/', 'src/modules/agentes/', 'shared/agentes'] },
   { id: 'automacoes', categoria: 'dominio', caminhos: ['server/automacoes/', 'src/modules/automations/', 'shared/automacoes', 'shared/prompts/automacoes/'] },
   { id: 'braindump', categoria: 'dominio', caminhos: ['src/modules/braindump/', 'shared/prompts/braindump/'] },
   { id: 'calendario', categoria: 'dominio', caminhos: ['src/modules/calendar/', 'server/services/google.ts'] },
