@@ -9,9 +9,9 @@ import { normalizarSql } from './sqlNormalizado'
  * faz). Para o resto, três verificações, todas dentro do SAVEPOINT (recusa = nada aplicado):
  *  1. antes de cada comando: `DROP TABLE` e `ALTER TABLE … RENAME` de tabela referenciada por outra → recusa
  *     (com FKs ligadas o DROP apagaria os filhos em cascata; desligadas, deixaria órfãos);
- *  2. no fim: índice, trigger ou view que existia e sumiu sem `DROP INDEX|TRIGGER|VIEW <nome>` explícito → recusa
+ *  2. no fim de cada migração: índice, trigger ou view que existia e sumiu sem `DROP INDEX|TRIGGER|VIEW <nome>` explícito → recusa
  *     (uma reconstrução que esquece de recriar os índices e triggers);
- *  3. no fim: tabela que existia e mudou de número de linhas sem ser alvo explícito de `DELETE`, `INSERT` ou
+ *  3. no fim de cada migração: tabela que existia e mudou de número de linhas sem ser alvo explícito de `DELETE`, `INSERT` ou
  *     `REPLACE` → recusa (cascata, trigger, cópia que perdeu linhas numa reconstrução). A contagem é só uma
  *     proteção a mais: os testes comparam também o conteúdo das tabelas que deviam ficar iguais.
  */
@@ -67,7 +67,7 @@ function referenciadas(b: BancoSql): Set<string> {
 
 export interface Protecao {
   antesDoComando(sql: string, chave: string): void
-  verificarNoFim(): void
+  verificarNoFim(chave: string): void
 }
 
 export function protegerDados(b: BancoSql, comandos: readonly string[]): Protecao {
@@ -87,12 +87,12 @@ export function protegerDados(b: BancoSql, comandos: readonly string[]): Proteca
           `migração ${chave}: ${a.dropTabela ? 'remover' : 'renomear'} a tabela ${tabela}, referenciada por chave estrangeira de outra tabela, está bloqueado (reconstrução de tabela referenciada não é suportada); nada foi aplicado`
         )
     },
-    verificarNoFim() {
+    verificarNoFim(chave) {
       const depois = foto(b)
       const sumiram = [...antes.objetos].filter((o) => !depois.objetos.has(o) && !explicitos.objetos.has(o.split(':')[1]))
-      if (sumiram.length) throw new ErroDeProtecao(`as migrações de módulo removeriam sem DROP explícito: ${sumiram.join(', ')} (reconstrução sem recriar índices, triggers ou views?); nada foi aplicado`)
+      if (sumiram.length) throw new ErroDeProtecao(`migração ${chave} removeria sem DROP explícito: ${sumiram.join(', ')} (reconstrução sem recriar índices, triggers ou views?); nada foi aplicado`)
       const mudaram = [...antes.linhas].filter(([t, n]) => depois.linhas.has(t) && depois.linhas.get(t) !== n && !explicitos.escritas.has(t)).map(([t, n]) => `${t} (${n} → ${depois.linhas.get(t)})`)
-      if (mudaram.length) throw new ErroDeProtecao(`as migrações de módulo mudariam o número de linhas de tabela que não é alvo explícito de DELETE/INSERT: ${mudaram.join(', ')}; nada foi aplicado`)
+      if (mudaram.length) throw new ErroDeProtecao(`migração ${chave} mudaria o número de linhas de tabela que não é alvo explícito de DELETE/INSERT: ${mudaram.join(', ')}; nada foi aplicado`)
     }
   }
 }

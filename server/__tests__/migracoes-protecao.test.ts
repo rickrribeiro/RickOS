@@ -100,7 +100,7 @@ for (const fk of ['0', '1'] as const) {
           descricao: '',
           sql: ['CREATE TABLE teste_avulsa_nova (id INTEGER PRIMARY KEY, texto TEXT, n INTEGER, novo TEXT)', 'INSERT INTO teste_avulsa_nova (id, texto, n) SELECT id, texto, n FROM teste_avulsa', 'DROP TABLE teste_avulsa', 'ALTER TABLE teste_avulsa_nova RENAME TO teste_avulsa']
         },
-        /removeriam sem DROP explícito: index:idx_teste_avulsa_n, trigger:trg_teste_avulsa/
+        /removeria sem DROP explícito: index:idx_teste_avulsa_n, trigger:trg_teste_avulsa/
       ))
 
     it('reconstrução que perde linhas é recusada', () =>
@@ -122,6 +122,16 @@ for (const fk of ['0', '1'] as const) {
 
     it('efeito colateral de trigger em outra tabela é recusado', () =>
       recusada({ id: '0004-dispara-trigger', descricao: '', sql: ["UPDATE teste_avulsa SET texto = 'w' WHERE n = 1"] }, /teste_log \(0 → 1\)/))
+
+    it('DELETE explícito numa migração não autoriza outra migração da mesma fila a mudar a mesma tabela', async () => {
+      const { dir, antes } = await preparado()
+      const limpa: MigracaoDeModulo = { id: '0004-limpa-log', descricao: '', sql: ['DELETE FROM teste_log'] }
+      const dispara: MigracaoDeModulo = { id: '0005-dispara-trigger', descricao: '', sql: ["UPDATE teste_avulsa SET texto = 'w'"] }
+      await assert.rejects(abrir(dir, modulo(limpa, dispara)), /migração teste:0005-dispara-trigger mudaria o número de linhas .*teste_log \(0 → 3\)/)
+      const b = await abrir(dir, modulo())
+      assert.equal(nivel(b), L + BASE.length, 'nada aplicado, nem a 0004')
+      assert.equal(dump(b), antes)
+    })
 
     it('reconstrução completa de tabela não referenciada passa e preserva conteúdo, índice, trigger e as outras tabelas', async () => {
       const { dir, antes } = await preparado()

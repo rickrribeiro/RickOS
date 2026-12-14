@@ -207,12 +207,14 @@ export function aplicarMigracoesDeModulos(b: BancoSql, versaoLegada: number, mig
   if (!fila.length) return []
   const violacoesFk = (): number => b.exec('PRAGMA foreign_key_check')[0]?.values.length ?? 0
   const fkAntes = violacoesFk()
-  const protecao = protegerDados(b, fila.flatMap((m) => m.sql))
   b.run('SAVEPOINT rickos_migracoes_modulos')
   try {
     b.run(DDL_REGISTRO)
     let ordem = aplicadas(b).length
     for (const m of fila) {
+      // foto e conferência POR MIGRAÇÃO: o DELETE/INSERT explícito de uma migração não autoriza a mudança de linhas
+      // da mesma tabela em outra migração da mesma fila
+      const protecao = protegerDados(b, m.sql)
       for (const s of m.sql) {
         protecao.antesDoComando(s, m.chave)
         try {
@@ -221,10 +223,10 @@ export function aplicarMigracoesDeModulos(b: BancoSql, versaoLegada: number, mig
           throw new ErroDeMigracao(`migração ${m.chave} falhou: ${e instanceof Error ? e.message : String(e)}; nada foi aplicado`)
         }
       }
+      protecao.verificarNoFim(m.chave)
       ordem++
       b.run(`INSERT INTO ${TABELA_REGISTRO} (chave, modulo, id, checksum, ordem, nivel, aplicadaEm) VALUES (?, ?, ?, ?, ?, ?, ?)`, [m.chave, m.modulo, m.id, m.checksum, ordem, versaoLegada + ordem, agora.toISOString()])
     }
-    protecao.verificarNoFim()
     const fkDepois = violacoesFk()
     if (fkDepois > fkAntes) throw new ErroDeMigracao(`as migrações de módulo deixariam ${fkDepois - fkAntes} violação(ões) de chave estrangeira; nada foi aplicado`)
     // nível = legado + aplicadas (inteiro derivado do próprio registro: seguro para PRAGMA, que não aceita parâmetro)
