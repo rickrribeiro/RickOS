@@ -587,10 +587,13 @@ export async function updateTodo(
     cols.push('doneAt = NULL')
   }
   params.push(id)
-  run(db, `UPDATE todos SET ${cols.join(', ')} WHERE id = ?`, params)
-  // On transition INTO done, spawn the next instance of a recurring todo (once).
-  if (status === 'done' && prev?.status !== 'done') spawnRecurrenceIfNeeded(db, id)
-  return getOne<DbTodo>(db, 'SELECT * FROM todos WHERE id = ?', [id])!
+  // concluir e criar a próxima instância de uma recorrente é uma operação só (sem recorrência perdida numa queda)
+  return tx((c) => {
+    run(c, `UPDATE todos SET ${cols.join(', ')} WHERE id = ?`, params)
+    // On transition INTO done, spawn the next instance of a recurring todo (once).
+    if (status === 'done' && prev?.status !== 'done') spawnRecurrenceIfNeeded(c, id)
+    return getOne<DbTodo>(c, 'SELECT * FROM todos WHERE id = ?', [id])!
+  })
 }
 
 /** Compute the next due date (YYYY-MM-DD) from a recurrence rule. */

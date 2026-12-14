@@ -49,6 +49,19 @@ describe('tarefas · caracterização pelos canais', () => {
     assert.equal(v.doneAt, null)
   })
 
+  it('recorrente: concluir cria UMA próxima instância aberta (everyNDays a partir do vencimento), origem recurring', async () => {
+    const rec = JSON.stringify({ type: 'everyNDays', n: 3 })
+    const t: T = await rpc('todos:create', 'Regar plantas sintéticas', null, 'todo', 'manual', 2, '2026-05-10', null, 0, rec, 'pessoal')
+    await rpc('todos:update', t.id, t.title, null, 'done', 2, '2026-05-10', null)
+    const irmas = ((await rpc('todos:getAll')) as T[]).filter((x) => x.title === 'Regar plantas sintéticas')
+    assert.equal(irmas.length, 2)
+    const nova = irmas.find((x) => x.id !== t.id)!
+    assert.deepEqual([nova.status, nova.dueDate, nova.source, nova.recurrence, nova.type], ['todo', '2026-05-13', 'recurring', rec, 'pessoal'])
+    // editar uma concluída sem sair de done não cria outra
+    await rpc('todos:update', t.id, t.title, 'x', 'done', 2, '2026-05-10', null)
+    assert.equal(((await rpc('todos:getAll')) as T[]).filter((x) => x.title === 'Regar plantas sintéticas').length, 2)
+  })
+
   it('getAll: filtro por status; ordem prioridade desc e depois mais recentes', async () => {
     const a: T = await rpc('todos:create', 'Inbox baixa', null, 'inbox', 'inbox', 0, null, null)
     await new Promise((r) => setTimeout(r, 5))
