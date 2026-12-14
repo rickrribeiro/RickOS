@@ -1,14 +1,30 @@
 # rickOS Compute (Fase 6C)
 
-O objetivo é usar uma máquina auxiliar, disponível só às vezes, para testes, builds e agentes, sem que o Mac passe a
-depender dela. Esta execução da fase foi **condicionada a medição**. Ela entregou:
+O objetivo é usar uma máquina auxiliar, disponível só às vezes, para trabalho pesado de **vários projetos**, sem que
+o Mac passe a depender dela. O rickOS é a plataforma de coordenação, não o principal cliente. As cargas que motivam
+o Compute vêm de projetos externos, inclusive profissionais:
+
+- mutation testing;
+- suítes longas de testes unitários, de integração e E2E;
+- builds Docker;
+- análises estáticas e verificações de segurança extensas;
+- subagentes de implementação e de revisão.
+
+Por isso o Compute futuro é **agnóstico ao projeto e à stack**. Ele não depende de npm, de Node nem da estrutura
+interna do rickOS para coordenar tarefas externas. A suíte do rickOS (33 a 40 s) é só **referência de
+infraestrutura e de carga pequena**, nunca a base da decisão.
+
+Esta execução da fase foi **condicionada a medição**. Ela entregou:
 
 - o fechamento de segurança (6C.0);
 - o inventário e o diagnóstico de recursos (6C.1);
-- a avaliação documental do Pueue (6C.3);
-- o script de medição de máquina (`scripts/compute/medir-maquina.mjs`).
+- a avaliação do Pueue (6C.3), sem adaptador;
+- dois scripts de medição:
+  - `scripts/compute/medir-maquina.mjs`: perfil rickOS;
+  - `scripts/compute/medir-tarefas.mjs`: qualquer projeto, mais cargas sintéticas.
 
-O Compute local e remoto (6C.2, 6C.4–6C.11) **não foi implementado**: depende dos números do script.
+O Compute local e remoto (6C.2, 6C.4–6C.11) **não foi implementado**. Isso inclui scheduler, transporte, daemon,
+fila e adaptador.
 
 ## Inventário (6C.1)
 
@@ -35,8 +51,8 @@ O Compute local e remoto (6C.2, 6C.4–6C.11) **não foi implementado**: depende
 Nada disso passa pela admissão do rickOS, exceto o que chama os scripts do `package.json`. O número de sessões não
 mede a carga, e quem limita de fato são as vagas do `pesado.ts`.
 
-**Medições sintéticas (Mac de 18 núcleos, 2026-12-14).** São medidas de infraestrutura, não de produtividade dos
-agentes.
+**Medições do rickOS (Mac de 18 núcleos, 2026-12-14).** São referência de infraestrutura e de carga pequena, não
+de produtividade dos agentes nem das cargas de outros projetos.
 
 | Cenário | Parede | CPU (usuário + sistema) |
 |---|---|---|
@@ -50,6 +66,11 @@ agentes.
 
 Na camada rápida, o limite é o **fsync do disco** e não a CPU: com 6 processos fazendo fsync em paralelo, um arquivo
 de migrações passa de 4 s para 30 s. No macOS, o `fs.fsync` do Node usa `F_FULLFSYNC`.
+
+**Contagem de testes.** Os relatórios usam o rodapé do `node:test` como fonte: testes, aprovados, falhos, pulados,
+todo e cancelados. Os agrupadores (`describe`) aparecem à parte, e cada relatório confere item a item com o rodapé.
+A primeira linha de base do Mac dizia "1.937 aprovados" porque a versão do parser que a gerou contava os agrupadores
+como testes (1.541 testes + 396 agrupadores).
 
 ## Pueue (6C.3): avaliação documental, sem adaptador
 
@@ -66,88 +87,159 @@ Ele não está instalado no Mac e não foi instalado.
 | Código de saída | `status --json`, `wait`; o campo de código por tarefa não está documentado nas páginas lidas | código do comando |
 | Isolamento | **string de shell** (`sh -c`); **ambiente do cliente copiado no `add`**; TCP opcional com TLS e segredo | argv estruturado; ambiente do chamador |
 
-**Decisão: não adotar agora e manter o `pesado.ts`.** No Mac, o Pueue duplicaria a fila existente e traria um
-daemon e duas propriedades que a 6B.0 removeu: execução via shell e ambiente herdado com credenciais. Ele só
-agregaria valor como **fila local do worker** (persistência entre desconexões do SSH). Mesmo nesse caso, teria de
-rodar com ambiente mínimo e `--escape`, e só se a medição mostrar que vale executar no worker. A reavaliação fica
-para depois dos números.
+**Reavaliação para filas de vários projetos.** Com tarefas de projetos e stacks diferentes, de minutos a horas, o
+Pueue tem pontos a favor:
 
-## Script de medição (item C)
+- é agnóstico de stack: roda qualquer comando;
+- tem grupos com limites próprios (por exemplo, "cpu-pesado" com 1 vaga e "io" com 2);
+- tem dependências entre tarefas (`--after`), prioridade, adiamento e rótulos;
+- a fila persiste entre desconexões, útil numa máquina que some.
 
-Use `scripts/compute/medir-maquina.mjs`: um arquivo único, sem dependências e sem precisar do rickOS rodando.
+Os pontos contra continuam:
+
+- o daemon é obrigatório;
+- a tarefa vira uma string de shell (`--escape` só faz quoting);
+- o ambiente de quem enfileira é copiado;
+- a admissão não considera memória (só contagem por grupo);
+- a coordenação vale só dentro de uma máquina, sem agendamento entre máquinas;
+- o segredo da interface remota equivale a acesso de shell.
+
+**Decisão: continua não adotado nesta execução, mas virou candidato real** a fila executora *dentro de cada
+máquina*, em especial no notebook. Para isso, ficaria atrás de um adaptador do rickOS que:
+
+- monta argv e ambiente mínimo, por exemplo `env -i` com uma lista permitida;
+- define grupos por classe de recurso;
+- guarda a autorização no rickOS.
+
+O rickOS continua dono do que pode rodar, onde e com o quê; o Pueue nunca vira a fonte dessa autorização. A
+alternativa equivalente é estender o `pesado.ts` para fila persistente e classes de recurso, sem daemon. A escolha
+depende dos números das cargas reais (tempo, memória, quantas ao mesmo tempo) e fica para a continuação.
+
+## Metodologia de medição
+
+Dois scripts sem dependências (só Node para rodá-los), em Linux, WSL2 e macOS. Os dois usam o mesmo núcleo
+(`scripts/compute/nucleo.mjs`) e medem, por etapa:
+
+- **tempo:** parede, CPU (usuário + sistema) e CPU/parede;
+- **memória dos processos:** maior processo e **pico da árvore de processos** (soma dos descendentes, amostrada a
+  cada segundo, então picos mais curtos que isso escapam);
+- **memória do sistema, separada em duas leituras:**
+  - *disponível/livre*: Linux `MemAvailable`; macOS `kern.memorystatus_level`;
+  - *pressão real*: Linux PSI `some avg10`; macOS nível de pressão normal/aviso/crítico, mais o aumento do swap.
+
+  Memória disponível baixa com pressão normal e sem swap subindo é cache em uso; pressão em aviso/crítico ou swap
+  subindo é falta real;
+- **carga e espera:** maior carga, e a espera pela vaga separada da execução (`pesado.ts`);
+- **responsividade:** uma sonda mede um trabalho fixo de CPU e a partida de um processo durante a etapa, comparados
+  com o início. É o custo que a tarefa impõe a quem usa a máquina ao mesmo tempo.
+
+Cada etapa roda em grupo de processos próprio, encerrado no fim e no timeout. HOME, temporários e caches ficam numa
+pasta descartável, e o ambiente é uma lista curta, sem tokens. O relatório sanitizado (`.json` + `.md`) sobrevive à
+limpeza.
+
+**Cenários.** Cada medição registra:
+
+| Cenário | Como |
+|---|---|
+| Baixa carga de fundo | rodar com a máquina ociosa (o relatório registra carga, memória e pressão iniciais) |
+| Carga representativa de desenvolvimento | rodar com as sessões de trabalho normais abertas, ou reproduzir com `--carga-de-fundo cpu:N,io:N,mem:MB` |
+| Sequencial × concorrente | `medir-maquina`: trio e suítes em sequência e juntos; `medir-tarefas`: `--concorrencia 1,2,4` |
+| Cache frio × aquecido | `medir-maquina`: rodada fria e aquecida; projetos: a primeira repetição é a fria |
+| Espera pela vaga × execução | coluna própria (as vagas da medição ficam isoladas: ela nunca espera por sessões de fora) |
+
+**Perfil rickOS** (`medir-maquina.mjs`), referência de infraestrutura:
 
 ```bash
-# mesmo commit PUBLICADO nas duas máquinas (sha completo, nunca "main")
-node scripts/compute/medir-maquina.mjs --commit <sha> --origem . --relatorio ~/rickos-medicao   # Mac, linha de base
-node medir-maquina.mjs --commit <sha> --origem <URL do repositório público> --relatorio ~/rickos-medicao   # Linux/WSL2
+# o MESMO commit publicado nas duas máquinas (sha completo, nunca "main")
+node scripts/compute/medir-maquina.mjs --commit <sha> --origem . --suites-concorrentes --relatorio ~/rickos-medicao     # Mac, a partir da worktree
+node medir-maquina.mjs --commit <sha> --origem <URL do repositório público> --suites-concorrentes --relatorio ~/rickos-medicao   # notebook (Linux/WSL2)
 node scripts/compute/medir-maquina.mjs --commit <sha> --origem . --sem-suite --sem-aquecido --transferir-para <Host do ~/.ssh/config>
 ```
 
-O script separa e mede cada etapa:
+Ele mede clone, `npm ci`, typechecks, `build:web`, a suíte por motor e a transferência por `git bundle`. Sem
+`--transferir-para`, a transferência fica **pendente** e nada é simulado.
 
-- clone;
-- `npm ci` frio e aquecido;
-- os dois typechecks;
-- `build:web`;
-- as três etapas acima em sequência e em paralelo;
-- a suíte por motor (com `--suites-concorrentes`, também os dois motores juntos);
-- a transferência de um `git bundle` (completo e só do último commit).
+**Qualquer projeto** (`medir-tarefas.mjs`): as tarefas vêm de um **manifesto privado**, guardado fora de repositórios
+públicos (formato em `docs/compute/manifesto-exemplo.json`):
 
-Para cada etapa, registra parede, CPU, maior processo, menor memória disponível (no Linux, `MemAvailable`; no macOS,
-"indisponível") e maior carga. Os typechecks rodam sem o cache incremental, mais uma medida com ele. Lista também os testes
-pulados e os que falharam.
+- cada tarefa é programa + argumentos numa pasta, sem shell;
+- cada tarefa precisa de `"autorizada": true`, senão é recusada sem rodar;
+- `--sinteticas` acrescenta cargas de trabalho fixo, iguais nas duas máquinas: CPU (`milhoes`, `processos`),
+  memória (`mb`), I/O com fsync (`arquivos`), árvore de subprocessos (`subprocessos`) e mista.
 
-Isolamento: o `HOME`, o cache do npm, a pasta de dados e as vagas ficam numa pasta temporária, e o ambiente passado
-é uma lista curta. Sem `--transferir-para`, a transferência fica marcada como **pendente** e nada é simulado. O
-relatório sanitizado não leva caminhos, usuário, máquina, destino nem IPs, e continua disponível depois que a pasta
-temporária é apagada.
+O relatório leva só o id escolhido, uma impressão (hash) da definição e os números. Não leva pasta, programa,
+argumentos, ambiente nem saída.
 
-## Critérios para continuar a 6C (item D)
+```bash
+node scripts/compute/medir-tarefas.mjs --sinteticas --concorrencia 1,2,4 --relatorio ~/rickos-medicao
+node scripts/compute/medir-tarefas.mjs --manifesto ~/privado/compute-tarefas.json --concorrencia 1,2 --relatorio ~/rickos-medicao
+```
 
-As duas possibilidades são avaliadas em separado. Os números vêm do script, nas duas máquinas, com o mesmo commit.
+Os resultados de projetos profissionais são medidos pelo usuário, conforme a política de cada projeto, e chegam
+aqui só sanitizados.
 
-**A. Distribuir testes e builds para o notebook.** Vale a pena se **todos** os itens abaixo valerem.
+**Capacidades por projeto (requisito da continuação).** O que cada projeto pode rodar, em qual máquina e se o
+código pode ser transferido fica numa configuração:
 
-1. **Correção.** No mesmo commit e lockfile, a suíte do notebook não pode ter falha. Os únicos pulados aceitos são
-   os específicos de plataforma já conhecidos:
-   - `disco-cheio-real` (macOS);
-   - `stable-promocao` (launchd);
-   - os de `win32`.
+- **explícita e autorizada** por projeto e por máquina;
+- **privada**, fora do repositório público e sem credenciais;
+- **separada dos dados pessoais**: nem Memória Pessoal, nem banco de uso diário.
 
-   Qualquer outra divergência descarta a opção até ser explicada.
-2. **Preparação.** Um bundle incremental de até 1 MB transferido em 5 s ou menos. `npm ci` aquecido só quando o
-   lockfile muda, e em 90 s ou menos.
-3. **Tempo útil sob carga.** O cenário que interessa é o Mac com duas validações simultâneas, medido em 72 s cada.
-   Mandar uma delas para o notebook compensa se:
+Para código profissional, a transferência depende da autorização e da política do projeto.
 
-   preparação + suíte do notebook (aquecida, dois motores) < tempo da mesma suíte concorrente no Mac − 15 s
+## Critérios para continuar a 6C
 
-   Com os números de hoje, isso exige **suíte remota ≤ ~50 s por motor**.
-4. **Vazão.** O total de tarefas independentes (por exemplo, 4 validações) termina antes com as duas máquinas do
-   que só com o Mac, com o custo de preparação incluído.
-5. **Responsividade e memória.** Medidas pelo próprio script durante a suíte:
-   - carga máxima **> 1,5 × o número de núcleos**; ou
-   - lentidão percebida no uso normal durante a medição. A memória disponível do Mac não é medida pelo script.
+O critério não é o tempo de uma suíte isolada. É a **capacidade total**: quanto trabalho independente o Mac termina
+sozinho, contra o Mac mais o notebook. Entram também o alívio do Mac enquanto ele é usado e o custo operacional. Os
+ganhos são **proporcionais**, sem mínimo absoluto em segundos. As duas opções abaixo são avaliadas separadamente, por
+**classe de tarefa**:
 
-   Nesses casos, aliviar o Mac é valor mesmo sem ganho de tempo. Caso contrário, o alívio não justifica a
-   infraestrutura.
+- curta e interativa, menos de 2 min;
+- longa, de 5 min a horas;
+- lote de tarefas independentes.
 
-**Descartar a distribuição de testes e builds** se qualquer um destes valer:
+Termos, todos medidos pelos scripts:
 
-- falha não explicada;
-- suíte aquecida do notebook > 2 × a do Mac;
-- ganho < 20% no tempo do ciclo, ou < 30 s por validação.
+| Termo | Significado |
+|---|---|
+| `T_mac` | parede da tarefa no Mac, sozinha e sob a carga que ela de fato encontraria (concorrência e sessões abertas) |
+| `T_nb` | parede da tarefa no notebook |
+| `P` | preparação no notebook: transferência mais cache e instalação, amortizados quando o cache já existe |
+| `C_mac(N)`, `C_nb(N)` | tarefas por hora com N ao mesmo tempo (`medir-tarefas`, coluna Capacidade); vale o melhor N sem pressão de memória |
+| alívio | sonda p95 no Mac durante a tarefa, pressão de memória e aumento do swap |
 
-Nesse caso, o notebook vira só **máquina de agentes via SSH**.
+**A. Distribuição automatizada de testes e builds.** Uma classe de tarefa é candidata se **todos** os itens abaixo
+valerem.
 
-**B. Agentes auxiliares via SSH.** Avaliado mesmo que a opção A seja descartada. Vale se:
+1. **Correção.** Mesmo commit e mesmo lockfile/imagem, mesmo conjunto de falhas e de pulados. As diferenças de
+   plataforma precisam estar listadas, por exemplo `disco-cheio-real` e `stable-promocao` no rickOS, que são de
+   macOS. Divergência não explicada exclui a classe.
+2. **Capacidade.** Num lote representativo, `C_mac + C_nb` supera `C_mac` em pelo menos 30%, com `P` incluído.
+3. **Latência proporcional.** Para tarefas cujo resultado alguém espera, `P + T_nb ≤ 1,25 × T_mac`.
+   - Tarefas longas fora do caminho crítico (mutation testing, E2E noturno, imagem Docker de release) podem ser até
+     **2× mais lentas** no notebook, se a pressão de memória do Mac durante elas chega a aviso/crítico, o swap sobe
+     ou a sonda p95 passa de 2×. Nesse caso, o ganho é liberar o Mac.
+4. **Preparação amortizada.** Em tarefas longas, `P ≤ 10% de T_nb`. Tarefas curtas e interativas ficam no Mac,
+   salvo em lote.
+5. **Reprodutibilidade e segurança.** A tarefa roda com ambiente declarado, sem segredos e sem dados reais, e o
+   projeto autoriza a transferência do código.
+6. **Custo operacional.** A primeira versão cobre poucas classes, com fila e cancelamento confiáveis, e tem que se
+   pagar com a capacidade do item 2.
 
-1. com 2 agentes (teto inicial em 16 GB), a memória disponível do notebook (`MemAvailable`) não cai abaixo de 2 GB;
-2. o agente consegue se validar no próprio notebook. O `verificar` dele, igual à camada rápida e medido pela suíte
-   do script, deve levar **≤ 3 min**. Sem isso, cada iteração do agente custa demais;
-3. `npm ci` frio ≤ 10 min (uma vez por workspace) e aquecido ≤ 2 min;
-4. a conexão aguenta desconexão e cancelamento conforme o runbook (o processo remoto não pode ficar órfão sem ser
-   percebido).
+**B. Agentes auxiliares via SSH**, cada um com validação local no notebook. Vale se:
+
+1. **Capacidade.** O notebook sustenta N agentes ao mesmo tempo sem pressão real de memória: PSI `some avg10` < 10,
+   sem swap subindo. O pico da árvore de cada agente vem da carga mista ou do `verificar` real do projeto.
+2. **Validação local.** O ciclo de validação do agente no notebook fica em até 2× o do Mac. Sem isso, cada iteração
+   custa demais.
+3. **Preparação.** Clone e instalação por workspace são pagos uma vez, e os aquecidos são aceitáveis para o projeto.
+4. **Robustez.** Desconexão e cancelamento seguem o runbook: o processo remoto nunca fica órfão sem ser percebido.
+5. **Resultados.** Voltam como diff ou commit para revisão humana e validação confinada (próxima seção), nunca
+   aplicados direto.
+
+**Hipótese de trabalho**, do usuário e coerente com as medições do rickOS: o notebook rende mais como **worker de
+agentes (B)** e de **tarefas longas fora do caminho crítico** do que como executor remoto de testes avulsos e curtos.
+Os números das cargas reais confirmam ou derrubam a hipótese.
 
 ## Requisito da continuação (item E): o resultado do worker é entrada não confiável
 
@@ -156,9 +248,15 @@ Nesse caso, o notebook vira só **máquina de agentes via SSH**.
 - A integração exige **revisão humana do diff** antes de aplicar. Hoje o `npm run integrar` valida a árvore
   integrada rodando os testes dela **no Mac, com o ambiente de quem chama**: para resultados remotos isso precisa
   mudar antes de qualquer uso real. A revisão vem antes da validação, e a validação roda isolada, como abaixo.
-- Testes, builds e scripts recebidos **executam código**. A validação de um resultado remoto roda em ambiente
-  isolado: worktree descartável, sem credenciais humanas, sem dados reais, sem a pasta de dados, com ambiente mínimo
-  e sem permissões desnecessárias. Nunca rodar automaticamente, no ambiente privilegiado do Mac, código devolvido
-  pelo worker.
+- Testes, builds e scripts recebidos **executam código**. Nunca rodar automaticamente, no ambiente privilegiado do
+  Mac, código devolvido pelo worker.
+- **Pré-requisito da integração automatizada de resultados remotos: validação em ambiente efetivamente confinado.**
+  Worktree separada e variáveis de ambiente filtradas **não bastam**: o processo ainda lê o HOME, as chaves SSH,
+  os tokens em arquivo, o banco real e a rede como o usuário. O ambiente confinado precisa ter:
+  - outra identidade, por exemplo uma conta sem privilégios, um contêiner ou uma VM;
+  - sistema de arquivos restrito à cópia do código;
+  - rede negada ou restrita;
+  - limites de CPU, memória e tempo;
+  - nenhuma credencial humana e nenhum dado real.
 - O worker não faz merge nem push em projetos reais e não recebe credenciais de IA, tokens, cookies ou a chave
   humana da Central.
