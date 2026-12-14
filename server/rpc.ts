@@ -168,16 +168,6 @@ import {
   updateContact,
   logContact,
   deleteContact,
-  getRules,
-  createRule,
-  updateRule,
-  setRuleFired,
-  deleteRule,
-  getScheduledJobs,
-  createScheduledJob,
-  updateScheduledJob,
-  setJobRan,
-  deleteScheduledJob,
   getAiUsage,
   getNotifications,
   getUnreadNotificationCount,
@@ -193,6 +183,7 @@ import {
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
+import { createRule, createScheduledJob, deleteRule, deleteScheduledJob, getRules, getScheduledJobs, setJobRan, setRuleFired, updateRule, updateScheduledJob } from './automacoes/repo'
 import {
   createAgent,
   createExecution,
