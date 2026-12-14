@@ -8,7 +8,6 @@
  "dominio-para-hub | server/chats/config.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/rpc.ts -> server/database/queries.ts",
  "dominio-para-hub | server/chats/sync.ts -> server/database/queries.ts",
- "dominio-para-hub | server/estudos/evals/run.ts -> server/database/queries.ts",
  "dominio-para-hub | server/estudos/lab/executar.ts -> server/database/queries.ts",
  "dominio-para-hub | server/estudos/rpc.ts -> server/database/queries.ts",
  "dominio-para-hub | server/estudos/tutor.ts -> shared/prompts/catalogo.ts",

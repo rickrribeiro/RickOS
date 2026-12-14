@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const repo = await import('../repo')
   const tutor = await import('../tutor')
   const material = await import('../material')
-  const q = await import('../../database/queries')
+  const q = await import('../topicos')
   const casos = await import('./casos')
   const r = await import('./rubricas')
   const { VERSAO_PEDAGOGIA } = await import('../../../shared/prompts/estudos/pedagogia/textos')
@@ -106,7 +106,7 @@ async function main(): Promise<void> {
 
   // calibração do ponto de partida: mesmo destino, alunos A e B; e o caso sem campo + recalibração
   const recal = await import('../recalibrar')
-  const qn = await import('../../database/queries')
+  const qn = await import('../topicos')
   for (const caso of [casos.CASO_TF_A, casos.CASO_TF_B]) {
     if (!quer(caso.id)) continue
     const t = await repo.createTopic(caso.topico)

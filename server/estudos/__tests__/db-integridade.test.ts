@@ -106,7 +106,7 @@ describe('integridade referencial · correção central', () => {
   })
 
   it('exclusão explícita de tópico v2 (ordem de queries.deleteStudyTopic) funciona com as FKs NO ACTION ativas', async () => {
-    const q = await import('../../database/queries')
+    const q = await import('../topicos')
     const t = await topico('v2')
     await sql.tx((d) => {
       const run = sql.exec(d, "INSERT INTO study_v2_runs (topicId, operation, chamada, requestKey, inputHash, status, startedAt) VALUES (?, 'arquiteto', 'c', 'k', 'h', 'ok', 'x')", [t])

@@ -14,7 +14,7 @@ let repo: typeof import('../repo')
 let tutor: typeof import('../tutor')
 let modelo: typeof import('../modelo')
 let motores: typeof import('../../ia/motores')
-let q: typeof import('../../database/queries')
+let q: typeof import('../topicos')
 let chamadas = 0
 let fila: string[] = []
 
@@ -23,7 +23,7 @@ before(async () => {
   tutor = await import('../tutor')
   modelo = await import('../modelo')
   motores = await import('../../ia/motores')
-  q = await import('../../database/queries')
+  q = await import('../topicos')
   motores.definirMotorDeTeste((motor) => ({
     id: motor,
     async executar() {

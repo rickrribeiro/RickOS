@@ -11,6 +11,7 @@ import { setConfig } from '../config'
 import * as dbm from '../database/db'
 import * as sql from '../database/sql'
 import * as q from '../database/queries'
+import * as topicos from '../estudos/topicos'
 import * as tarefas from '../tarefas/repo'
 import * as timetracker from '../timetracker/repo'
 import * as financas from '../financas/repo'
@@ -339,7 +340,7 @@ rodarCasos('atomicidade · finanças', [
   }
 ])
 
-const topico = (): Promise<q.DbStudyTopic> => q.createStudyTopic(`t-${Math.random()}`, null, 'studying', null, 0, '#333333')
+const topico = (): Promise<topicos.DbStudyTopic> => topicos.createStudyTopic(`t-${Math.random()}`, null, 'studying', null, 0, '#333333')
 
 rodarCasos('atomicidade · estudos', [
   {
@@ -348,8 +349,8 @@ rodarCasos('atomicidade · estudos', [
     preparar: async () => {
       const t = await topico()
       await inserir('INSERT INTO study_v2_topic_state (topicId, updatedAt) VALUES (?, ?)', [t.id, '2026-01-01T00:00:00.000Z'])
-      await q.createStudyNode(t.id, null, 'nó', null, null)
-      return () => q.deleteStudyTopic(t.id)
+      await topicos.createStudyNode(t.id, null, 'nó', null, null)
+      return () => topicos.deleteStudyTopic(t.id)
     }
   },
   {
@@ -357,10 +358,10 @@ rodarCasos('atomicidade · estudos', [
     gatilho: "BEFORE DELETE ON study_nodes WHEN OLD.title = 'neto'",
     preparar: async () => {
       const t = await topico()
-      const raiz = await q.createStudyNode(t.id, null, 'raiz', null, null)
-      const filho = await q.createStudyNode(t.id, raiz.id, 'filho', null, null)
-      await q.createStudyNode(t.id, filho.id, 'neto', null, null)
-      return () => q.deleteStudyNode(raiz.id)
+      const raiz = await topicos.createStudyNode(t.id, null, 'raiz', null, null)
+      const filho = await topicos.createStudyNode(t.id, raiz.id, 'filho', null, null)
+      await topicos.createStudyNode(t.id, filho.id, 'neto', null, null)
+      return () => topicos.deleteStudyNode(raiz.id)
     }
   },
   {
@@ -368,10 +369,10 @@ rodarCasos('atomicidade · estudos', [
     gatilho: "BEFORE UPDATE OF orderIndex ON study_nodes WHEN NEW.title = 'c'",
     preparar: async () => {
       const t = await topico()
-      const a = await q.createStudyNode(t.id, null, 'a', null, null)
-      await q.createStudyNode(t.id, null, 'b', null, null)
-      await q.createStudyNode(t.id, null, 'c', null, null)
-      return () => q.reorderStudyNode(a.id, null, 1)
+      const a = await topicos.createStudyNode(t.id, null, 'a', null, null)
+      await topicos.createStudyNode(t.id, null, 'b', null, null)
+      await topicos.createStudyNode(t.id, null, 'c', null, null)
+      return () => topicos.reorderStudyNode(a.id, null, 1)
     }
   },
   {
@@ -379,9 +380,9 @@ rodarCasos('atomicidade · estudos', [
     gatilho: "BEFORE UPDATE OF orderIndex ON study_nodes WHEN NEW.title = 'primeiro'",
     preparar: async () => {
       const t = await topico()
-      await q.createStudyNode(t.id, null, 'primeiro', null, null)
-      const segundo = await q.createStudyNode(t.id, null, 'segundo', null, null)
-      return () => q.moveStudyNode(segundo.id, 'up')
+      await topicos.createStudyNode(t.id, null, 'primeiro', null, null)
+      const segundo = await topicos.createStudyNode(t.id, null, 'segundo', null, null)
+      return () => topicos.moveStudyNode(segundo.id, 'up')
     }
   },
   {
@@ -389,7 +390,7 @@ rodarCasos('atomicidade · estudos', [
     gatilho: 'BEFORE INSERT ON study_card_states',
     preparar: async () => {
       const t = await topico()
-      return () => q.createStudyFlashcard(t.id, null, 'frente', 'verso')
+      return () => topicos.createStudyFlashcard(t.id, null, 'frente', 'verso')
     }
   },
   {
@@ -397,8 +398,8 @@ rodarCasos('atomicidade · estudos', [
     gatilho: 'BEFORE INSERT ON study_review_log',
     preparar: async () => {
       const t = await topico()
-      const c = await q.createStudyFlashcard(t.id, null, 'frente', 'verso')
-      return () => q.reviewStudyFlashcard(c.id, 2.6, 1, 1, '2026-01-02', '2026-01-01', 'good')
+      const c = await topicos.createStudyFlashcard(t.id, null, 'frente', 'verso')
+      return () => topicos.reviewStudyFlashcard(c.id, 2.6, 1, 1, '2026-01-02', '2026-01-01', 'good')
     }
   },
   {
@@ -406,11 +407,11 @@ rodarCasos('atomicidade · estudos', [
     gatilho: 'BEFORE INSERT ON study_card_states',
     preparar: async () => {
       const t = await topico()
-      const n = await q.createStudyNode(t.id, null, 'nó', null, null)
-      await q.saveStudyNote(t.id, n.id, 'nota')
-      await q.createStudyFlashcard(t.id, n.id, 'frente', 'verso')
-      const bundle = (await q.getStudyBundle(t.id))!
-      return () => q.importStudyBundle(bundle)
+      const n = await topicos.createStudyNode(t.id, null, 'nó', null, null)
+      await topicos.saveStudyNote(t.id, n.id, 'nota')
+      await topicos.createStudyFlashcard(t.id, n.id, 'frente', 'verso')
+      const bundle = (await topicos.getStudyBundle(t.id))!
+      return () => topicos.importStudyBundle(bundle)
     }
   }
 ])
@@ -418,8 +419,8 @@ rodarCasos('atomicidade · estudos', [
 describe('atomicidade · ler e gravar na mesma transação', () => {
   it('saveStudyNote: dois salvamentos simultâneos do mesmo nó deixam uma nota só', async () => {
     const t = await topico()
-    const n = await q.createStudyNode(t.id, null, 'nó', null, null)
-    await Promise.all([q.saveStudyNote(t.id, n.id, 'versão 1'), q.saveStudyNote(t.id, n.id, 'versão 2')])
+    const n = await topicos.createStudyNode(t.id, null, 'nó', null, null)
+    await Promise.all([topicos.saveStudyNote(t.id, n.id, 'versão 1'), topicos.saveStudyNote(t.id, n.id, 'versão 2')])
     const notas = await sql.ler((c) => c.all<{ content: string }>('SELECT content FROM study_notes WHERE nodeId = ?', [n.id]))
     assert.equal(notas.length, 1)
     assert.equal(notas[0].content, 'versão 2', 'o último salvamento vence')

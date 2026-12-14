@@ -18,7 +18,7 @@ fixarRelogioEIds('2026-06-15T08:00:00.000Z')
 
 /** Funções do domínio, de onde estiverem (o roteiro não muda quando o código muda de arquivo). */
 async function est() {
-  return { ...(await import('../../database/queries')) }
+  return { ...(await import('../../database/queries')), ...(await import('../topicos')) }
 }
 
 it('Estudos (tópicos, roteiro, notas, flashcards): mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {

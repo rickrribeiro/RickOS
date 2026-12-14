@@ -97,7 +97,7 @@ describe('adotar acervo com prévia', () => {
     const r = await adopt.applyAdopt({ subpath: 'notas/mandarim', topicId: null, newTopicName: 'Mandarim', mode: 'note', decisions })
     assert.deepEqual([r.created, r.images], [2, 1])
     topicId = r.topicId
-    const { getAllStudyNotes } = await import('../../database/queries')
+    const { getAllStudyNotes } = await import('../topicos')
     const notes = (await getAllStudyNotes()).filter((n) => n.topicId === topicId)
     const aula = notes.find((n) => n.content.includes('明天几点见面'))!
     assert.match(aula.content, /!\[quadro da aula\]\(anexos\/[0-9a-f]{12}-quadro\.png\)/)
@@ -240,7 +240,7 @@ describe('restauração em instalação vazia', () => {
     assert.equal(cards.find((c) => c.front === '明天几点见面？')!.states.length, 2)
     const logs = Object.values((await (await import('../../database/sql')).conexao()).one('SELECT COUNT(*) FROM study_review_log') ?? {})[0]
     assert.equal(logs, 1)
-    const { getAllStudyNotes } = await import('../../database/queries')
+    const { getAllStudyNotes } = await import('../topicos')
     const aula = (await getAllStudyNotes()).find((n) => n.content.includes('明天几点见面'))!
     const file = aula.content.match(/anexos\/([^)]+)\)/)![1]
     const a = await att.attachmentFile(file)

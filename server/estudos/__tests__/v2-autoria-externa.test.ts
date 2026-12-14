@@ -172,7 +172,7 @@ describe('v2 · autoria externa da aula', () => {
     const uid = await sql.read((db) => sql.one<{ uid: string }>(db, 'SELECT uid FROM study_topics WHERE id = ?', [c.topicId])!.uid)
     const { files } = await bundle.exportAll()
     const dados = JSON.parse(String(files.find((f) => f.path.endsWith('/dados.json') && String(f.content).includes(uid))!.content)) as import('../bundle').TopicData
-    const { deleteStudyTopic } = await import('../../database/queries')
+    const { deleteStudyTopic } = await import('../topicos')
     await deleteStudyTopic(c.topicId)
     const novo = (await bundle.restoreTopic(dados))!
     const a = await sql.read((db) => sql.one<{ id: number }>(db, "SELECT id FROM study_v2_artifacts WHERE topicId = ? AND promptId = 'importacao-externa'", [novo]))!

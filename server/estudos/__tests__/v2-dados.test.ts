@@ -201,7 +201,7 @@ describe('v2 · exportação e importação (ida e volta)', () => {
     assert.ok(!JSON.stringify(dados.tables.study_v2_runs).includes(HOME_FICTICIO), 'execução sanitizada')
     assert.ok(!('prompt' in (dados.tables.study_v2_runs[0] as object)))
     const antes = { v: dados.tables.study_v2_curricula.length, a: dados.tables.study_v2_artifacts.length, e: dados.tables.study_v2_events.length }
-    const { deleteStudyTopic } = await import('../../database/queries')
+    const { deleteStudyTopic } = await import('../topicos')
     await deleteStudyTopic(topicId)
     for (const t of ['study_v2_curricula', 'study_v2_events', 'study_v2_runs', 'study_v2_artifacts']) assert.equal(await um(`SELECT 1 FROM ${t} WHERE topicId = ?`, [topicId]), null, `apagar o tópico limpa ${t}`)
     const novo = await bundle.restoreTopic(dados)
