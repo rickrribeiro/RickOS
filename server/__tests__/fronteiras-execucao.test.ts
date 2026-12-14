@@ -218,12 +218,13 @@ describe('6B.0 · programas dos agentes sem shell e com ambiente mínimo', () =>
     delete process.env.CLI_FALSO_DORME
   })
 
-  it('delegações: tempo máximo configurável (padrão 120 min; 0 = sem limite)', async () => {
+  it('delegações: tempo máximo configurável (padrão 120 min; 0 = sem limite, gravado neste computador)', async () => {
     const { tempoMaximoDaDelegacao } = await import('../services/delegation')
     assert.equal(await tempoMaximoDaDelegacao(), 120 * 60_000)
     await cfg.setSetting('projects_delegation_timeout_min', '15')
     assert.equal(await tempoMaximoDaDelegacao(), 15 * 60_000)
-    await cfg.setSetting('projects_delegation_timeout_min', '0')
+    // 6C.0: "sem limite" vale só gravado daqui (o legado sem confirmação está no bloco 6C.0 abaixo)
+    assert.equal((await rpc('settings:set', ['projects_delegation_timeout_min', '0'])).status, 200)
     assert.equal(await tempoMaximoDaDelegacao(), 0)
     await cfg.setSetting('projects_delegation_timeout_min', 'lixo')
     assert.equal(await tempoMaximoDaDelegacao(), 120 * 60_000)
@@ -289,6 +290,68 @@ describe('6B.0 · configuração remota não prepara execução local', () => {
     const local = await rpc('settings:set', ['git_scan_roots', `${repos}\n${HOME}`])
     assert.equal(local.status, 200, local.corpo.error)
     assert.deepEqual(await getScanRoots(), [repos], 'confirmada e válida entra; a pasta pessoal continua recusada')
+  })
+})
+
+describe('6C.0 · configurações e prompts remotos não preparam execução privilegiada', () => {
+  it('settings:set não troca credenciais só do servidor (nem daqui, nem de fora): elas têm canal próprio', async () => {
+    await cfg.setSetting('chats_agent_key', 'chave-sintetica-original')
+    for (const k of ['chats_beeper_token', 'chats_agent_key', 'gemini_api_key']) {
+      assert.equal((await rpc('settings:set', [k, 'trocada'], REMOTO)).status, 500, `${k} remoto`)
+      assert.equal((await rpc('settings:set', [k, 'trocada'])).status, 500, `${k} local`)
+    }
+    assert.equal(await cfg.getSetting('chats_agent_key'), 'chave-sintetica-original')
+    assert.equal(await cfg.getSetting('gemini_api_key'), null)
+  })
+
+  it('valor privilegiado: Chrome assistido ligado só daqui; ligado de fora (ou legado) conta como desligado', async () => {
+    const { chromeAssistidoLigado } = await import('../flights/assisted')
+    assert.equal((await rpc('settings:set', ['flights_chrome_assisted', '1'], REMOTO)).status, 403)
+    assert.equal(await cfg.getSetting('flights_chrome_assisted'), null)
+    assert.equal((await rpc('settings:set', ['flights_chrome_assisted', '0'], REMOTO)).status, 200, 'desligar continua remoto')
+    await cfg.setSetting('flights_chrome_assisted', '1') // legado: gravado antes da regra, procedência desconhecida
+    assert.equal(await chromeAssistidoLigado(cfg.getSetting), false)
+    assert.equal((await rpc('settings:set', ['flights_chrome_assisted', '1'])).status, 200)
+    assert.equal(await chromeAssistidoLigado(cfg.getSetting), true)
+    await cfg.setSetting('flights_chrome_assisted', '0')
+  })
+
+  it('valor privilegiado: delegação sem limite (0) só daqui; minutos comuns continuam remotos; legado 0 usa o padrão', async () => {
+    const { tempoMaximoDaDelegacao, TIMEOUT_PADRAO_DELEGACAO_MIN } = await import('../services/delegation')
+    // a confirmação é do VALOR (hash de chave=valor): parte sem nenhuma, como um banco anterior à regra
+    await cfg.setSetting('local_confirmado.valor-privilegiado', '[]')
+    assert.equal((await rpc('settings:set', ['projects_delegation_timeout_min', '0'], REMOTO)).status, 403)
+    assert.equal((await rpc('settings:set', ['projects_delegation_timeout_min', '30'], REMOTO)).status, 200)
+    assert.equal(await tempoMaximoDaDelegacao(), 30 * 60_000)
+    await cfg.setSetting('projects_delegation_timeout_min', '0')
+    assert.equal(await tempoMaximoDaDelegacao(), TIMEOUT_PADRAO_DELEGACAO_MIN * 60_000, 'legado não confirmado')
+    assert.equal((await rpc('settings:set', ['projects_delegation_timeout_min', '0'])).status, 200)
+    assert.equal(await tempoMaximoDaDelegacao(), 0)
+    await cfg.setSetting('projects_delegation_timeout_min', '')
+  })
+
+  it('prompt sobrescrito: gravar de fora → 403; legado não confirmado é ignorado e marcado; gravado daqui vale; voltar ao padrão é livre', async () => {
+    const { montarChamada } = await import('../ia/gateway')
+    const q = await import('../database/queries')
+    const ID = 'inbox.ocr'
+    const MARCA = 'PROMPT-SINTETICO-VINDO-DE-FORA {{arquivo}}'
+    const r = await rpc('iaChamadas:salvarPrompt', [ID, MARCA, null], REMOTO)
+    assert.equal(r.status, 403)
+    assert.equal((await q.getAiChamada(ID))?.template ?? null, null, 'nada gravado')
+    // legado: sobrescrita já no banco, gravada antes da regra
+    await q.setAiChamadaPrompt(ID, MARCA, null)
+    assert.ok(!(await montarChamada(ID, { arquivo: 'a.png' } as never)).prompt.includes('PROMPT-SINTETICO'), 'o agente recebe o padrão')
+    const lista = (await rpc('iaChamadas:listar', [])).corpo.result as { id: string; promptConfirmado: boolean }[]
+    assert.equal(lista.find((x) => x.id === ID)?.promptConfirmado, false)
+    // daqui: grava, confirma e passa a valer
+    const local = await rpc('iaChamadas:salvarPrompt', [ID, MARCA, null])
+    assert.equal(local.status, 200, local.corpo.error)
+    assert.equal((local.corpo.result as { promptConfirmado: boolean }).promptConfirmado, true)
+    assert.ok((await montarChamada(ID, { arquivo: 'a.png' } as never)).prompt.includes('PROMPT-SINTETICO-VINDO-DE-FORA a.png'))
+    // voltar ao padrão não prepara nada: vale de fora
+    assert.equal((await rpc('iaChamadas:salvarPrompt', [ID, null, null], REMOTO)).status, 200)
+    assert.equal((await q.getAiChamada(ID))?.template ?? null, null)
+    assert.equal((await rpc('iaChamadas:reverterPrompt', [ID], REMOTO)).status, 200)
   })
 })
 

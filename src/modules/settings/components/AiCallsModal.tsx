@@ -409,6 +409,11 @@ export function AiCallsModal({ onClose }: { onClose: () => void }): React.ReactE
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                       <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{nomeChamada(c.id)}</div>
                       {custom && <span style={{ ...badge, borderColor: 'var(--accent)', color: 'var(--accent)' }}>{tr('settings.iaPrompt.personalizado')}</span>}
+                      {custom && cfg?.promptConfirmado === false && (
+                        <span style={{ ...badge, borderColor: 'var(--warning)', color: 'var(--warning)' }} title={tr('settings.iaPrompt.naoConfirmadoDica')}>
+                          {tr('settings.iaPrompt.naoConfirmado')}
+                        </span>
+                      )}
                       <span style={badge} title={tr('settings.motor')}>{MOTORES[exec.motor]}</span>
                       <span style={badge} title={`${tr('settings.modelo')} · ${modelo.origem}`}>{tr('settings.modelo')}: {modelo.valor}</span>
                       <span style={badge} title={`${tr('settings.effort')}${effort.origem ? ` · ${effort.origem}` : ''}`}>{tr('settings.effort')}: {effort.valor}</span>

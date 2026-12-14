@@ -47,6 +47,8 @@ export interface AiChamadaConfig {
   modelo: string | null
   effort: string | null
   updatedAt: string
+  /** false = o prompt personalizado não foi salvo neste computador e é ignorado (vale o padrão). */
+  promptConfirmado?: boolean
 }
 
 export interface AiUsage {

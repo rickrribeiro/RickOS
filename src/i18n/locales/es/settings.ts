@@ -431,6 +431,8 @@ export const settings = {
   'settings.iaChamada.links.enriquecer': 'Resumir enlaces (resumen, conceptos y palabras clave)',
   'settings.iaChamada.links.relacionar': 'Encontrar enlaces relacionados con IA',
   'settings.iaPrompt.personalizado': '✏️ Personalizado',
+  'settings.iaPrompt.naoConfirmado': '⚠️ Ignorado',
+  'settings.iaPrompt.naoConfirmadoDica': 'Este prompt personalizado no se guardó en este ordenador (vino de otro dispositivo o es anterior a la regla). La IA usa el predeterminado hasta que lo guardes de nuevo aquí.',
   'settings.iaPrompt.editar': 'Editar prompt',
   'settings.iaPrompt.salvar': 'Guardar prompt',
   'settings.iaPrompt.cancelar': 'Cancelar',

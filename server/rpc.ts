@@ -16,7 +16,7 @@ import { getStudyTopics, createStudyTopic, updateStudyTopic, deleteStudyTopic, g
 import { getProjects, getProjectRepos } from './projetos/repo'
 import { getAccountReservedHistory } from './financas/repo'
 import { setServerLocale, tt } from './i18n'
-import type { NotificationInput, NotificationScope } from './database/queries'
+import type { DbAiChamada, NotificationInput, NotificationScope } from './database/queries'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbStayFavorite, DbStayWatch, DbStayPricePoint } from './viagens/repo'
 import type { StudyBundle } from './estudos/topicos'
@@ -36,7 +36,7 @@ import { recoverConversations, registerAiConvRpc } from './aiconv/rpc'
 import { startChatsEngine, stopChatsEngine } from './chats/sync'
 import { schedulerTick as flightsTick, bootFlights } from './flights/runner'
 import { encodeSecret, decodeSecret, SERVER_ONLY_KEYS } from './services/secrets'
-import { aoGravarConfiguracao, confirmadoLocalmente, PREFIXO_CONFIRMACAO } from './confirmacaoLocal'
+import { aoGravarConfiguracao, confirmadoLocalmente, confirmarLocal, PREFIXO_CONFIRMACAO } from './confirmacaoLocal'
 import { CaminhoRecusado } from './arquivosSeguros'
 import { pastaDoProjeto, traduzirRecusa } from './projetos/caminhos'
 import { chamadaRemota } from './seguranca'
@@ -53,7 +53,7 @@ import { convDefaultEffort, convDefaultModel } from '../shared/aiConversations'
 import { promptContextoProjeto } from '../shared/prompts/projetos/contextoProjeto'
 import { definicao, type MotorIa } from '../shared/prompts/catalogo'
 import { motoresPermitidos } from '../shared/prompts/definicao'
-import { executarChamada, idValido, montarChamada, padroesCodex, resolverExecucao } from './ia/gateway'
+import { executarChamada, identidadeDoPrompt, idValido, montarChamada, padroesCodex, promptConfirmado, resolverExecucao } from './ia/gateway'
 import { EFFORTS_DO_MOTOR, modeloValido } from '../shared/prompts/motores'
 
 /**
@@ -648,13 +648,22 @@ ipcMain.handle('ai:executar', async (_, chamada: string, params: unknown, opts?:
 })
 
 // ── Catálogo de chamadas de IA (Configurações → IA) ──
-ipcMain.handle('iaChamadas:listar', () => getAiChamadas())
-/** Prompt sobrescrito. Texto igual ao padrão (ou vazio) = volta a usar o padrão naquele campo. */
+/** Linha + se o prompt sobrescrito vale (gravado neste computador); o que não vale aparece marcado na tela. */
+const comConfirmacao = async (row: DbAiChamada | null): Promise<(DbAiChamada & { promptConfirmado: boolean }) | null> =>
+  row ? { ...row, promptConfirmado: await promptConfirmado(row) } : null
+ipcMain.handle('iaChamadas:listar', async () => Promise.all((await getAiChamadas()).map(comConfirmacao)))
+/**
+ * Prompt sobrescrito. Texto igual ao padrão (ou vazio) = volta a usar o padrão naquele campo. Gravar um prompt próprio
+ * exige chamada deste computador (6C.0: ele manda no agente local); voltar ao padrão vale de qualquer cliente.
+ */
 ipcMain.handle('iaChamadas:salvarPrompt', async (_, id: string, template: string | null, sistema: string | null) => {
   const d = definicao(idValido(id))
   const limpo = (v: string | null, padrao: string | undefined): string | null => (v == null || !v.trim() || v === padrao ? null : v)
-  await setAiChamadaPrompt(d.id, limpo(template, d.template), limpo(sistema, d.sistema))
-  return getAiChamada(d.id)
+  const t = limpo(template, d.template)
+  const s = limpo(sistema, d.sistema)
+  if (t != null || s != null) await confirmarLocal('prompt-sobrescrito', identidadeDoPrompt(d.id, t, s))
+  await setAiChamadaPrompt(d.id, t, s)
+  return comConfirmacao(await getAiChamada(d.id))
 })
 /** Motor da chamada; o padrão (ou null) volta a seguir o padrão do catálogo. */
 ipcMain.handle('iaChamadas:salvarMotor', async (_, id: string, motor: string | null) => {

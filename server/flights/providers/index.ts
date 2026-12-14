@@ -3,6 +3,7 @@ import { duffel } from './duffel'
 import { travelpayouts } from './travelpayouts'
 import type { FlightProvider } from './types'
 import { tt } from '../../i18n'
+import { chromeAssistidoLigado } from '../assisted'
 
 const none: ProviderCapabilities = {
   oneWay: true,
@@ -54,7 +55,7 @@ const skyscannerChrome: FlightProvider = {
     'Lê o resumo da busca: preço, horários, nº de escalas e aeroportos de escala; bagagem só se a página mostrar.'
   ],
   async status({ getSetting }) {
-    const on = (await getSetting('flights_chrome_assisted')) === '1'
+    const on = await chromeAssistidoLigado(getSetting)
     return on
       ? { configured: true, available: true, reason: 'Sob demanda: use "Buscar no Skyscanner" no monitor.' }
       : { configured: false, available: false, reason: 'Desativado (ative nas fontes).' }

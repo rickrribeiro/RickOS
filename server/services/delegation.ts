@@ -8,6 +8,7 @@ import { broadcast } from '../events'
 import { repoTargets, localTargets, isWorkspace } from './projectRepos'
 import { createWorkspaceWorktree, readWorkspaceManifest, removeWorkspaceWorktree } from '../aiconv/git'
 import { tt } from '../i18n'
+import { valorPrivilegiadoAutorizado } from '../confirmacaoLocal'
 import { CaminhoRecusado, comCaminhoTraduzido, pastaDoProjeto, traduzirRecusa } from '../projetos/caminhos'
 import { executarChamada, resolverExecucao } from '../ia/gateway'
 import { emitirTelemetria } from '../ia/telemetria'
@@ -56,13 +57,19 @@ const changed = (projectId: number): void => {
 }
 
 /**
- * Tempo máximo de uma delegação (setting `projects_delegation_timeout_min`, minutos; padrão 120; 0 = sem limite). Esgotado, o
+ * Tempo máximo de uma delegação (setting `projects_delegation_timeout_min`, minutos; padrão 120; 0 = sem limite, só se
+ * gravado neste computador). Esgotado, o
  * grupo de processos do agente é morto (`iniciarPrograma`) e a delegação vira erro; o worktree fica para revisão.
  * No desligamento do servidor, `encerrarProgramasAtivos` encerra o grupo e a próxima inicialização marca o erro.
  */
 export const TIMEOUT_PADRAO_DELEGACAO_MIN = 120
 export async function tempoMaximoDaDelegacao(): Promise<number> {
   const bruto = (await getSetting('projects_delegation_timeout_min'))?.trim()
+  // "sem limite" (0) só vale se foi gravado neste computador (6C.0); valor antigo vindo de fora usa o padrão
+  if (bruto && !(await valorPrivilegiadoAutorizado('projects_delegation_timeout_min', bruto))) {
+    console.warn('[delegação] "sem limite" não foi confirmado neste computador: usando o tempo padrão')
+    return TIMEOUT_PADRAO_DELEGACAO_MIN * 60_000
+  }
   const v = bruto ? Number(bruto) : NaN
   const min = Number.isFinite(v) && v >= 0 ? v : TIMEOUT_PADRAO_DELEGACAO_MIN
   return Math.round(Math.min(min, 24 * 60) * 60_000)

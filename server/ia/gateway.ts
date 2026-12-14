@@ -5,6 +5,7 @@ import os from 'os'
 import path from 'path'
 import { EFFORTS_DO_MOTOR } from '../../shared/prompts/motores'
 import { getAiChamada, getSetting } from '../database/queries'
+import { confirmadoLocalmente } from '../confirmacaoLocal'
 import { criarMotor, type ExecucaoIa } from './motores'
 
 /**
@@ -51,10 +52,35 @@ export function padroesCodex(): { modelo: string | null; effort: string | null }
   }
 }
 
-/** Prompt sobrescrito salvo (null = usar o padrão). */
+/**
+ * Identidade de um prompt sobrescrito para a confirmação local (6C.0): chamada + template + sistema. O prompt manda no
+ * agente, que roda com as ferramentas da chamada (leitura de arquivos, por exemplo) e devolve o texto a quem chamou.
+ */
+export const identidadeDoPrompt = (id: string, template: string | null, sistema: string | null): string => `${id}\u0000${template ?? ''}\u0000${sistema ?? ''}`
+
+/** O prompt sobrescrito desta linha foi gravado neste computador? Sem sobrescrita: true (vale o padrão). */
+export async function promptConfirmado(row: { id: string; template: string | null; sistema: string | null } | null): Promise<boolean> {
+  if (!row || (row.template == null && row.sistema == null)) return true
+  return confirmadoLocalmente('prompt-sobrescrito', identidadeDoPrompt(row.id, row.template, row.sistema))
+}
+
+const avisados = new Set<string>()
+
+/**
+ * Prompt sobrescrito salvo (null = usar o padrão). Só vale se foi gravado NESTE computador: sobrescrita antiga ou vinda
+ * de fora (antes da 6C.0 qualquer cliente gravava) é ignorada, com aviso, até ser salva de novo aqui.
+ */
 export async function promptSobrescrito(id: IdChamadaIa): Promise<PromptSobrescrito | null> {
   const row = await getAiChamada(id)
-  return row && (row.template != null || row.sistema != null) ? { template: row.template, sistema: row.sistema } : null
+  if (!row || (row.template == null && row.sistema == null)) return null
+  if (!(await promptConfirmado(row))) {
+    if (!avisados.has(id)) {
+      avisados.add(id)
+      console.warn(`[ia] prompt personalizado de ${id} não foi confirmado neste computador: usando o padrão`)
+    }
+    return null
+  }
+  return { template: row.template, sistema: row.sistema }
 }
 
 export interface ChamadaMontada extends ExecucaoResolvida {

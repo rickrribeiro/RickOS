@@ -446,6 +446,8 @@ for (const step of JSON.parse(fs.readFileSync(${JSON.stringify(path.join(dir, 'f
     // como ao salvar o comando neste computador: valor não confirmado aqui não roda (server/confirmacaoLocal.ts)
     await (await import('../../confirmacaoLocal')).confirmarLocal('comando-de-agente', fake)
     await q.setSetting('flights_chrome_assisted', '1')
+    // ligar a busca no Chrome também é valor privilegiado (6C.0): vale confirmado neste computador
+    await (await import('../../confirmacaoLocal')).confirmarLocal('valor-privilegiado', 'flights_chrome_assisted=1')
     const { runId } = await sky.startSkyscanner(id, picks)
     const doneNow = async (): Promise<number> => (await repo.listTasks(id)).filter((t) => t.provider === 'skyscanner_chrome' && t.status === 'done').length
     // limites só de segurança (o claude falso está parado no portão): folgados para máquina carregada
