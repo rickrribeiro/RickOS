@@ -1,5 +1,6 @@
 /**
- * Estados legados que os contratos da Fase 4 (habitos, agentes, automacoes) recusam quando a interface os reenvia.
+ * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas) recusam quando a
+ * interface os reenvia.
  * Só lê; imprime CONTAGENS (nunca conteúdo). Uso no ensaio sobre a cópia restaurada
  * (docs/operacao/ativacao-motor-nativo.md):
  *
@@ -9,12 +10,15 @@
  * válida), mas editar/ligar/desligar aquele item devolve erro 400 até o valor ser corrigido pela própria interface
  * (encurtar o texto, escolher a hora) ou, se não der, por SQL na cópia antes de promover.
  * Tamanhos via length() do SQLite (caracteres); o limite do contrato conta unidades UTF-16 (emoji = 2), então
- * texto com muitos emojis muito perto do limite pode escapar desta contagem.
+ * texto com muitos emojis muito perto do limite pode escapar desta contagem. Os casos com `porLinha` (a partir da
+ * Fase 5) não têm essa folga: passam cada linha, como a interface a reenvia, pelo PRÓPRIO validador do contrato.
  */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { validarArgs, type DefinicaoDeCanal, type Validador } from '../shared/contratos/rpc'
+import { contratoTodos } from '../shared/tarefasContrato'
 
 export interface EstadoLegado {
   id: string
@@ -22,7 +26,10 @@ export interface EstadoLegado {
   canal: string
   /** Efeito para o usuário. */
   efeito: string
-  sql: string
+  /** Contagem direta (SQL). */
+  sql?: string
+  /** Ou: cada linha do SELECT, montada como o cliente a reenvia, passa pelo validador real do canal. */
+  porLinha?: { sql: string; canal: DefinicaoDeCanal<readonly Validador<unknown>[], unknown>; args: (linha: Record<string, unknown>) => unknown[] }
 }
 
 const naoInt01 = (c: string): string => `(typeof(${c}) <> 'integer' OR ${c} NOT IN (0, 1))`
@@ -63,6 +70,17 @@ export const ESTADOS_LEGADOS: readonly EstadoLegado[] = [
     efeito: 'nome > 500, descrição/papel > 2000, prompt > 1000000, listas > 20000 ou projeto não positivo: não dá para editar',
     sql: `SELECT count(*) FROM agents WHERE ${longo('name', 500)} OR ${longo('description', 2_000)} OR ${longo('role', 2_000)} OR ${longo('systemPrompt', 1_000_000)} OR ${longo('defaultSkillIds', 20_000)} OR ${longo('tags', 20_000)} OR (projectId IS NOT NULL AND (typeof(projectId) <> 'integer' OR projectId <= 0))`
   },
+  {
+    id: 'tarefa-campos',
+    canal: 'todos:update',
+    efeito: 'título > 2000, notas > 100000, status/tipo > 64, prioridade não inteira, vencimento > 32, projeto não positivo ou recorrência > 1000: não dá para editar nem mudar o status (o Inbox e a página TODO reenviam a linha)',
+    porLinha: {
+      sql: 'SELECT id, title, notes, status, priority, dueDate, projectId, recurrence, type FROM todos',
+      canal: contratoTodos.canais.update,
+      // como o todoStore (setStatus/update) e o editor reenviam a linha
+      args: (r) => [r.id, r.title, r.notes, r.status, r.priority, r.dueDate, r.projectId, r.recurrence, r.type]
+    }
+  },
   { id: 'id-longo', canal: 'skills:*, agents:*', efeito: 'id > 200 caracteres: não dá para editar, favoritar, exportar nem excluir', sql: `SELECT (SELECT count(*) FROM skills WHERE ${longo('id', 200)}) + (SELECT count(*) FROM agents WHERE ${longo('id', 200)})` }
 ]
 
@@ -73,7 +91,13 @@ export function contarEstadosLegados(arquivo: string): Record<string, number> {
     return Object.fromEntries(
       ESTADOS_LEGADOS.map((e) => {
         try {
-          return [e.id, Number(Object.values(db.prepare(e.sql).get() ?? {})[0] ?? 0)]
+          if (e.porLinha) {
+            const { sql, canal, args } = e.porLinha
+            let n = 0
+            for (const linha of db.prepare(sql).iterate() as Iterable<Record<string, unknown>>) if (!validarArgs(canal, args(linha)).ok) n++
+            return [e.id, n]
+          }
+          return [e.id, Number(Object.values(db.prepare(e.sql!).get() ?? {})[0] ?? 0)]
         } catch (err) {
           if (/no such (table|column)/.test(String(err))) return [e.id, 0]
           throw err

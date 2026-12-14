@@ -230,34 +230,6 @@ export function createApi() {
       delete: (id: number) => invoke('notifications:delete', id),
       clear: (onlyRead?: boolean, scope?: 'claude' | 'other') => invoke('notifications:clear', onlyRead, scope)
     },
-    todos: {
-      getAll: (status?: string) => invoke('todos:getAll', status),
-      list: (filters: TodoListFilters) => invoke('todos:list', filters),
-      create: (
-        title: string,
-        notes: string | null,
-        status: string,
-        source: string,
-        priority = 0,
-        dueDate: string | null = null,
-        projectId: number | null = null,
-        aiGenerated = 0,
-        recurrence: string | null = null,
-        type = 'projeto'
-      ) => invoke('todos:create', title, notes, status, source, priority, dueDate, projectId, aiGenerated, recurrence, type),
-      update: (
-        id: number,
-        title: string,
-        notes: string | null,
-        status: string,
-        priority: number,
-        dueDate: string | null,
-        projectId: number | null,
-        recurrence?: string | null,
-        type?: string
-      ) => invoke('todos:update', id, title, notes, status, priority, dueDate, projectId, recurrence, type),
-      delete: (id: number) => invoke('todos:delete', id)
-    },
     // Projects
     projects: {
       getAll: () => invoke('projects:getAll'),

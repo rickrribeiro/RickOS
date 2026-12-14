@@ -6,6 +6,7 @@ import { manifesto as agentes } from '../modules/ai/manifesto'
 import { manifesto as automacoes } from '../modules/automations/manifesto'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
 import { manifesto as habitos } from '../modules/habits/manifesto'
+import { manifesto as tarefas } from '../modules/todo/manifesto'
 
 /**
  * Raiz de composição dos módulos do front (docs/arquitetura/modulos.md). Uma linha por módulo, em ordem
@@ -17,6 +18,7 @@ export const MANIFESTOS_FRONT = [
   automacoes,
   entretenimento,
   habitos,
+  tarefas,
 ] as const
 
 /** Páginas que vêm de módulos com manifesto (entram no union `Page`). */

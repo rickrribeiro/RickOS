@@ -137,7 +137,6 @@
  "dominio-para-hub | src/modules/todo/components/TodoBoard.tsx -> src/types/index.ts",
  "dominio-para-hub | src/modules/todo/components/TodoEditor.tsx -> src/types/index.ts",
  "dominio-para-hub | src/modules/todo/pages/TodoPage.tsx -> src/types/index.ts",
- "dominio-para-hub | src/modules/todo/store/todoStore.ts -> src/types/index.ts",
  "dominio-para-hub | src/modules/travel/components/TripDocuments.tsx -> src/types/index.ts",
  "dominio-para-hub | src/modules/travel/components/TripsSidebar.tsx -> src/types/index.ts",
  "dominio-para-hub | src/modules/travel/pages/DestinationsPage.tsx -> src/types/index.ts",

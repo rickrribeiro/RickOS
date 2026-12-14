@@ -178,7 +178,7 @@ import {
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope } from './database/queries'
-import { createTodo, deleteTodo, getTodos, listTodos, updateTodo, type TodoListFilters } from './tarefas/repo'
+import { createTodo } from './tarefas/publico'
 import { configurarAutomacoes } from './automacoes/publico'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
@@ -491,43 +491,7 @@ ipcMain.handle('dayConfig:update', (_, date: string, isWorkDay: number) =>
 
 // ── IPC: Todos (Inbox + TODO) ───────────────────────────────────────────────
 
-ipcMain.handle('todos:getAll', (_, status?: string) => getTodos(status))
-ipcMain.handle('todos:list', (_, filters?: TodoListFilters) => listTodos(filters ?? {}))
-
-ipcMain.handle(
-  'todos:create',
-  (
-    _,
-    title: string,
-    notes: string | null,
-    status: string,
-    source: string,
-    priority: number,
-    dueDate: string | null,
-    projectId: number | null,
-    aiGenerated?: number,
-    recurrence?: string | null,
-    type?: string
-  ) => createTodo(title, notes, status, source, priority, dueDate, projectId, aiGenerated ?? 0, recurrence ?? null, type ?? 'projeto')
-)
-
-ipcMain.handle(
-  'todos:update',
-  (
-    _,
-    id: number,
-    title: string,
-    notes: string | null,
-    status: string,
-    priority: number,
-    dueDate: string | null,
-    projectId: number | null,
-    recurrence?: string | null,
-    type?: string
-  ) => updateTodo(id, title, notes, status, priority, dueDate, projectId, recurrence, type)
-)
-
-ipcMain.handle('todos:delete', (_, id: number) => deleteTodo(id))
+// TODO e Inbox: contrato todos:* registrado pelo módulo tarefas (server/tarefas/manifesto.ts).
 
 // ── IPC: Travel Stay Finder ───────────────────────────────────────────────────
 ipcMain.handle('stays:favorites', () => getStayFavorites())

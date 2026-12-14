@@ -1,4 +1,7 @@
+import type { Todo, TodoListFilters, TodoListResult } from '../../shared/tarefas'
 import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
+
+export type { TodoListFilters, TodoListResult }
 
 /**
  * Persistência de TODO e Inbox (tabela `todos`, dona do módulo `tarefas`; status 'inbox' = Inbox). Movido de
@@ -22,22 +25,8 @@ function lastInsertId(db: Conexao): number {
   return db.ultimoId
 }
 
-export interface DbTodo {
-  id: number
-  title: string
-  notes: string | null
-  status: string
-  priority: number
-  dueDate: string | null
-  projectId: number | null
-  source: string
-  aiGenerated: number
-  recurrence: string | null
-  type: string
-  createdAt: string
-  milestoneId?: number | null
-  doneAt?: string | null
-}
+/** Linha de `todos` (tipo público em shared/tarefas.ts). */
+export type DbTodo = Todo
 
 // ── Todos (Inbox + TODO share this table) ──────────────────────────────────────
 
@@ -51,32 +40,6 @@ export async function getTodos(status?: string): Promise<DbTodo[]> {
     )
   }
   return getAll<DbTodo>(db, 'SELECT * FROM todos ORDER BY priority DESC, createdAt DESC')
-}
-
-export interface TodoListFilters {
-  search?: string
-  /** 'all' | 'todo' | 'doing' | 'done' */
-  status?: string
-  projectId?: number | null
-  type?: string
-  /** 'all' | 'yes' (só recorrentes) | 'no' (sem recorrência) */
-  recurring?: string
-  /** Mostra as recorrentes em aberto cuja data ainda não chegou (padrão: esconde). */
-  showUpcomingRecurring?: boolean
-  /** Data local do cliente (YYYY-MM-DD), referência para "ainda não chegou". */
-  today?: string
-  /** Quantas concluídas devolver (paginação "ver mais"). */
-  doneLimit?: number
-}
-
-export interface TodoListResult {
-  open: DbTodo[]
-  done: DbTodo[]
-  doneTotal: number
-  /** Quantas das concluídas são recorrentes (aparecem primeiro na lista). */
-  doneRecurring: number
-  /** Recorrentes em aberto com data futura que ficaram fora de `open`. */
-  upcomingRecurring: number
 }
 
 /** Página TODO: filtros, ordenação e paginação das concluídas, tudo no SQL (o Inbox fica de fora). */
@@ -178,7 +141,7 @@ export async function updateTodo(
   dueDate: string | null,
   projectId: number | null,
   recurrence?: string | null,
-  type?: string
+  type?: string | null
 ): Promise<DbTodo> {
   const db = await conexao()
   const prev = getOne<DbTodo>(db, 'SELECT status FROM todos WHERE id = ?', [id])

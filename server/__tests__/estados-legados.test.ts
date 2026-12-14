@@ -8,7 +8,7 @@ import * as dbm from '../database/db'
 import { ESTADOS_LEGADOS, contarEstadosLegados } from '../../scripts/estados-legados'
 
 /** O levantamento do runbook acha cada estado legado no schema real (uma coluna errada viraria 0 em silêncio). */
-describe('estados legados recusados pelos contratos da Fase 4', () => {
+describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
   after(() => dbm.closeDb())
 
   it('banco novo: tudo zero; banco com um caso de cada: cada contagem > 0', async () => {
@@ -28,10 +28,14 @@ describe('estados legados recusados pelos contratos da Fase 4', () => {
     c.run(`INSERT INTO skills (id, name, tags, content, createdAt, updatedAt) VALUES (?, 's', '[]', '', ?, ?), ('s2', 's', '[]', '', ?, ?)`, [x(201), agora, agora, agora, agora])
     c.run(`UPDATE skills SET description = ? WHERE id = 's2'`, [x(2_001)])
     c.run(`INSERT INTO agents (id, name, systemPrompt, createdAt, updatedAt, projectId) VALUES ('a1', 'a', '', ?, ?, 0)`, [agora, agora])
+    // tarefas: uma válida (não conta), uma com prioridade real, uma com título de 1001 emojis (2002 unidades UTF-16,
+    // 1001 caracteres para o length() do SQLite: só o validador real a pega)
+    c.run(`INSERT INTO todos (title, status, priority, createdAt) VALUES ('ok', 'todo', 1, ?), ('p', 'todo', 1.5, ?), (?, 'inbox', 0, ?)`, [agora, agora, '😀'.repeat(1_001), agora])
     dbm.closeDb()
 
     const r = contarEstadosLegados(path.join(dir, 'timetracker.db'))
     for (const e of ESTADOS_LEGADOS) assert.ok(r[e.id] > 0, `${e.id} não detectado`)
     assert.equal(r['agendamento-hora-fora-0-23'], 1)
+    assert.equal(r['tarefa-campos'], 2)
   })
 })
