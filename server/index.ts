@@ -249,7 +249,10 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       // 2. requisições em andamento terminam (até 3 s) e a porta fecha
       const closing = app.close()
       app.server.closeAllConnections?.()
-      await Promise.race([closing, new Promise((r) => setTimeout(r, 3000))])
+      let limite: NodeJS.Timeout | undefined
+      await Promise.race([closing, new Promise((r) => (limite = setTimeout(r, 3000)))])
+      // fechou antes do limite: o timer não pode segurar o processo (custava até 3 s a cada encerramento)
+      clearTimeout(limite)
       // 3. gravação final + trava liberada; falha aqui rejeita close() (o processo sai com erro)
       encerrarPersistencia()
     }
