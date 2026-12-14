@@ -92,3 +92,35 @@ export const MIGRACAO_DECISOES: MigracaoDeModulo = {
     'CREATE INDEX IF NOT EXISTS idx_dec_decisoes_sessao ON dec_decisoes(motor, sessao)'
   ]
 }
+
+/**
+ * Resultados de tarefas de agentes e o que se sabe deles: validação (snapshot) e integração (`npm run integrar`),
+ * cada uma presa ao COMMIT do resultado (não à sessão), para que uma validação nunca "aprove" outro resultado.
+ * A Central só registra; nada é aplicado por ela. O ref preservado (`refs/rickos/resultados/...`) fica visível para
+ * retomar uma integração recusada.
+ */
+export const MIGRACAO_RESULTADOS: MigracaoDeModulo = {
+  id: '0003-resultados',
+  descricao: 'Central de Decisões: resultados de tarefas, validação e integração relatadas',
+  sql: [
+    `CREATE TABLE IF NOT EXISTS dec_resultados (
+      id TEXT PRIMARY KEY,
+      motor TEXT NOT NULL,
+      sessao TEXT NOT NULL,
+      tarefa TEXT,
+      resultado TEXT NOT NULL,
+      refResultado TEXT,
+      validacao TEXT,
+      validacaoEm TEXT,
+      integracao TEXT,
+      integracaoEm TEXT,
+      alvo TEXT,
+      integrado TEXT,
+      relatadoEm TEXT NOT NULL,
+      criadoEm TEXT NOT NULL,
+      atualizadoEm TEXT NOT NULL,
+      UNIQUE (motor, sessao, resultado)
+    )`,
+    'CREATE INDEX IF NOT EXISTS idx_dec_resultados_atualizado ON dec_resultados(atualizadoEm)'
+  ]
+}

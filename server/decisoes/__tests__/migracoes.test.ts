@@ -21,7 +21,8 @@ const tabelas = async (): Promise<string[]> => ((await dbm.getDb()).exec("SELECT
  */
 const PUBLICADAS: Record<string, string> = {
   '0001-observacao': '79b24e6a875f6f9cd76595223ae578ffdacb7679fe0cb1f478805a9ac0000e48',
-  '0002-decisoes': '5e90e3824ef8d9b4c48327a1d0f2b623be88e941e0762c711be2fa33e59bef67'
+  '0002-decisoes': '5e90e3824ef8d9b4c48327a1d0f2b623be88e941e0762c711be2fa33e59bef67',
+  '0003-resultados': 'a1048634736fa361188a948c1aaffda2da727076762131b44190397ce9a39f8b'
 }
 
 describe('migrações do módulo decisoes', () => {
@@ -45,7 +46,7 @@ describe('migrações do módulo decisoes', () => {
     await dbm.getDb()
     const declaradas = manifesto.migracoes.length
     assert.equal(await nivel(), L + declaradas)
-    assert.deepEqual(await tabelas(), ['dec_decisoes', 'dec_eventos', 'dec_sessoes'])
+    assert.deepEqual(await tabelas(), ['dec_decisoes', 'dec_eventos', 'dec_resultados', 'dec_sessoes'])
     assert.equal((await dbm.getDb()).exec("SELECT COUNT(*) FROM todos WHERE title = 'tarefa sintética'")[0].values[0][0], 1)
     const copias = fs.readdirSync(pasta).filter((f) => f.startsWith(`pre-migracao-v${L}-v${L + declaradas}-`))
     assert.equal(copias.length, 1, 'cópia pré-migração para voltar')

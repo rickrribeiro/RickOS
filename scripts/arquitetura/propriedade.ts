@@ -20,6 +20,7 @@ export const TABELAS: Record<string, Tabela> = Object.fromEntries([
   ...de('automacoes', ['rules', 'scheduled_jobs']),
   ...de('calendario', ['calendar_events']),
   ...de('decisoes', ['dec_sessoes', 'dec_eventos'], { nota: 'Central de Decisões: sessões observadas e eventos mínimos (migração decisoes:0001-observacao)' }),
+  ...de('decisoes', ['dec_resultados'], { nota: 'Central de Decisões: resultados de tarefas com validação e integração relatadas, por commit (decisoes:0003-resultados)' }),
   ...de('decisoes', ['dec_decisoes'], { nota: 'Central de Decisões: pedidos de agentes e respostas humanas; nunca apagados pela retenção (decisoes:0002-decisoes)' }),
   ...de('entretenimento', ['ent_ai_queries', 'ent_cycles', 'ent_events', 'ent_franchises', 'ent_news', 'ent_releases', 'ent_works']),
   ...de('estudos', [
