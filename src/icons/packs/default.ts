@@ -64,7 +64,8 @@ export const DEFAULT_ICONS = {
   skills: '🧩',
   agents: '🤝',
   runner: '▶️',
-  history: '🕐'
+  history: '🕐',
+  decisions: '🗳️'
 } as const
 
 export type IconKey = keyof typeof DEFAULT_ICONS
