@@ -172,7 +172,7 @@ export interface MemorySettings {
   overrides: Record<string, PolicyOverride>
 }
 export interface Overview {
-  counts: Record<'active' | 'unconfirmed' | 'archived' | 'pinned' | 'pending' | 'conflicts' | 'categories' | 'needsReview' | 'openGaps' | 'pendingEvents' | 'failedEvents', number>
+  counts: Record<'active' | 'unconfirmed' | 'archived' | 'pinned' | 'pending' | 'conflicts' | 'categories' | 'needsReview' | 'openGaps' | 'pendingEvents' | 'failedEvents' | 'interruptedEvents', number>
   suggestions: { byStatus: Record<string, number>; oldestPendingDays: number | null }
   recent: PersonalMemory[]
   used: PersonalMemory[]
@@ -244,6 +244,8 @@ export interface MemoryApi {
   extractText(text: string): Promise<number>
   analyze(): Promise<number>
   consolidateNow(): Promise<number>
+  /** Devolve à fila os lotes interrompidos no meio da IA (pedido explícito; nova chamada paga). */
+  retryInterrupted(): Promise<number>
   jobs(limit?: number): Promise<JobView[]>
   job(id: number): Promise<JobView | null>
   legacyStatus(): Promise<LegacyStatus>
@@ -308,6 +310,7 @@ export const MEMORY_METHODS: (keyof MemoryApi)[] = [
   'extractText',
   'analyze',
   'consolidateNow',
+  'retryInterrupted',
   'jobs',
   'job',
   'legacyStatus',

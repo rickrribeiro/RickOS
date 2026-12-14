@@ -19,7 +19,7 @@ Semântica: **no máximo uma vez** = reivindicação atômica e persistida antes
 | `automacoes.regras` (manifesto; 1 min) | pelo menos uma vez | efeito interno (aviso, item no Inbox); a regra avalia o estado atual | nenhum catch-up: avalia o estado ao voltar | saúde do job em Automações; erro de uma regra isolada só no log (limitação) |
 | regra de orçamento | pelo menos uma vez, identidade regra + mês + categoria | item no Inbox não pode se repetir todo dia | avisa ao voltar se a categoria ainda não foi avisada no mês | — |
 | `decisoes.retencao` (manifesto; de hora em hora) | pelo menos uma vez por dia local | poda idempotente | uma poda ao voltar | saúde do job em Automações |
-| Memória: `memoryTick` (agendador legado; 5 min) | pelo menos uma vez, até 3 tentativas com backoff | efeito interno deduplicado (`dedupeKey` de jobs e sugestões); IA desligada por padrão | um job por período (`dedupeKey`) | página da Memória (jobs com erro e tentativas) |
+| Memória: `memoryTick` (agendador legado; 5 min) | falha confirmada: até 3 tentativas com backoff; queda no meio da IA: no máximo uma vez | IA paga; só o `housekeeping` (sem IA) é repetido depois de uma queda | um job por período (`dedupeKey`) | página da Memória: jobs com erro; eventos interrompidos com "Tentar de novo" explícito |
 | Google Calendar diário 7h (legado) | no máximo uma vez por dia | leitura e gravação local idempotente | roda na primeira verificação do dia | aviso; `google_last_sync`/`google_last_sync_error` em Configurações |
 | Radar de projetos (legado; 1 h) | no máximo uma vez por dia | só avisos | um aviso ao voltar | — |
 | Investimentos Open Finance (legado; 1 h) | pelo menos uma vez por mês | leitura externa; marca depois do sucesso | roda ao voltar, no mesmo mês | aviso a cada falha (no máximo a cada 6 h) |
@@ -82,6 +82,10 @@ falhavam antes):
 5. O executor não recebia limite de tempo.
 6. Regra de orçamento criava um item igual no Inbox a cada 24 h (3 itens em 5 dias para a mesma categoria).
 
+7. Memória: um job ou lote de eventos interrompido no meio da chamada de IA voltava sozinho para retentativa (nova
+   chamada paga com resultado anterior desconhecido). Agora fica `failed` com "resultado desconhecido"; só o
+   `housekeeping` é repetido; a nova tentativa é explícita (`memory:retryInterrupted`, Analisar, Consolidar agora).
+
 **Mitigação implementada e testada, sem reprodução prévia do dano:** retenção das Decisões por dia local (o atraso de
 um intervalo de 24 h com o computador suspenso foi deduzido do código); invólucro instrumentado.
 
@@ -96,8 +100,6 @@ do diagnóstico (falha intermitente de um teste de ciclo de vida no sql.js); cor
 - Mensagens: a deduplicação dos avisos de VIP/menção é um mapa em memória; depois de um reinício, um chat que mudou
   pode avisar de novo.
 - Regras: erro de uma regra isolada só aparece no log.
-- Memória: uma queda durante a chamada de IA repete a chamada no próximo tick (efeito interno deduplicado; custo
-  limitado a 3 tentativas; IA desligada por padrão).
 
 **Só o uso real confirma:** o comportamento dos timers do Node ao acordar o Mac; o limite de 30 min com o Claude CLI
 real; a leitura dos avisos e da página de Automações; a promoção de um Stable para v57.

@@ -6,7 +6,7 @@ import { callsToday } from './ai'
 import { analyzeMemories, extractFromText } from './agent'
 import * as cog from './cognitive'
 import { getMemoryContext } from './context'
-import { listJobs, getJob, startManualJob } from './jobs'
+import { listJobs, getJob, startManualJob, retentarEventosInterrompidos } from './jobs'
 import { MEMORY_POLICIES, OVERRIDES_KEY, loadOverrides, publicPolicies, type PolicyOverride } from './policy'
 import * as repo from './repo'
 import * as sug from './suggestions'
@@ -124,7 +124,8 @@ async function overview(): Promise<unknown> {
       needsReview: fresh.length,
       openGaps: n("SELECT COUNT(*) AS n FROM memory_gaps WHERE ownerId = ? AND status = 'open'"),
       pendingEvents: n("SELECT COUNT(*) AS n FROM memory_events WHERE ownerId = ? AND status IN ('pending','retry')"),
-      failedEvents: n("SELECT COUNT(*) AS n FROM memory_events WHERE ownerId = ? AND status = 'failed'")
+      failedEvents: n("SELECT COUNT(*) AS n FROM memory_events WHERE ownerId = ? AND status = 'failed'"),
+      interruptedEvents: n("SELECT COUNT(*) AS n FROM memory_events WHERE ownerId = ? AND status = 'failed' AND error LIKE 'interrompido durante chamada de IA%'")
     },
     suggestions: await sug.suggestionStats(o),
     recent,
@@ -294,6 +295,8 @@ export function registerMemoryRpc(handle: Handle): void {
   })
   handle('memory:analyze', () => startManualJob('analyze', () => analyzeMemories('memory.analyze')))
   handle('memory:consolidateNow', () => startManualJob('consolidation', () => analyzeMemories('memory.consolidation')))
+  // nova tentativa explícita dos lotes do Memory Agent interrompidos no meio da IA (resultado desconhecido)
+  handle('memory:retryInterrupted', () => retentarEventosInterrompidos())
   handle('memory:jobs', (_e, limit?: number) => listJobs(Number(limit) || 30))
   handle('memory:job', (_e, id: number) => getJob(num(id)))
 

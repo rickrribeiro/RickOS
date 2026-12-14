@@ -158,6 +158,19 @@ export function OverviewTab(): React.ReactElement {
             </p>
             {c.pendingEvents > 0 && <p className="mem-sub">{c.pendingEvents} {t('memory.eventoSAguardandoProcessamento')}</p>}
             {c.failedEvents > 0 && <p className="mem-sub" style={{ color: 'var(--danger)' }}>{c.failedEvents} {t('memory.eventoSFalharam')}</p>}
+            {c.interruptedEvents > 0 && (
+              <p className="mem-sub">
+                {t('memory.interrompidosDesconhecido', { count: c.interruptedEvents })}{' '}
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    if (window.confirm(t('memory.interrompidosConfirma'))) void window.api.memory.retryInterrupted()
+                  }}
+                >
+                  {t('memory.interrompidosTentar')}
+                </button>
+              </p>
+            )}
             {o.jobs.slice(0, 5).map((j) => (
               <div key={j.id} className="mem-muted">
                 {j.status === 'done' ? '✅' : j.status === 'failed' ? '⚠️' : '⏳'} {jobLabel(j.kind)} · {relTime(j.finishedAt ?? j.createdAt)}
