@@ -1,3 +1,5 @@
+import { clienteDe } from './contratos'
+import { contratoClaudeSkills, contratoConv } from '../../shared/promptRunnerContrato'
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
 import { apisDosModulos } from '../modulos'
 import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBase64, saveFolder } from './files'
@@ -9,7 +11,7 @@ import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { NewsConfig, NewsDigest, NewsState } from '../../shared/news'
 import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../shared/chatgpt'
-import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
+import type { AiConvUpdate } from '../../shared/aiConversations'
 import { t } from '../i18n'
 import { podeAbrir } from '../../shared/links/url'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
@@ -373,39 +375,10 @@ export function createApi() {
         subscribe('ai:done', (p) => cb(p as { runId: string; ok: boolean; output: string; error: string | null }))
     },
     // Skills/comandos do Claude Code criados por você (~/.claude*, <projeto>/.claude)
-    claudeSkills: {
-      list: (fresh?: boolean) => invoke<ClaudeSkillInfo[]>('claudeSkills:list', !!fresh),
-      read: (id: string) => invoke<{ info: ClaudeSkillInfo; content: string }>('claudeSkills:read', id),
-      save: (id: string, content: string) => invoke<ClaudeSkillInfo>('claudeSkills:save', id, content)
-    },
-    // Prompt Runner: conversas com o Claude CLI (server/aiconv)
+    claudeSkills: clienteDe(contratoClaudeSkills),
+    // Prompt Runner: conversas com o Claude CLI (server/aiconv; contrato em shared/promptRunnerContrato.ts)
     conv: {
-      list: (query?: ConvListQuery) => invoke<ConvListPage>('conv:list', query ?? {}),
-      get: (id: string, opts?: { limit?: number; sinceId?: number | null }) =>
-        invoke<{ conversation: AiConversation; turns: AiTurn[]; hasMoreTurns: boolean } | null>('conv:get', id, opts ?? {}),
-      olderTurns: (id: string, beforeId: number, limit?: number) => invoke<ConvTurnsPage>('conv:olderTurns', id, beforeId, limit),
-      create: (params: AiConversationPatch) => invoke<AiConversation>('conv:create', params),
-      update: (id: string, patch: AiConversationPatch) => invoke<AiConversation | null>('conv:update', id, patch),
-      delete: (id: string, removeWorktree?: boolean) => invoke<boolean>('conv:delete', id, !!removeWorktree),
-      send: (id: string, text: string, images?: AiImageInput[]) => invoke<boolean>('conv:send', id, text, images ?? []),
-      fork: (id: string) => invoke<AiConversation>('conv:fork', id),
-      changes: (id: string) => invoke<ConvChanges>('conv:changes', id),
-      fileDiff: (id: string, path: string, repo?: string | null) => invoke<ConvFileDiff>('conv:fileDiff', id, path, repo ?? null),
-      commit: (id: string, message: string, paths?: string[] | null, repo?: string | null) => invoke<string>('conv:commit', id, message, paths ?? null, repo ?? null),
-      discard: (id: string, path: string, repo?: string | null) => invoke<boolean>('conv:discard', id, path, repo ?? null),
-      pr: (id: string, repo?: string | null) => invoke<string>('conv:pr', id, repo ?? null),
-      suggestCommit: (id: string, repo?: string | null) => invoke<string>('conv:suggestCommit', id, repo ?? null),
-      removeWorktree: (id: string) => invoke<boolean>('conv:removeWorktree', id),
-      cancel: (id: string) => invoke<boolean>('conv:cancel', id),
-      markSeen: (id: string) => invoke<boolean>('conv:markSeen', id),
-      slashCommands: (id: string | null, projectId?: number | null) => invoke<SlashCommandInfo[]>('conv:slashCommands', id, projectId ?? null),
-      respond: (id: string, requestId: string, response: AiPromptResponse) => invoke<boolean>('conv:respond', id, requestId, response),
-      removeQueued: (id: string, index: number) => invoke<void>('conv:removeQueued', id, index),
-      usageLimits: (refresh?: boolean) => invoke<ClaudeUsageSnapshot>('conv:usageLimits', !!refresh),
-      terminalSessions: () => invoke<TerminalSession[]>('conv:terminalSessions'),
-      importTerminal: (sessionId: string, configDir?: string | null) => invoke<AiConversation>('conv:importTerminal', sessionId, configDir ?? null),
-      resync: (id: string) => invoke<{ updated: boolean }>('conv:resync', id),
-      terminalCommand: (id: string) => invoke<string | null>('conv:terminalCommand', id),
+      ...clienteDe(contratoConv),
       onUpdate: (cb: (u: AiConvUpdate) => void) => subscribe('conv:update', (p) => cb(p as AiConvUpdate)),
       /** A conexão de eventos voltou (ex.: servidor reiniciou): hora de recarregar. */
       onReconnect: (cb: () => void) => onReconnect(cb)

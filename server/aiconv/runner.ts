@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'child_process'
+import type { ChildProcess } from 'child_process'
 import { randomUUID } from 'crypto'
 import fs from 'fs'
 import os from 'os'
@@ -6,7 +6,12 @@ import path from 'path'
 import type { AiBlock, AiConversation, AiImageInput, AiPromptResponse, AiQueuedMessage, AiTurn } from '../../shared/aiConversations'
 import { broadcast } from '../events'
 import { recordAiUsage } from '../database/queries'
-import { buildPath, usageFromResult, type ResultEvent } from '../services/claude'
+import { escritasIndependentes } from '../database/autocommit'
+import { usageFromResult, type ResultEvent } from '../services/claude'
+import { ambienteDoAgente, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
+import { confirmadoLocalmente } from '../confirmacaoLocal'
+import { chamadaRemota } from '../seguranca'
+import { FalhaDePrograma, iniciarPrograma, type ProcessoIniciado } from '../processos'
 import { notify } from '../services/notifications'
 import { createWorktree, createWorkspaceWorktree } from './git'
 import * as repo from './repo'
@@ -53,6 +58,8 @@ interface LiveRun {
   conversationId: string
   turn: AiTurn
   child: ChildProcess | null
+  /** Processo do CLI com grupo próprio: cancelar e desligar atingem também o que o agente abriu. */
+  proc: ProcessoIniciado | null
   pending: Map<string, PendingRequest>
   startedAt: number
   cancelled: boolean
@@ -133,11 +140,7 @@ export async function stopAllRuns(): Promise<void> {
     live.delete(run.conversationId)
     if (run.emitTimer) clearTimeout(run.emitTimer)
     if (run.killTimer) clearTimeout(run.killTimer)
-    try {
-      run.child?.kill('SIGTERM')
-    } catch {
-      // já saiu
-    }
+    run.proc?.encerrar()
     const turn = run.turn
     for (const b of turn.blocks) {
       if ((b.type === 'text' || b.type === 'thinking') && b.live) b.live = false
@@ -156,27 +159,21 @@ export async function stopAllRuns(): Promise<void> {
   const pending = runs.map((r) => r.child).filter((c): c is ChildProcess => !!c && c.exitCode === null && c.signalCode === null)
   if (!pending.length) return
   await Promise.race([Promise.all(pending.map((c) => new Promise((res) => c.once('exit', res)))), new Promise((res) => setTimeout(res, 1500))])
-  for (const c of pending) {
-    if (c.exitCode === null && c.signalCode === null) {
-      try {
-        c.kill('SIGKILL')
-      } catch {
-        // já saiu
-      }
-    }
-  }
+  for (const r of runs) r.proc?.matar()
 }
 
 /** Envia uma mensagem: roda já, ou entra na fila se a conversa estiver ocupada. */
 export async function sendMessage(conversationId: string, text: string, images: AiImageInput[] = []): Promise<void> {
-  const msg: AiQueuedMessage = { text: text.trim(), images }
+  const msg: AiQueuedMessage = { text: text.trim(), images, remota: chamadaRemota() }
   if (!msg.text && !msg.images.length) return
   if (live.has(conversationId)) {
     queues.set(conversationId, [...(queues.get(conversationId) ?? []), msg])
     await emitConversation(conversationId)
     return
   }
-  await startTurn(conversationId, msg)
+  // o turno vive além da requisição que o pediu (eventos do CLI, fila): cada gravação dele é o estado completo do
+  // turno, não parte de um tudo-ou-nada com a requisição
+  await escritasIndependentes('Prompt Runner: o turno continua depois da requisição; cada gravação é o estado completo', () => startTurn(conversationId, msg))
 }
 
 export async function removeQueued(conversationId: string, index: number): Promise<void> {
@@ -203,13 +200,7 @@ export async function cancel(conversationId: string): Promise<boolean> {
     writeLine(run, controlResponse(requestId, { behavior: 'deny', message: 'O usuário interrompeu a execução.', interrupt: true }))
   }
   run.pending.clear()
-  run.killTimer = setTimeout(() => {
-    try {
-      run.child?.kill('SIGKILL')
-    } catch {
-      // já saiu
-    }
-  }, 4000)
+  run.killTimer = setTimeout(() => run.proc?.matar(), 4000)
   return true
 }
 
@@ -326,6 +317,7 @@ async function startTurn(conversationId: string, message: AiQueuedMessage): Prom
     conversationId,
     turn,
     child: null,
+    proc: null,
     pending: new Map(),
     startedAt: Date.now(),
     cancelled: false,
@@ -375,6 +367,13 @@ async function startTurn(conversationId: string, message: AiQueuedMessage): Prom
       void emitConversation(conversationId)
     }
 
+    // política por origem (6B.0): mensagem vinda de fora nunca roda sem perguntar, e só roda na pasta de um projeto
+    // se a pasta foi confirmada neste computador (valor antigo gravado de fora não é presumido autorizado)
+    if (message.remota) {
+      if (conv.permissionMode === 'bypassPermissions') throw new Error(tt('services.bypassSoLocal'))
+      const raiz = conv.origin === 'terminal' ? null : await deps.resolveProjectCwd(conv.projectId)
+      if (raiz && !(await confirmadoLocalmente('pasta-remota', raiz))) throw new Error(tt('services.pastaRemotaNaoConfirmada'))
+    }
     const command = await deps.resolveCommand(conv)
     const model = await deps.resolveModel(conv)
     const effort = await deps.resolveEffort(conv)
@@ -397,9 +396,16 @@ async function startTurn(conversationId: string, message: AiQueuedMessage): Prom
       ...(conv.forkFrom && !conv.sessionId ? ['--resume', conv.forkFrom, '--fork-session'] : conv.sessionId ? ['--resume', conv.sessionId] : []),
       ...(system.trim() ? ['--append-system-prompt', system] : [])
     ]
-    const env: NodeJS.ProcessEnv = { ...process.env, PATH: buildPath(), RICKOS_CLAUDE_RUN: '1' }
-    if (!isDefaultConfigDir(conv.configDir)) env.CLAUDE_CONFIG_DIR = conv.configDir!
-    run.child = await spawnCli(command, args, cwd, env)
+    const prog = await resolverCli('claude', command)
+    const config = isDefaultConfigDir(conv.configDir) ? prog.env.CLAUDE_CONFIG_DIR : pastaDeConfigDoClaude(conv.configDir)
+    const env = ambienteDoAgente('claude', config ? { ...prog.env, CLAUDE_CONFIG_DIR: config } : prog.env)
+    // sessão interativa: sem timeout (o usuário acompanha e cancela); o grupo morre no cancelar e no desligamento
+    try {
+      run.proc = await iniciarPrograma(prog.programa, args, { cwd, env, stdin: 'pipe', timeoutMs: 0 })
+    } catch (e) {
+      throw e instanceof FalhaDePrograma && e.tipo === 'nao-encontrado' ? new Error(tt('services.comandoNaoEncontrado', { comando: command })) : e
+    }
+    run.child = run.proc.child
   } catch (e) {
     await finishTurn(run, e instanceof Error ? e.message : String(e))
     return
@@ -409,33 +415,6 @@ async function startTurn(conversationId: string, message: AiQueuedMessage): Prom
   const content: unknown[] = message.images.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } }))
   content.push({ type: 'text', text: prompt || 'Veja a(s) imagem(ns) anexada(s).' })
   writeLine(run, { type: 'user', message: { role: 'user', content } })
-}
-
-/**
- * Sobe o CLI. Primeiro como binário; se não existir (ENOENT, típico de alias como
- * `claude-trabalho`), via shell interativo, passando os argumentos como "$@" (nunca
- * interpolados na string de comando).
- */
-function spawnCli(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<ChildProcess> {
-  const bin = (command || '').trim() || 'claude'
-  if (!/^[A-Za-z0-9_./-]+$/.test(bin)) return Promise.reject(new Error(tt('aiconv.comandoInvalido', { bin })))
-  const trySpawn = (viaShell: boolean): Promise<ChildProcess> =>
-    new Promise((resolve, reject) => {
-      const shell = process.env.SHELL || '/bin/zsh'
-      const child = viaShell
-        ? spawn(shell, ['-ilc', `${bin} "$@"`, shell, ...args], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
-        : spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
-      const onError = (err: NodeJS.ErrnoException): void => reject(err)
-      child.once('error', onError)
-      child.once('spawn', () => {
-        child.off('error', onError)
-        resolve(child)
-      })
-    })
-  return trySpawn(false).catch((err: NodeJS.ErrnoException) => {
-    if (err?.code !== 'ENOENT') throw err
-    return trySpawn(true)
-  })
 }
 
 interface StreamEvent {
@@ -483,7 +462,7 @@ function wireChild(run: LiveRun, conv: AiConversation): void {
       try {
         evt = JSON.parse(line)
       } catch {
-        continue // ruído do shell interativo
+        continue // linha que não é JSON
       }
       handleEvent(run, conv, evt)
     }

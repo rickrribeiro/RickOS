@@ -36,6 +36,10 @@ import { recoverConversations, registerAiConvRpc } from './aiconv/rpc'
 import { startChatsEngine, stopChatsEngine } from './chats/sync'
 import { schedulerTick as flightsTick, bootFlights } from './flights/runner'
 import { encodeSecret, decodeSecret, SERVER_ONLY_KEYS } from './services/secrets'
+import { aoGravarConfiguracao, confirmadoLocalmente, PREFIXO_CONFIRMACAO } from './confirmacaoLocal'
+import { CaminhoRecusado } from './arquivosSeguros'
+import { pastaDoProjeto, traduzirRecusa } from './projetos/caminhos'
+import { chamadaRemota } from './seguranca'
 import { legacySecrets } from './configuracoes'
 import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, newsReadingEvidence, setNewsCategories } from './services/news'
 import { ligarEvidenciaDasNoticias } from './memory/integrations'
@@ -332,8 +336,11 @@ ipcMain.handle('inbox:ocr', async (_, base64: string, ext: string) => {
 // ── IPC: Settings ───────────────────────────────────────────────────────────
 // Sensitive values (tokens) are encrypted at rest via safeStorage — see services/secrets.
 
-ipcMain.handle('settings:get', async (_, key: string) => (SERVER_ONLY_KEYS.has(key) ? null : decodeSecret(await getSetting(key))))
-ipcMain.handle('settings:set', (_, key: string, value: string) => {
+const somenteServidor = (key: string): boolean => SERVER_ONLY_KEYS.has(key) || key.startsWith(PREFIXO_CONFIRMACAO)
+ipcMain.handle('settings:get', async (_, key: string) => (somenteServidor(key) ? null : decodeSecret(await getSetting(key))))
+ipcMain.handle('settings:set', async (_, key: string, value: string) => {
+  // efeito indireto (comando do agente, ferramentas sem perguntar, raízes do scan): só deste computador (6B.0)
+  await aoGravarConfiguracao(String(key), String(value ?? ''))
   if (key === 'language') setServerLocale(value)
   return setSetting(key, encodeSecret(key, value))
 })
@@ -341,7 +348,7 @@ ipcMain.handle('settings:legacySecrets', () => legacySecrets())
 ipcMain.handle('settings:getAll', async () => {
   const all = await getAllSettings()
   for (const k of Object.keys(all)) {
-    if (SERVER_ONLY_KEYS.has(k)) delete all[k]
+    if (somenteServidor(k)) delete all[k]
     else all[k] = decodeSecret(all[k]) ?? ''
   }
   return all
@@ -560,10 +567,25 @@ ligarEvidenciaDasNoticias(newsReadingEvidence)
 
 
 /** The project's local path (cwd for the CLI), if configured. */
+/**
+ * Pasta do projeto onde um agente roda: canônica e conferida a cada uso (`pastaDoProjeto`); pasta que não existe mais
+ * = sem pasta (como antes); pasta recusada = erro, nunca o diretório padrão no lugar.
+ */
 async function resolveProjectCwd(projectId?: number | null): Promise<string | undefined> {
   if (projectId == null) return undefined
   const p = (await getProjects()).find((x) => x.id === projectId)
-  return p?.localPath && p.localPath.trim() ? p.localPath.trim() : undefined
+  if (!p?.localPath?.trim()) return undefined
+  try {
+    return pastaDoProjeto(p.localPath)
+  } catch (e) {
+    if (e instanceof CaminhoRecusado && e.motivo === 'inexistente') return undefined
+    throw traduzirRecusa(e)
+  }
+}
+
+/** Chamada remota que faz um agente rodar na pasta de um projeto: a pasta tem de ter sido confirmada neste computador. */
+async function exigirPastaConfirmadaSeRemota(cwd: string | undefined): Promise<void> {
+  if (cwd && chamadaRemota() && !(await confirmadoLocalmente('pasta-remota', cwd))) throw new Error(tt('services.pastaRemotaNaoConfirmada'))
 }
 
 /** Repositórios do projeto workspace (null = projeto de 1 repo). */
@@ -580,8 +602,10 @@ async function workspaceRepoDirs(projectId?: number | null): Promise<{ name: str
 // everything else). Default lets it run gh/git and touch files; override via setting.
 const DEFAULT_ALLOWED_TOOLS = 'Bash(gh:*) Bash(git:*) Read Write Edit Glob Grep'
 
+/** Ferramentas liberadas sem perguntar: o valor salvo só vale se foi confirmado neste computador (senão, o padrão). */
 async function resolveAllowedToolsArgs(): Promise<string[]> {
-  const tools = ((await getSetting('claude_allowed_tools')) || DEFAULT_ALLOWED_TOOLS).trim()
+  const salvo = ((await getSetting('claude_allowed_tools')) || '').trim()
+  const tools = salvo && (await confirmadoLocalmente('ferramentas-permitidas', salvo)) ? salvo : DEFAULT_ALLOWED_TOOLS
   return tools ? ['--allowedTools', tools] : []
 }
 
@@ -704,7 +728,14 @@ ipcMain.handle('ai:start', async (_, params: AiStartParams) => {
   const promptPreview = (params.userPrompt || montado.prompt).replace(/\s+/g, ' ').trim().slice(0, 120)
   const command = await resolveClaudeCommand(params.projectId ?? undefined)
   const context = await buildProjectContext(params.projectId)
-  const cwd = await resolveProjectCwd(params.projectId)
+  let cwd: string | undefined
+  try {
+    cwd = await resolveProjectCwd(params.projectId)
+    await exigirPastaConfirmadaSeRemota(cwd)
+  } catch (e) {
+    aiRuns.delete(runId)
+    throw e
+  }
   const agentic = params.permission === 'execute'
   const extraArgs = agentic ? [] : await resolveAllowedToolsArgs()
 

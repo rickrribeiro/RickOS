@@ -6,7 +6,8 @@ import { getSetting } from '../database/queries'
 import { getProjects, getProjectRepos } from '../projetos/repo'
 import { repoTargetsFrom } from './projectRepos'
 import { tt } from '../i18n'
-import { mesmoCaminho } from '../projetos/caminhos'
+import { mesmoCaminho, validarPastaDeCadastro } from '../projetos/caminhos'
+import { confirmadoLocalmente, separarRaizes } from '../confirmacaoLocal'
 
 /**
  * Worktrees & branches of every local repo (projects' localPath + scan roots).
@@ -133,12 +134,23 @@ function expandHome(p: string): string {
 }
 
 // ── settings ──────────────────────────────────────────────────────────────────
+/**
+ * Raízes configuradas para o scan. Cada uma só vale se foi confirmada neste computador (valor gravado de fora, mesmo
+ * antigo, é ignorado: `confirmacaoLocal.ts`) e se passa na mesma validação de uma pasta de projeto (nada de home,
+ * raiz do disco, pastas do sistema ou de credenciais: o scan roda git nelas e as ações agem nos repos achados).
+ */
 export async function getScanRoots(): Promise<string[]> {
-  const raw = (await getSetting('git_scan_roots')) || ''
-  return raw
-    .split(/[\n,]/)
-    .map((s) => s.trim())
-    .filter(Boolean)
+  const out: string[] = []
+  for (const r of separarRaizes((await getSetting('git_scan_roots')) || '')) {
+    if (!(await confirmadoLocalmente('raiz-de-scan', r))) continue
+    try {
+      const ok = validarPastaDeCadastro(expandHome(r))
+      if (ok) out.push(ok)
+    } catch {
+      /* raiz recusada: fica de fora do scan */
+    }
+  }
+  return out
 }
 
 export async function getStaleDays(): Promise<number> {

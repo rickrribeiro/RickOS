@@ -35,7 +35,7 @@ export const MODULOS: Modulo[] = [
   // base do servidor: ambiente, configuração, permissões, segurança e cifra; não depende do banco (o banco depende dela)
   { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/arquivosSeguros.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/processos.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts'] },
   // serviços do servidor que usam o banco: configurações chave-valor, notificações, backup
-  { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
+  { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/confirmacaoLocal.ts', 'server/services/notifications.ts', 'server/backup/', 'server/__tests__/'] },
   { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
   { id: 'plataforma:i18n', categoria: 'plataforma', caminhos: ['server/i18n/', 'src/i18n/', 'shared/i18n.ts'] },
   { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts'] },
@@ -56,7 +56,7 @@ export const MODULOS: Modulo[] = [
   { id: 'noticias', categoria: 'dominio', caminhos: ['src/modules/news/', 'server/services/news.ts', 'shared/news.ts', 'shared/prompts/noticias/'] },
   { id: 'passagens', categoria: 'dominio', caminhos: ['server/flights/', 'src/modules/flights/', 'shared/flights.ts', 'shared/prompts/passagens/', 'docs/passagens.md'] },
   { id: 'projetos', categoria: 'dominio', caminhos: ['server/projetos/', 'src/modules/projects/', 'shared/roadmap.ts', 'shared/projetos.ts', 'shared/projetosContrato.ts', 'shared/prompts/projetos/', 'shared/prompts/github/', 'server/services/github.ts', 'server/services/gitscan.ts', 'server/services/projectHub.ts', 'server/services/projectRepos.ts', 'server/services/projectScan.ts', 'server/services/delegation.ts', 'server/services/claudeHook.ts', 'docs/ROADMAP_RICKOS.md'] },
-  { id: 'promptRunner', categoria: 'dominio', caminhos: ['server/aiconv/', 'shared/aiConversations.ts', 'shared/prompts/promptRunner/', 'src/modules/promptRunner/'] },
+  { id: 'promptRunner', categoria: 'dominio', caminhos: ['server/aiconv/', 'shared/aiConversations.ts', 'shared/promptRunnerContrato.ts', 'shared/prompts/promptRunner/', 'src/modules/promptRunner/'] },
   { id: 'configuracoes', categoria: 'dominio', caminhos: ['src/modules/settings/'] },
   { id: 'tarefas', categoria: 'dominio', caminhos: ['server/tarefas/', 'src/modules/todo/', 'src/modules/inbox/', 'shared/tarefas', 'shared/prompts/inbox/'] },
   { id: 'timetracker', categoria: 'dominio', caminhos: ['server/timetracker/', 'src/modules/timetracker/', 'shared/timetracker'] },

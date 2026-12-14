@@ -1,25 +1,12 @@
-import { spawn } from 'child_process'
-import os from 'os'
-import path from 'path'
 import fs from 'fs'
 import { recordAiUsage } from '../database/queries'
 import { tt } from '../i18n'
+import { ambienteDoAgente, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
+import { FalhaDePrograma, iniciarPrograma } from '../processos'
 
 const TIMEOUT_MS = 120_000
 
-/** Common locations the `claude` binary may live in, beyond the GUI process PATH. */
-export function buildPath(): string {
-  const home = os.homedir()
-  const extra = [
-    '/usr/local/bin',
-    '/opt/homebrew/bin',
-    '/usr/bin',
-    path.join(home, '.claude', 'local'),
-    path.join(home, '.npm-global', 'bin'),
-    path.join(home, '.local', 'bin')
-  ]
-  return [process.env.PATH || '', ...extra].join(path.delimiter)
-}
+export { buildPath } from '../ia/cliDoAgente'
 
 interface SpawnErr extends Error {
   code?: string
@@ -110,74 +97,42 @@ export function usageFromResult(evt: ResultEvent): CliUsage | null {
   }
 }
 
-/** Single-quote a token for safe inclusion in the interactive-shell command string. */
-function shquote(s: string): string {
-  return `'${s.replace(/'/g, `'\\''`)}'`
-}
-
 /**
- * Run one attempt. When `viaShell` is false, spawn the binary directly (clean, fast).
- * When true, run through an interactive login shell so shell aliases resolve
- * (e.g. `claude-trabalho='CLAUDE_CONFIG_DIR=~/.claude-trabalho claude'`). The prompt
- * is passed through the RICKOS_PROMPT env var (never interpolated into the command
- * string) so it can't break out — no shell injection. `opts.onChunk` receives stdout
- * incrementally for streaming.
+ * Uma execução do CLI: programa + argumentos (o prompt vai como argumento ou pelo stdin, nunca por shell), ambiente
+ * mínimo do fornecedor e grupo de processos próprio (`iniciarPrograma`). `opts.onChunk` recebe a saída em fluxo.
  */
-function attempt(bin: string, prompt: string, viaShell: boolean, opts: RunOptions = {}): Promise<string> {
+async function attempt(prog: { programa: string; env: Record<string, string> }, prompt: string, opts: RunOptions = {}): Promise<string> {
+  // RICKOS_CLAUDE_RUN marca execuções do próprio rickOS: o hook SessionEnd ignora essas sessões (senão o resumo do
+  // "onde parei" dispararia outro resumo, em loop). A conta (CLAUDE_CONFIG_DIR) vem da opção ou do alias resolvido.
+  const config = pastaDeConfigDoClaude(opts.configDir) ?? prog.env.CLAUDE_CONFIG_DIR
+  const env = ambienteDoAgente('claude', config ? { ...prog.env, CLAUDE_CONFIG_DIR: config } : prog.env)
+  const model = opts.model?.trim()
+  const extra = opts.extraArgs ?? []
+  const agentic = !!opts.agentic
+  const streamJson = !!opts.streamJson
+  const useStreamParse = streamJson || agentic
+  // plain one-shot runs (no live streaming) use `--output-format json`, which carries the
+  // final text plus token usage; runs streaming plain text keep the raw output.
+  const oneShotJson = !useStreamParse && !opts.onChunk
+  // agentic: bidirectional stream-json (stdin open, prompt via JSON message, tools execute)
+  const permissionMode = opts.permissionMode ?? 'default'
+  const agenticArgs = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', permissionMode]
+  const jsonArgs = agentic
+    ? agenticArgs
+    : streamJson
+      ? ['--output-format', 'stream-json', '--verbose', '--include-partial-messages']
+      : oneShotJson
+        ? ['--output-format', 'json']
+        : []
+  // run inside the project's directory when provided (and it exists)
+  const cwd = opts.cwd && fs.existsSync(opts.cwd) ? opts.cwd : undefined
+  const args = agentic ? [...extra, ...(model ? ['--model', model] : []), ...agenticArgs] : [...extra, ...(model ? ['--model', model] : []), ...jsonArgs, '-p', prompt]
+  const timeoutMs = opts.timeoutMs ?? TIMEOUT_MS
+  let esgotado = false
+  // stdin: agentic keeps it OPEN (to send the user message); otherwise 'ignore' so `claude -p` doesn't wait for stdin.
+  const proc = await iniciarPrograma(prog.programa, args, { cwd, env, stdin: agentic ? 'pipe' : 'ignore', timeoutMs, aoEsgotar: () => (esgotado = true) })
+  const child = proc.child
   return new Promise((resolve, reject) => {
-    // RICKOS_CLAUDE_RUN marca execuções do próprio rickOS: o hook SessionEnd ignora
-    // essas sessões (senão o resumo do "onde parei" dispararia outro resumo, em loop).
-    const env: NodeJS.ProcessEnv = { ...process.env, PATH: buildPath(), RICKOS_CLAUDE_RUN: '1' }
-    if (opts.configDir?.trim()) env.CLAUDE_CONFIG_DIR = opts.configDir.trim().replace(/^~(?=\/|$)/, os.homedir())
-    const model = opts.model?.trim()
-    const extra = opts.extraArgs ?? []
-    const agentic = !!opts.agentic
-    const streamJson = !!opts.streamJson
-    const useStreamParse = streamJson || agentic
-    // plain one-shot runs (no live streaming) use `--output-format json`, which carries the
-    // final text plus token usage; runs streaming plain text keep the raw output.
-    const oneShotJson = !useStreamParse && !opts.onChunk
-    // agentic: bidirectional stream-json (stdin open, prompt via JSON message, tools execute)
-    const permissionMode = opts.permissionMode ?? 'default'
-    const agenticArgs = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', permissionMode]
-    const agenticShell = ` --input-format stream-json --output-format stream-json --verbose --permission-mode ${permissionMode}`
-    const jsonArgs = agentic
-      ? agenticArgs
-      : streamJson
-        ? ['--output-format', 'stream-json', '--verbose', '--include-partial-messages']
-        : oneShotJson
-          ? ['--output-format', 'json']
-          : []
-    const jsonShell = agentic
-      ? agenticShell
-      : streamJson
-        ? ' --output-format stream-json --verbose --include-partial-messages'
-        : oneShotJson
-          ? ' --output-format json'
-          : ''
-    // stdin: agentic keeps it OPEN (to send the user message); otherwise 'ignore' so
-    // `claude -p` doesn't hang waiting for stdin.
-    const stdio: ['ignore' | 'pipe', 'pipe', 'pipe'] = [agentic ? 'pipe' : 'ignore', 'pipe', 'pipe']
-    // run inside the project's directory when provided (and it exists)
-    const cwd = opts.cwd && fs.existsSync(opts.cwd) ? opts.cwd : undefined
-    let child
-    if (viaShell) {
-      const shell = process.env.SHELL || '/bin/zsh'
-      const modelPart = model ? ' --model "$RICKOS_MODEL"' : ''
-      const extraPart = extra.length ? ' ' + extra.map(shquote).join(' ') : ''
-      const promptPart = agentic ? '' : ' -p "$RICKOS_PROMPT"'
-      child = spawn(shell, ['-ilc', `${bin}${extraPart}${modelPart}${jsonShell}${promptPart}`], {
-        env: { ...env, RICKOS_PROMPT: prompt, RICKOS_MODEL: model || '' },
-        stdio,
-        cwd
-      })
-    } else {
-      const args = agentic
-        ? [...extra, ...(model ? ['--model', model] : []), ...agenticArgs]
-        : [...extra, ...(model ? ['--model', model] : []), ...jsonArgs, '-p', prompt]
-      child = spawn(bin, args, { env, stdio, cwd })
-    }
-
     // agentic: send the initial user message on stdin and keep the pipe open
     if (agentic && child.stdin) {
       const userMsg = { type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] } }
@@ -188,14 +143,8 @@ function attempt(bin: string, prompt: string, viaShell: boolean, opts: RunOption
       }
     }
 
-    // expose a kill handle so callers (IPC) can cancel this run
-    opts.registerChild?.(() => {
-      try {
-        child.kill('SIGKILL')
-      } catch {
-        // already gone
-      }
-    })
+    // expose a kill handle so callers (IPC) can cancel this run: ends the whole process group
+    opts.registerChild?.(() => proc.encerrar())
 
     let stdout = ''
     let stderr = ''
@@ -282,20 +231,6 @@ function attempt(bin: string, prompt: string, viaShell: boolean, opts: RunOption
       }
     }
 
-    const timeoutMs = opts.timeoutMs ?? TIMEOUT_MS
-    const timer =
-      timeoutMs > 0
-        ? setTimeout(() => {
-            if (settled) return
-            settled = true
-            child.kill('SIGKILL')
-            reject(new Error(tt('services.tempoEsgotadoSExecutandoO', { p0: Math.round(timeoutMs / 1000) })))
-          }, timeoutMs)
-        : null
-    const clear = (): void => {
-      if (timer) clearTimeout(timer)
-    }
-
     if (!child.stdout || !child.stderr) {
       reject(new Error(tt('services.falhaAoAbrirOsFluxos')))
       return
@@ -319,14 +254,16 @@ function attempt(bin: string, prompt: string, viaShell: boolean, opts: RunOption
     child.on('error', (err: SpawnErr) => {
       if (settled) return
       settled = true
-      clear()
       reject(err) // preserve .code so the caller can decide to fall back
     })
 
     child.on('close', (code) => {
       if (settled) return
       settled = true
-      clear()
+      if (esgotado) {
+        reject(new Error(tt('services.tempoEsgotadoSExecutandoO', { p0: Math.round(timeoutMs / 1000) })))
+        return
+      }
       if (useStreamParse && lineBuf.trim()) processLine(lineBuf)
       if (oneShotJson) {
         // `--output-format json`: a single result object (fall back to raw text if not JSON)
@@ -352,18 +289,13 @@ function attempt(bin: string, prompt: string, viaShell: boolean, opts: RunOption
 }
 
 /**
- * Run the local Claude Code CLI headlessly: `<command> -p "<prompt>"`.
- * `command` is the configured CLI (default "claude"); supports multiple subscriptions
- * (e.g. "claude" vs "claude-trabalho"). Tries a direct binary spawn first; if the
- * command isn't a binary on PATH (ENOENT — typical for a shell alias), retries through
- * an interactive login shell so aliases resolve.
+ * Run the local Claude Code CLI headlessly: `<command> -p "<prompt>"`. `command` is the configured CLI (default
+ * "claude"), resolved by `resolverCli`: an executable on the extended PATH or an absolute path, or the
+ * `claude-<account>` convention mapped to `CLAUDE_CONFIG_DIR=~/.claude-<account>`; never through a shell.
  */
 export async function runClaude(prompt: string, command = 'claude', opts: RunOptions = {}): Promise<string> {
-  const bin = (command || '').trim() || 'claude'
-  if (!/^[A-Za-z0-9_./-]+$/.test(bin)) {
-    throw new Error(`Comando inválido: "${bin}". Use apenas letras, números, ., _, - ou /.`)
-  }
   if (!prompt.trim()) throw new Error('Prompt vazio.')
+  const prog = await resolverCli('claude', command)
 
   if (opts.usage && !opts.onUsage) {
     const meta = opts.usage
@@ -376,23 +308,10 @@ export async function runClaude(prompt: string, command = 'claude', opts: RunOpt
       }
     }
   }
-
   try {
-    return await attempt(bin, prompt, false, opts)
-  } catch (err) {
-    if ((err as SpawnErr)?.code === 'ENOENT') {
-      // Not a binary on PATH — likely a shell alias; retry via interactive shell.
-      try {
-        return await attempt(bin, prompt, true, opts)
-      } catch (err2) {
-        if ((err2 as SpawnErr)?.code === 'ENOENT') {
-          throw new Error(
-            `Comando "${bin}" não encontrado. Verifique o comando do Claude em Configurações e se ele existe (binário ou alias no seu shell).`
-          )
-        }
-        throw err2
-      }
-    }
-    throw err
+    return await attempt(prog, prompt, opts)
+  } catch (e) {
+    if (e instanceof FalhaDePrograma && e.tipo === 'nao-encontrado') throw new Error(tt('services.comandoNaoEncontrado', { comando: command }))
+    throw e
   }
 }

@@ -82,5 +82,12 @@ export const services = {
   'services.mesInvalido': 'Invalid month: {month}',
   'services.configureOItemIdDo': 'Set the Pluggy Item ID (connected bank) in Settings.',
   'services.nenhumaContaEncontradaParaEsse': 'No account found for that Item ID. Check that the Item is connected and ready in Pluggy (and that the Item ID is correct).',
-  'services.configureOItemIdDo2': 'Set the Pluggy Item ID in Settings.'
+  'services.configureOItemIdDo2': 'Set the Pluggy Item ID in Settings.',
+  'services.comandoNaoConfirmado': "The command \"{comando}\" was not confirmed on this computer. Open Settings → AI (or the project/conversation) ON THE COMPUTER running rickOS and save the command again; a value written from elsewhere is not used.",
+  'services.comandoRecusado': "Command \"{comando}\" refused: use an executable name (e.g. claude, codex) or the absolute path of an executable you own, outside the rickOS data folder.",
+  'services.comandoNaoEncontrado': "Command \"{comando}\" not found. Without an interactive shell, aliases are not resolved: use the executable (claude/codex) and, for another Claude account, the ~/.claude-<name> folder (the claude-<name> command uses it).",
+  'services.pastaDeConfigRecusada': "Claude configuration folder refused: use ~/.claude or ~/.claude-<name>, existing and yours.",
+  'services.ferramentasNaoConfirmadas': "The tools allowed without asking were not confirmed on this computer; using the default. Save them again in Settings → AI on this computer.",
+  'services.pastaRemotaNaoConfirmada': "This project folder was not confirmed on this computer. To run an agent in it from another device, open the project on the computer running rickOS and save the folder again.",
+  'services.bypassSoLocal': "The \"no prompts\" mode (bypassPermissions) can only be chosen and used on the computer running rickOS."
 }

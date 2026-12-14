@@ -1,9 +1,9 @@
-import { execFile, spawn } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { getSetting, recordAiUsage } from '../../database/queries'
-import { buildPath } from '../../services/claude'
+import { ambienteDoAgente, ErroDeCli, resolverCli } from '../cliDoAgente'
+import { executarPrograma, FalhaDePrograma, iniciarPrograma } from '../../processos'
 import type { ExecucaoIa, MotorExecutor } from './tipos'
 
 /**
@@ -16,6 +16,7 @@ export const motorCodex: MotorExecutor = {
   id: 'codex',
   async executar(req: ExecucaoIa): Promise<string> {
     const bin = ((await getSetting('codex_command')) || 'codex').trim()
+    const prog = await resolverCli('codex', bin)
     const sandbox = req.ferramentas === 'agentic' ? 'workspace-write' : 'read-only'
     const cwd = req.cwd && fs.existsSync(req.cwd) ? req.cwd : undefined
     let schemaFile: string | null = null
@@ -43,29 +44,25 @@ export const motorCodex: MotorExecutor = {
     const entrada = req.sistema ? `${req.sistema}\n\n---\n\n${req.prompt}` : req.prompt
     const inicio = Date.now()
 
+    const timeout = req.timeoutMs ?? 120_000
+    let esgotou = false
+    let proc: Awaited<ReturnType<typeof iniciarPrograma>>
+    try {
+      proc = await iniciarPrograma(prog.programa, args, { cwd, env: ambienteDoAgente('codex', prog.env), stdin: 'pipe', timeoutMs: timeout, aoEsgotar: () => (esgotou = true) })
+    } catch (e) {
+      limpar()
+      if (e instanceof FalhaDePrograma && e.tipo === 'nao-encontrado') throw new Error(`Codex CLI não encontrado ("${bin}"). Instale ou ajuste em Configurações.`)
+      throw e
+    }
+    const child = proc.child
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(bin, args, { env: { ...process.env, PATH: buildPath(), RICKOS_CLAUDE_RUN: '1' }, stdio: ['pipe', 'pipe', 'pipe'], cwd })
-      req.registerChild?.(() => {
-        try {
-          child.kill('SIGKILL')
-        } catch {
-          // já terminou
-        }
-      })
+      req.registerChild?.(() => proc.encerrar())
       let buf = ''
       let stderr = ''
       let ultima = ''
       let erro: string | null = null
       let terminou = false
       let textoTotal = ''
-      const timeout = req.timeoutMs ?? 120_000
-      const timer = timeout > 0 ? setTimeout(() => {
-        if (terminou) return
-        terminou = true
-        child.kill('SIGKILL')
-        reject(new Error(`Codex não respondeu em ${Math.round(timeout / 1000)} s.`))
-      }, timeout) : null
-
       const linha = (l: string): void => {
         const t = l.trim()
         if (!t) return
@@ -104,33 +101,26 @@ export const motorCodex: MotorExecutor = {
         }
       }
 
-      child.stdout.on('data', (d: Buffer) => {
+      child.stdout!.on('data', (d: Buffer) => {
         buf += d.toString()
         const partes = buf.split('\n')
         buf = partes.pop() ?? ''
         partes.forEach(linha)
       })
-      child.stderr.on('data', (d: Buffer) => {
+      child.stderr!.on('data', (d: Buffer) => {
         stderr += d.toString()
-      })
-      child.on('error', (e: NodeJS.ErrnoException) => {
-        limpar()
-        if (terminou) return
-        terminou = true
-        if (timer) clearTimeout(timer)
-        reject(new Error(e.code === 'ENOENT' ? `Codex CLI não encontrado ("${bin}"). Instale ou ajuste em Configurações.` : e.message))
       })
       child.on('close', (code) => {
         limpar()
         if (terminou) return
         terminou = true
-        if (timer) clearTimeout(timer)
+        if (esgotou) return reject(new Error(`Codex não respondeu em ${Math.round(timeout / 1000)} s.`))
         if (buf) linha(buf)
         if (erro) return reject(new Error(erro))
         if (code !== 0 && !ultima) return reject(new Error(stderr.trim().split('\n').slice(-3).join(' ') || `Codex saiu com código ${code}.`))
         resolve(ultima.trim())
       })
-      child.stdin.end(entrada)
+      child.stdin!.end(entrada)
     })
   }
 }
@@ -149,12 +139,22 @@ export interface DiagnosticoCodex {
 
 export async function diagnosticoCodex(modelos: string[]): Promise<DiagnosticoCodex> {
   const bin = ((await getSetting('codex_command')) || 'codex').trim()
-  const rodar = (args: string[]): Promise<{ ok: boolean; out: string; err: string; enoent: boolean }> =>
-    new Promise((resolve) => {
-      execFile(bin, args, { timeout: 20_000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PATH: buildPath() } }, (e, out, err) => {
-        resolve({ ok: !e, out: String(out), err: String(err), enoent: (e as NodeJS.ErrnoException | null)?.code === 'ENOENT' })
-      })
-    })
+  let prog: { programa: string; env: Record<string, string> }
+  try {
+    prog = await resolverCli('codex', bin)
+  } catch (e) {
+    if (e instanceof ErroDeCli && e.tipo === 'nao-encontrado') return { instalado: false, versao: null, logado: null, modelos: [], erro: `Codex CLI não encontrado ("${bin}").` }
+    return { instalado: false, versao: null, logado: null, modelos: [], erro: e instanceof Error ? e.message : String(e) }
+  }
+  const rodar = async (args: string[]): Promise<{ ok: boolean; out: string; err: string; enoent: boolean }> => {
+    try {
+      const r = await executarPrograma(prog.programa, args, { cwd: os.tmpdir(), timeoutMs: 20_000, maxSaida: 16 * 1024 * 1024, env: ambienteDoAgente('codex', prog.env) })
+      return { ok: true, out: r.stdout, err: r.stderr, enoent: false }
+    } catch (e) {
+      const f = e instanceof FalhaDePrograma ? e : null
+      return { ok: false, out: '', err: f?.stderr ?? String(e), enoent: f?.tipo === 'nao-encontrado' }
+    }
+  }
   const v = await rodar(['--version'])
   if (v.enoent) return { instalado: false, versao: null, logado: null, modelos: [], erro: `Codex CLI não encontrado ("${bin}").` }
   const login = await rodar(['login', 'status'])

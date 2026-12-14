@@ -429,7 +429,8 @@ describe('Skyscanner via Chrome', () => {
       JSON.stringify({ type: 'result', result: final, usage: {} })
     ]
     fs.writeFileSync(path.join(dir, 'fake-script.json'), JSON.stringify(script))
-    const fake = path.join(dir, 'fake-claude.mjs')
+    // fora da pasta de dados (executável lá dentro é recusado: server/ia/cliDoAgente.ts)
+    const fake = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-flights-bin-')), 'fake-claude.mjs')
     fs.writeFileSync(
       fake,
       `#!/usr/bin/env node
@@ -442,6 +443,8 @@ for (const step of JSON.parse(fs.readFileSync(${JSON.stringify(path.join(dir, 'f
     )
     fs.chmodSync(fake, 0o755)
     await q.setSetting('claude_command', fake)
+    // como ao salvar o comando neste computador: valor não confirmado aqui não roda (server/confirmacaoLocal.ts)
+    await (await import('../../confirmacaoLocal')).confirmarLocal('comando-de-agente', fake)
     await q.setSetting('flights_chrome_assisted', '1')
     const { runId } = await sky.startSkyscanner(id, picks)
     const doneNow = async (): Promise<number> => (await repo.listTasks(id)).filter((t) => t.provider === 'skyscanner_chrome' && t.status === 'done').length

@@ -89,7 +89,9 @@ const EXCECOES_AUTOCOMMIT: Record<string, number> = {
   'server/database/queries.ts': 1, // poda idempotente de notificações
   'server/viagens/repo.ts': 1, // poda idempotente do histórico de busca de hospedagem
   'server/memory/jobs.ts': 2, // desfecho do job depois do I/O (sucesso/falha); reconciliação cobre a queda
-  'server/memory/agent.ts': 2 // desfecho do lote por produtor depois da IA (sucesso/falha)
+  'server/memory/agent.ts': 2, // desfecho do lote por produtor depois da IA (sucesso/falha)
+  'server/aiconv/runner.ts': 1, // turno do Prompt Runner vive além da requisição; cada gravação é o estado completo (fronteiras-execucao.test.ts)
+  'server/confirmacaoLocal.ts': 1 // confirmação local idempotente, gravada antes do valor que libera (fronteiras-execucao.test.ts)
 }
 
 describe('escritas em autocommit (estático)', () => {

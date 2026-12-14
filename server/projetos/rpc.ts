@@ -1,7 +1,9 @@
 import type { Project, ProjectCycle, ProjectOverview, ProjectMilestone, ProjectNote, ProjectDelegation, ProjectEvent, ProjectRepo, GithubIssue } from '../../shared/projetos'
 import { contratoCycles, contratoDelegations, contratoGit, contratoGithub, contratoMilestones, contratoProjectNotes, contratoProjects } from '../../shared/projetosContrato'
 import { setSetting } from '../configuracoes'
-import { comCaminhoTraduzido, validarPastaDeCadastro, validarRepoDoWorkspace } from './caminhos'
+import { comCaminhoTraduzido, pastaDoProjeto, validarPastaDeCadastro, validarRepoDoWorkspace } from './caminhos'
+import { confirmarLocal } from '../confirmacaoLocal'
+import { chamadaRemota, exigirChamadaLocal } from '../seguranca'
 import { registrarContrato, type Handle } from '../contratos'
 import { broadcast } from '../events'
 import { claudeHookStatus, handleClaudeSession, installClaudeHook, uninstallClaudeHook, AUTO_WHERE_KEY, HOOK_MODEL_KEY } from '../services/claudeHook'
@@ -26,6 +28,30 @@ import { ignoreProjectSuggestion, restoreProjectSuggestions, suggestProjects } f
 import { setTagProject } from '../timetracker/publico'
 import { createLocalIssue, deleteGithubIssue, getGithubIssues } from './issues'
 import * as repo from './repo'
+
+/**
+ * 6B.0: a pasta e o comando do Claude de um projeto decidem ONDE e COM QUAL PROGRAMA um agente roda depois. Mudar
+ * qualquer um dos dois só deste computador (403 de fora); gravar daqui confirma os valores, o que libera usá-los
+ * em execuções pedidas de outro dispositivo (`confirmacaoLocal.ts`). Reenviar o valor que já está gravado não é
+ * mudança: editar o resto do projeto pelo celular continua funcionando.
+ */
+async function politicaDeExecucao(id: number | null, novo: { localPath?: string | null; claudeCommand?: string | null }): Promise<void> {
+  const antes = id == null ? null : await repo.getProject(id)
+  const norm = (x: string | null | undefined): string => (x ?? '').trim()
+  const mudou = (k: 'localPath' | 'claudeCommand'): boolean => k in novo && norm(novo[k]) !== norm(antes?.[k] as string | null | undefined)
+  if (mudou('localPath') || mudou('claudeCommand')) exigirChamadaLocal('pasta ou comando do Claude do projeto')
+  if (chamadaRemota()) return
+  const pasta = norm('localPath' in novo ? novo.localPath : antes?.localPath)
+  if (pasta) {
+    try {
+      await confirmarLocal('pasta-remota', pastaDoProjeto(pasta))
+    } catch {
+      /* pasta que ainda não existe: confirma quando existir e for salva de novo */
+    }
+  }
+  const comando = norm('claudeCommand' in novo ? novo.claudeCommand : antes?.claudeCommand)
+  if (comando) await confirmarLocal('comando-de-agente', comando)
+}
 
 /** Avisa os clientes que um projeto mudou (SSE `projects:updated`). */
 const projectsChanged = (id?: number): void => broadcast('projects:updated', { id: id ?? null })
@@ -60,10 +86,12 @@ export function registerProjetosRpc(handle: Handle): void {
     // cadastro da pasta: recusa raiz, pasta pessoal, pastas protegidas e dados do rickOS antes de gravar
     create: async (name, description, githubRepoUrl, color, claudeCommand, localPath, stage, businessModel, pricing, audience) => {
       const pasta = comCaminhoTraduzido(() => validarPastaDeCadastro(localPath))
+      await politicaDeExecucao(null, { localPath: pasta, claudeCommand })
       return comoProjeto(await repo.createProject(name, description, githubRepoUrl, color, claudeCommand, pasta, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null))
     },
     update: async (id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath, stage, businessModel, pricing, audience) => {
       const pasta = comCaminhoTraduzido(() => validarPastaDeCadastro(localPath))
+      await politicaDeExecucao(id, { localPath: pasta, claudeCommand })
       return comoProjeto(await repo.updateProject(id, name, description, githubRepoUrl, color, archived, claudeCommand, pasta, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null))
     },
     setStage: (id, stage) => repo.setProjectStage(id, stage),
@@ -71,6 +99,8 @@ export function registerProjetosRpc(handle: Handle): void {
     ignoreSuggestion: (dir) => ignoreProjectSuggestion(dir),
     restoreSuggestions: () => restoreProjectSuggestions(),
     setRepos: async (projectId, repos) => {
+      // os repositórios de um workspace são onde o git e os agentes rodam: só deste computador
+      exigirChamadaLocal('repositórios do projeto')
       // cadastro: cada repositório fica dentro da pasta do projeto (projetos/caminhos.ts), antes de gravar qualquer um
       const pasta = (await repo.getProject(projectId))?.localPath ?? null
       const linhas = repos
@@ -87,6 +117,10 @@ export function registerProjetosRpc(handle: Handle): void {
     patch: async (id, fields) => {
       const campos = { ...(fields as Record<string, string | number | null>) }
       if ('localPath' in campos) campos.localPath = comCaminhoTraduzido(() => validarPastaDeCadastro(campos.localPath == null ? null : String(campos.localPath)))
+      const execucao: { localPath?: string | null; claudeCommand?: string | null } = {}
+      if ('localPath' in campos) execucao.localPath = campos.localPath == null ? null : String(campos.localPath)
+      if ('claudeCommand' in campos) execucao.claudeCommand = campos.claudeCommand == null ? null : String(campos.claudeCommand)
+      await politicaDeExecucao(id, execucao)
       const p = await repo.patchProject(id, campos, { linkTodo: true })
       projectsChanged(id)
       return comoProjeto(p)

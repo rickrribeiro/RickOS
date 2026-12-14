@@ -42,6 +42,19 @@ const changed = (projectId: number): void => {
   broadcast('delegations:updated', { projectId })
 }
 
+/**
+ * Tempo máximo de uma delegação (setting `projects_delegation_timeout_min`, minutos; padrão 120; 0 = sem limite). Esgotado, o
+ * grupo de processos do agente é morto (`iniciarPrograma`) e a delegação vira erro; o worktree fica para revisão.
+ * No desligamento do servidor, `encerrarProgramasAtivos` encerra o grupo e a próxima inicialização marca o erro.
+ */
+export const TIMEOUT_PADRAO_DELEGACAO_MIN = 120
+export async function tempoMaximoDaDelegacao(): Promise<number> {
+  const bruto = (await getSetting('projects_delegation_timeout_min'))?.trim()
+  const v = bruto ? Number(bruto) : NaN
+  const min = Number.isFinite(v) && v >= 0 ? v : TIMEOUT_PADRAO_DELEGACAO_MIN
+  return Math.round(Math.min(min, 24 * 60) * 60_000)
+}
+
 /** Ao subir o servidor: execuções interrompidas não voltam sozinhas. */
 export async function recoverDelegations(): Promise<void> {
   for (const d of await getDelegations(null)) {
@@ -109,7 +122,7 @@ export async function delegateNextAction(projectId: number, action: string | nul
     ferramentas: 'agentic',
     permissionMode: 'acceptEdits',
     claudeArgs: ['--allowedTools', allowed.join(',')],
-    timeoutMs: 0,
+    timeoutMs: await tempoMaximoDaDelegacao(),
     usage: { source: 'delegacao', projectId },
     registerChild: (kill) => kills.set(d.id, kill)
   })

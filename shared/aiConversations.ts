@@ -203,6 +203,8 @@ export const MAX_IMAGES_PER_MESSAGE = 8
 export interface AiQueuedMessage {
   text: string
   images: AiImageInput[]
+  /** Servidor: enviada por cliente remoto (a política de permissão é a da origem, mesmo rodando depois, da fila). */
+  remota?: boolean
 }
 
 /** Um arquivo alterado na pasta da conversa. */
