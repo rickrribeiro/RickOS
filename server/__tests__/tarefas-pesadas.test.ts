@@ -53,7 +53,13 @@ describe('tarefas pesadas · vagas entre sessões', { timeout: 120_000 }, () => 
     assert.equal(rb.codigo, 0)
     assert.ok(!sobrepoe(eventos(log), 'A', 'B'), 'não rodaram juntas')
     assert.match(rb.err, /aguardando vaga para "suite B"[\s\S]*suite A/, 'mensagem de espera identifica o dono')
-    assert.deepEqual(fs.readdirSync(dir).filter((f) => !f.endsWith('.retomada')), [], 'vagas liberadas')
+    // 6C.1: espera e execução separadas (a de B esperou A; a de A não esperou)
+    const espera = (err: string, d: string): number => Number(err.match(new RegExp(`"${d}": espera pela vaga ([\\d.]+) s · execução ([\\d.]+) s`))?.[1] ?? NaN)
+    assert.ok(espera(rb.err, 'suite B') >= 0.3, rb.err)
+    assert.ok(espera(ra.err, 'suite A') < 0.5, ra.err)
+    const hist = fs.readFileSync(path.join(dir, 'historico.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { descricao: string; esperaMs: number })
+    assert.deepEqual(hist.map((h) => h.descricao).sort(), ['suite A', 'suite B'])
+    assert.deepEqual(fs.readdirSync(dir).filter((f) => !f.endsWith('.retomada') && !f.startsWith('historico.jsonl')), [], 'vagas liberadas')
   })
 
   it('limite 2: duas comuns rodam juntas; a exclusiva espera as duas e roda sozinha', async () => {

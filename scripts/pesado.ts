@@ -9,12 +9,13 @@
  * Ambiente: RICKOS_TAREFAS_LIMITE (vagas, padrão 2), RICKOS_TAREFAS_TIMEOUT (minutos de espera, padrão 30),
  * RICKOS_TAREFAS_DIR (pasta comum; padrão /tmp/rickos-tarefas-<uid>/<hash do repositório>), RICKOS_TAREFAS_ESTRITO=1 (pasta sem
  * escrita = erro; sem ele, a tarefa roda SEM coordenação, com aviso explícito), RICKOS_TAREFAS=off (desliga).
- * Saída 75 quando a espera esgota. Interrupção (Ctrl-C, SIGTERM) é repassada ao comando; a vaga é liberada na saída
+ * Saída 75 quando a espera esgota. No fim, uma linha com a espera pela vaga e a execução separadas (e historico.jsonl na pasta das vagas). Interrupção (Ctrl-C, SIGTERM) é repassada ao comando; a vaga é liberada na saída
  * e, se o processo morrer sem liberar, a próxima tarefa a retoma (dono morto).
  */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
+import path from 'node:path'
 import { adquirir, exigirPastaPropria, limitePadrao, liberar, ocupantes, pastaPadrao, TempoEsgotado } from './tarefas/vagas'
 
 const args = process.argv.slice(2)
@@ -23,7 +24,24 @@ const opts = sep >= 0 ? args.slice(0, sep) : args
 const cmd = sep >= 0 ? args.slice(sep + 1) : []
 const log = (m: string): void => void process.stderr.write(`[rickOS:tarefas] ${m}\n`)
 
+/**
+ * Espera pela vaga e execução, separadas (6C.1): o tempo total de uma suíte medido de fora mistura os dois. Uma linha
+ * no stderr e, com coordenação, um registro em `<pasta das vagas>/historico.jsonl` (só descrição e números; limitado).
+ */
+function registrar(dir: string | null, descricao: string, esperaMs: number, execucaoMs: number, codigo: number, vagas: number[]): void {
+  log(`"${descricao}": espera pela vaga ${(esperaMs / 1000).toFixed(1)} s · execução ${(execucaoMs / 1000).toFixed(1)} s · código ${codigo}`)
+  if (!dir || !vagas.length) return
+  try {
+    const arq = path.join(dir, 'historico.jsonl')
+    if (fs.existsSync(arq) && fs.statSync(arq).size > 512 * 1024) fs.renameSync(arq, `${arq}.1`)
+    fs.appendFileSync(arq, JSON.stringify({ em: new Date().toISOString(), descricao, esperaMs, execucaoMs, codigo, vagas: vagas.length }) + '\n', { mode: 0o600 })
+  } catch {
+    /* histórico é diagnóstico: falhar aqui não muda o resultado da tarefa */
+  }
+}
+
 async function main(): Promise<number> {
+  const inicio = Date.now()
   const limite = limitePadrao()
   let dir: string | null
   try {
@@ -78,6 +96,7 @@ async function main(): Promise<number> {
       }
     }
   }
+  const inicioExecucao = Date.now()
   const filho = spawn(cmd[0], cmd.slice(1), { stdio: 'inherit', env: { ...process.env, RICKOS_TAREFA_VAGAS: herdadas ?? (vagas.join(',') || 'sem-coordenacao') } })
   const repassar = (s: NodeJS.Signals): void => void filho.kill(s)
   process.on('SIGINT', repassar)
@@ -85,6 +104,7 @@ async function main(): Promise<number> {
   process.on('SIGHUP', repassar)
   const codigo = await new Promise<number>((res) => filho.on('exit', (c, sinal) => res(c ?? (sinal ? 128 + (os.constants.signals[sinal] ?? 1) : 1))))
   if (dir && vagas.length) liberar(dir, vagas)
+  if (!herdadas) registrar(dir, descricao, inicioExecucao - inicio, Date.now() - inicioExecucao, codigo, vagas)
   return codigo
 }
 
