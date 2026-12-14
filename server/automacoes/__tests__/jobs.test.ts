@@ -36,10 +36,30 @@ async function inboxDesde(): Promise<() => Promise<Inbox[]>> {
       .map((t) => ({ titulo: t.title, corpo: t.notes ?? '', origem: t.source, prioridade: t.priority, geradoPorIa: t.aiGenerated }))
 }
 
+/** N cartões de revisão vencidos (já estudados, vencidos em 2026-01-01) num tópico Ativo novo; devolve o tópico. */
+async function cartoesVencidos(n: number): Promise<number> {
+  const sql = await import('../../database/sql')
+  return sql.tx((c) => {
+    const topico = c.run("INSERT INTO study_topics (name, createdAt) VALUES ('Tópico sintético', '2026-01-01T00:00:00.000Z')").lastInsertRowid
+    for (let i = 0; i < n; i++) {
+      const cartao = c.run("INSERT INTO study_flashcards (topicId, front, back, createdAt) VALUES (?, 'f', 'v', '2026-01-01T00:00:00.000Z')", [topico]).lastInsertRowid
+      c.run("INSERT INTO study_card_states (cardId, direction, repetitions, intervalDays, nextReviewAt, lastReviewedAt, introducedAt) VALUES (?, 'forward', 1, 1, '2026-01-01', '2025-12-31', '2025-12-30')", [cartao])
+    }
+    return topico
+  })
+}
+const apagarTopico = async (id: number): Promise<void> => {
+  const sql = await import('../../database/sql')
+  await sql.tx((c) => {
+    c.run('DELETE FROM study_card_states WHERE cardId IN (SELECT id FROM study_flashcards WHERE topicId = ?)', [id])
+    c.run('DELETE FROM study_flashcards WHERE topicId = ?', [id])
+    c.run('DELETE FROM study_topics WHERE id = ?', [id])
+  })
+}
+
 function portasFalsas(sobre: Partial<PortasDasAutomacoes> = {}): PortasDasAutomacoes {
   return {
     tarefas: async () => [],
-    flashcardsVencidos: async () => 0,
     branches: async () => [],
     orcamentos: async () => [],
     transacoes: async () => [],
@@ -225,8 +245,10 @@ describe('automações · regras (portas falsas)', () => {
     const foco = await repo.createRule('idle_productive', JSON.stringify({ startHour: 9, endHour: 18 }))
     const desligada = await repo.createRule('due_flashcards', JSON.stringify({ count: 0 }))
     await repo.updateRule(desligada.id, 0, JSON.stringify({ count: 0 }))
-    const p = portasFalsas({ branches: async () => Promise.reject(new Error('git indisponível')), flashcardsVencidos: async () => 6 })
+    const p = portasFalsas({ branches: async () => Promise.reject(new Error('git indisponível')) })
+    const topico = await cartoesVencidos(6)
     await avaliarRegras(p, new Date(2026, 4, 10, 20, 0)) // 20h: fora da janela de foco
+    await apagarTopico(topico)
     const regras = await repo.getRules()
     const disparou = (id: number): boolean => regras.find((x) => x.id === id)!.lastFiredAt !== null
     assert.deepEqual([disparou(quebrada.id), disparou(revisoes.id), disparou(foco.id), disparou(desligada.id)], [false, true, false, false])
@@ -264,11 +286,14 @@ describe('automações · dependência indisponível e configuração inválida'
     const quebrada = await repo.createRule('due_flashcards', '{não é json')
     const estranha = await repo.createRule('tipo_que_nao_existe', '{}')
     const agora = new Date(2026, 4, 10, 12, 0)
-    await avaliarRegras(portasFalsas({ flashcardsVencidos: async () => 30 }), agora)
+    const topico = await cartoesVencidos(30)
+    await avaliarRegras(portasFalsas(), agora)
     const lida = async (id: number): Promise<string | null> => (await repo.getRules()).find((x) => x.id === id)!.lastFiredAt
     assert.equal(await lida(quebrada.id), null, '30 vencidos não passam do padrão (30)')
-    await avaliarRegras(portasFalsas({ flashcardsVencidos: async () => 31 }), agora)
+    const mais = await cartoesVencidos(1)
+    await avaliarRegras(portasFalsas(), agora)
     assert.equal(await lida(quebrada.id), agora.toISOString(), '31 passam do padrão')
+    for (const t of [topico, mais]) await apagarTopico(t)
     assert.equal(await lida(estranha.id), null)
     for (const x of [quebrada, estranha]) await repo.deleteRule(x.id)
   })

@@ -1,6 +1,7 @@
 import { escritasIndependentes } from '../database/autocommit'
 import { notify } from '../services/notifications'
 import type { Rule } from '../../shared/automacoes'
+import { contarRevisoesVencidas } from '../estudos/publico'
 import { criarNoInbox } from './inbox'
 import { getRules, setRuleFired } from './repo'
 import type { PortasDasAutomacoes } from './portas'
@@ -66,7 +67,7 @@ async function avaliar(p: PortasDasAutomacoes, r: Rule, params: Params, last: nu
   } else if (r.type === 'due_flashcards') {
     const count = params.count ?? 30
     if (now - last < 6 * 3600 * 1000) return
-    const due = await p.flashcardsVencidos(agora.toISOString())
+    const due = await contarRevisoesVencidas(agora)
     if (due > count) {
       notificar('🔁 Revisões acumulando', `${due} flashcards vencidos — hora de revisar.`, 'estudos-review')
       await disparou()

@@ -2,8 +2,8 @@
  * Portas do módulo `automacoes`: o que os motores (regras e agentes agendados) precisam de outros domínios, que
  * ainda não têm API pública no servidor. Quem compõe o servidor (hoje o legado `server/rpc.ts`) as liga uma vez, no
  * boot, com `configurarAutomacoes`; o módulo não importa hubs. Motor sem portas ligadas falha alto, não some calado.
- * Quando cada domínio tiver `publico.ts`, a porta dele vira um import direto (o Inbox já é: ./inbox.ts usa
- * server/tarefas/publico.ts).
+ * Quando cada domínio tiver `publico.ts`, a porta dele vira um import direto (já são: o Inbox, em ./inbox.ts
+ * por server/tarefas/publico.ts, e a fila de revisão, por server/estudos/publico.ts).
  */
 
 export interface TarefaDoDia {
@@ -30,8 +30,6 @@ export interface TransacaoDoMes {
 export interface PortasDasAutomacoes {
   /** Tarefas do time tracker que começam no intervalo [inicio, fim) (ISO). */
   tarefas(inicioIso: string, fimIso: string): Promise<TarefaDoDia[]>
-  /** Quantos flashcards estão vencidos neste instante. */
-  flashcardsVencidos(agoraIso: string): Promise<number>
   /** Branches locais com status e dias parada (varredura em cache, até 30 min). */
   branches(): Promise<BranchEscaneada[]>
   orcamentos(mes: string): Promise<Orcamento[]>

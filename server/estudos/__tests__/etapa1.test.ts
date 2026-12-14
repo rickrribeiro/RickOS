@@ -80,6 +80,8 @@ describe('migração 45 preserva o legado', () => {
     assert.equal(q.items[0].isNew, false)
     // o canal antigo (Home/briefing/regra due_flashcards) enxerga a mesma fila
     assert.equal((await legacy.getDueFlashcards(new Date().toISOString())).length, 1)
+    // API pública (regra due_flashcards): o mesmo total da lista de study:due
+    assert.equal(await (await import('../publico')).contarRevisoesVencidas(), 1)
   })
 
   it('categorias padrão editáveis foram semeadas', async () => {
