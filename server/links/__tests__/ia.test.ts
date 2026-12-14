@@ -169,11 +169,13 @@ describe('falhas, cancelamento e retenção local', () => {
     let morto = false
     responder = (r) =>
       new Promise((ok, falha) => {
+        // o "processo" responderia em 5 s; morto antes disso, o timer sai junto (senão segura o arquivo de teste 5 s no fim)
+        const resposta = setTimeout(() => ok('{"itens":[]}'), 5000)
         r.registerChild?.(() => {
           morto = true
+          clearTimeout(resposta)
           falha(new Error('morto'))
         })
-        setTimeout(() => ok('{"itens":[]}'), 5000)
       })
     const job = await ia.iniciar(ids)
     await new Promise((r) => setTimeout(r, 30))
