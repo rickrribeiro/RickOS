@@ -62,6 +62,7 @@ export const TABELAS: Record<string, Tabela> = Object.fromEntries([
  */
 export type NaturezaSetting = 'infraestrutura' | 'dominio' | 'estado-interno' | 'credencial' | 'flag'
 export const PREFIXOS_SETTINGS: [RegExp, string][] = [
+  [/^automacoes_/, 'automacoes'],
   [/^chats_/, 'mensagens'],
   [/^decisoes_/, 'decisoes'],
   [/^(claude_|codex_)/, 'plataforma:ia'],

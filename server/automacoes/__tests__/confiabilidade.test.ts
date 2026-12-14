@@ -219,3 +219,38 @@ describe('agentes agendados · queda e recuperação', () => {
     assert.deepEqual(await executarAgendadoAgora(999_999, portas, async () => 'x'), { ok: false, motivo: 'inexistente' })
   })
 })
+
+describe('regras · orçamento estourado (identidade = regra + mês + categoria)', () => {
+  it('um item no Inbox por categoria que passa do limite no mês, não um por dia; categoria nova e mês novo avisam', async () => {
+    const sql = await import('../../database/sql')
+    const repo = await import('../repo')
+    const { avaliarRegras } = await import('../regras')
+    const { getTodos } = await import('../../tarefas/publico')
+    for (const r of await repo.getRules()) await repo.deleteRule(r.id)
+    const regra = await repo.createRule('budget_threshold', JSON.stringify({ percent: 80 }))
+    const titulos = async (): Promise<string[]> => (await getTodos('inbox')).filter((t) => t.source === 'rule').map((t) => t.title)
+    const antes = (await titulos()).length
+    const categoria = (nome: string): Promise<number> => sql.tx((c) => Number(c.run("INSERT INTO categories (name, type, color) VALUES (?, 'expense', '#333333')", [nome]).lastInsertRowid))
+    const gasto = (cat: number, mes: string, valor: number): Promise<void> =>
+      sql.tx((c) => {
+        c.run('INSERT INTO budgets (categoryId, month, amount) VALUES (?, ?, 100)', [cat, mes])
+        c.run("INSERT INTO transactions (categoryId, amount, type, description, date) VALUES (?, ?, 'expense', 'Gasto sintético', ?)", [cat, valor, `${mes}-03`])
+      })
+    const a = await categoria('Orçamento Sintético A')
+    const b = await categoria('Orçamento Sintético B')
+    await gasto(a, '2026-07', 90)
+    await avaliarRegras(portas, new Date(2026, 6, 10, 12, 0))
+    await avaliarRegras(portas, new Date(2026, 6, 12, 12, 0))
+    await avaliarRegras(portas, new Date(2026, 6, 14, 12, 0))
+    assert.equal((await titulos()).length - antes, 1, 'mesma categoria no mesmo mês: um item só')
+    await gasto(b, '2026-07', 95)
+    await avaliarRegras(portas, new Date(2026, 6, 16, 12, 0))
+    const novos = (await titulos()).slice(0, (await titulos()).length - antes)
+    assert.equal(novos.length, 2)
+    assert.ok(novos.some((t) => t.includes('Orçamento Sintético B') && !t.includes('Orçamento Sintético A')), 'só a categoria nova')
+    await gasto(a, '2026-08', 85)
+    await avaliarRegras(portas, new Date(2026, 7, 5, 12, 0))
+    assert.equal((await titulos()).length - antes, 3, 'mês novo: avisa de novo')
+    await repo.deleteRule(regra.id)
+  })
+})

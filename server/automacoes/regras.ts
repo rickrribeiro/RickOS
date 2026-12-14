@@ -1,3 +1,4 @@
+import { getSetting, setSetting } from '../configuracoes'
 import { escritasIndependentes } from '../database/autocommit'
 import { notify } from '../services/notifications'
 import type { Rule } from '../../shared/automacoes'
@@ -20,6 +21,21 @@ type Params = { minutes?: number; startHour?: number; endHour?: number; count?: 
 const MOTIVO = 'regra: notificação, item no Inbox e lastFiredAt são avisos independentes'
 
 const notificar = (title: string, body: string, page: string): void => void notify({ title, body, source: 'automacao', page })
+
+/**
+ * Identidade do aviso de orçamento (6E.2): regra + mês + categoria. Antes, enquanto o mês seguia estourado, a regra
+ * criava um item novo no Inbox a cada 24 h para as mesmas categorias. Agora só avisa a categoria que passou do limite
+ * pela primeira vez no mês. Persistido (sobrevive ao reinício): `{ <regra>: { mes, categorias } }`.
+ */
+const CHAVE_ORCAMENTO = 'automacoes_orcamento_avisado'
+type AvisosDeOrcamento = Record<string, { mes: string; categorias: number[] }>
+async function avisosDeOrcamento(): Promise<AvisosDeOrcamento> {
+  try {
+    return JSON.parse((await getSetting('automacoes_orcamento_avisado')) || '{}') as AvisosDeOrcamento
+  } catch {
+    return {}
+  }
+}
 const mesDe = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 
 export async function avaliarRegras(p: PortasDasAutomacoes, agora: Date = new Date()): Promise<void> {
@@ -95,11 +111,16 @@ async function avaliar(p: PortasDasAutomacoes, r: Rule, params: Params, last: nu
     if (!budgets.length) return
     const spent: Record<number, number> = {}
     for (const t of await transacoesDoMes(month)) if (t.type === 'expense' && t.categoryId != null && t.contaNosTotais) spent[t.categoryId] = (spent[t.categoryId] ?? 0) + t.amount
-    const crossed = budgets.filter((b) => b.categoryId != null && b.amount > 0 && ((spent[b.categoryId] ?? 0) / b.amount) * 100 > percent)
+    const avisos = await avisosDeOrcamento()
+    const jaAvisadas = new Set(avisos[r.id]?.mes === month ? avisos[r.id].categorias : [])
+    const crossed = budgets.filter((b) => b.categoryId != null && b.amount > 0 && ((spent[b.categoryId] ?? 0) / b.amount) * 100 > percent && !jaAvisadas.has(b.categoryId))
     if (crossed.length) {
       const names = await Promise.all(crossed.map(async (b) => (await nomeDaCategoria(b.categoryId!)) ?? `#${b.categoryId}`))
       await criarNoInbox(`Revisar orçamento: ${names.join(', ')} passou de ${percent}%`, 'Gerado por regra automática', 'rule', 2)
       notificar('💸 Orçamento estourando', `${names.join(', ')} passou de ${percent}%.`, 'budget')
+      // marca depois do efeito (pelo menos uma vez): numa queda entre os dois, o pior caso é um item repetido
+      avisos[r.id] = { mes: month, categorias: [...jaAvisadas, ...crossed.map((b) => b.categoryId!)] }
+      await setSetting(CHAVE_ORCAMENTO, JSON.stringify(avisos))
       await disparou()
     }
   }
