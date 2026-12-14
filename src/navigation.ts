@@ -125,11 +125,11 @@ const GRUPOS_BASE: NavGroup[] = [
 
 /**
  * Sidebar final: os grupos acima + os itens declarados nos manifestos dos módulos (src/modulos), cada um no seu
- * grupo, depois de `depoisDe` ou no fim. Grupo ou âncora inexistente: erro no carregamento (não some calado).
+ * grupo, depois de `depoisDe`, antes de `antesDe` ou no fim. Grupo ou âncora inexistente: erro no carregamento (não some calado).
  */
 export const NAV_GROUPS: NavGroup[] = encaixarNavegacao(
   GRUPOS_BASE,
-  navegacaoDosModulos().map((n) => ({ grupo: n.grupo, depoisDe: n.depoisDe, item: { id: n.pagina as Page, labelKey: n.labelKey, icon: n.icon } }))
+  navegacaoDosModulos().map((n) => ({ grupo: n.grupo, depoisDe: n.depoisDe, antesDe: n.antesDe, item: { id: n.pagina as Page, labelKey: n.labelKey, icon: n.icon } }))
 )
 
 /** Chave estável do grupo (a `key`, ou o id da página para itens soltos). */

@@ -21,8 +21,10 @@ export interface ItemDeNavegacao<P extends string = string> {
   pagina: P
   labelKey: MessageKey
   icon: IconKey
-  /** Posição no grupo: depois desta página; sem ela, no fim. */
+  /** Posição no grupo: depois desta página; sem ela (e sem `antesDe`), no fim. */
   depoisDe?: string
+  /** Posição no grupo: antes desta página (para entrar antes de uma página da sidebar base). Não junto com `depoisDe`. */
+  antesDe?: string
 }
 
 export interface ApiDeModulo<N extends string = string, C = unknown> {

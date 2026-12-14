@@ -42,7 +42,7 @@ function navegacaoInvalida(nav: string, manifestos: Record<string, string>): str
   for (const [f, src] of Object.entries(manifestos))
     for (const m of src.matchAll(/\{ grupo: '([^']+)'([^}]*)\}/g)) {
       if (!nav.includes(`key: '${m[1]}'`)) erros.push(`${f}: grupo "${m[1]}" não existe em src/navigation.ts`)
-      const ancora = /depoisDe: '([^']+)'/.exec(m[2])?.[1]
+      const ancora = /(?:depoisDe|antesDe): '([^']+)'/.exec(m[2])?.[1]
       if (ancora && !paginas.has(ancora)) erros.push(`${f}: âncora "${ancora}" não existe`)
     }
   return erros
@@ -126,6 +126,9 @@ describe('arquitetura · manifestos e registro de módulos', () => {
     assert.throws(() => encaixarNavegacao(grupos, [{ grupo: 'H', item: { id: 'x' } }]), /grupo "H" não existe/)
     assert.throws(() => encaixarNavegacao(grupos, [{ grupo: 'G', depoisDe: 'z', item: { id: 'x' } }]), /"z" não está no grupo/)
     assert.throws(() => encaixarNavegacao(grupos, [{ grupo: 'G', item: { id: 'a' } }]), /já está na sidebar/)
+    assert.deepEqual(encaixarNavegacao(grupos, [{ grupo: 'G', antesDe: 'a', item: { id: 'x' } }, { grupo: 'G', antesDe: 'a', item: { id: 'y' } }])[0].items.map((i) => i.id), ['x', 'y', 'a', 'b'])
+    assert.throws(() => encaixarNavegacao(grupos, [{ grupo: 'G', antesDe: 'z', item: { id: 'x' } }]), /"z" não está no grupo/)
+    assert.throws(() => encaixarNavegacao(grupos, [{ grupo: 'G', antesDe: 'a', depoisDe: 'b', item: { id: 'x' } }]), /use um só/)
   })
 
   it('o grupo e a âncora de cada item de navegação dos manifestos existem (sidebar base ou página de um manifesto)', () => {

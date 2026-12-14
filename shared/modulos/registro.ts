@@ -69,12 +69,12 @@ export function montarRegistro<M extends ManifestoBase>(manifestos: readonly M[]
 }
 
 /**
- * Encaixa itens de navegação declarados por módulos nos grupos da sidebar: no grupo `grupo`, depois de `depoisDe`
+ * Encaixa itens de navegação declarados por módulos nos grupos da sidebar: no grupo `grupo`, depois de `depoisDe`, antes de `antesDe`
  * ou no fim, na ordem do registro. Grupo ou âncora inexistente: erro explícito (o item não some calado).
  */
 export function encaixarNavegacao<I extends { id: string }, G extends { key: string; items: I[] }>(
   grupos: readonly G[],
-  itens: readonly { grupo: string; depoisDe?: string; item: I }[]
+  itens: readonly { grupo: string; depoisDe?: string; antesDe?: string; item: I }[]
 ): G[] {
   const out = grupos.map((g) => ({ ...g, items: [...g.items] }))
   const problemas: string[] = []
@@ -85,9 +85,14 @@ export function encaixarNavegacao<I extends { id: string }, G extends { key: str
       continue
     }
     if (out.some((x) => x.items.some((i) => i.id === n.item.id))) problemas.push(`navegação: página "${n.item.id}" já está na sidebar`)
-    const i = n.depoisDe === undefined ? g.items.length - 1 : g.items.findIndex((x) => x.id === n.depoisDe)
-    if (i < 0 && n.depoisDe !== undefined) problemas.push(`navegação: página "${n.depoisDe}" não está no grupo "${n.grupo}"`)
-    else g.items.splice(i + 1, 0, n.item)
+    if (n.depoisDe !== undefined && n.antesDe !== undefined) {
+      problemas.push(`navegação: página "${n.item.id}" com depoisDe e antesDe (use um só)`)
+      continue
+    }
+    const ancora = n.antesDe ?? n.depoisDe
+    const i = ancora === undefined ? g.items.length : g.items.findIndex((x) => x.id === ancora)
+    if (i < 0) problemas.push(`navegação: página "${ancora}" não está no grupo "${n.grupo}"`)
+    else g.items.splice(n.depoisDe !== undefined ? i + 1 : i, 0, n.item)
   }
   if (problemas.length) throw new ErroDeRegistro(problemas)
   return out
