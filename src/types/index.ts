@@ -314,127 +314,21 @@ export interface CalendarEvent {
   source: string // manual | google
 }
 
-export interface Account {
-  id: number
-  name: string
-  currency: string
-  balance: number
-  externalId?: string | null // conta do Open Finance (Pluggy)
-  syncedAt?: string | null // última atualização do saldo pelo Open Finance
-}
-
-/** Saldo separado da conta num mês (manual; o Open Finance não manda). */
-export interface AccountReserved {
-  accountId: number
-  month: string
-  amount: number
-  updatedAt: string
-}
-
-export interface Category {
-  id: number
-  name: string
-  type: string // income | expense
-  color: string
-  fixedIncome?: number // receita: 1 = fixa (salário), 0 = extra
-}
-
-export interface Transaction {
-  id: number
-  accountId: number | null
-  categoryId: number | null
-  amount: number
-  currency: string
-  type: string // income | expense
-  description: string | null
-  date: string // YYYY-MM-DD
-  ignoredReason?: string | null // não nulo = fora de todos os cálculos e gráficos
-  externalId?: string | null // id no Pluggy (importada do Open Finance)
-  pending?: number // 1 = pendente no banco; valor/descrição ainda podem mudar
-  investment?: number // 1 = aplicação (saída) / resgate (entrada) de investimento: fora de receitas/gastos
-  transfer?: number // 1 = transferência entre contas próprias: fora de receitas/gastos
-  paymentMethod?: string | null // credito | debito | pix | ted | boleto | transferencia | saque | deposito (null = não identificada)
-  recurring?: number // 1 = recorrente (detecção automática ou exceção do usuário por estabelecimento)
-  installmentNumber?: number | null // parcela n (Open Finance)
-  installmentTotal?: number | null // de N
-  refundOf?: number | null // estorno: id da compra estornada; -1 = não parear
-}
-
-export interface RulePreviewItem {
-  id: number
-  date: string
-  description: string | null
-  amount: number
-  currency: string
-  type: string
-  toCategoryId: number
-  ruleId: number
-}
-
-export interface RecurringSuggestion {
-  key: string // recurringKey do estabelecimento
-  label: string // descrição mais recente
-  type: string
-  count: number
-  avgAmount: number
-  currency: string
-  lastDate: string
-}
-
-export interface PluggySyncResult {
-  imported: number
-  updated: number
-  skipped: number
-  /** pendentes que estavam no app mas o banco não devolve mais (canceladas/substituídas) */
-  vanishedPending: { id: number; date: string; description: string | null; amount: number; currency: string }[]
-}
-
-export interface Budget {
-  id: number
-  categoryId: number | null
-  month: string // YYYY-MM
-  amount: number
-}
-
-export interface Investment {
-  id: number
-  name: string
-  type: string | null
-  amount: number
-  currency: string
-  externalId?: string | null // id no Pluggy (sincronizado do Open Finance)
-  externalName?: string | null // nome como o banco mandou
-  details?: string | null // JSON InvestmentDetails
-  groupKey?: string | null // grupo escolhido (null = inferido pelo tipo)
-}
-
-export interface InvestmentMovement {
-  externalId: string
-  externalInvestmentId: string
-  investmentName: string | null // ticker ou nome
-  investmentKind: string | null // Ação, FII, BDR, CDB…
-  date: string // YYYY-MM-DD
-  type: string // BUY | SELL | INTEREST | TAX | TRANSFER | AMORTIZATION
-  movementType: string | null
-  amount: number
-  netAmount: number | null
-  quantity: number | null
-}
-
-export interface PluggyInvestmentSyncResult {
-  created: number
-  updated: number
-  closed: number
-  movements?: number
-  vanished: { id: number; name: string }[]
-}
-export interface InvestmentHistory {
-  id: number
-  investmentId: number
-  month: string // YYYY-MM
-  amount: number
-  closed?: number // 1 = encerrado a partir deste mês
-}
+// Finanças: tipos de shared/financas.ts (contratos em shared/financasContrato.ts).
+export type {
+  Account,
+  AccountReserved,
+  Budget,
+  Category,
+  Investment,
+  InvestmentHistory,
+  InvestmentMovement,
+  PluggyInvestmentSyncResult,
+  PluggySyncResult,
+  RecurringSuggestion,
+  RulePreviewItem,
+  Transaction
+} from '../../shared/financas'
 
 /** Tentativa de backup (server/backup/servico.ts), sem caminhos nem segredos. */
 export interface BackupTentativa {
@@ -855,82 +749,6 @@ declare global {
         disconnect: () => Promise<void>
         disconnectAccount: (email: string) => Promise<void>
         sync: () => Promise<number>
-      }
-      accounts: {
-        getAll: () => Promise<Account[]>
-        create: (name: string, currency: string, balance: number) => Promise<Account>
-        update: (id: number, name: string, currency: string, balance: number) => Promise<void>
-        delete: (id: number) => Promise<void>
-      }
-      accountsHistory: {
-        balances: () => Promise<{ accountId: number; month: string; balance: number; syncedAt: string }[]>
-        reserved: () => Promise<AccountReserved[]>
-        setReserved: (accountId: number, month: string, amount: number) => Promise<void>
-      }
-      financeRules: {
-        getAll: () => Promise<FinanceRule[]>
-        create: (categoryId: number, keywords: string) => Promise<void>
-        update: (id: number, categoryId: number, keywords: string, active: boolean) => Promise<void>
-        delete: (id: number) => Promise<void>
-        move: (id: number, dir: -1 | 1) => Promise<void>
-        preview: (month?: string) => Promise<RulePreviewItem[]>
-        apply: (changes: { id: number; categoryId: number }[]) => Promise<void>
-        /** Sugestões da IA pendentes de aprovação. */
-        suggestions: () => Promise<FinanceRuleSuggestion[]>
-        /** true enquanto uma análise está rodando no servidor. */
-        analyzing: () => Promise<boolean>
-        /** Roda a IA em `month` (ou todos os meses) e devolve as pendentes. */
-        suggest: (month?: string) => Promise<FinanceRuleSuggestion[]>
-        approveSuggestion: (id: number, categoryId: number, keywords: string) => Promise<void>
-        rejectSuggestion: (id: number) => Promise<void>
-      }
-      categories: {
-        getAll: () => Promise<Category[]>
-        create: (name: string, type: string, color: string) => Promise<Category>
-        update: (id: number, name: string, color: string) => Promise<void>
-        setFixedIncome: (id: number, fixed: boolean) => Promise<void>
-        delete: (id: number) => Promise<void>
-      }
-      transactions: {
-        getAll: (month?: string) => Promise<Transaction[]>
-        create: (accountId: number | null, categoryId: number | null, amount: number, currency: string, type: string, description: string | null, date: string) => Promise<Transaction>
-        update: (id: number, accountId: number | null, categoryId: number | null, amount: number, currency: string, type: string, description: string | null, date: string) => Promise<void>
-        delete: (id: number) => Promise<void>
-        setIgnored: (id: number, reason: string | null) => Promise<void>
-        setKind: (id: number, kind: TransactionKind) => Promise<void>
-        setPaymentMethod: (id: number, method: string | null) => Promise<void>
-        recurringOverrides: () => Promise<{ key: string; recurring: number }[]>
-        setRecurring: (key: string, recurring: boolean | null) => Promise<number>
-        recurringSuggestions: () => Promise<RecurringSuggestion[]>
-        bulk: (rows: Omit<Transaction, 'id'>[]) => Promise<number>
-      }
-      budgets: {
-        getForMonth: (month: string) => Promise<Budget[]>
-        set: (categoryId: number, month: string, amount: number) => Promise<void>
-      }
-      investments: {
-        getAll: () => Promise<Investment[]>
-        history: () => Promise<InvestmentHistory[]>
-        create: (name: string, type: string | null, amount: number, currency: string, month?: string, groupKey?: string | null) => Promise<Investment>
-        setGroup: (id: number, groupKey: string | null) => Promise<void>
-        setValue: (investmentId: number, month: string, amount: number) => Promise<void>
-        delete: (id: number) => Promise<void>
-        close: (id: number, month: string) => Promise<void>
-        rename: (id: number, name: string) => Promise<void>
-        movements: () => Promise<InvestmentMovement[]>
-      }
-      investmentGroups: {
-        getAll: () => Promise<InvestmentGroupDef[]>
-        create: (label: string, icon: string) => Promise<InvestmentGroupDef>
-        update: (key: string, label: string, icon: string) => Promise<void>
-        delete: (key: string) => Promise<void>
-        move: (key: string, dir: -1 | 1) => Promise<void>
-      }
-      pluggy: {
-        syncInvestments: () => Promise<PluggyInvestmentSyncResult>
-        sync: (month?: string) => Promise<PluggySyncResult>
-        status: () => Promise<boolean>
-        connectToken: () => Promise<string>
       }
       trips: {
         getAll: () => Promise<Trip[]>

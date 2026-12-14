@@ -33,6 +33,12 @@ describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
     c.run(`INSERT INTO tags (name, color, isProductive) VALUES (?, '#000000', 1), ('ok', '#000000', 7)`, ['x'.repeat(501)])
     c.run(`INSERT INTO tasks (title, tagId, startTime) VALUES ('ok', 1, '2026-01-01T10:00:00.000Z'), ('tag zero', 0, '2026-01-01T10:00:00.000Z')`)
     c.run(`INSERT INTO todos (title, status, priority, createdAt) VALUES ('ok', 'todo', 1, ?), ('p', 'todo', 1.5, ?), (?, 'inbox', 0, ?)`, [agora, agora, '😀'.repeat(1_001), agora])
+    // finanças: uma válida de cada (não conta) e uma legada
+    c.run(`INSERT INTO categories (name, type, color) VALUES ('ok', 'expense', '#000000'), (?, 'expense', '#000000')`, [x(501)])
+    c.run(`INSERT INTO transactions (accountId, categoryId, amount, currency, type, description, date) VALUES (NULL, NULL, 0.1, 'BRL', 'expense', 'ok', '2026-01-01'), (NULL, NULL, 1, 'BRL', 'outro-tipo-antigo', ?, '2026-01-01')`, [x(10_001)])
+    c.run(`INSERT INTO finance_rules (categoryId, keywords, active, position, createdAt) VALUES (1, 'ok', 1, 0, ?), (0, 'k', 0, 1, ?)`, [agora, agora])
+    c.run(`INSERT INTO investment_groups (key, label, icon, sortOrder, builtin) VALUES ('gx', 'ok', ?, 99, 0)`, [x(65)])
+    c.run(`INSERT INTO investments (name, amount, currency) VALUES ('ok', 1, 'BRL'), (?, 1, 'BRL')`, [x(501)])
     dbm.closeDb()
 
     const r = contarEstadosLegados(path.join(dir, 'timetracker.db'))
@@ -41,5 +47,10 @@ describe('estados legados recusados pelos contratos (Fases 4 e 5)', () => {
     assert.equal(r['tarefa-campos'], 2)
     assert.equal(r['tag-campos'], 1, 'produtividade 7 é inteiro: continua editável; só o nome longo conta')
     assert.equal(r['tarefa-cronometrada-campos'], 1)
+    assert.equal(r['categoria-campos'], 1)
+    assert.equal(r['transacao-campos'], 1, 'tipo antigo continua editável; só a descrição longa conta')
+    assert.equal(r['regra-financeira-campos'], 1)
+    assert.equal(r['grupo-investimento-campos'], 1)
+    assert.equal(r['investimento-nome'], 1)
   })
 })

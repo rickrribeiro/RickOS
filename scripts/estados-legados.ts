@@ -1,5 +1,5 @@
 /**
- * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas, timetracker) recusam quando a
+ * Estados legados que os contratos (Fase 4: habitos, agentes, automacoes; Fase 5: tarefas, timetracker, financas) recusam quando a
  * interface os reenvia.
  * Só lê; imprime CONTAGENS (nunca conteúdo). Uso no ensaio sobre a cópia restaurada
  * (docs/operacao/ativacao-motor-nativo.md):
@@ -20,6 +20,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { validarArgs, type DefinicaoDeCanal, type Validador } from '../shared/contratos/rpc'
 import { contratoTodos } from '../shared/tarefasContrato'
 import { contratoTags, contratoTasks } from '../shared/timetrackerContrato'
+import { contratoCategories, contratoFinanceRules, contratoInvestmentGroups, contratoInvestments, contratoTransactions } from '../shared/financasContrato'
 
 export interface EstadoLegado {
   id: string
@@ -98,6 +99,42 @@ export const ESTADOS_LEGADOS: readonly EstadoLegado[] = [
       // como o editor da linha do tempo reenvia a linha
       args: (r) => [r.id, r.title, r.tagId, r.secondaryTagId, r.startTime, r.endTime]
     }
+  },
+  // Finanças (Fase 5): como a interface reenvia cada linha ao editar (accounts:update não tem chamador no front)
+  {
+    id: 'categoria-campos',
+    canal: 'categories:update',
+    efeito: 'nome > 500 ou cor > 64: não dá para editar a categoria (excluir continua)',
+    porLinha: { sql: 'SELECT id, name, color FROM categories', canal: contratoCategories.canais.update, args: (r) => [r.id, r.name, r.color] }
+  },
+  {
+    id: 'transacao-campos',
+    canal: 'transactions:update',
+    efeito: 'conta/categoria não positiva, valor não numérico, moeda/tipo > 64, descrição > 10000 ou data > 64: não dá para editar a transação (ignorar, natureza e excluir continuam)',
+    porLinha: {
+      sql: 'SELECT id, accountId, categoryId, amount, currency, type, description, date FROM transactions',
+      canal: contratoTransactions.canais.update,
+      // como o TransactionEditor reenvia a linha
+      args: (r) => [r.id, r.accountId, r.categoryId, r.amount, r.currency, r.type, r.description, r.date]
+    }
+  },
+  {
+    id: 'regra-financeira-campos',
+    canal: 'financeRules:update',
+    efeito: 'categoria não positiva ou palavras-chave > 10000: não dá para editar nem ligar/desligar a regra (excluir continua)',
+    porLinha: { sql: 'SELECT id, categoryId, keywords, active FROM finance_rules', canal: contratoFinanceRules.canais.update, args: (r) => [r.id, r.categoryId, r.keywords, !!r.active] }
+  },
+  {
+    id: 'grupo-investimento-campos',
+    canal: 'investmentGroups:update',
+    efeito: 'chave > 200, nome > 500 ou ícone > 64: não dá para editar o grupo',
+    porLinha: { sql: 'SELECT key, label, icon FROM investment_groups', canal: contratoInvestmentGroups.canais.update, args: (r) => [r.key, r.label, r.icon] }
+  },
+  {
+    id: 'investimento-nome',
+    canal: 'investments:rename',
+    efeito: 'nome > 500: renomear para o mesmo nome é recusado (renomear para um nome válido corrige)',
+    porLinha: { sql: 'SELECT id, name FROM investments', canal: contratoInvestments.canais.rename, args: (r) => [r.id, r.name] }
   },
   { id: 'id-longo', canal: 'skills:*, agents:*', efeito: 'id > 200 caracteres: não dá para editar, favoritar, exportar nem excluir', sql: `SELECT (SELECT count(*) FROM skills WHERE ${longo('id', 200)}) + (SELECT count(*) FROM agents WHERE ${longo('id', 200)})` }
 ]

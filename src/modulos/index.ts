@@ -5,6 +5,7 @@ import { identidadesFront, type ApiDeModulo, type ItemDeNavegacao, type Manifest
 import { manifesto as agentes } from '../modules/agentes/manifesto'
 import { manifesto as automacoes } from '../modules/automations/manifesto'
 import { manifesto as entretenimento } from '../modules/entretenimento/manifesto'
+import { manifesto as financas } from '../modules/finance/manifesto'
 import { manifesto as habitos } from '../modules/habits/manifesto'
 import { manifesto as promptRunner } from '../modules/promptRunner/manifesto'
 import { manifesto as tarefas } from '../modules/todo/manifesto'
@@ -19,6 +20,7 @@ export const MANIFESTOS_FRONT = [
   agentes,
   automacoes,
   entretenimento,
+  financas,
   habitos,
   promptRunner,
   tarefas,
