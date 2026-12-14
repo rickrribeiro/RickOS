@@ -183,7 +183,7 @@ import {
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
-import { getRules, getScheduledJobs, setJobRan, setRuleFired } from './automacoes/repo'
+import { configurarAutomacoes } from './automacoes/publico'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
 import { syncGithubIssues, createIssueViaClaude } from './services/github'
@@ -392,14 +392,8 @@ export function stopScheduler(): void {
 export function startScheduler(): void {
   if (schedulerStarted) return
   schedulerStarted = true
-  // jobs declarados nos manifestos dos módulos (server/modulos.ts)
+  // jobs declarados nos manifestos dos módulos (server/modulos.ts): inclui regras e agentes agendados (automacoes)
   for (const m of modulosDoServidor()) for (const j of m.jobs ?? []) desligarJobsDosModulos.push(j.iniciar())
-  // Rules engine: evaluate every minute.
-  agendar(() => void evaluateRules(), 15000)
-  repetir(() => void evaluateRules(), 60 * 1000)
-  // Scheduled agents: check every 5 minutes (+ shortly after boot).
-  agendar(() => void runScheduledJobs(), 20000)
-  repetir(() => void runScheduledJobs(), 5 * 60 * 1000)
   // Google Calendar: sync diário às 7h (checa a cada 5 min).
   agendar(() => void maybeDailyGoogleSync(), 10000)
   repetir(() => void maybeDailyGoogleSync(), 5 * 60 * 1000)
@@ -562,12 +556,7 @@ ipcMain.handle('contacts:update', (_, id: number, name: string, location: string
 ipcMain.handle('contacts:log', (_, id: number) => logContact(id))
 ipcMain.handle('contacts:delete', (_, id: number) => deleteContact(id))
 
-// Automações (regras + agentes agendados): canais no módulo automacoes (server/automacoes/manifesto.ts).
-
-// ── Automation engines (run while the app is open) ────────────────────────────
-function notifyNative(title: string, body: string, page?: string): void {
-  void notify({ title, body, source: 'automacao', page: page ?? null })
-}
+// Automações (regras + agentes agendados): módulo automacoes (server/automacoes/manifesto.ts).
 
 // ── Notificações (sino da sidebar) ────────────────────────────────────────────
 ipcMain.handle('notifications:list', (_, limit?: number) => getNotifications(limit ?? 100))
@@ -590,136 +579,6 @@ ipcMain.handle('notifications:clear', async (_, onlyRead?: boolean, scope?: Noti
   notificationsChanged()
 })
 
-function todayRangeISO(): { start: string; end: string } {
-  const n = new Date()
-  return {
-    start: new Date(n.getFullYear(), n.getMonth(), n.getDate()).toISOString(),
-    end: new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).toISOString()
-  }
-}
-
-// Scheduled agents: run each enabled job once per day at/after its hour; output → Inbox.
-let runningJobs = false
-async function runScheduledJobs(): Promise<void> {
-  if (runningJobs) return
-  runningJobs = true
-  try {
-    const jobs = (await getScheduledJobs()).filter((j) => j.enabled)
-    const now = new Date()
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    for (const job of jobs) {
-      if (now.getHours() < job.hour) continue
-      const ranDay = job.lastRunAt ? job.lastRunAt.slice(0, 10) : ''
-      // lastRunAt is stored as local YYYY-MM-DD to compare against "today"
-      if (ranDay === todayStr) continue
-      await setJobRan(job.id, todayStr) // mark first to avoid double-run if it takes long
-      try {
-        const command = await resolveClaudeCommand()
-        const out = await executarChamada('automacoes.agendado', { prompt: job.prompt }, { claudeCommand: command, timeoutMs: 0, usage: { source: 'agendador' } })
-        const text = (out || '').trim()
-        if (text) {
-          await createTodo(`🤖 ${job.name}`, text.slice(0, 4000), 'inbox', 'agent', 1, null, null, 1)
-          broadcast('inbox:updated', { jobId: job.id })
-          void notify({ title: `🤖 ${job.name}`, body: tt('rpc.oAgenteAgendadoTerminouResultado'), source: 'agendador', page: 'inbox' })
-        }
-      } catch {
-        // leave it marked as run today; try again tomorrow
-      }
-    }
-  } finally {
-    runningJobs = false
-  }
-}
-
-let evaluatingRules = false
-async function evaluateRules(): Promise<void> {
-  if (evaluatingRules) return
-  evaluatingRules = true
-  try {
-    const rules = (await getRules()).filter((r) => r.enabled)
-    const now = Date.now()
-    for (const r of rules) {
-      let params: { minutes?: number; startHour?: number; endHour?: number; count?: number; percent?: number; days?: number } = {}
-      try {
-        params = JSON.parse(r.params)
-      } catch {
-        // ignore
-      }
-      const last = r.lastFiredAt ? new Date(r.lastFiredAt).getTime() : 0
-      try {
-        if (r.type === 'idle_productive') {
-          const minutes = params.minutes ?? 45
-          const startHour = params.startHour ?? 9
-          const endHour = params.endHour ?? 18
-          const h = new Date().getHours()
-          if (h < startHour || h >= endHour) continue
-          if (now - last < minutes * 60000) continue
-          const { start, end } = todayRangeISO()
-          const tasks = await getTasksForRange(start, end)
-          const productive = tasks.filter((t) => (t.tagIsProductive ?? 0) !== 0)
-          if (productive.some((t) => !t.endTime)) continue // productive task running now
-          let lastEnd = 0
-          for (const t of productive) {
-            const e = t.endTime ? new Date(t.endTime).getTime() : 0
-            if (e > lastEnd) lastEnd = e
-          }
-          const workStart = new Date()
-          workStart.setHours(startHour, 0, 0, 0)
-          const ref = lastEnd || workStart.getTime()
-          if (now - ref >= minutes * 60000) {
-            notifyNative('⏳ Hora de focar?', `Você está há ~${Math.round((now - ref) / 60000)}min sem tarefa produtiva.`, 'timeline')
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        } else if (r.type === 'due_flashcards') {
-          const count = params.count ?? 30
-          if (now - last < 6 * 3600 * 1000) continue
-          const due = await getDueFlashcards(new Date().toISOString())
-          if (due.length > count) {
-            notifyNative('🔁 Revisões acumulando', `${due.length} flashcards vencidos — hora de revisar.`, 'estudos-review')
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        } else if (r.type === 'stale_branches') {
-          const days = params.days ?? 3
-          if (now - last < 24 * 3600 * 1000) continue
-          const scan = await cachedScan(30 * 60 * 1000)
-          const lost = scan.branches.filter(
-            (b) => (b.status === 'risk' || b.status === 'forgotten') && (b.idleDays ?? 0) >= days
-          )
-          if (lost.length) {
-            const repos = [...new Set(lost.map((b) => b.repoName))]
-            notifyNative(
-              '🌿 Trabalho esquecido em branches',
-              `${lost.length} branch(es) parada(s) há ${days}+ dias com código não entregue: ${repos.slice(0, 4).join(', ')}${repos.length > 4 ? '…' : ''}`,
-              'worktrees'
-            )
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        } else if (r.type === 'budget_threshold') {
-          const percent = params.percent ?? 80
-          if (now - last < 24 * 3600 * 1000) continue
-          const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
-          const budgets = await getBudgets(month)
-          if (!budgets.length) continue
-          const txs = await getTransactions(month)
-          const spent: Record<number, number> = {}
-          for (const t of txs) if (t.type === 'expense' && t.categoryId != null && countsInTotals(t)) spent[t.categoryId] = (spent[t.categoryId] ?? 0) + t.amount
-          const crossed = budgets.filter((b) => b.categoryId != null && b.amount > 0 && ((spent[b.categoryId] ?? 0) / b.amount) * 100 > percent)
-          if (crossed.length) {
-            const cats = await getCategories()
-            const names = crossed.map((b) => cats.find((c) => c.id === b.categoryId)?.name ?? `#${b.categoryId}`)
-            await createTodo(`Revisar orçamento: ${names.join(', ')} passou de ${percent}%`, 'Gerado por regra automática', 'inbox', 'rule', 2, null, null, 1)
-            notifyNative('💸 Orçamento estourando', `${names.join(', ')} passou de ${percent}%.`, 'budget')
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        }
-      } catch {
-        // ignore this rule's error, keep evaluating others
-      }
-    }
-  } finally {
-    evaluatingRules = false
-  }
-}
 
 // OCR/extração de imagem para o Inbox: salva a imagem num arquivo temporário e pede
 // ao Claude local (multimodal, via ferramenta Read) para extrair um JSON estruturado.
@@ -1241,6 +1100,18 @@ async function resolveClaudeCommand(projectId?: number): Promise<string> {
   }
   return (await getSetting('claude_command')) || 'claude'
 }
+
+// Automações (server/automacoes): os motores leem outros domínios por portas, ligadas aqui até eles terem API pública.
+configurarAutomacoes({
+  tarefas: (inicio, fim) => getTasksForRange(inicio, fim),
+  flashcardsVencidos: async (agora) => (await getDueFlashcards(agora)).length,
+  branches: async () => (await cachedScan(30 * 60 * 1000)).branches,
+  orcamentos: (mes) => getBudgets(mes),
+  transacoes: async (mes) => (await getTransactions(mes)).map((t) => ({ type: t.type, categoryId: t.categoryId, amount: t.amount, contaNosTotais: countsInTotals(t) })),
+  nomeDaCategoria: async (id) => (await getCategories()).find((c) => c.id === id)?.name ?? null,
+  criarNoInbox: async (titulo, corpo, origem, prioridade) => void (await createTodo(titulo, corpo, 'inbox', origem, prioridade, null, null, 1)),
+  comandoDoClaude: () => resolveClaudeCommand()
+})
 
 /** The project's local path (cwd for the CLI), if configured. */
 async function resolveProjectCwd(projectId?: number | null): Promise<string | undefined> {

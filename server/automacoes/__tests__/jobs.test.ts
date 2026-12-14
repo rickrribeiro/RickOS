@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, describe, it, mock } from 'node:test'
+import type { PortasDasAutomacoes } from '../portas'
+
+/**
+ * Jobs do módulo `automacoes` (Piloto B): ciclo de vida pelo manifesto (início único, sem tick sobreposto,
+ * desligamento, erro sem derrubar o processo), decisões dos agentes agendados e das regras com portas e executor
+ * FALSOS (nada chama IA, Claude CLI, git nem rede) e fail-stop real do banco sintético. Nada roda sozinho:
+ * `startScheduler` não é chamado.
+ */
+process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-automacoes-jobs-'))
+
+const esvaziar = async (): Promise<void> => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+}
+
+interface Inbox {
+  titulo: string
+  corpo: string
+  origem: string
+  prioridade: number
+}
+
+function portasFalsas(sobre: Partial<PortasDasAutomacoes> = {}): PortasDasAutomacoes & { inbox: Inbox[] } {
+  const inbox: Inbox[] = []
+  return {
+    inbox,
+    tarefas: async () => [],
+    flashcardsVencidos: async () => 0,
+    branches: async () => [],
+    orcamentos: async () => [],
+    transacoes: async () => [],
+    nomeDaCategoria: async (id) => `Categoria ${id}`,
+    criarNoInbox: async (titulo, corpo, origem, prioridade) => void inbox.push({ titulo, corpo, origem, prioridade }),
+    comandoDoClaude: async () => 'claude-falso',
+    ...sobre
+  }
+}
+
+describe('automações · ciclo de vida dos jobs (manifesto)', () => {
+  before(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }))
+  after(() => mock.timers.reset())
+
+  it('o manifesto declara os dois jobs com ids estáveis e os tempos de antes', async () => {
+    const { manifesto } = await import('../manifesto')
+    assert.deepEqual(manifesto.jobs.map((j) => j.id), ['automacoes.regras', 'automacoes.agendados'])
+  })
+
+  it('primeiro tick no atraso, depois a cada intervalo; iniciar de novo não duplica; desligar para tudo', async () => {
+    const { jobPeriodico } = await import('../job')
+    let ticks = 0
+    const job = jobPeriodico('teste.periodico', 'x', 1000, 5000, async () => void ticks++)
+    const desligar = job.iniciar()
+    assert.equal(job.iniciar(), desligar, 'segundo iniciar devolve o mesmo desligar')
+    mock.timers.tick(999)
+    await esvaziar()
+    assert.equal(ticks, 0)
+    mock.timers.tick(1)
+    await esvaziar()
+    assert.equal(ticks, 1)
+    mock.timers.tick(4000) // intervalo conta do início: 5000
+    await esvaziar()
+    assert.equal(ticks, 2)
+    desligar()
+    mock.timers.tick(60_000)
+    await esvaziar()
+    assert.equal(ticks, 2, 'nenhum tick depois de desligar')
+    const outro = job.iniciar()
+    assert.notEqual(outro, desligar, 'depois de desligado, pode ser ligado de novo')
+    outro()
+  })
+
+  it('tick não começa enquanto o anterior roda; erro no tick não derruba e o próximo roda', async () => {
+    const { jobPeriodico } = await import('../job')
+    let inicios = 0
+    let liberar: () => void = () => undefined
+    let falhar = false
+    const erros = mock.method(console, 'error', () => undefined)
+    const job = jobPeriodico('teste.lento', 'x', 10, 10, async () => {
+      inicios++
+      if (falhar) throw new Error('falha sintética')
+      await new Promise<void>((r) => (liberar = r))
+    })
+    const desligar = job.iniciar()
+    mock.timers.tick(10)
+    await esvaziar()
+    mock.timers.tick(10)
+    mock.timers.tick(10)
+    await esvaziar()
+    assert.equal(inicios, 1, 'ticks durante a execução são ignorados')
+    assert.equal(job.rodando(), true)
+    falhar = true
+    liberar()
+    await esvaziar()
+    mock.timers.tick(10)
+    await esvaziar()
+    assert.equal(inicios, 2)
+    assert.equal(job.rodando(), false, 'o erro foi tratado e o job está livre')
+    assert.ok(erros.mock.calls.some((c) => String(c.arguments[0]).includes('teste.lento')))
+    erros.mock.restore()
+    desligar()
+  })
+})
+
+describe('automações · agentes agendados (executor falso)', () => {
+  it('roda uma vez por dia a partir da hora: marca antes, manda a resposta ao Inbox; vazio não cria item', async () => {
+    const repo = await import('../repo')
+    const { rodarAgendados } = await import('../agendados')
+    const j = await repo.createScheduledJob('Resumo sintético', 'prompt sintético', 8)
+    const vazio = await repo.createScheduledJob('Sem resposta', 'p', 8)
+    const desligado = await repo.createScheduledJob('Desligado', 'p', 0)
+    await repo.updateScheduledJob(desligado.id, 'Desligado', 'p', 0, 0)
+    const chamadas: string[] = []
+    const executar = async (prompt: string, cmd: string): Promise<string> => {
+      chamadas.push(`${prompt}|${cmd}`)
+      return prompt === 'p' ? '  ' : '  resposta sintética  '
+    }
+    const p = portasFalsas()
+    await rodarAgendados(p, executar, new Date(2026, 4, 10, 7, 59))
+    assert.deepEqual(chamadas, [], 'antes da hora, nada')
+    await rodarAgendados(p, executar, new Date(2026, 4, 10, 8, 0))
+    assert.deepEqual(chamadas, ['prompt sintético|claude-falso', 'p|claude-falso'])
+    assert.deepEqual(p.inbox, [{ titulo: '🤖 Resumo sintético', corpo: 'resposta sintética', origem: 'agent', prioridade: 1 }])
+    const jobs = await repo.getScheduledJobs()
+    assert.deepEqual([j.id, vazio.id].map((id) => jobs.find((x) => x.id === id)!.lastRunAt), ['2026-05-10', '2026-05-10'])
+    assert.equal(jobs.find((x) => x.id === desligado.id)!.lastRunAt, null)
+    await rodarAgendados(p, executar, new Date(2026, 4, 10, 23, 0))
+    assert.equal(chamadas.length, 2, 'no mesmo dia, não roda de novo')
+    await rodarAgendados(p, executar, new Date(2026, 4, 11, 9, 0))
+    assert.equal(chamadas.length, 4, 'no dia seguinte, roda de novo')
+    for (const x of [j, vazio]) await repo.deleteScheduledJob(x.id)
+  })
+
+  it('falha da IA: fica marcado (tenta amanhã), nada no Inbox, a rodada termina', async () => {
+    const repo = await import('../repo')
+    const { rodarAgendados } = await import('../agendados')
+    const j = await repo.createScheduledJob('Quebra', 'p', 0)
+    const p = portasFalsas()
+    await rodarAgendados(p, async () => Promise.reject(new Error('IA fora')), new Date(2026, 4, 12, 10, 0))
+    assert.deepEqual(p.inbox, [])
+    assert.equal((await repo.getScheduledJobs()).find((x) => x.id === j.id)!.lastRunAt, '2026-05-12')
+    await repo.deleteScheduledJob(j.id)
+  })
+
+  it('pelo job: ticks concorrentes não disparam o mesmo agendamento duas vezes', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+    try {
+      const repo = await import('../repo')
+      const { rodarAgendados } = await import('../agendados')
+      const { jobPeriodico } = await import('../job')
+      const j = await repo.createScheduledJob('Lento', 'prompt do lento', 0)
+      let execucoes = 0
+      let liberar: () => void = () => undefined
+      const p = portasFalsas()
+      const job = jobPeriodico('teste.agendados', 'x', 5, 5, () =>
+        rodarAgendados(p, async (prompt) => {
+          if (prompt !== 'prompt do lento') return ''
+          execucoes++
+          await new Promise<void>((r) => (liberar = r))
+          return 'ok'
+        })
+      )
+      const desligar = job.iniciar()
+      for (let i = 0; i < 5; i++) {
+        mock.timers.tick(5)
+        await esvaziar()
+      }
+      assert.equal(execucoes, 1)
+      liberar()
+      await esvaziar()
+      mock.timers.tick(5)
+      await esvaziar()
+      assert.equal(execucoes, 1, 'já marcado hoje: o tick seguinte não roda de novo')
+      desligar()
+      await repo.deleteScheduledJob(j.id)
+    } finally {
+      mock.timers.reset()
+    }
+  })
+})
+
+describe('automações · regras (portas falsas)', () => {
+  it('orçamento: passa do limite → item no Inbox e lastFiredAt; dentro de 24 h não repete; transação fora dos totais não conta', async () => {
+    const repo = await import('../repo')
+    const { avaliarRegras } = await import('../regras')
+    for (const r of await repo.getRules()) await repo.deleteRule(r.id)
+    const r = await repo.createRule('budget_threshold', JSON.stringify({ percent: 80 }))
+    const p = portasFalsas({
+      orcamentos: async () => [{ categoryId: 7, amount: 100 }, { categoryId: 8, amount: 100 }],
+      transacoes: async () => [
+        { type: 'expense', categoryId: 7, amount: 90, contaNosTotais: true },
+        { type: 'expense', categoryId: 8, amount: 500, contaNosTotais: false },
+        { type: 'income', categoryId: 8, amount: 500, contaNosTotais: true }
+      ]
+    })
+    const agora = new Date(2026, 4, 10, 12, 0)
+    await avaliarRegras(p, agora)
+    assert.deepEqual(p.inbox, [{ titulo: 'Revisar orçamento: Categoria 7 passou de 80%', corpo: 'Gerado por regra automática', origem: 'rule', prioridade: 2 }])
+    assert.equal((await repo.getRules()).find((x) => x.id === r.id)!.lastFiredAt, agora.toISOString())
+    await avaliarRegras(p, new Date(agora.getTime() + 23 * 3600_000))
+    assert.equal(p.inbox.length, 1)
+    await repo.deleteRule(r.id)
+  })
+
+  it('erro numa regra não impede as outras; regra desligada e fora do horário não disparam', async () => {
+    const repo = await import('../repo')
+    const { avaliarRegras } = await import('../regras')
+    const quebrada = await repo.createRule('stale_branches', '{}')
+    const revisoes = await repo.createRule('due_flashcards', JSON.stringify({ count: 5 }))
+    const foco = await repo.createRule('idle_productive', JSON.stringify({ startHour: 9, endHour: 18 }))
+    const desligada = await repo.createRule('due_flashcards', JSON.stringify({ count: 0 }))
+    await repo.updateRule(desligada.id, 0, JSON.stringify({ count: 0 }))
+    const p = portasFalsas({ branches: async () => Promise.reject(new Error('git indisponível')), flashcardsVencidos: async () => 6 })
+    await avaliarRegras(p, new Date(2026, 4, 10, 20, 0)) // 20h: fora da janela de foco
+    const regras = await repo.getRules()
+    const disparou = (id: number): boolean => regras.find((x) => x.id === id)!.lastFiredAt !== null
+    assert.deepEqual([disparou(quebrada.id), disparou(revisoes.id), disparou(foco.id), disparou(desligada.id)], [false, true, false, false])
+    for (const x of [quebrada, revisoes, foco, desligada]) await repo.deleteRule(x.id)
+  })
+})
+
+describe('automações · fail-stop', () => {
+  it('persistência interrompida: o tick termina sem chamar a IA nem criar item, e o erro não escapa do job', async () => {
+    const repo = await import('../repo')
+    const dbm = await import('../../database/db')
+    const sql = await import('../../database/sql')
+    const { rodarAgendados } = await import('../agendados')
+    const { jobPeriodico } = await import('../job')
+    await repo.createScheduledJob('Bloqueado', 'p', 0)
+    await sql.tx((c) => void c.run('CREATE TABLE IF NOT EXISTS t_failstop (v TEXT)'))
+    if (process.env.RICKOS_MOTOR_BANCO === 'sqljs') dbm.injetarFalhaDeGravacao({ etapa: 'rename', codigo: 'EIO' })
+    else dbm.injetarFalhaNativa({ momento: 'commit-antes', errcode: 778 })
+    await assert.rejects(sql.tx((c) => void c.run("INSERT INTO t_failstop (v) VALUES ('x')")), /Persistência interrompida/)
+    const p = portasFalsas()
+    let ia = 0
+    const executar = async (): Promise<string> => {
+      ia++
+      return 'nunca'
+    }
+    await assert.rejects(rodarAgendados(p, executar, new Date(2026, 4, 10, 12, 0)), /Persistência interrompida/)
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+    const erros = mock.method(console, 'error', () => undefined)
+    try {
+      const job = jobPeriodico('teste.failstop', 'x', 1, 1000, () => rodarAgendados(p, executar, new Date(2026, 4, 10, 12, 0)))
+      const desligar = job.iniciar()
+      mock.timers.tick(1)
+      await esvaziar()
+      assert.equal(job.rodando(), false)
+      assert.ok(erros.mock.calls.some((c) => /Persistência interrompida/.test(String(c.arguments[1]))))
+      desligar()
+    } finally {
+      erros.mock.restore()
+      mock.timers.reset()
+      dbm.injetarFalhaDeGravacao(null)
+      dbm.injetarFalhaNativa(null)
+    }
+    assert.equal(ia, 0, 'nenhuma chamada de IA')
+    assert.deepEqual(p.inbox, [])
+  })
+})

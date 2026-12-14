@@ -49,7 +49,8 @@ const TRANSPORTE = new Set([
 const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'src/modules/jarvis/pages/JarvisPage.tsx': ['assistente.livre', 'assistente.priorizar', 'assistente.revisarInbox', 'assistente.planejarSemana', 'assistente.roteiroViagem', 'assistente.resumoSemanal', 'assistente.checklistViagem'],
   // + canais genéricos ai:start / ai:executar / iaChamadas:montar, que executam as chamadas do front
-  'server/rpc.ts': ['automacoes.agendado', 'inbox.ocr', 'promptRunner.conversa'],
+  'server/rpc.ts': ['inbox.ocr', 'promptRunner.conversa'],
+  'server/automacoes/agendados.ts': ['automacoes.agendado'],
   'server/aiconv/rpc.ts': ['promptRunner.mensagemCommit'],
   'src/modules/home/components/DailyStandup.tsx': ['home.briefing'],
   'src/modules/home/components/WeeklyReview.tsx': ['home.revisaoSemanal'],
