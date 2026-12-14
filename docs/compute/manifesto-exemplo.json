@@ -23,7 +23,7 @@
       "concorrente": false
     },
     { "id": "carga-cpu", "autorizada": true, "sintetica": "cpu", "milhoes": 60, "processos": 4 },
-    { "id": "carga-memoria", "autorizada": true, "sintetica": "memoria", "mb": 4096, "milhoes": 60 },
+    { "id": "carga-memoria", "autorizada": true, "sintetica": "memoria", "mb": 2048, "milhoes": 60 },
     { "id": "carga-io", "autorizada": true, "sintetica": "io", "arquivos": 3000 },
     { "id": "carga-arvore", "autorizada": true, "sintetica": "arvore", "subprocessos": 400 },
     { "id": "carga-mista", "autorizada": true, "sintetica": "misto" }

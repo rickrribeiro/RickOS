@@ -47,7 +47,7 @@ const { opt, flag } = argumentos()
  *  io      `arquivos` escritas de 64 KB com fsync (banco de testes, cache de build);
  *  arvore  `subprocessos` processos curtos em sequência (runners que criam um processo por teste);
  *  misto   CPU + memória + I/O + subprocessos ao mesmo tempo (um subagente que compila e testa).
- * Padrões fixos (não dependem da máquina): milhoes 60, processos 4, mb 4096, arquivos 3000, subprocessos 400.
+ * Padrões fixos (não dependem da máquina): milhoes 60, processos 4, mb 2048, arquivos 3000, subprocessos 400.
  */
 const PROGRAMA_DE_CARGA = `
 const p=JSON.parse(process.env.RICKOS_CARGA);const cp=require('child_process'),crypto=require('crypto'),fs=require('fs'),path=require('path'),os=require('os');
@@ -60,7 +60,7 @@ else if(p.papel==='arvore'){for(let i=0;i<p.subprocessos;i++){const r=cp.spawnSy
 `
 function parametrosSinteticos(t) {
   const n = (k, padrao) => Number(t[k] ?? padrao)
-  const todos = { milhoes: n('milhoes', 60), processos: n('processos', 4), mb: n('mb', 4096), arquivos: n('arquivos', 3000), subprocessos: n('subprocessos', 400) }
+  const todos = { milhoes: n('milhoes', 60), processos: n('processos', 4), mb: n('mb', 2048), arquivos: n('arquivos', 3000), subprocessos: n('subprocessos', 400) }
   const usados = { cpu: ['milhoes', 'processos'], memoria: ['mb', 'milhoes'], io: ['arquivos'], arvore: ['subprocessos'], misto: ['milhoes', 'mb', 'arquivos', 'subprocessos'] }[t.sintetica]
   return Object.fromEntries(usados.map((k) => [k, todos[k]]))
 }
