@@ -29,6 +29,8 @@
     "lint": "eslint . --max-warnings 202",
     "test": "node --import tsx scripts/pesado.ts --descricao 'npm test' -- tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/*.test.ts server/*/__tests__/*.test.ts",
     "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
+    "test:rapida": "node --import tsx scripts/pesado.ts --descricao 'npm run test:rapida' -- tsx scripts/testes/rodar-camada.ts rapida",
+    "test:lenta": "node --import tsx scripts/pesado.ts --descricao 'npm run test:lenta' -- tsx scripts/testes/rodar-camada.ts lenta",
     "test:nativo": "RICKOS_MOTOR_BANCO=nativo npm test",
     "verificar": "tsx scripts/verificar.ts",
     "escopo": "tsx scripts/arquitetura/escopo.ts",

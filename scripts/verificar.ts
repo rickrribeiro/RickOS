@@ -5,7 +5,8 @@
  *   npm run verificar -- --dominio <id>   tudo o que um módulo do mapa possui (testes dele + quem depende dele)
  *   npm run verificar -- --arquivos a b   só esses arquivos
  *
- * Sempre: typecheck dos dois projetos + testes de arquitetura/guardrails + ratchet das baselines (só diminuem). Depois, os testes relacionados: os
+ * Sempre: typecheck dos dois projetos + testes de arquitetura/guardrails + ratchet das baselines (só diminuem) + a camada
+ * rápida inteira (scripts/testes/camadas.ts). Junto com ela, os testes relacionados: os
  * arquivos de teste que importam (direta ou transitivamente) algum arquivo alterado, mais os próprios testes
  * alterados. Não substitui a suíte completa (`npm test`), que segue como validação final.
  *
@@ -17,6 +18,7 @@ import path from 'node:path'
 import { arquivosDoRepo, construirGrafo } from './arquitetura/grafo'
 import { foraDoEscopo, traducoesDoModulo } from './arquitetura/escopo'
 import { moduloDe, moduloPorId } from './arquitetura/mapa'
+import { CAMADA_LENTA, camadaRapida } from './testes/camadas'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
@@ -101,8 +103,11 @@ function main(): void {
     }
     console.log(`escopo ok (${escopo})`)
   }
-  testes = testesRelacionados(alvo).filter((t) => !TESTES_DE_ARQUITETURA.includes(t))
-  console.log(`${alvo.length} arquivo(s) no escopo; ${testes.length} teste(s) relacionado(s)`)
+  const relacionados = testesRelacionados(alvo).filter((t) => !TESTES_DE_ARQUITETURA.includes(t))
+  // camada rápida inteira em toda verificação + os relacionados (os lentos entram quando a mudança se liga a eles)
+  testes = [...new Set([...camadaRapida(raiz), ...relacionados])].filter((t) => !TESTES_DE_ARQUITETURA.includes(t)).sort()
+  const lentos = relacionados.filter((t) => t in CAMADA_LENTA)
+  console.log(`${alvo.length} arquivo(s) no escopo; ${relacionados.length} teste(s) relacionado(s), ${lentos.length} da camada lenta; ${testes.length} arquivo(s) de teste com a camada rápida`)
   const tsx = path.join(raiz, 'node_modules/.bin/tsx')
   const tsc = path.join(raiz, 'node_modules/.bin/tsc')
   if (!tem('--sem-typecheck')) {
@@ -114,10 +119,10 @@ function main(): void {
   rodar('arquitetura e guardrails', tsx, ['--test', '--import', './server/__tests__/isolamento.ts', ...arquitetura])
   if (testes.length) {
     // muitos testes relacionados (mudança num arquivo central) = tarefa pesada: pede vaga (docs/desenvolvimento.md)
-    const viaVaga = testes.length > LIMITE_LEVE ? ['--import', 'tsx', path.join(raiz, 'scripts/pesado.ts'), '--descricao', 'verificar (relacionados)', '--', tsx] : []
+    const viaVaga = testes.length > LIMITE_LEVE ? ['--import', 'tsx', path.join(raiz, 'scripts/pesado.ts'), '--descricao', 'verificar (camada rápida + relacionados)', '--', tsx] : []
     const [cmd, ...pre] = viaVaga.length ? [process.execPath, ...viaVaga] : [tsx]
-    rodar('testes relacionados (nativo)', cmd, [...pre, '--test', '--import', './server/__tests__/isolamento.ts', ...testes])
-    if (valor('--motor') === 'sqljs') rodar('testes relacionados (sql.js)', cmd, [...pre, '--test', '--import', './server/__tests__/isolamento.ts', ...testes], { RICKOS_MOTOR_BANCO: 'sqljs' })
+    rodar('camada rápida + relacionados (nativo)', cmd, [...pre, '--test', '--import', './server/__tests__/isolamento.ts', ...testes])
+    if (valor('--motor') === 'sqljs') rodar('camada rápida + relacionados (sql.js)', cmd, [...pre, '--test', '--import', './server/__tests__/isolamento.ts', ...testes], { RICKOS_MOTOR_BANCO: 'sqljs' })
   }
   console.log('verificação ok')
 }
