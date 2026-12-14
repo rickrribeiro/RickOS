@@ -83,6 +83,11 @@ describe('arquitetura · contratos públicos', () => {
     assert.deepEqual(v.anulavel(v.id()).validar(null), { ok: true, valor: null })
     assert.deepEqual(v.anulavel(v.id()).validar(undefined), { ok: true, valor: null })
     assert.equal(v.anulavel(v.id()).validar(0).ok, false)
+    // manterOuLimpar: três estados distintos (ausente = manter, null = limpar)
+    assert.deepEqual(v.manterOuLimpar(v.texto()).validar(undefined), { ok: true, valor: undefined })
+    assert.deepEqual(v.manterOuLimpar(v.texto()).validar(null), { ok: true, valor: null })
+    assert.deepEqual(v.manterOuLimpar(v.texto()).validar('x'), { ok: true, valor: 'x' })
+    assert.equal(v.manterOuLimpar(v.texto()).validar(1).ok, false)
     // anulável no meio não é "opcional antes de obrigatório"
     assert.doesNotThrow(() => definirContrato('teste', { x: canal({ tipo: 'consulta', args: [v.anulavel(v.id()), v.id()], retorno: retorno(), agente: { sensibilidade: 'pessoal', efeitos: [], aprovacaoHumana: false, duracaoTipicaMs: 1, conteudo: 'proprio' }, descricao: '' }) }))
   })

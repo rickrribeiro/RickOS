@@ -89,6 +89,16 @@ export const v = {
     descricao: `${base.descricao}|null`,
     validar: (x) => (x === undefined || x === null ? ok(null) : base.validar(x))
   }),
+  /**
+   * Opcional E anulável, com três estados (o transporte preserva `undefined`): ausente = `undefined` (o domínio
+   * mantém o valor), `null` = `null` (o domínio limpa), o resto passa pelo `base`. Para canais legados em que omitir
+   * e mandar null significam coisas diferentes (ex.: recorrência de uma tarefa ao editar).
+   */
+  manterOuLimpar: <T>(base: Validador<T>): Validador<T | null | undefined> => ({
+    descricao: `${base.descricao}|null?`,
+    opcional: true,
+    validar: (x) => (x === undefined ? ok(undefined) : x === null ? ok(null) : base.validar(x))
+  }),
   /** Id de pedido para idempotência (`umaVez`): opcional; formato inválido é ignorado pelo domínio, não recusado. */
   reqId: (): Validador<string | undefined> => ({ descricao: 'reqId?', opcional: true, validar: (x) => (typeof x === 'string' || x === undefined || x === null ? ok((x ?? undefined) as string | undefined) : falha('reqId inválido')) })
 }
