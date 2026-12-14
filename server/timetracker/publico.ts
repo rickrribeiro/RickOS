@@ -4,4 +4,4 @@
  * projeto (feito pela Central de Projetos). As demais escritas são dos canais do módulo. O SQL das leituras fica
  * privado do módulo (até a Fase 5b era exportado para Projetos montar a própria consulta).
  */
-export { getTasksForProject, getTasksForRange, setTagProject, type DbTaskWithTag } from './repo'
+export { getTasksForProject, getTasksForRange, reatribuirProjetoNaTransacao, setTagProject, type DbTaskWithTag } from './repo'

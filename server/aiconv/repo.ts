@@ -432,3 +432,8 @@ export async function markStaleTurnsInterrupted(): Promise<void> {
   exec(db, `UPDATE ai_conv_turns SET status = 'interrupted', error = COALESCE(error, 'O servidor foi reiniciado durante a execução.') WHERE status = 'running'`)
   persistirAgora()
 }
+
+/** Fusão de projetos (Projetos, na transação dela): as conversas do projeto `de` passam a `para`. */
+export function reatribuirProjetoNaTransacao(db: Conexao, de: number, para: number): void {
+  exec(db, 'UPDATE ai_conversations SET projectId = ? WHERE projectId = ?', [para, de])
+}

@@ -149,6 +149,12 @@ export async function createTask(
   return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId }
 }
 
+/** Fusão de projetos (Projetos, na transação dela): tarefas cronometradas e tags do projeto `de` passam a `para`. */
+export function reatribuirProjetoNaTransacao(db: Conexao, de: number, para: number): void {
+  run(db, 'UPDATE tasks SET projectId = ? WHERE projectId = ?', [para, de])
+  run(db, 'UPDATE tags SET projectId = ? WHERE projectId = ?', [para, de])
+}
+
 /**
  * Começa uma tarefa cronometrada encerrando as que estão rodando: invariante "no máximo uma ativa". As duas escritas
  * vão numa transação; se a criação falhar, a anterior continua rodando (antes, o canal fazia dois autocommits).

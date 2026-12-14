@@ -62,4 +62,13 @@ describe('arquitetura · propriedade dos dados', () => {
     assert.ok(us.some((x) => x.arquivo === 'server/entretenimento/repo.ts' && x.escreve.includes('ent_works')))
     assert.ok(us.some((x) => x.arquivo === 'server/projetos/repo.ts' && x.funcao === 'deleteProject' && x.escreveEmTx.includes('projects')))
   })
+
+  it('tabela num `${t}` de lista constante é resolvida (for…of sobre a lista, inclusive com ...OUTRA)', () => {
+    const f = (funcao: string): UsoDeFuncao | undefined => usos().find((x) => x.arquivo === 'server/projetos/repo.ts' && x.funcao === funcao)
+    // absorbProject: `UPDATE ${t}` sobre PROJECT_OWN_REF_TABLES (só tabelas de Projetos; as alheias vão pelos donos)
+    assert.ok(f('absorbProject')?.escreveEmTx.includes('project_milestones'))
+    assert.ok(!f('absorbProject')?.escreve.includes('todos'))
+    // projectRefCounts: `FROM ${t}` sobre PROJECT_REF_TABLES = [..., ...PROJECT_OWN_REF_TABLES, ...]
+    assert.deepEqual(['ai_usage', 'project_notes', 'todos'].filter((t) => f('projectRefCounts')?.le.includes(t)), ['ai_usage', 'project_notes', 'todos'])
+  })
 })

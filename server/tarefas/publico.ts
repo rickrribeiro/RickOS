@@ -9,6 +9,7 @@ export {
   getTodos,
   inserirTarefaDeProjetoNaTransacao,
   inserirTarefaNaTransacao,
+  reatribuirProjetoNaTransacao,
   vincularTarefaNaTransacao,
   type DbTodo,
   type NovaTarefa

@@ -181,6 +181,11 @@ export function vincularTarefaNaTransacao(db: Conexao, id: number, projectId: nu
   run(db, 'UPDATE todos SET projectId = ?, milestoneId = ? WHERE id = ?', [projectId, milestoneId, id])
 }
 
+/** Fusão de projetos (Projetos, na transação dela): os itens do projeto `de` passam a `para`. */
+export function reatribuirProjetoNaTransacao(db: Conexao, de: number, para: number): void {
+  run(db, 'UPDATE todos SET projectId = ? WHERE projectId = ?', [para, de])
+}
+
 export function definirMarcoDaTarefaNaTransacao(db: Conexao, id: number, milestoneId: number | null): void {
   run(db, 'UPDATE todos SET milestoneId = ? WHERE id = ?', [milestoneId, id])
 }

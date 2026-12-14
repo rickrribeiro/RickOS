@@ -5,10 +5,13 @@ import {
   concluirTarefaNaTransacao,
   definirMarcoDaTarefaNaTransacao,
   inserirTarefaDeProjetoNaTransacao,
+  reatribuirProjetoNaTransacao as reatribuirTarefasNaTransacao,
   vincularTarefaNaTransacao,
   type DbTodo
 } from '../tarefas/publico'
-import { getTasksForProject, type DbTaskWithTag } from '../timetracker/publico'
+import { getTasksForProject, reatribuirProjetoNaTransacao as reatribuirTempoNaTransacao, type DbTaskWithTag } from '../timetracker/publico'
+import { reatribuirProjetoNaTransacao as reatribuirConversasNaTransacao } from '../aiconv/publico'
+import { reatribuirProjetoDoUsoNaTransacao } from '../ia/uso'
 
 /**
  * Persistência de Projetos (projetos, repositórios de workspace, marcos, situação/próxima ação, histórico, ciclos,
@@ -184,19 +187,17 @@ export async function setProjectRepos(
   return getProjectRepos(projectId)
 }
 
-/** Tabelas com `projectId` (tudo o que pertence a um projeto). */
-const PROJECT_REF_TABLES = [
-  'todos',
-  'tasks',
-  'tags',
-  'project_milestones',
-  'project_cycles',
-  'project_events',
-  'project_notes',
-  'project_delegations',
-  'ai_conversations',
-  'ai_usage'
-] as const
+/** Tabelas de Projetos com `projectId` (a fusão move direto). */
+const PROJECT_OWN_REF_TABLES = ['project_milestones', 'project_cycles', 'project_events', 'project_notes', 'project_delegations'] as const
+
+/** Tabelas com `projectId` (tudo o que pertence a um projeto), para a contagem mostrada antes de incorporar. */
+const PROJECT_REF_TABLES = ['todos', 'tasks', 'tags', ...PROJECT_OWN_REF_TABLES, 'ai_conversations', 'ai_usage'] as const
+
+/**
+ * Tabelas de outros donos que apontam para o projeto: cada dono move as suas, na transação da fusão (tarefas: todos;
+ * timetracker: tasks e tags; promptRunner: ai_conversations; plataforma:ia: ai_usage).
+ */
+const REATRIBUIR_EM_OUTROS_DONOS = [reatribuirTarefasNaTransacao, reatribuirTempoNaTransacao, reatribuirConversasNaTransacao, reatribuirProjetoDoUsoNaTransacao] as const
 
 /** Quantas linhas de cada tabela apontam para o projeto (para mostrar antes de incorporar). */
 export async function projectRefCounts(projectId: number): Promise<Record<string, number>> {
@@ -246,10 +247,11 @@ export async function absorbProject(targetId: number, sourceId: number): Promise
   const texts = ABSORB_TEXT_FIELDS.map(([k, label]) => [label, source[k]] as const).filter(([, v]) => typeof v === 'string' && v.trim())
   await tx((c) => {
     const exec = (sql: string, params: (string | number | null)[]): void => void c.run(sql, params)
-    // Todas as tabelas da lista nascem em schema.ts, que roda no boot antes das migrações: não existe mais "tabela
+    // Todas essas tabelas nascem em schema.ts, que roda no boot antes das migrações: não existe mais "tabela
     // ausente". Qualquer erro aqui é falha real e desfaz a fusão inteira (antes um try/catch o engolia e o projeto
     // antigo era apagado deixando linhas órfãs).
-    for (const t of PROJECT_REF_TABLES) exec(`UPDATE ${t} SET projectId = ? WHERE projectId = ?`, [targetId, sourceId])
+    for (const t of PROJECT_OWN_REF_TABLES) exec(`UPDATE ${t} SET projectId = ? WHERE projectId = ?`, [targetId, sourceId])
+    for (const reatribuir of REATRIBUIR_EM_OUTROS_DONOS) reatribuir(c, sourceId, targetId)
     // configurações que o destino ainda não tem
     if (!target.claudeCommand && source.claudeCommand) exec('UPDATE projects SET claudeCommand = ? WHERE id = ?', [source.claudeCommand, targetId])
     if (target.workTagId == null && source.workTagId != null)

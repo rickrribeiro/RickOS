@@ -4,8 +4,10 @@
  *
  *   npx tsx scripts/arquitetura/dados.ts [--json <arquivo>]
  *
- * Detecta só SQL em literal (string/template) dentro de `server/`. SQL montado por concatenação com nome de
- * tabela variável (ex.: `PROJECT_REF_TABLES`) aparece pelo nome literal da lista, não pela instrução.
+ * Detecta só SQL em literal (string/template) dentro de `server/`. Nome de tabela num `${x}` do template é resolvido
+ * quando `x` é uma lista constante de textos do mesmo arquivo (`const L = ['a', ...OUTRA] as const`) ou a variável de um
+ * `for (const x of L)` sobre ela (ex.: `PROJECT_REF_TABLES` em absorbProject): a instrução conta para cada tabela
+ * da lista. Outras formas dinâmicas (concatenação, parâmetro de função) continuam invisíveis.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -52,9 +54,45 @@ export function usos(arquivos = arquivosDoRepo(raiz).filter((f) => f.startsWith(
       if (f.parent && ts.isVariableDeclaration(f.parent)) return f.parent.name.getText(src)
       return '(anônima)'
     }
+    // listas constantes de textos declaradas no arquivo: const L = ['a', 'b'] (com ou sem `as const`)
+    const listas = new Map<string, string[]>()
+    const coletarListas = (n: ts.Node): void => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.getCombinedNodeFlags(n.parent) & ts.NodeFlags.Const) {
+        let ini: ts.Expression = n.initializer
+        while (ts.isAsExpression(ini) || ts.isParenthesizedExpression(ini) || ts.isSatisfiesExpression(ini)) ini = ini.expression
+        if (ts.isArrayLiteralExpression(ini) && ini.elements.length) {
+          // textos literais e `...OUTRA` (lista declarada antes no arquivo)
+          const vals = ini.elements.map((e) => (ts.isStringLiteral(e) ? [e.text] : ts.isSpreadElement(e) && ts.isIdentifier(e.expression) ? listas.get(e.expression.text) : undefined))
+          if (vals.every((x) => x)) listas.set(n.name.text, vals.flat() as string[])
+        }
+      }
+      ts.forEachChild(n, coletarListas)
+    }
+    coletarListas(src)
+    /** Valores possíveis de `${nome}` no ponto `n`: a lista, ou a lista do `for (const nome of LISTA)` que envolve `n`. */
+    const valoresDe = (nome: string, n: ts.Node): string[] | null => {
+      for (let p = n.parent; p; p = p.parent) {
+        if (ts.isForOfStatement(p) && ts.isVariableDeclarationList(p.initializer) && p.initializer.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === nome)) {
+          return ts.isIdentifier(p.expression) ? (listas.get(p.expression.text) ?? null) : null
+        }
+      }
+      return listas.get(nome) ?? null
+    }
+    /** Texto do template com cada `${x}` resolvível trocado pelos valores possíveis (uma variante por valor). */
+    const variantes = (n: ts.TemplateExpression): string[] => {
+      let out = [n.getText(src)]
+      for (const sp of n.templateSpans) {
+        if (!ts.isIdentifier(sp.expression)) continue
+        const vals = valoresDe(sp.expression.text, n)
+        if (!vals) continue
+        const marca = '${' + sp.expression.text + '}'
+        out = out.flatMap((t) => vals.map((v) => t.split(marca).join(v)))
+      }
+      return out
+    }
     const visitar = (n: ts.Node): void => {
       if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
-        const txt = ts.isTemplateExpression(n) ? n.getText(src) : n.text
+        const txt = ts.isTemplateExpression(n) ? variantes(n).join('\n') : n.text
         const esc = [...txt.matchAll(RE_ESCRITA)].map((m) => m[1]).filter((t) => t in TABELAS)
         const lei = [...txt.matchAll(RE_LEITURA)].map((m) => m[1]).filter((t) => t in TABELAS)
         if (esc.length || lei.length) {

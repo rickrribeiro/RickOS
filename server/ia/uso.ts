@@ -1,4 +1,4 @@
-import { conexao, gravarAgora } from '../database/sql'
+import { conexao, gravarAgora, type Conexao } from '../database/sql'
 
 /** Registro de uso de tokens da IA (tabela `ai_usage`, dona: plataforma:ia). O hub `queries.ts` só reexporta. */
 export interface AiUsageInput {
@@ -35,4 +35,9 @@ export async function recordAiUsage(u: AiUsageInput): Promise<void> {
       u.isError ? 1 : 0
     ]
   )
+}
+
+/** Fusão de projetos (Projetos, na transação dela): o uso de IA atribuído ao projeto `de` passa a `para`. */
+export function reatribuirProjetoDoUsoNaTransacao(c: Conexao, de: number, para: number): void {
+  gravarAgora(c, 'UPDATE ai_usage SET projectId = ? WHERE projectId = ?', [para, de])
 }
