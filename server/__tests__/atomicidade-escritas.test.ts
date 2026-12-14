@@ -194,6 +194,20 @@ const investimento = (): Promise<financas.DbInvestment> => financas.createInvest
 const movimento = (externalId: string): financas.DbInvestmentMovement =>
   ({ externalId, externalInvestmentId: 'inv-sintetico', investmentName: 'fundo', investmentKind: 'fund', date: '2026-01-10', type: 'buy', movementType: 'buy', amount: 1, netAmount: 1, quantity: 1 }) as financas.DbInvestmentMovement
 
+describe('time tracker · começar uma tarefa', () => {
+  it('se a criação falhar, a que estava rodando continua rodando; sem falha, só a nova fica ativa', async () => {
+    // Antes da Fase 5b o canal tasks:start encerrava as ativas e criava a nova em dois autocommits: uma falha na
+    // criação deixava o cronômetro parado e nenhuma tarefa rodando.
+    const anterior = await timetracker.createTask('rodando', null, null, '2026-03-01T08:00:00.000Z')
+    await interrompido('BEFORE INSERT ON tasks', () => timetracker.startTask('nova', null, null, '2026-03-01T09:00:00.000Z'))
+    const nova = await timetracker.startTask('nova', null, null, '2026-03-01T09:00:00.000Z')
+    const ativas = await sql.ler((c) => c.all<{ id: number }>('SELECT id FROM tasks WHERE endTime IS NULL'))
+    assert.deepEqual(ativas, [{ id: nova.id }])
+    const fim = await sql.ler((c) => c.one<{ endTime: string }>('SELECT endTime FROM tasks WHERE id = ?', [anterior.id]))
+    assert.equal(fim?.endTime, '2026-03-01T09:00:00.000Z')
+  })
+})
+
 rodarCasos('atomicidade · finanças', [
   {
     nome: 'deleteCategory',

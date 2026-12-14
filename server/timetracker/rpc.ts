@@ -14,11 +14,8 @@ export function registerTimetrackerRpc(handle: Handle): void {
     getAll: () => repo.getAllTasks(),
     getForRange: (inicio, fim) => repo.getTasksForRange(inicio, fim),
     getActive: () => repo.getActiveTask(),
-    start: async (title, tagId, secondaryTagId, startTime, studyNodeId, projectId) => {
-      const now = startTime || new Date().toISOString()
-      await repo.stopAllActiveTasks(now)
-      return repo.createTask(title, tagId, secondaryTagId, now, null, studyNodeId ?? null, projectId ?? null)
-    },
+    start: (title, tagId, secondaryTagId, startTime, studyNodeId, projectId) =>
+      repo.startTask(title, tagId, secondaryTagId, startTime || new Date().toISOString(), studyNodeId ?? null, projectId ?? null),
     setProject: (taskId, projectId) => repo.setTaskProject(taskId, projectId),
     stop: async (id, endTime) => {
       const now = endTime || new Date().toISOString()

@@ -140,6 +140,32 @@ export async function createTask(
   return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId }
 }
 
+/**
+ * Começa uma tarefa cronometrada encerrando as que estão rodando: invariante "no máximo uma ativa". As duas escritas
+ * vão numa transação; se a criação falhar, a anterior continua rodando (antes, o canal fazia dois autocommits).
+ */
+export async function startTask(
+  title: string,
+  tagId: number | null,
+  secondaryTagId: number | null,
+  startTime: string,
+  studyNodeId: number | null = null,
+  projectId: number | null = null
+): Promise<DbTask> {
+  return tx((db) => {
+    run(db, 'UPDATE tasks SET endTime = ? WHERE endTime IS NULL', [startTime])
+    run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId) VALUES (?, ?, ?, ?, NULL, ?, ?)', [
+      title,
+      tagId,
+      secondaryTagId,
+      startTime,
+      studyNodeId,
+      projectId
+    ])
+    return { id: lastInsertId(db), title, tagId, secondaryTagId, startTime, endTime: null, studyNodeId, projectId }
+  })
+}
+
 /** Total focused minutes per study topic (from tasks linked to a study node). */
 export async function getStudyHoursByTopic(): Promise<StudyTopicHours[]> {
   const db = await conexao()
