@@ -127,21 +127,6 @@ import {
   deleteTrip,
   getTripDocuments,
   setTripDocument,
-  getSkills,
-  createSkill,
-  updateSkill,
-  deleteSkill,
-  toggleSkillFavorite,
-  importSkill,
-  getAgents,
-  createAgent,
-  updateAgent,
-  deleteAgent,
-  toggleAgentFavorite,
-  importAgent,
-  getExecutions,
-  createExecution,
-  deleteExecution,
   getStudyTopics,
   createStudyTopic,
   updateStudyTopic,
@@ -208,7 +193,26 @@ import {
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
-import type { DbTransaction, DbSkill, DbAgent, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
+import {
+  createAgent,
+  createExecution,
+  createSkill,
+  deleteAgent,
+  deleteExecution,
+  deleteSkill,
+  getAgents,
+  getExecutions,
+  getSkills,
+  importAgent,
+  importSkill,
+  toggleAgentFavorite,
+  toggleSkillFavorite,
+  updateAgent,
+  updateSkill,
+  type DbAgent,
+  type DbSkill
+} from './agentes/repo'
+import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
 import { syncGithubIssues, createIssueViaClaude } from './services/github'
 import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar } from './services/google'
 import { syncPluggy, syncPluggyInvestments, pluggyConfigured, createConnectToken, reclassifyInvestmentFlags } from './services/pluggy'

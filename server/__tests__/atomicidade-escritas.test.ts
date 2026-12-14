@@ -11,6 +11,7 @@ import { setConfig } from '../config'
 import * as dbm from '../database/db'
 import * as sql from '../database/sql'
 import * as q from '../database/queries'
+import * as agentes from '../agentes/repo'
 
 before(() => {
   dbm.closeDb()
@@ -90,7 +91,7 @@ rodarCasos('atomicidade · projetos e tags', [
     preparar: async () => {
       const p = await projeto()
       await q.setProjectRepos(p.id, [{ name: 'a', path: '/caminho/sintetico/a', githubRepoUrl: null }])
-      await q.createAgent('agente', null, null, 'prompt', '[]', '[]', p.id)
+      await agentes.createAgent('agente', null, null, 'prompt', '[]', '[]', p.id)
       return () => q.deleteProject(p.id)
     }
   },
@@ -440,8 +441,8 @@ rodarCasos('atomicidade · sincronizações e registros', [
     nome: 'createExecution (uso das skills)',
     gatilho: 'BEFORE UPDATE OF usageCount ON skills',
     preparar: async () => {
-      const s = await q.createSkill('skill', null, null, '[]', 'conteúdo')
-      return () => q.createExecution(null, JSON.stringify([s.id]), 'pedido', 'prompt final', null)
+      const s = await agentes.createSkill('skill', null, null, '[]', 'conteúdo')
+      return () => agentes.createExecution(null, JSON.stringify([s.id]), 'pedido', 'prompt final', null)
     }
   },
   {
