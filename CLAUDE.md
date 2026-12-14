@@ -184,3 +184,5 @@ App pessoal de um usuário só: o processo tem que ser proporcional. Priorize en
 * `docs/memoria/`: Memória Pessoal (guia, arquitetura, inventário de IA, matriz de integração, tracker).
 * `docs/links/`: Links V2 (central de navegação): auditoria, arquitetura, decisões ADR-L*, backlog L0–L8, critérios de aceite, integração com Safari e progresso. PoC isolado em `experiments/safari-capture-poc/` (fora de produção).
 * `docs/ROADMAP_RICKOS.md`: formato do arquivo de roadmap que a Central de Projetos lê de cada repositório.
+* `docs/desenvolvimento.md`: `verificar` (camada rápida + relacionados), camadas da suíte (`scripts/testes/camadas.ts`) e vagas de tarefas pesadas.
+* `docs/compute/`: Fase 6C (inventário de recursos, avaliação do Pueue, script de medição de máquina e critérios para execução remota).
