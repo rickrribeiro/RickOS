@@ -112,10 +112,7 @@ const GRUPOS_BASE: NavGroup[] = [
     labelKey: 'nav.group.ai',
     groupIcon: 'ai',
     items: [
-      { id: 'ai-skills', labelKey: 'nav.page.ai-skills', icon: 'skills' },
-      { id: 'ai-agents', labelKey: 'nav.page.ai-agents', icon: 'agents' },
-      { id: 'ai-runner', labelKey: 'nav.page.ai-runner', icon: 'runner' },
-      { id: 'ai-history', labelKey: 'nav.page.ai-history', icon: 'history' }
+      { id: 'ai-runner', labelKey: 'nav.page.ai-runner', icon: 'runner' }
     ]
   },
   { key: '', labelKey: null, items: [{ id: 'jarvis', labelKey: 'nav.page.jarvis', icon: 'jarvis' }] },

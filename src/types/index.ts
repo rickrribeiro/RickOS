@@ -810,10 +810,7 @@ export type PaginaLegada =
   // Jarvis
   | 'jarvis'
   // IA
-  | 'ai-skills'
-  | 'ai-agents'
   | 'ai-runner'
-  | 'ai-history'
   // Configurações
   | 'settings'
   | 'links'

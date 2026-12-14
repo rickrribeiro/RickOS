@@ -44,10 +44,7 @@ const WorktreesPage = paginaPreguicosa(() => import('./modules/projects/pages/Wo
 const MemoryPage = paginaPreguicosa(() => import('./modules/memory/pages/MemoryPage').then((m) => m.MemoryPage))
 const SettingsPage = paginaPreguicosa(() => import('./modules/settings/pages/SettingsPage').then((m) => m.SettingsPage))
 const LinksPage = paginaPreguicosa(() => import('./modules/links/pages/LinksPage').then((m) => m.LinksPage))
-const SkillsPage = paginaPreguicosa(() => import('./modules/ai/pages/SkillsPage').then((m) => m.SkillsPage))
-const AgentsPage = paginaPreguicosa(() => import('./modules/ai/pages/AgentsPage').then((m) => m.AgentsPage))
 const PromptRunnerPage = paginaPreguicosa(() => import('./modules/ai/pages/PromptRunnerPage').then((m) => m.PromptRunnerPage))
-const HistoryPage = paginaPreguicosa(() => import('./modules/ai/pages/HistoryPage').then((m) => m.HistoryPage))
 const JarvisPage = paginaPreguicosa(() => import('./modules/jarvis/pages/JarvisPage').then((m) => m.JarvisPage))
 const FinanceDashboardPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.FinanceDashboardPage))
 const TransactionsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.TransactionsPage))
@@ -91,10 +88,7 @@ const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   'flight-monitor': FlightMonitorPage,
   destinations: DestinationsPage,
   itinerary: ItineraryPage,
-  'ai-skills': SkillsPage,
-  'ai-agents': AgentsPage,
   'ai-runner': PromptRunnerPage,
-  'ai-history': HistoryPage,
   jarvis: JarvisPage,
   settings: SettingsPage,
   links: LinksPage
