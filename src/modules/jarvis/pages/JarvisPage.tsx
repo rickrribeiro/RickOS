@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTodoStore } from '../../todo/store/todoStore'
-import { useHabitStore } from '../../habits/store/habitStore'
+import { useHabitosDoDia } from '../../habits/publico'
 import { useCalendarStore } from '../../calendar/store/calendarStore'
 import { useTripStore } from '../../travel/store/tripStore'
 import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/dates'
@@ -86,7 +86,7 @@ const ACTIONS: QuickAction[] = [
 
 export function JarvisPage(): React.ReactElement {
   const { todos, refresh: rT } = useTodoStore()
-  const { habits, refresh: rH } = useHabitStore()
+  const { habits, refresh: rH } = useHabitosDoDia()
   const { upcoming, refresh: rC } = useCalendarStore()
   const { trips, refresh: rTr } = useTripStore()
 

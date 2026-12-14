@@ -9,7 +9,7 @@ import { NewsCard } from '../../news/NewsCard'
 import '../../projects/worktrees.css'
 import { useTaskStore } from '../../timetracker/store/taskStore'
 import { useTodoStore } from '../../todo/store/todoStore'
-import { useHabitStore } from '../../habits/store/habitStore'
+import { useHabitosDoDia } from '../../habits/publico'
 import { useGithubStore } from '../../projects/store/githubStore'
 import { useCalendarStore } from '../../calendar/store/calendarStore'
 import { UpcomingMeetings, fmtEventTime } from '../../calendar/components/UpcomingMeetings'
@@ -32,7 +32,7 @@ export function HomePage(): React.ReactElement {
   const { setPage } = useUIStore()
   const { activeTask, refreshActive } = useTaskStore()
   const { todos, refresh: refreshTodos } = useTodoStore()
-  const { habits, isDone, refresh: refreshHabits } = useHabitStore()
+  const { habits, isDone, refresh: refreshHabits } = useHabitosDoDia()
   const { issues, refresh: refreshIssues } = useGithubStore()
   const { upcoming, refresh: refreshEvents } = useCalendarStore()
   const { transactions, refresh: refreshFinance } = useFinanceStore()

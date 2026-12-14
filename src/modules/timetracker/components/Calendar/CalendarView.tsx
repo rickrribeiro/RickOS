@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { DailyStats } from '@/types'
 import { localDateStr, localDayStartISO } from '@/utils/dates'
-import { useHabitStore } from '../../../habits/store/habitStore'
+import { useHabitosDoDia } from '../../../habits/publico'
 import { useContactStore } from '../../../crm/store/contactStore'
 import { t } from '../../../../i18n'
 
@@ -70,7 +70,7 @@ export function CalendarView({
   }, [year, month])
 
   // Today's habits (always "today", independent of the month being viewed)
-  const { habits, isDone, refresh: refreshHabits } = useHabitStore()
+  const { habits, isDone, refresh: refreshHabits } = useHabitosDoDia()
   useEffect(() => {
     refreshHabits()
   }, [])
