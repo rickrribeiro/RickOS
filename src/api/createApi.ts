@@ -1,4 +1,5 @@
 import { clienteDe } from './contratos'
+import { contratoNotifications } from '../../shared/contratos/notificacoes'
 import { contratoClaudeSkills, contratoConv } from '../../shared/promptRunnerContrato'
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
 import { apisDosModulos } from '../modulos'
@@ -144,15 +145,7 @@ export function createApi() {
       searchHistory: () => invoke('stays:searchHistory'),
       addSearchHistory: (filters: string) => invoke('stays:addSearchHistory', filters)
     },
-    notifications: {
-      list: (limit?: number) => invoke('notifications:list', limit),
-      unreadCount: () => invoke('notifications:unreadCount'),
-      create: (n: { title: string; body?: string; source?: string; page?: string | null }) => invoke('notifications:create', n),
-      markRead: (id: number, read?: boolean) => invoke('notifications:markRead', id, read),
-      markAllRead: (scope?: 'claude' | 'other') => invoke('notifications:markAllRead', scope),
-      delete: (id: number) => invoke('notifications:delete', id),
-      clear: (onlyRead?: boolean, scope?: 'claude' | 'other') => invoke('notifications:clear', onlyRead, scope)
-    },
+    notifications: clienteDe(contratoNotifications),
     // Settings (key-value)
     settings: {
       get: (key: string) => invoke('settings:get', key),

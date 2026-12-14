@@ -155,15 +155,7 @@ declare global {
         searchHistory: () => Promise<StaySearchHistory[]>
         addSearchHistory: (filters: string) => Promise<void>
       }
-      notifications: {
-        list: (limit?: number) => Promise<AppNotification[]>
-        unreadCount: () => Promise<number>
-        create: (n: AppNotificationInput) => Promise<AppNotification | null>
-        markRead: (id: number, read?: boolean) => Promise<void>
-        markAllRead: (scope?: NotificationScope) => Promise<void>
-        delete: (id: number) => Promise<void>
-        clear: (onlyRead?: boolean, scope?: NotificationScope) => Promise<void>
-      }
+      notifications: import('../../shared/contratos/rpc').ClienteDe<typeof import('../../shared/contratos/notificacoes').contratoNotifications.canais>
       settings: {
         get: (key: string) => Promise<string | null>
         set: (key: string, value: string) => Promise<void>

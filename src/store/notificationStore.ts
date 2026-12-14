@@ -32,7 +32,9 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       window.api.notifications.list(100),
       window.api.notifications.unreadCount()
     ])
-    set({ items, unread, loaded: true })
+    // `page` vem do servidor como texto; quem cria a notificação grava um id de página do app (página desconhecida
+    // ao clicar cai no fallback da navegação)
+    set({ items: items as AppNotification[], unread, loaded: true })
   },
 
   // Otimista: atualiza a UI na hora; o evento 'notifications:updated' reconcilia depois.

@@ -10,7 +10,9 @@ import { substituirBanco } from './database/substituicao'
 import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
 import { getSetting, setSetting, getAllSettings } from './configuracoes'
 import { getAiUsage } from './ia/uso'
-import { getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, deleteNotification, clearNotifications } from './services/notifications'
+import { registrarContrato } from './contratos'
+import { implementacaoDasNotificacoes } from './services/notificationsRpc'
+import { contratoNotifications } from '../shared/contratos/notificacoes'
 import { getAiChamadas, getAiChamada, setAiChamadaModelo, setAiChamadaMotor, setAiChamadaPrompt } from './ia/chamadas'
 import { getStayFavorites, addStayFavorite, removeStayFavorite, getStayWatches, addStayWatch, updateStayWatchPrice, removeStayWatch, getStayPriceHistory, addStayPricePoint, getStaySearchHistory, addStaySearchHistory } from './viagens/repo'
 import { getStudyTopics, createStudyTopic, updateStudyTopic, deleteStudyTopic, getStudyNodes, getAllStudyNodes, getAllStudyNotes, createStudyNode, updateStudyNode, deleteStudyNode, moveStudyNode, reorderStudyNode, getStudyNote, saveStudyNote, getStudyFlashcards, getDueFlashcards, createStudyFlashcard, updateStudyFlashcard, deleteStudyFlashcard, reviewStudyFlashcard, getStudyReviewCountsByDay, getStudyQuizAttempts, createStudyQuizAttempt, getStudyBundle, importStudyBundle } from './estudos/topicos'
@@ -18,7 +20,6 @@ import { getProjects, getProjectRepos } from './projetos/repo'
 import { getAccountReservedHistory } from './financas/repo'
 import { setServerLocale, tt } from './i18n'
 import type { DbAiChamada } from './ia/chamadas'
-import type { NotificationInput, NotificationScope } from './services/notifications'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbStayFavorite, DbStayWatch, DbStayPricePoint } from './viagens/repo'
 import type { StudyBundle } from './estudos/topicos'
@@ -46,7 +47,7 @@ import { legacySecrets } from './configuracoes'
 import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, newsReadingEvidence, setNewsCategories } from './services/news'
 import { ligarEvidenciaDasNoticias } from './memory/integrations'
 import { broadcast } from './events'
-import { notify, notificationsChanged } from './services/notifications'
+import { notify } from './services/notifications'
 import { repoTargets, repoTargetsFrom, localTargets, isWorkspace } from './services/projectRepos'
 import { checkProjectRadar } from './services/projectHub'
 import { recoverDelegations } from './services/delegation'
@@ -274,25 +275,8 @@ ipcMain.handle('stays:addSearchHistory', (_, filters: string) => addStaySearchHi
 // Automações (regras + agentes agendados): módulo automacoes (server/automacoes/manifesto.ts).
 
 // ── Notificações (sino da sidebar) ────────────────────────────────────────────
-ipcMain.handle('notifications:list', (_, limit?: number) => getNotifications(limit ?? 100))
-ipcMain.handle('notifications:unreadCount', () => getUnreadNotificationCount())
-ipcMain.handle('notifications:create', (_, n: NotificationInput) => notify(n))
-ipcMain.handle('notifications:markRead', async (_, id: number, read?: boolean) => {
-  await markNotificationRead(id, read !== false)
-  notificationsChanged()
-})
-ipcMain.handle('notifications:markAllRead', async (_, scope?: NotificationScope) => {
-  await markAllNotificationsRead(scope)
-  notificationsChanged()
-})
-ipcMain.handle('notifications:delete', async (_, id: number) => {
-  await deleteNotification(id)
-  notificationsChanged()
-})
-ipcMain.handle('notifications:clear', async (_, onlyRead?: boolean, scope?: NotificationScope) => {
-  await clearNotifications(!!onlyRead, scope)
-  notificationsChanged()
-})
+// canais `notifications:*`: contrato em shared/contratos/notificacoes.ts (implementação: server/services/notificationsRpc.ts)
+registrarContrato((channel, fn) => ipcMain.handle(channel, fn), contratoNotifications, implementacaoDasNotificacoes())
 
 
 // OCR/extração de imagem para o Inbox: salva a imagem num arquivo temporário e pede
