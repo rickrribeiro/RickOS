@@ -1,0 +1,1 @@
+../../../server/habitos/CLAUDE.md
