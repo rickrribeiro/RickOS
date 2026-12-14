@@ -1,0 +1,109 @@
+/**
+ * CLI da análise de erros em runtime (Fase 7.1; usada pela skill /analisar-logs; docs/operacao/erros-em-runtime.md).
+ * Pasta de dados: a mesma regra do servidor (RICKOS_ENV / RICKOS_DATA_DIR, server/ambiente.ts). Só lê e altera
+ * `<pasta de dados>/logs/erros/`.
+ *
+ *   npm run -s erros -- preparar [--todos] [--json]   fecha o ativo, congela o lote e mostra os grupos
+ *   npm run -s erros -- resumo [--todos] [--json]     grupos pendentes do lote congelado
+ *   npm run -s erros -- issue <fp> --titulo "..." --corpo-arquivo <arquivo> [--repo dono/repo]
+ *                                                     cria a issue (gh) e, confirmada, limpa o grupo
+ *   npm run -s erros -- concluir <fp> --desfecho esperado|externo
+ *                                                     grupo sem issue: limpa as linhas dele
+ *   npm run -s erros -- estado                        pasta, arquivos e o lote congelado
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFile } from 'node:child_process'
+import { ambiente, dataDir } from '../../server/config'
+import { ATIVO, arquivoProprio, listarLotes, pastaDeErros } from '../../server/erros/armazenamento'
+import { agrupar, concluirGrupo, criarIssueEConcluir, estadoDaAnalise, prepararAnalise, resumoEmTexto, type Desfecho, type ExecutorGh } from '../../server/erros/analise'
+
+const args = process.argv.slice(2)
+const cmd = args[0]
+const flag = (n: string): boolean => args.includes(`--${n}`)
+const opcao = (n: string): string | undefined => {
+  const i = args.indexOf(`--${n}`)
+  return i >= 0 ? args[i + 1] : undefined
+}
+
+const gh: ExecutorGh = (a) =>
+  new Promise((resolve) => {
+    execFile('gh', a, { timeout: 60_000, maxBuffer: 1024 * 1024 }, (e, saida, erro) => {
+      const codigo = e ? (typeof (e as { code?: unknown }).code === 'number' ? ((e as { code: number }).code) : 1) : 0
+      resolve({ codigo, saida: String(saida), erro: String(erro) })
+    })
+  })
+
+function mostrar(pasta: string, todos: boolean, json: boolean): void {
+  const e = estadoDaAnalise(pasta)
+  if (!e) {
+    console.log('Nenhuma análise preparada. Rode: npm run -s erros -- preparar')
+    return
+  }
+  const r = agrupar(pasta, e)
+  if (json) console.log(JSON.stringify(r, null, 1))
+  else console.log(resumoEmTexto(r, todos ? Number.MAX_SAFE_INTEGER : 30))
+}
+
+async function main(): Promise<number> {
+  const pasta = pastaDeErros(dataDir())
+  console.error(`[erros] ambiente: ${ambiente()} · pasta: logs/erros da pasta de dados desse ambiente`)
+  switch (cmd) {
+    case 'preparar': {
+      const e = prepararAnalise(pasta)
+      console.error(`[erros] lote congelado: ${e.lotes.length} arquivo(s), ${e.lotes.reduce((s, l) => s + l.bytes, 0)} bytes`)
+      mostrar(pasta, flag('todos'), flag('json'))
+      return 0
+    }
+    case 'resumo':
+      mostrar(pasta, flag('todos'), flag('json'))
+      return 0
+    case 'issue': {
+      const fp = args[1] ?? ''
+      const titulo = opcao('titulo')
+      const corpoArq = opcao('corpo-arquivo')
+      if (!titulo || !corpoArq) {
+        console.error('uso: issue <fp> --titulo "..." --corpo-arquivo <arquivo> [--repo dono/repo]')
+        return 2
+      }
+      const corpo = fs.readFileSync(corpoArq, 'utf8')
+      const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-issue-')), 'corpo.md')
+      try {
+        const r = await criarIssueEConcluir(pasta, { fp, titulo, corpo, repo: opcao('repo') }, gh, tmp)
+        console.log(`issue criada: ${r.url} · linhas removidas: ${r.removidas}`)
+        return 0
+      } finally {
+        fs.rmSync(path.dirname(tmp), { recursive: true, force: true })
+      }
+    }
+    case 'concluir': {
+      const desfecho = opcao('desfecho') as Desfecho | undefined
+      if (desfecho !== 'esperado' && desfecho !== 'externo') {
+        console.error('uso: concluir <fp> --desfecho esperado|externo  (com issue, use o comando "issue")')
+        return 2
+      }
+      console.log(`grupo concluído (${desfecho}) · linhas removidas: ${concluirGrupo(pasta, args[1] ?? '', desfecho)}`)
+      return 0
+    }
+    case 'estado': {
+      const ativo = arquivoProprio(pasta, ATIVO)
+      const lotes = listarLotes(pasta)
+      const e = estadoDaAnalise(pasta)
+      console.log(`ativo: ${ativo ? `${ativo.size} bytes` : 'vazio'} · lotes fechados: ${lotes.length} (${lotes.reduce((s, l) => s + l.bytes, 0)} bytes)`)
+      console.log(e ? `análise congelada em ${e.criadoEm}: ${e.lotes.length} lote(s), ${Object.keys(e.concluidos).length} grupo(s) concluído(s)` : 'nenhuma análise congelada')
+      return 0
+    }
+    default:
+      console.error('comandos: preparar | resumo | issue | concluir | estado (ver o topo de scripts/erros/analisar-logs.ts)')
+      return 2
+  }
+}
+
+main().then(
+  (c) => process.exit(c),
+  (e) => {
+    console.error(`[erros] falhou: ${e instanceof Error ? e.message : String(e)}`)
+    process.exit(1)
+  }
+)

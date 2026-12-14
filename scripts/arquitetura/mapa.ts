@@ -33,10 +33,12 @@ export const MODULOS: Modulo[] = [
   // ── plataforma ──
   { id: 'plataforma:banco', categoria: 'plataforma', caminhos: ['server/database/'] },
   // base do servidor: ambiente, configuração, permissões, segurança e cifra; não depende do banco (o banco depende dela)
-  { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/arquivosSeguros.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/processos.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts'] },
+  { id: 'plataforma:base', categoria: 'plataforma', caminhos: ['server/ambiente.ts', 'server/arquivosSeguros.ts', 'server/build.ts', 'server/config.ts', 'server/events.ts', 'server/exigirRuntimeNoBoot.ts', 'server/permissoes.ts', 'server/processos.ts', 'server/runtime.ts', 'server/seguranca.ts', 'server/services/secrets.ts', 'server/erros/registro.ts', 'server/erros/armazenamento.ts', 'server/erros/classificar.ts', 'shared/erros/'] },
   // serviços do servidor que usam o banco: configurações chave-valor, notificações, backup
   { id: 'plataforma:servidor', categoria: 'plataforma', caminhos: ['server/configuracoes.ts', 'server/confirmacaoLocal.ts', 'server/jobs.ts', 'server/services/notifications.ts', 'server/services/notificationsRpc.ts', 'server/backup/', 'shared/backup.ts', 'server/__tests__/'] },
   { id: 'plataforma:contratos', categoria: 'plataforma', caminhos: ['shared/contratos/', 'shared/modulos/', 'server/contratos.ts', 'server/manifesto.ts', 'src/api/contratos.ts', 'src/modulos/tipos.ts'] },
+  // erros em runtime (Fase 7.1): o gravador é base (banco, jobs e RPC registram falhas); análise, CLI e skill ficam no módulo
+  { id: 'erros', categoria: 'plataforma', caminhos: ['server/erros/', 'scripts/erros/', 'src/utils/registroDeErros.ts', 'docs/operacao/erros-em-runtime.md', '.claude/skills/analisar-logs/'] },
   { id: 'plataforma:i18n', categoria: 'plataforma', caminhos: ['server/i18n/', 'src/i18n/', 'shared/i18n.ts'] },
   { id: 'plataforma:ia', categoria: 'plataforma', caminhos: ['server/ia/', 'server/services/claude.ts', 'shared/prompts/definicao.ts', 'shared/prompts/motores.ts', 'shared/prompts/padroes.ts', 'shared/prompts/README.md', 'shared/prompts/ia/', 'shared/chatgpt.ts', 'shared/telemetriaDeAgentes.ts', 'shared/ia.ts'] },
   { id: 'plataforma:front', categoria: 'plataforma', caminhos: ['src/api/', 'src/components/', 'src/icons/', 'src/store/', 'src/styles/', 'src/utils/', 'src/index.css', 'src/modules/_shared/', 'shared/recargaDeChunk.ts'] },
