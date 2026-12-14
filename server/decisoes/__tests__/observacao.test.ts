@@ -2,7 +2,7 @@
 // temporários; Claude e Codex FALSOS; o hook de observação de verdade (scripts/decisoes/rickos-observacao.mjs) com
 // payloads DERIVADOS DA DOCUMENTAÇÃO (não validados). Nada real.
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
@@ -84,11 +84,27 @@ const esperar = async (f: () => Promise<boolean>, ms = 8000): Promise<void> => {
     await new Promise((r) => setTimeout(r, 40))
   }
 }
-/** O hook DE VERDADE, como o agente o chamaria. */
-function hook(motor: 'claude' | 'codex', payload: Record<string, unknown>): void {
-  const r = spawnSync(process.execPath, [path.join(process.env.RICKOS_DATA_DIR!, 'hooks', 'rickos-observacao.mjs'), '--motor', motor, '--config', arqCentral], { input: JSON.stringify(payload), encoding: 'utf8', timeout: 5000 })
-  assert.equal(r.status, 0)
-  assert.equal(r.stdout, '', 'o hook nunca escreve no stdout')
+/**
+ * O hook DE VERDADE, como o agente o chamaria. Assíncrono de propósito: o servidor roda neste mesmo processo, e um
+ * spawnSync bloquearia o loop de eventos: o hook só terminava pelo próprio timeout de 1,5 s, sem resposta, e o evento
+ * era processado depois (custava ~1,5 s por chamada e escondia se o servidor respondia).
+ */
+function hook(motor: 'claude' | 'codex', payload: Record<string, unknown>): Promise<void> {
+  return new Promise((res, rej) => {
+    const c = spawn(process.execPath, [path.join(process.env.RICKOS_DATA_DIR!, 'hooks', 'rickos-observacao.mjs'), '--motor', motor, '--config', arqCentral], { stdio: ['pipe', 'pipe', 'ignore'] })
+    let out = ''
+    c.stdout!.on('data', (d) => (out += d))
+    c.on('close', (code) => {
+      try {
+        assert.equal(code, 0)
+        assert.equal(out, '', 'o hook nunca escreve no stdout')
+        res()
+      } catch (e) {
+        rej(e)
+      }
+    })
+    c.stdin!.end(JSON.stringify(payload))
+  })
 }
 /** Duas invocações simultâneas (o mesmo hook registrado em dois lugares). */
 function hookAsync(motor: 'claude' | 'codex', payload: Record<string, unknown>): Promise<void> {
@@ -142,33 +158,33 @@ describe('credenciais da Central', () => {
 describe('sessões externas pelos hooks (cenários 1, 2 e 12)', () => {
   it('Claude: sessão aparece com projeto resolvido; fim de turno deixa ociosa; fim de sessão conclui', async () => {
     const id = '33333333-4444-4555-8666-777777777777'
-    hook('claude', { hook_event_name: 'SessionStart', session_id: id, cwd: PROJETO_DIR, source: 'startup', transcript_path: '/x/y.jsonl' })
+    await hook('claude', { hook_event_name: 'SessionStart', session_id: id, cwd: PROJETO_DIR, source: 'startup', transcript_path: '/x/y.jsonl' })
     await esperar(async () => (await sessao('claude', id))?.estadoObservado === 'ativa')
     const s = (await sessao('claude', id))!
     assert.equal(s.origem, 'externa')
     assert.ok(s.projetoId, 'projeto resolvido pela pasta')
-    hook('claude', { hook_event_name: 'UserPromptSubmit', session_id: id, cwd: PROJETO_DIR, prompt: 'SEGREDO-SINTETICO-DO-PROMPT' })
+    await hook('claude', { hook_event_name: 'UserPromptSubmit', session_id: id, cwd: PROJETO_DIR, prompt: 'SEGREDO-SINTETICO-DO-PROMPT' })
     await esperar(async () => (await sessao('claude', id))?.estadoObservado === 'executando')
-    hook('claude', { hook_event_name: 'Stop', session_id: id, cwd: PROJETO_DIR, last_assistant_message: 'SEGREDO-SINTETICO-DA-RESPOSTA' })
+    await hook('claude', { hook_event_name: 'Stop', session_id: id, cwd: PROJETO_DIR, last_assistant_message: 'SEGREDO-SINTETICO-DA-RESPOSTA' })
     await esperar(async () => (await sessao('claude', id))?.estadoObservado === 'ociosa')
-    hook('claude', { hook_event_name: 'SessionEnd', session_id: id, cwd: PROJETO_DIR, reason: 'prompt_input_exit' })
+    await hook('claude', { hook_event_name: 'SessionEnd', session_id: id, cwd: PROJETO_DIR, reason: 'prompt_input_exit' })
     await esperar(async () => (await sessao('claude', id))?.estadoObservado === 'concluida')
   })
 
   it('Codex: sessão externa aparece; pedido de permissão vira "aguardando interação"', async () => {
-    hook('codex', { hook_event_name: 'SessionStart', session_id: 'codex-ext-1', cwd: PROJETO_DIR })
+    await hook('codex', { hook_event_name: 'SessionStart', session_id: 'codex-ext-1', cwd: PROJETO_DIR })
     await esperar(async () => (await sessao('codex', 'codex-ext-1'))?.estadoObservado === 'ativa')
-    hook('codex', { hook_event_name: 'PermissionRequest', session_id: 'codex-ext-1', cwd: PROJETO_DIR, tool_input: { command: 'SEGREDO' } })
+    await hook('codex', { hook_event_name: 'PermissionRequest', session_id: 'codex-ext-1', cwd: PROJETO_DIR, tool_input: { command: 'SEGREDO' } })
     await esperar(async () => (await sessao('codex', 'codex-ext-1'))?.estadoObservado === 'aguardando-interacao')
     assert.equal((await sessao('codex', 'codex-ext-1'))!.origem, 'externa')
   })
 
   it('interrupção não vira sucesso, nem depois do fim da sessão', async () => {
     const id = '44444444-5555-4666-8777-888888888888'
-    for (const e of ['SessionStart', 'UserPromptSubmit', 'Interrupt']) hook('claude', { hook_event_name: e, session_id: id })
+    for (const e of ['SessionStart', 'UserPromptSubmit', 'Interrupt']) await hook('claude', { hook_event_name: e, session_id: id })
     await esperar(async () => (await sessao('claude', id))?.estadoObservado === 'interrompida')
     await new Promise((r) => setTimeout(r, 30))
-    hook('claude', { hook_event_name: 'SessionEnd', session_id: id })
+    await hook('claude', { hook_event_name: 'SessionEnd', session_id: id })
     await esperar(async () => (await sessao('claude', id))?.eventos === 4)
     assert.equal((await sessao('claude', id))!.estadoObservado, 'interrompida')
   })
