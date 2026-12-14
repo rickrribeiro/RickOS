@@ -1,12 +1,5 @@
-import {
-  getSetting,
-  setSetting,
-  replaceGithubIssues,
-  upsertGithubIssues,
-  getGithubIssues,
-  markIssueOnGithub,
-  DbGithubIssue
-} from '../database/queries'
+import { getSetting, setSetting } from '../database/queries'
+import { replaceGithubIssues, upsertGithubIssues, getGithubIssues, markIssueOnGithub, DbGithubIssue } from '../projetos/issues'
 import { spawn } from 'child_process'
 import os from 'os'
 import path from 'path'

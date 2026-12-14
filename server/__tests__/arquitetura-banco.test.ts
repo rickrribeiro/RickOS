@@ -86,7 +86,8 @@ const CONTROLE_TX_PERMITIDO: Record<string, string> = {
 const EXCECOES_AUTOCOMMIT: Record<string, number> = {
   'server/automacoes/agendados.ts': 1, // agendamento: marca antes da IA; Inbox e notificação são o desfecho (jobs.test.ts)
   'server/automacoes/regras.ts': 1, // regra: notificação, Inbox e lastFiredAt são avisos independentes (jobs.test.ts)
-  'server/database/queries.ts': 2, // poda idempotente de notificações e do histórico de busca de hospedagem
+  'server/database/queries.ts': 1, // poda idempotente de notificações
+  'server/viagens/repo.ts': 1, // poda idempotente do histórico de busca de hospedagem
   'server/memory/jobs.ts': 2, // desfecho do job depois do I/O (sucesso/falha); reconciliação cobre a queda
   'server/memory/agent.ts': 2 // desfecho do lote por produtor depois da IA (sucesso/falha)
 }

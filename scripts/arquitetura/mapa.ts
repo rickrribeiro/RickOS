@@ -45,7 +45,7 @@ export const MODULOS: Modulo[] = [
   { id: 'agentes', categoria: 'dominio', caminhos: ['server/agentes/', 'src/modules/agentes/', 'shared/agentes'] },
   { id: 'automacoes', categoria: 'dominio', caminhos: ['server/automacoes/', 'src/modules/automations/', 'shared/automacoes', 'shared/prompts/automacoes/'] },
   { id: 'braindump', categoria: 'dominio', caminhos: ['src/modules/braindump/', 'shared/prompts/braindump/'] },
-  { id: 'calendario', categoria: 'dominio', caminhos: ['src/modules/calendar/', 'server/services/google.ts'] },
+  { id: 'calendario', categoria: 'dominio', caminhos: ['server/calendario/', 'src/modules/calendar/', 'server/services/google.ts'] },
   { id: 'entretenimento', categoria: 'dominio', caminhos: ['server/entretenimento/', 'src/modules/entretenimento/', 'shared/entretenimento', 'shared/prompts/entretenimento/', 'docs/entretenimento.md'] },
   { id: 'estudos', categoria: 'dominio', caminhos: ['server/estudos/', 'src/modules/estudos/', 'shared/estudos', 'shared/prompts/estudos/', 'shared/aulaRica.ts', 'shared/aprovacaoCurriculo.ts', 'shared/autoriaExterna.ts', 'shared/briefingEstudo.ts', 'shared/calibracaoInicial.ts', 'shared/granularidade.ts', 'shared/planejamentoV2.ts', 'docs/estudos.md', 'docs/studies/'] },
   { id: 'financas', categoria: 'dominio', caminhos: ['shared/financas', 'server/financas/', 'src/modules/finance/', 'shared/finance.ts', 'shared/prompts/financas/', 'server/services/pluggy.ts', 'server/services/financeRules.ts', 'server/services/financeRuleSuggestions.ts', 'server/services/recurring.ts', 'server/services/refunds.ts'] },
@@ -60,7 +60,7 @@ export const MODULOS: Modulo[] = [
   { id: 'configuracoes', categoria: 'dominio', caminhos: ['src/modules/settings/'] },
   { id: 'tarefas', categoria: 'dominio', caminhos: ['server/tarefas/', 'src/modules/todo/', 'src/modules/inbox/', 'shared/tarefas', 'shared/prompts/inbox/'] },
   { id: 'timetracker', categoria: 'dominio', caminhos: ['server/timetracker/', 'src/modules/timetracker/', 'shared/timetracker'] },
-  { id: 'viagens', categoria: 'dominio', caminhos: ['src/modules/travel/', 'src/modules/travel-stays/', 'shared/prompts/viagens/'] },
+  { id: 'viagens', categoria: 'dominio', caminhos: ['server/viagens/', 'src/modules/travel/', 'src/modules/travel-stays/', 'shared/prompts/viagens/'] },
   // ── integradores ──
   { id: 'home', categoria: 'integrador', caminhos: ['src/modules/home/', 'shared/prompts/home/'] },
   { id: 'jarvis', categoria: 'integrador', caminhos: ['src/modules/jarvis/', 'shared/prompts/assistente/'] },

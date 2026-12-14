@@ -11,6 +11,9 @@ import { setConfig } from '../config'
 import * as dbm from '../database/db'
 import * as sql from '../database/sql'
 import * as q from '../database/queries'
+import * as viagens from '../viagens/repo'
+import * as calendario from '../calendario/repo'
+import * as issues from '../projetos/issues'
 import * as topicos from '../estudos/topicos'
 import * as tarefas from '../tarefas/repo'
 import * as timetracker from '../timetracker/repo'
@@ -427,30 +430,30 @@ describe('atomicidade · ler e gravar na mesma transação', () => {
   })
 })
 
-const issue = (id: number, title: string): q.DbGithubIssue =>
-  ({ id, number: id, title, state: 'open', repo: 'exemplo/repo', url: `https://example.com/issues/${id}`, labels: '[]', milestone: null, updatedAt: '2026-01-01T00:00:00.000Z' }) as q.DbGithubIssue
+const issue = (id: number, title: string): issues.DbGithubIssue =>
+  ({ id, number: id, title, state: 'open', repo: 'exemplo/repo', url: `https://example.com/issues/${id}`, labels: '[]', milestone: null, updatedAt: '2026-01-01T00:00:00.000Z' }) as issues.DbGithubIssue
 
 rodarCasos('atomicidade · sincronizações e registros', [
   {
     nome: 'replaceGithubIssues',
     gatilho: "BEFORE INSERT ON github_issues WHEN NEW.title = 'nova-b'",
     preparar: async () => {
-      await q.replaceGithubIssues([issue(900001, 'antiga')])
-      return () => q.replaceGithubIssues([issue(900002, 'nova-a'), issue(900003, 'nova-b')])
+      await issues.replaceGithubIssues([issue(900001, 'antiga')])
+      return () => issues.replaceGithubIssues([issue(900002, 'nova-a'), issue(900003, 'nova-b')])
     }
   },
   {
     nome: 'upsertGithubIssues',
     gatilho: "BEFORE INSERT ON github_issues WHEN NEW.title = 'upsert-b'",
-    preparar: async () => () => q.upsertGithubIssues([issue(900011, 'upsert-a'), issue(900012, 'upsert-b')])
+    preparar: async () => () => issues.upsertGithubIssues([issue(900011, 'upsert-a'), issue(900012, 'upsert-b')])
   },
   {
     nome: 'replaceGoogleEvents',
     gatilho: "BEFORE INSERT ON calendar_events WHEN NEW.title = 'evento-b'",
     preparar: async () => {
-      await q.replaceGoogleEvents([{ title: 'evento-antigo', startTime: '2026-01-01T10:00:00.000Z', endTime: null, location: null }])
+      await calendario.replaceGoogleEvents([{ title: 'evento-antigo', startTime: '2026-01-01T10:00:00.000Z', endTime: null, location: null }])
       return () =>
-        q.replaceGoogleEvents([
+        calendario.replaceGoogleEvents([
           { title: 'evento-a', startTime: '2026-01-02T10:00:00.000Z', endTime: null, location: null },
           { title: 'evento-b', startTime: '2026-01-03T10:00:00.000Z', endTime: null, location: null }
         ])
@@ -471,7 +474,7 @@ rodarCasos('atomicidade · sincronizações e registros', [
       const id = `w-${Math.random()}`
       await inserir('INSERT INTO travel_stay_watches (id, city, createdAt) VALUES (?, ?, ?)', [id, 'Cidade Sintética', '2026-01-01T00:00:00.000Z'])
       await inserir('INSERT INTO travel_stay_price_history (watchId, checkedAt, price) VALUES (?, ?, ?)', [id, '2026-01-01T00:00:00.000Z', 100])
-      return () => q.removeStayWatch(id)
+      return () => viagens.removeStayWatch(id)
     }
   }
 ])

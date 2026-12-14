@@ -337,7 +337,7 @@ describe('central de mensagens (mock)', () => {
 
   it('pessoas: vincular existente, criar a partir da conversa e várias redes', async () => {
     await call('chats:syncNow', true)
-    const joaoContact = await queries.createContact('João Silva', null, null, null, null, null, null, null)
+    const joaoContact = await (await import('../contatos')).createContact('João Silva', null, null, null, null, null, null, null)
     const wa = await byRemote('wa-joao')
     const sugg = await call<{ contactId: number }[]>('chats:suggestContacts', wa.id)
     assert.equal(sugg[0]?.contactId, joaoContact.id) // sugere, mas não vincula sozinho
@@ -551,7 +551,7 @@ describe('central de mensagens (mock)', () => {
 
   it('trocar de provedor preserva a organização (reconciliação por identificador exato)', async () => {
     await call('chats:syncNow', true)
-    const contact = await queries.createContact('João Silva', null, null, null, null, null, null, null)
+    const contact = await (await import('../contatos')).createContact('João Silva', null, null, null, null, null, null, null)
     const tag = await call<{ id: number }>('chats:saveLabel', null, 'Amigos', '#123456')
     const old = await byRemote('wa-joao')
     await call('chats:link', [old.id], contact.id)

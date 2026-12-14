@@ -18,7 +18,7 @@ fixarRelogioEIds('2026-07-01T12:00:00.000Z')
 
 /** Funções dos domínios, de onde estiverem (o roteiro não muda quando o código muda de arquivo). */
 async function dom() {
-  return { ...(await import('../database/queries')) }
+  return { ...(await import('../database/queries')), ...(await import('../projetos/issues')), ...(await import('../calendario/repo')), ...(await import('../viagens/repo')), ...(await import('../chats/contatos')), ...(await import('../flights/alertasLegados')) }
 }
 
 it('Onda 5 (viagens, estadias, CRM, issues, calendário): mesmo roteiro → mesmo arquivo gravado e mesmas leituras', async () => {
