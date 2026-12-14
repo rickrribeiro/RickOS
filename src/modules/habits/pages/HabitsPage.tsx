@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Habit } from '../../../types'
+import type { Habit } from '../../../../shared/habitos'
 import { useHabitStore } from '../store/habitStore'
 import { HabitStats } from '../components/HabitStats'
 import { localDateStr } from '../../../utils/dates'

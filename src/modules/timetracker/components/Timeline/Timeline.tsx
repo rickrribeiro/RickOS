@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { TaskWithTag, CalendarEvent, HabitCompletion } from '@/types'
+import { TaskWithTag, CalendarEvent } from '@/types'
+import type { HabitCompletion } from '../../../../../shared/habitos'
 import { TimelineBlock } from './TimelineBlock'
 import { TimelineEventBlock } from './TimelineEventBlock'
 import { useTaskStore } from '../../store/taskStore'

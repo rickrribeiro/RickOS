@@ -386,25 +386,7 @@ export interface ProjectMilestone {
   description: string | null
 }
 
-export interface Habit {
-  id: number
-  name: string
-  frequency: string
-  target: number
-  active: number
-}
 
-export interface HabitEntry {
-  habitId: number
-  date: string
-  completed: number
-  completedAt?: string | null
-}
-export interface HabitCompletion {
-  habitId: number
-  name: string
-  completedAt: string
-}
 
 export interface GithubIssue {
   id: number
@@ -778,18 +760,6 @@ export interface ScheduledJob {
   hour: number
   enabled: number
   lastRunAt: string | null
-  createdAt: string
-}
-export interface Goal {
-  id: number
-  month: string // YYYY-MM
-  title: string
-  kind: string // free | project | study
-  refId: number | null
-  target: number
-  current: number
-  unit: string | null
-  done: number
   createdAt: string
 }
 export type StudyIoResult = { ok: boolean; topicId?: number; message?: string; error?: string }

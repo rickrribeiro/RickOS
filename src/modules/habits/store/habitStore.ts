@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Habit } from '../../../types'
+import type { Habit } from '../../../../shared/habitos'
 import { localDateStr } from '../../../utils/dates'
 
 /** YYYY-MM-DD for `daysAgo` days before today (local). */

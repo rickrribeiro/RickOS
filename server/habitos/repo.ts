@@ -1,3 +1,4 @@
+import type { Goal, Habit, HabitCompletion, HabitEntry } from '../../shared/habitos'
 import { conexao, gravarAgora, tx, type Conexao } from '../database/sql'
 
 /**
@@ -22,32 +23,20 @@ function lastInsertId(db: Conexao): number {
   return db.ultimoId
 }
 
-export interface DbHabit {
-  id: number
-  name: string
-  frequency: string
-  target: number
-  active: number
-}
 
-export interface DbHabitEntry {
-  habitId: number
-  date: string
-  completed: number
-}
 
 // ── Habits ──────────────────────────────────────────────────────────────────
 
-export async function getHabits(): Promise<DbHabit[]> {
+export async function getHabits(): Promise<Habit[]> {
   const db = await conexao()
-  return getAll<DbHabit>(db, 'SELECT * FROM habits ORDER BY id ASC')
+  return getAll<Habit>(db, 'SELECT * FROM habits ORDER BY id ASC')
 }
 
 export async function createHabit(
   name: string,
   frequency: string,
   target: number
-): Promise<DbHabit> {
+): Promise<Habit> {
   const db = await conexao()
   run(db, 'INSERT INTO habits (name, frequency, target) VALUES (?, ?, ?)', [
     name,
@@ -55,7 +44,7 @@ export async function createHabit(
     target
   ])
   const id = lastInsertId(db)
-  return getOne<DbHabit>(db, 'SELECT * FROM habits WHERE id = ?', [id])!
+  return getOne<Habit>(db, 'SELECT * FROM habits WHERE id = ?', [id])!
 }
 
 export async function updateHabit(
@@ -64,7 +53,7 @@ export async function updateHabit(
   frequency: string,
   target: number,
   active: number
-): Promise<DbHabit> {
+): Promise<Habit> {
   const db = await conexao()
   run(db, 'UPDATE habits SET name = ?, frequency = ?, target = ?, active = ? WHERE id = ?', [
     name,
@@ -73,7 +62,7 @@ export async function updateHabit(
     active,
     id
   ])
-  return getOne<DbHabit>(db, 'SELECT * FROM habits WHERE id = ?', [id])!
+  return getOne<Habit>(db, 'SELECT * FROM habits WHERE id = ?', [id])!
 }
 
 export async function deleteHabit(id: number): Promise<void> {
@@ -84,17 +73,17 @@ export async function deleteHabit(id: number): Promise<void> {
   })
 }
 
-export async function getHabitEntries(date: string): Promise<DbHabitEntry[]> {
+export async function getHabitEntries(date: string): Promise<HabitEntry[]> {
   const db = await conexao()
-  return getAll<DbHabitEntry>(db, 'SELECT * FROM habit_entries WHERE date = ?', [date])
+  return getAll<HabitEntry>(db, 'SELECT * FROM habit_entries WHERE date = ?', [date])
 }
 
 export async function getHabitEntriesForRange(
   startDate: string,
   endDate: string
-): Promise<DbHabitEntry[]> {
+): Promise<HabitEntry[]> {
   const db = await conexao()
-  return getAll<DbHabitEntry>(
+  return getAll<HabitEntry>(
     db,
     'SELECT * FROM habit_entries WHERE date >= ? AND date <= ? AND completed = 1',
     [startDate, endDate]
@@ -116,11 +105,6 @@ export async function toggleHabitEntry(
   )
 }
 
-export interface HabitCompletion {
-  habitId: number
-  name: string
-  completedAt: string
-}
 /** Completions with a recorded time for a given day (for the timeline overlay). */
 export async function getHabitCompletionsForDate(date: string): Promise<HabitCompletion[]> {
   const db = await conexao()
@@ -137,21 +121,9 @@ export async function getHabitCompletionsForDate(date: string): Promise<HabitCom
 // ══════════════════════════════════════════════════════════════════════════════
 // Metas mensais
 // ══════════════════════════════════════════════════════════════════════════════
-export interface DbGoal {
-  id: number
-  month: string
-  title: string
-  kind: string
-  refId: number | null
-  target: number
-  current: number
-  unit: string | null
-  done: number
-  createdAt: string
-}
-export async function getGoals(month: string): Promise<DbGoal[]> {
+export async function getGoals(month: string): Promise<Goal[]> {
   const db = await conexao()
-  return getAll<DbGoal>(db, 'SELECT * FROM goals WHERE month = ? ORDER BY done ASC, id ASC', [month])
+  return getAll<Goal>(db, 'SELECT * FROM goals WHERE month = ? ORDER BY done ASC, id ASC', [month])
 }
 export async function createGoal(
   month: string,
@@ -160,14 +132,14 @@ export async function createGoal(
   refId: number | null,
   target: number,
   unit: string | null
-): Promise<DbGoal> {
+): Promise<Goal> {
   const db = await conexao()
   run(
     db,
     'INSERT INTO goals (month, title, kind, refId, target, current, unit, done, createdAt) VALUES (?, ?, ?, ?, ?, 0, ?, 0, ?)',
     [month, title, kind, refId, target, unit, new Date().toISOString()]
   )
-  return getOne<DbGoal>(db, 'SELECT * FROM goals WHERE id = ?', [lastInsertId(db)])!
+  return getOne<Goal>(db, 'SELECT * FROM goals WHERE id = ?', [lastInsertId(db)])!
 }
 export async function updateGoal(
   id: number,
@@ -176,10 +148,10 @@ export async function updateGoal(
   current: number,
   unit: string | null,
   done: number
-): Promise<DbGoal> {
+): Promise<Goal> {
   const db = await conexao()
   run(db, 'UPDATE goals SET title = ?, target = ?, current = ?, unit = ?, done = ? WHERE id = ?', [title, target, current, unit, done, id])
-  return getOne<DbGoal>(db, 'SELECT * FROM goals WHERE id = ?', [id])!
+  return getOne<Goal>(db, 'SELECT * FROM goals WHERE id = ?', [id])!
 }
 export async function deleteGoal(id: number): Promise<void> {
   const db = await conexao()

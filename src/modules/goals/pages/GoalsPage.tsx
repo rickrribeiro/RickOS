@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { Goal, Project, StudyTopic } from '../../../types'
+import type { Goal } from '../../../../shared/habitos'
+
+/** Projeto ou tópico de estudo ao qual a meta se refere (só o que a página usa; vem de window.api.projects/study). */
+interface Referencia {
+  id: number
+  name: string
+}
 import { useUIStore } from '../../../store/uiStore'
 import { t as tr, getLocale } from '../../../i18n'
 
@@ -30,8 +36,8 @@ export function GoalsPage(): React.ReactElement {
   const { setPage } = useUIStore()
   const [month, setMonth] = useState(currentMonth())
   const [goals, setGoals] = useState<Goal[]>([])
-  const [projects, setProjects] = useState<Project[]>([])
-  const [topics, setTopics] = useState<StudyTopic[]>([])
+  const [projects, setProjects] = useState<Referencia[]>([])
+  const [topics, setTopics] = useState<Referencia[]>([])
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState<Draft>(EMPTY)
 
