@@ -3,6 +3,7 @@ import { broadcast } from '../events'
 import { tt } from '../i18n'
 import { executarChamada } from '../ia/gateway'
 import { notify } from '../services/notifications'
+import { criarNoInbox } from './inbox'
 import { getScheduledJobs, setJobRan } from './repo'
 import type { PortasDasAutomacoes } from './portas'
 
@@ -39,7 +40,7 @@ export async function rodarAgendados(p: PortasDasAutomacoes, executar: ExecutorD
       try {
         const text = ((await executar(job.prompt, await p.comandoDoClaude())) || '').trim()
         if (text) {
-          await p.criarNoInbox(`🤖 ${job.name}`, text.slice(0, 4000), 'agent', 1)
+          await criarNoInbox(`🤖 ${job.name}`, text.slice(0, 4000), 'agent', 1)
           broadcast('inbox:updated', { jobId: job.id })
           void notify({ title: `🤖 ${job.name}`, body: tt('rpc.oAgenteAgendadoTerminouResultado'), source: 'agendador', page: 'inbox' })
         }

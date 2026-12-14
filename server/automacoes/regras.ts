@@ -1,6 +1,7 @@
 import { escritasIndependentes } from '../database/autocommit'
 import { notify } from '../services/notifications'
 import type { Rule } from '../../shared/automacoes'
+import { criarNoInbox } from './inbox'
 import { getRules, setRuleFired } from './repo'
 import type { PortasDasAutomacoes } from './portas'
 
@@ -94,7 +95,7 @@ async function avaliar(p: PortasDasAutomacoes, r: Rule, params: Params, last: nu
     const crossed = budgets.filter((b) => b.categoryId != null && b.amount > 0 && ((spent[b.categoryId] ?? 0) / b.amount) * 100 > percent)
     if (crossed.length) {
       const names = await Promise.all(crossed.map(async (b) => (await p.nomeDaCategoria(b.categoryId!)) ?? `#${b.categoryId}`))
-      await p.criarNoInbox(`Revisar orçamento: ${names.join(', ')} passou de ${percent}%`, 'Gerado por regra automática', 'rule', 2)
+      await criarNoInbox(`Revisar orçamento: ${names.join(', ')} passou de ${percent}%`, 'Gerado por regra automática', 'rule', 2)
       notificar('💸 Orçamento estourando', `${names.join(', ')} passou de ${percent}%.`, 'budget')
       await disparou()
     }

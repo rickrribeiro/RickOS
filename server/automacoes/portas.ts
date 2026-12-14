@@ -2,7 +2,8 @@
  * Portas do módulo `automacoes`: o que os motores (regras e agentes agendados) precisam de outros domínios, que
  * ainda não têm API pública no servidor. Quem compõe o servidor (hoje o legado `server/rpc.ts`) as liga uma vez, no
  * boot, com `configurarAutomacoes`; o módulo não importa hubs. Motor sem portas ligadas falha alto, não some calado.
- * Quando tarefas, estudos, projetos, finanças e o Inbox tiverem `publico.ts`, cada porta vira um import direto.
+ * Quando cada domínio tiver `publico.ts`, a porta dele vira um import direto (o Inbox já é: ./inbox.ts usa
+ * server/tarefas/publico.ts).
  */
 
 export interface TarefaDoDia {
@@ -36,8 +37,6 @@ export interface PortasDasAutomacoes {
   orcamentos(mes: string): Promise<Orcamento[]>
   transacoes(mes: string): Promise<TransacaoDoMes[]>
   nomeDaCategoria(id: number): Promise<string | null>
-  /** Cria um item no Inbox (tabela de outro módulo: só pela porta). */
-  criarNoInbox(titulo: string, corpo: string, origem: 'agent' | 'rule', prioridade: number): Promise<void>
   /** Comando do Claude Code configurado pelo usuário (global). */
   comandoDoClaude(): Promise<string>
 }

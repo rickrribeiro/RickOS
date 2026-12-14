@@ -22,19 +22,28 @@ interface Inbox {
   corpo: string
   origem: string
   prioridade: number
+  geradoPorIa: number
 }
 
-function portasFalsas(sobre: Partial<PortasDasAutomacoes> = {}): PortasDasAutomacoes & { inbox: Inbox[] } {
-  const inbox: Inbox[] = []
+/** Itens que entraram no Inbox REAL (banco sintético, pela API pública de tarefas) depois desta chamada. */
+async function inboxDesde(): Promise<() => Promise<Inbox[]>> {
+  const { getTodos } = await import('../../tarefas/publico')
+  const ate = Math.max(0, ...(await getTodos('inbox')).map((t) => t.id))
+  return async () =>
+    (await getTodos('inbox'))
+      .filter((t) => t.id > ate)
+      .sort((a, b) => a.id - b.id)
+      .map((t) => ({ titulo: t.title, corpo: t.notes ?? '', origem: t.source, prioridade: t.priority, geradoPorIa: t.aiGenerated }))
+}
+
+function portasFalsas(sobre: Partial<PortasDasAutomacoes> = {}): PortasDasAutomacoes {
   return {
-    inbox,
     tarefas: async () => [],
     flashcardsVencidos: async () => 0,
     branches: async () => [],
     orcamentos: async () => [],
     transacoes: async () => [],
     nomeDaCategoria: async (id) => `Categoria ${id}`,
-    criarNoInbox: async (titulo, corpo, origem, prioridade) => void inbox.push({ titulo, corpo, origem, prioridade }),
     comandoDoClaude: async () => 'claude-falso',
     ...sobre
   }
@@ -119,11 +128,12 @@ describe('automações · agentes agendados (executor falso)', () => {
       return prompt === 'p' ? '  ' : '  resposta sintética  '
     }
     const p = portasFalsas()
+    const inbox = await inboxDesde()
     await rodarAgendados(p, executar, new Date(2026, 4, 10, 7, 59))
     assert.deepEqual(chamadas, [], 'antes da hora, nada')
     await rodarAgendados(p, executar, new Date(2026, 4, 10, 8, 0))
     assert.deepEqual(chamadas, ['prompt sintético|claude-falso', 'p|claude-falso'])
-    assert.deepEqual(p.inbox, [{ titulo: '🤖 Resumo sintético', corpo: 'resposta sintética', origem: 'agent', prioridade: 1 }])
+    assert.deepEqual(await inbox(), [{ titulo: '🤖 Resumo sintético', corpo: 'resposta sintética', origem: 'agent', prioridade: 1, geradoPorIa: 1 }])
     const jobs = await repo.getScheduledJobs()
     assert.deepEqual([j.id, vazio.id].map((id) => jobs.find((x) => x.id === id)!.lastRunAt), ['2026-05-10', '2026-05-10'])
     assert.equal(jobs.find((x) => x.id === desligado.id)!.lastRunAt, null)
@@ -139,8 +149,9 @@ describe('automações · agentes agendados (executor falso)', () => {
     const { rodarAgendados } = await import('../agendados')
     const j = await repo.createScheduledJob('Quebra', 'p', 0)
     const p = portasFalsas()
+    const inbox = await inboxDesde()
     await rodarAgendados(p, async () => Promise.reject(new Error('IA fora')), new Date(2026, 4, 12, 10, 0))
-    assert.deepEqual(p.inbox, [])
+    assert.deepEqual(await inbox(), [])
     assert.equal((await repo.getScheduledJobs()).find((x) => x.id === j.id)!.lastRunAt, '2026-05-12')
     await repo.deleteScheduledJob(j.id)
   })
@@ -197,11 +208,12 @@ describe('automações · regras (portas falsas)', () => {
       ]
     })
     const agora = new Date(2026, 4, 10, 12, 0)
+    const inbox = await inboxDesde()
     await avaliarRegras(p, agora)
-    assert.deepEqual(p.inbox, [{ titulo: 'Revisar orçamento: Categoria 7 passou de 80%', corpo: 'Gerado por regra automática', origem: 'rule', prioridade: 2 }])
+    assert.deepEqual(await inbox(), [{ titulo: 'Revisar orçamento: Categoria 7 passou de 80%', corpo: 'Gerado por regra automática', origem: 'rule', prioridade: 2, geradoPorIa: 1 }])
     assert.equal((await repo.getRules()).find((x) => x.id === r.id)!.lastFiredAt, agora.toISOString())
     await avaliarRegras(p, new Date(agora.getTime() + 23 * 3600_000))
-    assert.equal(p.inbox.length, 1)
+    assert.equal((await inbox()).length, 1)
     await repo.deleteRule(r.id)
   })
 
@@ -257,7 +269,7 @@ describe('automações · fail-stop', () => {
       dbm.injetarFalhaDeGravacao(null)
       dbm.injetarFalhaNativa(null)
     }
-    assert.equal(ia, 0, 'nenhuma chamada de IA')
-    assert.deepEqual(p.inbox, [])
+    // o item no Inbox só nasce da resposta da IA; e o banco em fail-stop recusa até a leitura (por isso não se lê aqui)
+    assert.equal(ia, 0, 'nenhuma chamada de IA, logo nenhum item no Inbox')
   })
 })

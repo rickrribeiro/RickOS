@@ -178,7 +178,6 @@ import {
 } from './database/queries'
 import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope } from './database/queries'
-import { createTodo } from './tarefas/publico'
 import { configurarAutomacoes } from './automacoes/publico'
 import { agenteESkills, registrarExecucao } from './agentes/publico'
 import type { DbTransaction, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
@@ -1066,7 +1065,6 @@ configurarAutomacoes({
   orcamentos: (mes) => getBudgets(mes),
   transacoes: async (mes) => (await getTransactions(mes)).map((t) => ({ type: t.type, categoryId: t.categoryId, amount: t.amount, contaNosTotais: countsInTotals(t) })),
   nomeDaCategoria: async (id) => (await getCategories()).find((c) => c.id === id)?.name ?? null,
-  criarNoInbox: async (titulo, corpo, origem, prioridade) => void (await createTodo(titulo, corpo, 'inbox', origem, prioridade, null, null, 1)),
   comandoDoClaude: () => resolveClaudeCommand()
 })
 
