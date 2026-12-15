@@ -67,6 +67,10 @@ try {
   rel = path.join(o.destino, id)
   fs.mkdirSync(rel, { mode: 0o755 })
   for (const f of ['dist', 'dist-server', 'package.json', 'package-lock.json']) fs.cpSync(path.join(src, f), path.join(rel, f), { recursive: true })
+  // scripts da Central de Decisões: o servidor os copia para <dados>/hooks ao ativar (server/decisoes/credenciais.ts
+  // procura em <release>/scripts/decisoes). São Node puro, sem dependências.
+  fs.mkdirSync(path.join(rel, 'scripts', 'decisoes'), { recursive: true })
+  for (const s of ['rickos-observacao.mjs', 'rickos-decisoes.mjs']) fs.copyFileSync(path.join(src, 'scripts', 'decisoes', s), path.join(rel, 'scripts', 'decisoes', s))
   fs.mkdirSync(path.join(rel, 'bin'))
   fs.copyFileSync(path.join(src, 'scripts', 'stable', 'rickos-stable.sh'), path.join(rel, 'bin', 'rickos-stable'))
   fs.chmodSync(path.join(rel, 'bin', 'rickos-stable'), 0o755)
