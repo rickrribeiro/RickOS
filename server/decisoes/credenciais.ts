@@ -4,6 +4,7 @@ import { EVENTOS_DE_HOOK } from '../../shared/decisoes/adaptadores'
 import type { ConfiguracaoDaCentral } from '../../shared/decisoes/contrato'
 import { dataDir, getConfig } from '../config'
 import { arquivoDoToken, emitirToken, exigirChamadaLocal, revogarToken, tokenDe } from '../seguranca'
+import type { Motor } from '../../shared/decisoes/modelo'
 import { instanciaLocal } from './observacao'
 
 /**
@@ -34,6 +35,20 @@ function fonteDoScript(nome: string): string | null {
   return null
 }
 
+/** Marca do comando dos hooks da Central (reconhece entradas nossas ao instalar/remover num projeto). */
+export const MARCA_DO_HOOK = 'rickos-observacao.mjs'
+
+export interface EntradaDeHook {
+  matcher?: string
+  hooks?: { type: string; command: string; timeout?: number }[]
+}
+
+/** Hooks de projeto da Central para um motor: um comando por evento observado. */
+export function hooksDaCentral(motor: Motor): Record<string, EntradaDeHook[]> {
+  const comando = `node ${JSON.stringify(path.join(pastaHooks(), MARCA_DO_HOOK))} --motor ${motor} --config ${JSON.stringify(arquivoDaCentral())}`
+  return Object.fromEntries(EVENTOS_DE_HOOK[motor].map((e) => [e, [{ hooks: [{ type: 'command', command: comando, timeout: 5 }] }]]))
+}
+
 export async function ativarCredenciais(): Promise<ConfiguracaoDaCentral> {
   exigirChamadaLocal('credenciais da Central de Decisões')
   const dir = pastaHooks()
@@ -52,9 +67,7 @@ export async function ativarCredenciais(): Promise<ConfiguracaoDaCentral> {
   const tmp = `${config}.${process.pid}.tmp`
   fs.writeFileSync(tmp, JSON.stringify({ url: urlDoServidor(), instancia: await instanciaLocal(), token: arquivoDoToken('observacao'), tokenAgente: arquivoDoToken('agente') }, null, 2) + '\n', { mode: 0o600 })
   fs.renameSync(tmp, config)
-  const comando = (motor: 'claude' | 'codex'): string => `node ${JSON.stringify(path.join(dir, 'rickos-observacao.mjs'))} --motor ${motor} --config ${JSON.stringify(config)}`
-  const trecho = (motor: 'claude' | 'codex'): string =>
-    JSON.stringify({ hooks: Object.fromEntries(EVENTOS_DE_HOOK[motor].map((e) => [e, [{ hooks: [{ type: 'command', command: comando(motor), timeout: 5 }] }]])) }, null, 2)
+  const trecho = (motor: Motor): string => JSON.stringify({ hooks: hooksDaCentral(motor) }, null, 2)
   return {
     config,
     cli: `node ${JSON.stringify(path.join(dir, 'rickos-decisoes.mjs'))} --config ${JSON.stringify(config)}`,

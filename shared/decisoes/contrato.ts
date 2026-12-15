@@ -53,6 +53,20 @@ export interface ConfiguracaoDaCentral {
   trechoCodex: string
 }
 
+/** Arquivo de hooks de projeto: com a Central, sem, versionado pelo repositório (recusado) ou JSON inválido (intocado). */
+export type EstadoDoArquivoDeHook = 'instalado' | 'ausente' | 'versionado' | 'invalido'
+
+/** Hooks da Central na pasta de um projeto (Projetos → Código). */
+export interface HooksDoProjeto {
+  /** Pasta do projeto; null se ele não tem pasta local válida. */
+  pasta: string | null
+  centralAtiva: boolean
+  /** `.claude/settings.local.json` */
+  claude: EstadoDoArquivoDeHook
+  /** `.codex/hooks.json` */
+  codex: EstadoDoArquivoDeHook
+}
+
 /** Decisão como a interface a mostra. Todo texto vindo do agente é exibido como TEXTO PURO. */
 export interface DecisaoParaInterface {
   id: string
@@ -204,5 +218,29 @@ export const contratoDecisoes = definirContrato('decisoes', {
     retorno: retorno<void>(),
     agente: { sensibilidade: 'pessoal', efeitos: ['arquivo'], reversivel: 'sim', aprovacaoHumana: true, duracaoTipicaMs: 50, conteudo: 'proprio' },
     descricao: 'Revoga os dois tokens; hooks e CLI já configurados param de ser aceitos.'
+  }),
+  hooksDoProjeto: canal({
+    visibilidade: 'local',
+    tipo: 'consulta',
+    args: [v.id()],
+    retorno: retorno<HooksDoProjeto>(),
+    agente: leitura,
+    descricao: 'Se os hooks da Central estão nos arquivos de projeto (Claude e Codex) da pasta do projeto.'
+  }),
+  configurarProjeto: canal({
+    visibilidade: 'local',
+    tipo: 'comando',
+    args: [v.id()],
+    retorno: retorno<HooksDoProjeto>(),
+    agente: { sensibilidade: 'pessoal', efeitos: ['arquivo'], reversivel: 'sim', aprovacaoHumana: true, duracaoTipicaMs: 200, conteudo: 'proprio' },
+    descricao: 'Ativa as credenciais se preciso e junta os hooks da Central aos arquivos de projeto (.claude/settings.local.json, .codex/hooks.json), fora do git.'
+  }),
+  removerDoProjeto: canal({
+    visibilidade: 'local',
+    tipo: 'comando',
+    args: [v.id()],
+    retorno: retorno<HooksDoProjeto>(),
+    agente: { sensibilidade: 'pessoal', efeitos: ['arquivo'], reversivel: 'sim', aprovacaoHumana: true, duracaoTipicaMs: 100, conteudo: 'proprio' },
+    descricao: 'Tira só as entradas da Central dos arquivos de hooks do projeto.'
   })
 })

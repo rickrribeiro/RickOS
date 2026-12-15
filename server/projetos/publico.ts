@@ -28,3 +28,15 @@ export async function projetoDaPasta(cwd: string): Promise<number | null> {
   const { projectForDir } = await import('../services/claudeHook')
   return (await projectForDir(cwd))?.id ?? null
 }
+
+/**
+ * Pasta local do projeto (raiz do workspace ou o próprio repositório), canônica e já conferida pelas regras de
+ * cadastro (projetos/caminhos.ts). null se o projeto não existe, não tem pasta, ela não existe ou é recusada.
+ */
+export async function pastaDoProjeto(id: number): Promise<string | null> {
+  const [{ getProject }, { expandHome }, { repoDentroDoProjeto }, fs] = await Promise.all([import('./repo'), import('../services/projectRepos'), import('./caminhos'), import('node:fs')])
+  const p = await getProject(id)
+  if (!p?.localPath?.trim()) return null
+  const dir = repoDentroDoProjeto(null, expandHome(p.localPath.trim()))
+  return dir && fs.existsSync(dir) && fs.statSync(dir).isDirectory() ? dir : null
+}

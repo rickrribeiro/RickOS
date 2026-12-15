@@ -47,6 +47,11 @@ Ativar: **IA → Decisões → Sessões → Ativar e mostrar trechos** (só no c
 `<dados>/hooks/central.json` (0600) e devolve os trechos de hook de **projeto** para colar. Nada é instalado em
 configuração global de agente. Revogar apaga tokens, configuração e cópias dos scripts.
 
+Atalho por projeto: **Projetos → (projeto) → Código → Central de Decisões → Configurar no projeto** ativa as
+credenciais se preciso e junta os trechos a `.claude/settings.local.json` e `.codex/hooks.json` da pasta do projeto
+(`server/decisoes/projeto.ts`). Só mexe nas entradas da Central, põe os dois arquivos em `.git/info/exclude` (têm
+caminhos locais) e não toca em arquivo versionado nem em JSON inválido. Workspace: só a pasta raiz.
+
 **Limite declarado:** a separação agente × pessoa é aplicada pelo servidor e protege contra **erro** do agente. Não
 isola de um processo que consegue ler a chave de acesso humana no disco (mesmo usuário do sistema). O critério 7 do
 aceite não é garantia de segurança.

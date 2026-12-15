@@ -707,5 +707,15 @@ export const projects = {
   'projects.decisoesERegistros': 'Decisiones y registros',
   'projects.nadaRegistrado': 'Nada registrado.',
   'projects.sessoesNoTimer': 'Sesiones en el temporizador',
-  'projects.semSessoesUseTrabalharNisso': 'Sin sesiones. Usa “▶ Trabajar en esto”.'
+  'projects.semSessoesUseTrabalharNisso': 'Sin sesiones. Usa “▶ Trabajar en esto”.',
+  'projects.hooksCentral.titulo': 'Central de Decisiones',
+  'projects.hooksCentral.explicacao': 'Hooks de proyecto que muestran las sesiones de Claude Code y Codex de esta carpeta en la Central de Decisiones. Quedan fuera de git (.git/info/exclude) y no tocan tus otros hooks.',
+  'projects.hooksCentral.instalado': 'configurado',
+  'projects.hooksCentral.ausente': 'no configurado',
+  'projects.hooksCentral.versionado': 'versionado en el repositorio (sin cambios)',
+  'projects.hooksCentral.invalido': 'JSON inválido (sin cambios)',
+  'projects.hooksCentral.codexConfianca': 'En Codex, aprueba los hooks del proyecto con /hooks en la próxima sesión.',
+  'projects.hooksCentral.configurar': 'Configurar en el proyecto',
+  'projects.hooksCentral.atualizar': 'Actualizar hooks',
+  'projects.hooksCentral.remover': 'Quitar del proyecto'
 }
