@@ -1,5 +1,8 @@
 # Promoção para o Stable (runbook da Fase 8B)
 
+> Executado em 2026-12-15: Stable em v57, PRs #4 e #5 integradas com merge commits. O runbook fica para
+> reinstalações e como referência de rollback.
+
 Leva a instância diária, hoje um `npm run dev:web` do checkout sobre a pasta legada, para o Stable da nova
 arquitetura (motor nativo, schema 57). **Quem executa é o usuário.** Agentes não rodam nenhum passo sobre a pasta
 real. Ensaio sintético completo: relatório da Fase 8A.
@@ -67,7 +70,7 @@ a volta de motor, no mesmo dia.
 | 1 | Pare o Stable (Ctrl+C ou `launchctl`) | 4318 livre |
 | 2 | Promova: `node <co>/scripts/stable/promover.mjs --instalacao <inst> --release <inst>/releases/<HEAD> --autorizar-migracao v53-v57`. Ele faz o backup `pre-atualizacao` (tag `preservar`) com o release atual, migra, verifica e encerra. | `promovido: … (schema 57)`; `pre-migracao-v53-v57-*.db` na pasta |
 | 3 | Suba e confira o health | `schema 57`, `persistencia ok` |
-| 4 | Rode `node <co>/scripts/estados-legados.ts --dados "<dados>"` (com `npx tsx`) com o Stable **parado** | anote cada `ATENÇÃO`, sem parar por isso |
+| 4 | Com o Stable **parado**, copie só o banco para uma pasta temporária e rode o script nela (ele recusa a pasta real): `T=$(mktemp -d) && cp "<dados>/timetracker.db" "$T"/ && npx tsx <co>/scripts/estados-legados.ts --dados "$T"; rm -rf "$T"`. Só imprime contagens. | anote cada `ATENÇÃO`, sem parar por isso |
 | 5 | Revise as configurações (§5) e rode o checklist pós-promoção (§4) | tudo ok |
 
 Só depois disto:
