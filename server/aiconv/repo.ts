@@ -1,28 +1,11 @@
-import type { Database } from 'sql.js'
 import { randomUUID } from 'crypto'
 import type { AiBlock, AiConversation, AiConversationPatch, AiTurn, AiTurnStatus, ConvEffort, ConvListPage, ConvListQuery, ConvPermissionMode, ConvTurnsPage } from '../../shared/aiConversations'
 import { CONV_PAGE_SIZE } from '../../shared/aiConversations'
-import { getDb, saveDb } from '../database/db'
+import { all, one, exec, type Conexao, conexao, persistirAgora, tx } from '../database/sql'
 
 /** Banco das conversas do Prompt Runner (`ai_conversations` + `ai_conv_turns`). */
 type P = (string | number | null)[]
 
-function all<T>(db: Database, sql: string, params: P = []): T[] {
-  const st = db.prepare(sql)
-  if (params.length) st.bind(params)
-  const out: T[] = []
-  while (st.step()) out.push(st.getAsObject() as T)
-  st.free()
-  return out
-}
-function one<T>(db: Database, sql: string, params: P = []): T | null {
-  return all<T>(db, sql, params)[0] ?? null
-}
-function exec(db: Database, sql: string, params: P = []): void {
-  const st = db.prepare(sql)
-  st.run(params)
-  st.free()
-}
 
 const nowIso = (): string => new Date().toISOString()
 
@@ -142,7 +125,7 @@ const CONV_SELECT = `SELECT c.*, (SELECT COUNT(*) FROM ai_conv_turns t WHERE t.c
  * vêm todas na 1ª página (são poucas e ficam no topo); as páginas seguintes só têm não fixadas.
  */
 export async function listConversations(query: ConvListQuery = {}): Promise<ConvListPage> {
-  const db = await getDb()
+  const db = await conexao()
   const limit = Math.max(1, Math.min(200, Math.floor(query.limit ?? CONV_PAGE_SIZE)))
   const where: string[] = ['c.archived = ?']
   const params: P = [query.archived ? 1 : 0]
@@ -177,19 +160,19 @@ export async function listConversations(query: ConvListQuery = {}): Promise<Conv
 }
 
 export async function getConversation(id: string): Promise<AiConversation | null> {
-  const db = await getDb()
+  const db = await conexao()
   const r = one<ConvRow>(db, `${CONV_SELECT} WHERE c.id = ?`, [id])
   return r ? toConv(r) : null
 }
 
 export async function findConversationBySession(sessionId: string): Promise<AiConversation | null> {
-  const db = await getDb()
+  const db = await conexao()
   const r = one<ConvRow>(db, `${CONV_SELECT} WHERE c.sessionId = ? ORDER BY c.updatedAt DESC`, [sessionId])
   return r ? toConv(r) : null
 }
 
 export async function sessionIdsInUse(): Promise<Map<string, string>> {
-  const db = await getDb()
+  const db = await conexao()
   const rows = all<{ id: string; sessionId: string }>(db, 'SELECT id, sessionId FROM ai_conversations WHERE sessionId IS NOT NULL')
   return new Map(rows.map((r) => [r.sessionId, r.id]))
 }
@@ -219,7 +202,7 @@ export interface NewConversation {
 }
 
 export async function createConversation(c: NewConversation): Promise<AiConversation> {
-  const db = await getDb()
+  const db = await conexao()
   const id = randomUUID()
   const now = nowIso()
   exec(
@@ -254,12 +237,12 @@ export async function createConversation(c: NewConversation): Promise<AiConversa
       c.updatedAt ?? now
     ]
   )
-  saveDb()
+  persistirAgora()
   return (await getConversation(id))!
 }
 
 export async function updateConversation(id: string, patch: AiConversationPatch): Promise<AiConversation | null> {
-  const db = await getDb()
+  const db = await conexao()
   const sets: string[] = []
   const params: P = []
   const put = (col: string, v: string | number | null): void => {
@@ -280,7 +263,7 @@ export async function updateConversation(id: string, patch: AiConversationPatch)
   if (sets.length) {
     params.push(id)
     exec(db, `UPDATE ai_conversations SET ${sets.join(', ')} WHERE id = ?`, params)
-    saveDb()
+    persistirAgora()
   }
   return getConversation(id)
 }
@@ -294,7 +277,7 @@ export async function setConversationRuntime(
     addOutput?: number
   }
 ): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const sets: string[] = ['updatedAt = ?']
   const params: P = [nowIso()]
   for (const k of ['worktreeBranch', 'repoPath', 'baseRef', 'forkFrom'] as const) {
@@ -337,28 +320,29 @@ export async function setConversationRuntime(
   }
   params.push(id)
   exec(db, `UPDATE ai_conversations SET ${sets.join(', ')} WHERE id = ?`, params)
-  saveDb()
+  persistirAgora()
 }
 
 /** Marca a conversa como vista até a última atualização (não mexe no updatedAt). */
 export async function markSeen(id: string): Promise<boolean> {
-  const db = await getDb()
+  const db = await conexao()
   const r = one<{ updatedAt: string; seenAt: string | null }>(db, 'SELECT updatedAt, seenAt FROM ai_conversations WHERE id = ?', [id])
   if (!r || (r.seenAt && r.seenAt >= r.updatedAt)) return false
   exec(db, 'UPDATE ai_conversations SET seenAt = updatedAt WHERE id = ?', [id])
-  saveDb()
+  persistirAgora()
   return true
 }
 
 export async function deleteConversation(id: string): Promise<void> {
-  const db = await getDb()
-  exec(db, 'DELETE FROM ai_conv_turns WHERE conversationId = ?', [id])
-  exec(db, 'DELETE FROM ai_conversations WHERE id = ?', [id])
-  saveDb()
+  // uma transação: no motor nativo cada comando fora de tx() é confirmado sozinho
+  await tx((db) => {
+    exec(db, 'DELETE FROM ai_conv_turns WHERE conversationId = ?', [id])
+    exec(db, 'DELETE FROM ai_conversations WHERE id = ?', [id])
+  })
 }
 
 export async function listTurns(conversationId: string): Promise<AiTurn[]> {
-  const db = await getDb()
+  const db = await conexao()
   return all<TurnRow>(db, 'SELECT * FROM ai_conv_turns WHERE conversationId = ? ORDER BY id', [conversationId]).map(toTurn)
 }
 
@@ -369,7 +353,7 @@ export async function listTurns(conversationId: string): Promise<AiTurn[]> {
  * - nenhum: os `limit` mais recentes.
  */
 export async function listTurnsPage(conversationId: string, opts: { limit: number; beforeId?: number | null; sinceId?: number | null }): Promise<ConvTurnsPage> {
-  const db = await getDb()
+  const db = await conexao()
   const limit = Math.max(1, Math.min(500, Math.floor(opts.limit)))
   let rows: TurnRow[]
   if (opts.sinceId != null) {
@@ -388,7 +372,7 @@ export async function listTurnsPage(conversationId: string, opts: { limit: numbe
 }
 
 export async function createTurn(conversationId: string, prompt: string, attachments: string[] = []): Promise<AiTurn> {
-  const db = await getDb()
+  const db = await conexao()
   exec(db, 'INSERT INTO ai_conv_turns (conversationId, createdAt, prompt, blocks, status, attachments) VALUES (?, ?, ?, ?, ?, ?)', [
     conversationId,
     nowIso(),
@@ -398,25 +382,23 @@ export async function createTurn(conversationId: string, prompt: string, attachm
     JSON.stringify(attachments)
   ])
   const id = Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
-  saveDb()
+  persistirAgora()
   return toTurn(one<TurnRow>(db, 'SELECT * FROM ai_conv_turns WHERE id = ?', [id])!)
 }
 
 export async function saveTurn(t: AiTurn): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   exec(
     db,
     `UPDATE ai_conv_turns SET prompt = ?, blocks = ?, status = ?, error = ?, costUsd = ?, inputTokens = ?, outputTokens = ?, contextTokens = ?, durationMs = ? WHERE id = ?`,
     [t.prompt, JSON.stringify(t.blocks), t.status, t.error, t.costUsd, t.inputTokens, t.outputTokens, t.contextTokens, t.durationMs, t.id]
   )
-  saveDb()
+  persistirAgora()
 }
 
 /** Substitui todos os turnos (re-sincronização a partir do transcript do terminal). */
 export async function replaceTurns(conversationId: string, turns: Omit<AiTurn, 'id' | 'conversationId'>[]): Promise<void> {
-  const db = await getDb()
-  db.run('BEGIN')
-  try {
+  await tx((db) => {
     exec(db, 'DELETE FROM ai_conv_turns WHERE conversationId = ?', [conversationId])
     for (const t of turns) {
       exec(
@@ -439,23 +421,14 @@ export async function replaceTurns(conversationId: string, turns: Omit<AiTurn, '
         ]
       )
     }
-    db.run('COMMIT')
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      // nada a desfazer
-    }
-    throw e
-  }
-  saveDb()
+  })
 }
 
 /** Turnos que ficaram "running" quando o servidor caiu/reiniciou. */
 export async function markStaleTurnsInterrupted(): Promise<void> {
-  const db = await getDb()
+  const db = await conexao()
   const stale = one<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ai_conv_turns WHERE status = 'running'`)?.n ?? 0
   if (!stale) return
   exec(db, `UPDATE ai_conv_turns SET status = 'interrupted', error = COALESCE(error, 'O servidor foi reiniciado durante a execução.') WHERE status = 'running'`)
-  saveDb()
+  persistirAgora()
 }

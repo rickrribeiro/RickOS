@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { before, beforeEach, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-l7-'))
 
@@ -34,8 +35,9 @@ before(async () => {
   }))
 })
 beforeEach(async () => {
-  const d = await db.getDb()
-  for (const t of ['link_enrichment', 'link_study', 'link_todos', 'link_tag_map', 'link_tags', 'links']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_enrichment', 'link_study', 'link_todos', 'link_tag_map', 'link_tags', 'links']) d.run(`DELETE FROM ${t}`)
+  })
   pedidos = []
   buscas = []
   enr.definirBuscadorDeTexto(async (url) => {
@@ -114,9 +116,9 @@ describe('relacionados (regras)', () => {
 
 describe('integrações (L8)', () => {
   it('Estudos: vincular/desvincular não exclui o link; filtro por estudo', async () => {
-    const d = await db.getDb()
+    const d = await camadaSql.conexao()
     d.run("INSERT INTO study_topics (name, createdAt) VALUES ('Tópico sintético', '2026-01-01')")
-    const topico = Number(d.exec('SELECT max(id) FROM study_topics')[0].values[0][0])
+    const topico = Number(Object.values(d.one('SELECT max(id) FROM study_topics') ?? {})[0])
     const l = await repo.criar({ url: 'https://example.com/material' })
     assert.equal(await integ.vincularEstudo([l.id], topico), 1)
     assert.deepEqual((await repo.listar({ estudoId: topico })).itens.map((x) => x.id), [l.id])
@@ -127,13 +129,13 @@ describe('integrações (L8)', () => {
   it('tarefa no Inbox: título/descrição do usuário, URL na nota, referência preservada; excluir o link mantém a tarefa', async () => {
     const l = await repo.criar({ url: 'https://example.com/tarefa', title: 'Artigo' })
     const { todoId } = await integ.criarTarefa(l.id, 'Ler o artigo', 'Antes da reunião')
-    const d = await db.getDb()
-    const todo = d.exec(`SELECT title, notes, status, source FROM todos WHERE id = ${todoId}`)[0].values[0]
+    const d = await camadaSql.conexao()
+    const todo = Object.values(d.one(`SELECT title, notes, status, source FROM todos WHERE id = ${todoId}`) ?? {})
     assert.deepEqual([todo[0], todo[2], todo[3]], ['Ler o artigo', 'inbox', 'links'])
     assert.ok(String(todo[1]).includes('Antes da reunião') && String(todo[1]).includes('https://example.com/tarefa'))
     assert.deepEqual((await integ.tarefasDoLink(l.id)).map((t) => t.id), [todoId])
     await repo.excluir(l.id)
-    assert.equal(d.exec(`SELECT count(*) FROM todos WHERE id = ${todoId}`)[0].values[0][0], 1)
+    assert.equal(Object.values(d.one(`SELECT count(*) FROM todos WHERE id = ${todoId}`) ?? {})[0], 1)
   })
   it('consultas determinísticas (contrato para o Jarvis)', async () => {
     const { consultar } = await import('../consultas')

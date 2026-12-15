@@ -1,5 +1,4 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import { LIMITE_CALIBRACAO, portaoCalibracao, type CalibracaoDoPerfil, type EsclarecimentoBriefing, type EstadoCalibracaoV2, type EvidenciaCalibracao, type FaseCalibracao, type StatusCalibracao } from '../../../shared/calibracaoInicial'
 import { canonico, type DadosV2 } from '../../../shared/prompts/estudos/v2/base'
 import { all, exec, nowIso, one, read, StudyError, tx } from '../sql'
@@ -9,6 +8,7 @@ import { novoUid } from './identidade'
 import * as repo from './repo'
 import { planoPublico, validarSaidaCalibracao, type RespostaSonda, type SaidaCalibracao } from './validadores'
 import { restricoesParaIA } from '../../../shared/granularidade'
+import { type Conexao } from '../../database/sql'
 
 /**
  * Calibração inicial (Initial Calibration V1), ANTES do currículo — INTEGRACAO-E-GATES.md §C2.
@@ -42,7 +42,7 @@ interface Sessao {
 
 type Ev = { uid: string; type: string; payload: string; createdAt: string }
 
-function sessoes(db: Database, topicId: number): Sessao[] {
+function sessoes(db: Conexao, topicId: number): Sessao[] {
   const evs = all<Ev>(db, "SELECT uid, type, payload, createdAt FROM study_v2_events WHERE topicId = ? AND type LIKE 'calibracao-%' ORDER BY id", [topicId])
   const out = new Map<string, Sessao>()
   for (const e of evs) {
@@ -62,10 +62,10 @@ function sessoes(db: Database, topicId: number): Sessao[] {
   return [...out.values()]
 }
 
-const ultimaSessao = (db: Database, topicId: number): Sessao | null => sessoes(db, topicId).at(-1) ?? null
+const ultimaSessao = (db: Conexao, topicId: number): Sessao | null => sessoes(db, topicId).at(-1) ?? null
 const terminal = (s: Sessao): boolean => s.confirmada || s.descartada
 
-function ultimoRun(db: Database, chave: string): RunV2 | null {
+function ultimoRun(db: Conexao, chave: string): RunV2 | null {
   return one<RunV2>(db, 'SELECT * FROM study_v2_runs WHERE requestKey = ? ORDER BY id DESC LIMIT 1', [chave]) ?? null
 }
 
@@ -100,12 +100,12 @@ export function dadosCalibracao(p: PerfilV2, operacao: 'planejar' | 'interpretar
   }
 }
 
-function contexto(db: Database, topicId: number): { perfil: ReturnType<typeof repo.perfilVigente>; uid: string } {
+function contexto(db: Conexao, topicId: number): { perfil: ReturnType<typeof repo.perfilVigente>; uid: string } {
   const t = repo.exigirTopicoV2(db, topicId)
   return { perfil: repo.perfilVigente(db, topicId), uid: t.uid ?? String(topicId) }
 }
 
-function evento(db: Database, topicId: number, chave: string, payload: Parameters<typeof repo.registrarEvento>[2]['payload'], origem: 'estudante' | 'sistema' = 'sistema'): string {
+function evento(db: Conexao, topicId: number, chave: string, payload: Parameters<typeof repo.registrarEvento>[2]['payload'], origem: 'estudante' | 'sistema' = 'sistema'): string {
   return repo.registrarEvento(db, topicId, { idempotencyKey: chave, origem, payload }).uid
 }
 
@@ -320,14 +320,14 @@ export async function semCalibracao(topicId: number, motivo: 'nao-necessaria' | 
   for (const r of cancelar) await cancelarV2(r.id)
 }
 
-function gravarPerfil(db: Database, topicId: number, versaoBase: number, perfil: PerfilV2, origem: 'calibracao' | 'esclarecimento' = 'calibracao'): number {
+function gravarPerfil(db: Conexao, topicId: number, versaoBase: number, perfil: PerfilV2, origem: 'calibracao' | 'esclarecimento' = 'calibracao'): number {
   const atual = repo.perfilVigente(db, topicId)
   if (atual.version !== versaoBase) throw new StudyError('O perfil mudou; reabra a calibração.')
   exec(db, 'INSERT INTO study_v2_profiles (topicId, version, content, origin, createdAt) VALUES (?, ?, ?, ?, ?)', [topicId, versaoBase + 1, JSON.stringify(perfil), origem, nowIso()])
   return versaoBase + 1
 }
 
-function exigirSessaoAberta(db: Database, topicId: number, sessaoUid: string): Sessao {
+function exigirSessaoAberta(db: Conexao, topicId: number, sessaoUid: string): Sessao {
   const s = ultimaSessao(db, topicId)
   if (!s || s.uid !== sessaoUid) throw new StudyError('Sessão de calibração inexistente ou substituída.')
   if (terminal(s)) throw new StudyError('Esta calibração já foi encerrada.')

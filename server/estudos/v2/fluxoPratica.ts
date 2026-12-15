@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import { normalizeAnswer } from '../../../shared/estudos'
 import { mdParaContexto } from '../../../shared/aulaRica'
 import { insertCard } from '../repo'
@@ -10,6 +9,7 @@ import { parsePratica, PARSER_PRATICA_VERSAO, type PraticaParseada } from './pra
 import { contextoCurricular, dadosExecucaoUnidade, especificacaoAula, recorteEstado, unidadesDeRetomada, type PerfilV2 } from './recortes'
 import * as repo from './repo'
 import { validarSaidaAvaliacao, validarSaidaExecucao, type SaidaAvaliacao, type SaidaExecucao } from './validadores'
+import { type Conexao } from '../../database/sql'
 
 /**
  * F5 (prática + avaliação) e F7 (workshop) do v2. Regras da revisão F1–F4:
@@ -25,7 +25,7 @@ import { validarSaidaAvaliacao, validarSaidaExecucao, type SaidaAvaliacao, type 
  */
 const MIN = 60_000
 
-function ctxTopico(db: Database, topicId: number): { perfil: PerfilV2; ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: ReturnType<typeof repo.mapaDaVersao> } {
+function ctxTopico(db: Conexao, topicId: number): { perfil: PerfilV2; ativa: repo.CurriculoRow; curriculo: Curriculo; mapa: ReturnType<typeof repo.mapaDaVersao> } {
   repo.exigirTopicoV2(db, topicId)
   const st = repo.estadoTopico(db, topicId)
   if (!st.activeCurriculumId) throw new StudyError('Aprove um currículo antes de estudar as unidades.')
@@ -34,7 +34,7 @@ function ctxTopico(db: Database, topicId: number): { perfil: PerfilV2; ativa: re
 }
 
 /** Artefatos cuja revisão técnica mais recente está BLOQUEADA (as evidências apoiadas neles ficam suspensas). */
-export function artefatosSuspensos(db: Database, topicId: number): Set<string> {
+export function artefatosSuspensos(db: Conexao, topicId: number): Set<string> {
   const out = new Set<string>()
   const ultimas = new Map<string, string>()
   for (const r of all<{ content: string }>(db, "SELECT content FROM study_v2_artifacts WHERE topicId = ? AND kind = 'revisao-tecnica' ORDER BY id", [topicId])) {
@@ -45,7 +45,7 @@ export function artefatosSuspensos(db: Database, topicId: number): Set<string> {
   return out
 }
 
-function noDaUnidade(db: Database, topicId: number, unitUid: string): number | null {
+function noDaUnidade(db: Conexao, topicId: number, unitUid: string): number | null {
   return one<{ id: number }>(db, 'SELECT id FROM study_nodes WHERE topicId = ? AND v2EntityUid = ?', [topicId, unitUid])?.id ?? null
 }
 
@@ -56,13 +56,13 @@ function praticaDe(a: repo.ArtifactRow): PraticaParseada {
 }
 
 /** A aula (artefato) que originou a prática: a prática guarda a versão da aula em `unitUid`. */
-function aulaDaPratica(db: Database, pratica: repo.ArtifactRow): repo.ArtifactRow {
+function aulaDaPratica(db: Conexao, pratica: repo.ArtifactRow): repo.ArtifactRow {
   const a = one<repo.ArtifactRow>(db, "SELECT * FROM study_v2_artifacts WHERE uid = ? AND kind = 'aula'", [pratica.unitUid])
   if (!a) throw new StudyError('Aula de origem da prática não encontrada.')
   return a
 }
 
-function categoriaId(db: Database, nome: string | null): number | null {
+function categoriaId(db: Conexao, nome: string | null): number | null {
   if (!nome?.trim()) return null
   const n = nome.trim()
   const k = one<{ id: number }>(db, 'SELECT id FROM study_card_categories WHERE lower(name) = lower(?)', [n])
@@ -135,7 +135,7 @@ export async function gerarPratica(topicId: number, aulaArtifactId: number, o: {
   })
 }
 
-function projecao(db: Database, topicId: number): ReturnType<typeof projetar> | null {
+function projecao(db: Conexao, topicId: number): ReturnType<typeof projetar> | null {
   const st = repo.estadoTopico(db, topicId)
   if (!st.activeCurriculumId) return null
   return projetar(repo.eventosDoTopico(db, topicId), repo.criteriosVigentes(db, st.activeCurriculumId), { artefatosSuspensos: artefatosSuspensos(db, topicId) })
@@ -313,7 +313,7 @@ export async function abrirMaterial(artifactId: number): Promise<MaterialProtegi
   })
 }
 
-function itemDoMaterial(db: Database, a: repo.ArtifactRow, itemId: string): { modalidade: Modalidade; criterios: RefCriterio[]; enunciado: string; guia: string; pista: string | null; recursos: string[]; requisitos: string[]; indicadores: Record<string, { indicadores: string[]; evidenciaMinima: string; limites: string }> } {
+function itemDoMaterial(db: Conexao, a: repo.ArtifactRow, itemId: string): { modalidade: Modalidade; criterios: RefCriterio[]; enunciado: string; guia: string; pista: string | null; recursos: string[]; requisitos: string[]; indicadores: Record<string, { indicadores: string[]; evidenciaMinima: string; limites: string }> } {
   const eventos = repo.eventosDoTopico(db, a.topicId)
   const fp = (uid: string): string | null => one<{ fingerprint: string }>(db, "SELECT fingerprint FROM study_v2_curriculum_map WHERE entityUid = ? AND kind = 'criterio' ORDER BY id DESC LIMIT 1", [uid])?.fingerprint ?? null
   if (a.kind === 'pratica') {
@@ -336,7 +336,7 @@ function itemDoMaterial(db: Database, a: repo.ArtifactRow, itemId: string): { mo
   }
 }
 
-function exigirLiberado(db: Database, a: repo.ArtifactRow, itemId: string): void {
+function exigirLiberado(db: Conexao, a: repo.ArtifactRow, itemId: string): void {
   if (a.kind !== 'workshop') return
   const s = JSON.parse(a.content) as SaidaExecucao
   const i = s.tarefas.findIndex((t) => t.id === itemId)
@@ -426,7 +426,7 @@ export async function responder(d: { artifactId: number; itemId: string; answer:
 }
 
 /** Sugestão de retomada (pendente, deduplicada), apontando as aulas pertinentes da versão ativa. */
-export function sugerirRetomada(db: Database, topicId: number, unitUid: string, info: { tarefa: string | null; criterios: string[]; motivo: string; origem: string }): void {
+export function sugerirRetomada(db: Conexao, topicId: number, unitUid: string, info: { tarefa: string | null; criterios: string[]; motivo: string; origem: string }): void {
   const fingerprint = `v2-retomada:${unitUid}:${info.tarefa ?? info.criterios.join(',')}`
   if (one(db, "SELECT 1 FROM study_suggestions WHERE topicId = ? AND fingerprint = ? AND status = 'pending'", [topicId, fingerprint])) return
   const ctx = ctxTopico(db, topicId)

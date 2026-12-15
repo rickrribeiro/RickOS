@@ -78,9 +78,10 @@ before(async () => {
   repo = await import('../repo')
 })
 beforeEach(async () => {
-  const { getDb } = await import('../../database/db')
-  const db = await getDb()
-  for (const t of ['ent_news', 'ent_ai_queries', 'ent_releases', 'ent_events', 'ent_cycles', 'ent_works', 'ent_franchises']) db.run(`DELETE FROM ${t}`)
+  const { conexao: getDb } = await import('../../database/sql')
+  await (await import('../../database/sql')).tx((db) => {
+    for (const t of ['ent_news', 'ent_ai_queries', 'ent_releases', 'ent_events', 'ent_cycles', 'ent_works', 'ent_franchises']) db.run(`DELETE FROM ${t}`)
+  })
   repo.definirRelogio(null)
 })
 const em = (iso: string): void => repo.definirRelogio(() => new Date(iso))
@@ -101,7 +102,7 @@ describe('histórico no banco', () => {
   })
   it('progresso inicial de cadastros antigos (antes da nota) também é reconhecido', async () => {
     const o = await repo.criarObra({ titulo: 'Velho', tipo: 'anime', status: 'andamento', progresso: { temporada: 1, episodio: 5 } })
-    const { getDb } = await import('../../database/db')
+    const { conexao: getDb } = await import('../../database/sql')
     ;(await getDb()).run('UPDATE ent_events SET note = NULL WHERE workId = ?', [o.id])
     assert.equal((await repo.paginaHistorico({})).eventos.filter((e) => e.tipo === 'progresso').length, 0)
   })

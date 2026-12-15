@@ -1,6 +1,5 @@
 import fs from 'fs'
 import path from 'path'
-import type { Database } from 'sql.js'
 import { dataDir } from '../config'
 import { broadcast } from '../events'
 import { tt } from '../i18n'
@@ -13,6 +12,7 @@ import { assinatura, contextoAula, contextoMasterclass, idiomaDe, planoDaAula, p
 import type { TopicRow } from './repo'
 import { all, exec, nowIso, one, read, StudyError, tx } from './sql'
 import type { RunRow, PlanRow, LessonRow, LessonView, TurnRow, Operacao } from '../../shared/estudos'
+import { type Conexao } from '../database/sql'
 export type { RunRow, PlanRow, LessonRow, LessonView, TurnRow, Operacao }
 
 
@@ -41,7 +41,7 @@ interface RunSpec<P> {
   schema: Record<string, unknown>
   timeoutMs: number
   /** Grava o resultado (dentro de uma transação). `isLatest` = nenhuma execução mais nova da mesma chave terminou ok. */
-  apply: (db: Database, parsed: unknown, run: RunRow, isLatest: boolean) => void
+  apply: (db: Conexao, parsed: unknown, run: RunRow, isLatest: boolean) => void
 }
 
 const kills = new Map<number, () => void>()
@@ -170,7 +170,7 @@ export async function recoverStaleRuns(): Promise<void> {
   await tx((db) => exec(db, "UPDATE study_ai_runs SET status = 'error', error = 'servidor reiniciado', finishedAt = ? WHERE status = 'running'", [nowIso()]))
 }
 
-function topicOrThrow(db: Database, topicId: number): TopicRow {
+function topicOrThrow(db: Conexao, topicId: number): TopicRow {
   const t = one<TopicRow>(db, 'SELECT * FROM study_topics WHERE id = ?', [topicId])
   if (!t) throw new StudyError(tt('estudos.topicoNaoEncontrado'))
   return t

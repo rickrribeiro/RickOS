@@ -1,5 +1,4 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import {
   NOTA_CADASTRO,
   NOTA_IMPORTACAO,
@@ -54,7 +53,7 @@ import {
   type TipoObra
 } from '../../shared/entretenimento'
 import { calcularEstatisticas, type Estatisticas } from '../../shared/entretenimentoHistorico'
-import { getDb, saveDb } from '../database/db'
+import { all, one, exec, lastId, tx, ler, type Conexao } from '../database/sql'
 import { tt } from '../i18n'
 
 export type { DetalheObra, EventoHistorico, FiltroHistorico, FranquiaInput, LancamentoInput, ObraInput, PaginaHistorico }
@@ -69,49 +68,10 @@ export type { DetalheObra, EventoHistorico, FiltroHistorico, FranquiaInput, Lanc
 type P = (string | number | null)[]
 type Row = Record<string, unknown>
 
-export function all<T = Row>(db: Database, sql: string, params: P = []): T[] {
-  const st = db.prepare(sql)
-  try {
-    st.bind(params as never)
-    const out: T[] = []
-    while (st.step()) out.push(st.getAsObject() as T)
-    return out
-  } finally {
-    st.free()
-  }
-}
-export const one = <T = Row>(db: Database, sql: string, params: P = []): T | null => all<T>(db, sql, params)[0] ?? null
-export function exec(db: Database, sql: string, params: P = []): void {
-  const st = db.prepare(sql)
-  try {
-    st.run(params as never)
-  } finally {
-    st.free()
-  }
-}
-export const lastId = (db: Database): number => Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
 
-/** Transação + save (exportada para o Radar, que grava consulta, fatos e novidades juntos). */
-export async function tx<T>(fn: (db: Database) => T): Promise<T> {
-  const db = await getDb()
-  db.run('BEGIN')
-  try {
-    const r = fn(db)
-    db.run('COMMIT')
-    saveDb()
-    return r
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      /* nada a desfazer */
-    }
-    throw e
-  }
-}
-const read = async <T>(fn: (db: Database) => T): Promise<T> => fn(await getDb())
-/** Leitura sem transação (exportada para o Radar). */
-export const ler = read
+/** Transação e leitura da camada comum (exportadas para o Radar, que grava consulta, fatos e novidades juntos). */
+export { all, one, exec, lastId, tx, ler }
+const read = ler
 
 /** Relógio substituível nos testes. */
 let relogio = (): Date => new Date()
@@ -297,16 +257,16 @@ function aEvento(r: Row): Evento {
 
 // ── Leituras internas (dentro de transação) ──────────────────────────────────
 
-function obraRow(db: Database, id: number): Obra {
+function obraRow(db: Conexao, id: number): Obra {
   const r = one(db, 'SELECT * FROM ent_works WHERE id = ?', [id])
   if (!r) throw new EntError(tt('ent.erro.obraNaoEncontrada'), 'not_found')
   return aObra(r)
 }
-function cicloAtivo(db: Database, o: Obra): Ciclo | null {
+function cicloAtivo(db: Conexao, o: Obra): Ciclo | null {
   const r = one(db, 'SELECT * FROM ent_cycles WHERE workId = ? AND endedAt IS NULL ORDER BY number DESC LIMIT 1', [o.id])
   return r ? aCiclo(r, o.tipo) : null
 }
-function ultimoCiclo(db: Database, o: Obra): Ciclo | null {
+function ultimoCiclo(db: Conexao, o: Obra): Ciclo | null {
   const r = one(db, 'SELECT * FROM ent_cycles WHERE workId = ? ORDER BY number DESC LIMIT 1', [o.id])
   return r ? aCiclo(r, o.tipo) : null
 }
@@ -314,7 +274,7 @@ function ultimoCiclo(db: Database, o: Obra): Ciclo | null {
 /** Nota aplicada a todo evento gravado enquanto vale (o cadastro marca os seus com NOTA_CADASTRO). */
 let notaDosEventos: string | null = null
 
-function evento(db: Database, obraId: number, cicloId: number | null, tipo: TipoEvento, antes: unknown, depois: unknown, quando = agora(), nota: string | null = notaDosEventos): void {
+function evento(db: Conexao, obraId: number, cicloId: number | null, tipo: TipoEvento, antes: unknown, depois: unknown, quando = agora(), nota: string | null = notaDosEventos): void {
   exec(db, 'INSERT INTO ent_events (workId, cycleId, at, kind, before, after, note) VALUES (?, ?, ?, ?, ?, ?, ?)', [
     obraId,
     cicloId,
@@ -325,9 +285,9 @@ function evento(db: Database, obraId: number, cicloId: number | null, tipo: Tipo
     nota
   ])
 }
-const tocar = (db: Database, id: number): void => exec(db, 'UPDATE ent_works SET updatedAt = ? WHERE id = ?', [agora(), id])
+const tocar = (db: Conexao, id: number): void => void exec(db, 'UPDATE ent_works SET updatedAt = ? WHERE id = ?', [agora(), id])
 
-function abrirCiclo(db: Database, o: Obra, progresso: Progresso = PROGRESSO_VAZIO): Ciclo {
+function abrirCiclo(db: Conexao, o: Obra, progresso: Progresso = PROGRESSO_VAZIO): Ciclo {
   const n = Number(one<{ n: number }>(db, 'SELECT COALESCE(MAX(number), 0) AS n FROM ent_cycles WHERE workId = ?', [o.id])?.n ?? 0) + 1
   exec(db, 'INSERT INTO ent_cycles (workId, number, startedAt, progress) VALUES (?, ?, ?, ?)', [o.id, n, agora(), JSON.stringify(progresso)])
   const id = lastId(db)
@@ -335,18 +295,18 @@ function abrirCiclo(db: Database, o: Obra, progresso: Progresso = PROGRESSO_VAZI
   return { id, obraId: o.id, numero: n, iniciadoEm: agora(), terminadoEm: null, resultado: null, progresso }
 }
 
-function fecharCiclo(db: Database, o: Obra, c: Ciclo, resultado: ResultadoCiclo): void {
+function fecharCiclo(db: Conexao, o: Obra, c: Ciclo, resultado: ResultadoCiclo): void {
   exec(db, 'UPDATE ent_cycles SET endedAt = ?, outcome = ? WHERE id = ?', [agora(), resultado, c.id])
   const tipo: TipoEvento = resultado === 'concluido' ? 'ciclo_concluido' : resultado === 'abandonado' ? 'ciclo_abandonado' : 'ciclo_interrompido'
   evento(db, o.id, c.id, tipo, null, { numero: c.numero })
 }
 
-function gravarProgresso(db: Database, c: Ciclo, p: Progresso): void {
+function gravarProgresso(db: Conexao, c: Ciclo, p: Progresso): void {
   exec(db, 'UPDATE ent_cycles SET progress = ? WHERE id = ?', [JSON.stringify(p), c.id])
 }
 
 /** Aplica a mudança de status com as transições de ciclo (e o "assistido" do filme ao concluir). */
-function aplicarStatus(db: Database, o: Obra, novo: StatusPessoal): void {
+function aplicarStatus(db: Conexao, o: Obra, novo: StatusPessoal): void {
   if (novo === o.status) return
   exec(db, 'UPDATE ent_works SET status = ?, updatedAt = ? WHERE id = ?', [novo, agora(), o.id])
   evento(db, o.id, cicloAtivo(db, o)?.id ?? null, 'status', { status: o.status }, { status: novo })
@@ -376,7 +336,7 @@ export function criarFranquia(input: FranquiaInput): Promise<Franquia> {
 }
 
 /** Criação dentro de uma transação já aberta (usada também pela importação). */
-export function criarFranquiaSync(db: Database, input: FranquiaInput): Franquia {
+export function criarFranquiaSync(db: Conexao, input: FranquiaInput): Franquia {
   {
     const t = agora()
     exec(db, 'INSERT INTO ent_franchises (title, altTitles, notes, favorite, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)', [
@@ -421,7 +381,7 @@ export function excluirFranquia(id: number): Promise<string | null> {
 // ── Obras ────────────────────────────────────────────────────────────────────
 
 
-function franquiaExistente(db: Database, v: unknown): number | null {
+function franquiaExistente(db: Conexao, v: unknown): number | null {
   if (v == null || v === '') return null
   const id = idValido(v)
   if (!one(db, 'SELECT id FROM ent_franchises WHERE id = ?', [id])) throw new EntError(tt('ent.erro.franquiaNaoEncontrada'), 'not_found')
@@ -436,7 +396,7 @@ export function criarObra(input: ObraInput): Promise<ObraResumo> {
  * Criação dentro de uma transação já aberta. `notaEventos` marca os eventos gerados (cadastro ou
  * importação): o progresso informado é registro, nunca consumo. Devolve o id.
  */
-export function criarObraSync(db: Database, input: ObraInput, notaEventos: string): number {
+export function criarObraSync(db: Conexao, input: ObraInput, notaEventos: string): number {
   {
     const tipo = oneOf(TIPOS_OBRA, input.tipo)
     if (!tipo) throw new EntError(tt('ent.erro.tipoInvalido'))
@@ -489,7 +449,7 @@ export function criarObraSync(db: Database, input: ObraInput, notaEventos: strin
 }
 
 /** Progresso/status vindos de importação numa obra sem ciclo (mesmas transições do cadastro, nota de importação). */
-export function registrarProgressoImportado(db: Database, id: number, p: Progresso, status: StatusPessoal): void {
+export function registrarProgressoImportado(db: Conexao, id: number, p: Progresso, status: StatusPessoal): void {
   const o = obraRow(db, id)
   notaDosEventos = NOTA_IMPORTACAO
   try {
@@ -501,7 +461,7 @@ export function registrarProgressoImportado(db: Database, id: number, p: Progres
   }
 }
 
-const CAMPOS_OBRA: Record<string, (db: Database, v: unknown, o: Obra) => [string, string | number | null]> = {
+const CAMPOS_OBRA: Record<string, (db: Conexao, v: unknown, o: Obra) => [string, string | number | null]> = {
   titulo: (_db, v) => ['title', titulo(v)],
   franquiaId: (db, v, o) => ['franchiseId', o.tipo === 'livro' ? null : franquiaExistente(db, v)],
   titulosAlternativos: (_db, v) => ['altTitles', JSON.stringify(lista(v))],
@@ -559,12 +519,12 @@ export function excluirObra(id: number): Promise<string | null> {
 // ── Progresso ────────────────────────────────────────────────────────────────
 
 /** Ciclo onde o progresso vai: o ativo; senão (correção) o último; senão um novo. */
-function cicloParaProgresso(db: Database, o: Obra, correcao: boolean): Ciclo {
+function cicloParaProgresso(db: Conexao, o: Obra, correcao: boolean): Ciclo {
   return cicloAtivo(db, o) ?? (correcao ? ultimoCiclo(db, o) : null) ?? abrirCiclo(db, o)
 }
 
 /** Progredir numa obra "quero"/"pausada" a coloca em andamento. */
-function statusPorProgresso(db: Database, o: Obra): void {
+function statusPorProgresso(db: Conexao, o: Obra): void {
   const novo = statusAoProgredir(o.status)
   if (novo !== o.status) aplicarStatus(db, o, novo)
 }
@@ -637,9 +597,9 @@ const desfazeres = new Map<string, Foto>()
 function invalidarDesfazer(obraId: number): void {
   for (const [k, f] of desfazeres) if (f.obraId === obraId) desfazeres.delete(k)
 }
-const ultimoEvento = (db: Database, obraId: number): number => Number(one<{ n: number }>(db, 'SELECT COALESCE(MAX(id), 0) AS n FROM ent_events WHERE workId = ?', [obraId])?.n ?? 0)
+const ultimoEvento = (db: Conexao, obraId: number): number => Number(one<{ n: number }>(db, 'SELECT COALESCE(MAX(id), 0) AS n FROM ent_events WHERE workId = ?', [obraId])?.n ?? 0)
 
-async function comDesfazer(id: number, fn: (db: Database, o: Obra) => void): Promise<ResultadoProgresso> {
+async function comDesfazer(id: number, fn: (db: Conexao, o: Obra) => void): Promise<ResultadoProgresso> {
   const token = await tx((db) => {
     const o = obraRow(db, idValido(id))
     const antes = ultimoEvento(db, o.id)
@@ -767,7 +727,7 @@ export function registrarLancamento(obraId: number, input: LancamentoInput, orig
   return tx((db) => registrarLancamentoSync(db, obraId, input, origem))
 }
 
-export function registrarLancamentoSync(db: Database, obraId: number, input: LancamentoInput, origem: 'manual' | 'ia'): Lancamento {
+export function registrarLancamentoSync(db: Conexao, obraId: number, input: LancamentoInput, origem: 'manual' | 'ia'): Lancamento {
   const o = obraRow(db, idValido(obraId))
   const l = validarLancamento(input)
   const t = agora()
@@ -797,7 +757,7 @@ export function registrarLancamentoSync(db: Database, obraId: number, input: Lan
 }
 
 export function excluirLancamento(id: number): Promise<void> {
-  return tx((db) => exec(db, 'DELETE FROM ent_releases WHERE id = ?', [idValido(id)]))
+  return tx((db) => void exec(db, 'DELETE FROM ent_releases WHERE id = ?', [idValido(id)]))
 }
 
 // ── Resumos e detalhes ───────────────────────────────────────────────────────
@@ -812,7 +772,7 @@ interface Indices {
   novidades: Map<number, number>
 }
 
-function indices(db: Database, ids: number[] | null): Indices {
+function indices(db: Conexao, ids: number[] | null): Indices {
   const filtro = ids ? `WHERE workId IN (${ids.map(() => '?').join(',') || 'NULL'})` : ''
   const ps: P = ids ?? []
   const franquias = new Map(all<{ id: number; title: string }>(db, 'SELECT id, title FROM ent_franchises').map((r) => [Number(r.id), String(r.title)]))
@@ -907,7 +867,7 @@ const SQL_DO_CADASTRO = `(COALESCE(e.note, '') IN (${NOTAS_SQL})
       AND NOT EXISTS (SELECT 1 FROM ent_events x WHERE x.workId = e.workId AND x.note IN (${NOTAS_SQL}))))`
 
 /** Ciclos cujas datas são as do registro (aberto no cadastro e nunca corrigido). */
-function ciclosDoRegistro(db: Database, obraIds: number[] | null): Set<number> {
+function ciclosDoRegistro(db: Conexao, obraIds: number[] | null): Set<number> {
   const filtro = obraIds ? `AND e.workId IN (${obraIds.map(() => '?').join(',') || 'NULL'})` : ''
   return new Set(
     all<{ c: number }>(

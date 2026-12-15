@@ -7,11 +7,13 @@
  * - Simulação: deriva o plano do banco ATUAL, grava o arquivo de recuperação (0600, pasta 0700) e o
  *   relatório, executa tudo numa transação e faz ROLLBACK. O arquivo do banco não é tocado.
  * - Aplicar: exige `--plano <sha>` igual ao da simulação aprovada (o sha cobre o conjunto, as ações e o
- *   CONTEÚDO dos registros afetados); recusa se algum processo vivo detém `<banco>.lock` ou se há servidor/app
+ *   CONTEÚDO dos registros afetados); adquire a trava de escritor `<banco>.lock` (recusa se outro processo vivo a detém) ou se há servidor/app
  *   do rickOS vivo apontando para este diretório de dados; copia o banco para `<banco>.pre-orfaos-<data>.db`;
  *   grava o novo conteúdo num temporário (fsync) e o verifica ANTES de substituir; confere a origem logo antes
  *   da troca (alteração concorrente → recusa); troca por rename; verifica de novo e, se falhar, volta a cópia.
  * - Banco real (diretório de dados padrão): além disso exige `--autorizo-banco-real <caminho canônico>`.
+ * - WAL: com escritas confirmadas só no `<banco>-wal` (app aberto ou encerrado sem checkpoint), recusa nos dois
+ *   modos: o arquivo principal sozinho não é o estado atual. Encerre o rickOS normalmente e rode de novo.
  * - Idempotente: sem violações, não faz nada e diz isso.
  * Nada de conteúdo vai para a saída padrão nem para o relatório: só tabelas, IDs de linha e contagens.
  */
@@ -20,7 +22,8 @@ import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import initSqlJs from 'sql.js'
+import * as nativo from '../server/database/nativo'
+import { adquirirTrava } from '../server/database/trava'
 import { executar, grupos, montarRecuperacao, planejar, verificarRecuperacao, violacoes, type Recuperacao } from '../server/database/reparo/orfaos'
 
 const arg = (n: string): string | null => {
@@ -42,17 +45,14 @@ const banco = fs.realpathSync(bancoArg)
 const padrao = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'time-tracker', 'timetracker.db') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'time-tracker', 'timetracker.db')
 const real = fs.existsSync(padrao) && fs.realpathSync(padrao) === banco
 if (aplicar && real && arg('--autorizo-banco-real') !== banco) falhar(`banco real: aplicar exige --autorizo-banco-real "${banco}"`)
-const trava = `${banco}.lock`
-if (aplicar && fs.existsSync(trava)) {
-  const pid = Number((JSON.parse(fs.readFileSync(trava, 'utf8')) as { pid?: unknown }).pid)
-  let vivo = false
+// Mesma trava de escritor do servidor (server/database/trava.ts): adquirida ANTES de ler o banco e mantida até o
+// fim (liberada na saída). Outro processo vivo com a trava → recusa; trava órfã é retomada com segurança.
+if (aplicar) {
   try {
-    process.kill(pid, 0)
-    vivo = true
+    adquirirTrava(banco)
   } catch (e) {
-    vivo = (e as NodeJS.ErrnoException).code === 'EPERM'
+    falhar(`${(e as Error).message.replace(/^\[rickOS\] /, '')} Pare o app antes de aplicar.`)
   }
-  if (vivo) falhar(`o processo ${pid} detém ${path.basename(trava)}: pare o app antes de aplicar`)
 }
 
 /**
@@ -100,10 +100,19 @@ const main = async (): Promise<void> => {
     const vivos = escritoresVivos()
     if (vivos.length) falhar(`há processos que podem escrever neste banco; pare-os antes de aplicar: ${vivos.join(' · ')}`)
   }
-  const SQL = await initSqlJs({ locateFile: () => path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm') })
+  const wal = `${banco}-wal`
+  if (fs.existsSync(wal) && fs.statSync(wal).size > 0)
+    falhar('há escritas confirmadas só no WAL (rickOS aberto ou encerrado sem checkpoint): encerre o rickOS normalmente e rode de novo; nada foi lido nem alterado')
   const bytes = fs.readFileSync(banco)
   const origem = { arquivo: path.basename(banco), sha256: sha(bytes) }
-  const db = new SQL.Database(bytes)
+  // trabalho numa cópia privada (pasta 0700 temporária): o banco original só é trocado no fim, já verificado
+  const trabalho = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-orfaos-'))
+  process.on('exit', () => fs.rmSync(trabalho, { recursive: true, force: true }))
+  const arqTrabalho = path.join(trabalho, 'trabalho.db')
+  fs.writeFileSync(arqTrabalho, bytes, { mode: 0o600 })
+  const conexao = nativo.abrir(arqTrabalho, { fk: true })
+  conexao.exec('PRAGMA journal_mode = DELETE') // a cópia de trabalho fica autocontida (sem -wal) para ser exportada
+  const db = nativo.bancoSql(conexao)
   const integ = String(db.exec('PRAGMA integrity_check')[0].values[0][0])
   if (integ !== 'ok') falhar(`integrity_check: ${integ}`)
   db.run('PRAGMA foreign_keys = ON')
@@ -165,7 +174,8 @@ const main = async (): Promise<void> => {
     fs.chmodSync(copia, 0o600)
     if (sha(fs.readFileSync(copia)) !== origem.sha256) falhar('a cópia de segurança não confere; nada gravado')
     // 2. novo conteúdo num temporário, com fsync, e verificado ANTES de substituir o original
-    const novo = Buffer.from(db.export())
+    conexao.close()
+    const novo = fs.readFileSync(arqTrabalho)
     const tmp = `${banco}.tmp-orfaos-${process.pid}`
     const fd = fs.openSync(tmp, 'w', 0o600)
     try {
@@ -175,11 +185,15 @@ const main = async (): Promise<void> => {
       fs.closeSync(fd)
     }
     const conferir = (bytes: Buffer): { integridade: string; violacoes: number } => {
-      const d = new SQL.Database(bytes)
-      d.run('PRAGMA foreign_keys = ON')
-      const r = { integridade: String(d.exec('PRAGMA integrity_check')[0].values[0][0]), violacoes: violacoes(d).length }
-      d.close()
-      return r
+      const arq = path.join(trabalho, `conferir-${crypto.randomBytes(4).toString('hex')}.db`)
+      fs.writeFileSync(arq, bytes, { mode: 0o600 })
+      const d = nativo.abrir(arq, { fk: true, somenteLeitura: true })
+      try {
+        const b = nativo.bancoSql(d)
+        return { integridade: String(b.exec('PRAGMA integrity_check')[0].values[0][0]), violacoes: violacoes(b).length }
+      } finally {
+        d.close()
+      }
     }
     const doTmp = fs.readFileSync(tmp)
     const vt = conferir(doTmp)

@@ -222,15 +222,8 @@ let sql: (q: string, p?: (string | number)[]) => Promise<Record<string, unknown>
 before(async () => {
   repo = await import('../repo')
   radar = await import('../radar')
-  const { getDb } = await import('../../database/db')
-  sql = async (q, p = []) => {
-    const st = (await getDb()).prepare(q)
-    st.bind(p)
-    const out: Record<string, unknown>[] = []
-    while (st.step()) out.push(st.getAsObject())
-    st.free()
-    return out
-  }
+  const { conexao: getDb } = await import('../../database/sql')
+  sql = async (q, p = []) => (await getDb()).all<Record<string, unknown>>(q, p)
 })
 beforeEach(async () => {
   for (const t of ['ent_news', 'ent_ai_queries', 'ent_releases', 'ent_events', 'ent_cycles', 'ent_works', 'ent_franchises', 'ai_usage']) await sql(`DELETE FROM ${t}`)

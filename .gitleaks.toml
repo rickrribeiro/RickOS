@@ -1,0 +1,10 @@
+# Configuração do gitleaks usada pelo `npm run check:privacy` (regras padrão + exceções abaixo).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "artefatos gerados e lockfile: o código-fonte de origem já é verificado"
+paths = [
+  '''^dist-electron/''',
+  '''(^|/)package-lock\.json$''',
+]

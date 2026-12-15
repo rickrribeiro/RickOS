@@ -1,0 +1,457 @@
+// Tudo-ou-nada das operações que escrevem mais de uma vez (auditoria da API legada, fechamento da Fase 2b).
+// Cada caso interrompe a operação na ÚLTIMA escrita com um gatilho do próprio SQLite (RAISE(ABORT)): as escritas
+// anteriores já rodaram, então sem transação elas ficariam no banco. O banco inteiro tem de ficar igual ao de antes.
+// Roda nos dois motores; só pasta temporária.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, describe, it } from 'node:test'
+import { setConfig } from '../config'
+import * as dbm from '../database/db'
+import * as sql from '../database/sql'
+import * as q from '../database/queries'
+
+before(() => {
+  dbm.closeDb()
+  setConfig({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-atomicidade-')) })
+})
+after(() => dbm.closeDb())
+
+/** Fotografia de todas as tabelas (linhas em ordem de rowid). */
+async function foto(): Promise<string> {
+  return sql.ler((c) => {
+    const tabelas = c.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    return JSON.stringify(tabelas.map((t) => [t.name, c.all(`SELECT * FROM "${t.name}" ORDER BY rowid`)]))
+  })
+}
+
+/** Interrompe `chamar` no ponto do gatilho e exige que nada tenha mudado. */
+async function interrompido(gatilho: string, chamar: () => Promise<unknown>): Promise<void> {
+  await sql.tx((c) => c.run(`CREATE TRIGGER teste_interromper ${gatilho} BEGIN SELECT RAISE(ABORT, 'interrompido pelo teste'); END`))
+  try {
+    const antes = await foto()
+    await assert.rejects(chamar(), /interrompido pelo teste/)
+    assert.equal(await foto(), antes, 'uma parte da operação ficou gravada')
+  } finally {
+    await sql.tx((c) => c.run('DROP TRIGGER IF EXISTS teste_interromper'))
+  }
+}
+
+const inserir = (sqlTexto: string, params: sql.Valor[] = []): Promise<number> => sql.tx((c) => c.run(sqlTexto, params).lastInsertRowid)
+
+export interface Caso {
+  nome: string
+  gatilho: string
+  /** Prepara os dados e devolve a chamada a interromper. */
+  preparar: () => Promise<() => Promise<unknown>>
+}
+
+export function rodarCasos(titulo: string, casos: Caso[]): void {
+  describe(titulo, () => {
+    for (const caso of casos) {
+      it(`${caso.nome}: interrompida na última escrita, nada fica gravado`, async () => {
+        const chamar = await caso.preparar()
+        await interrompido(caso.gatilho, chamar)
+        await chamar() // sem o gatilho, a mesma operação conclui (o caso exercita o caminho certo)
+      })
+    }
+  })
+}
+
+const projeto = async (): Promise<q.DbProject> => q.createProject(`p-${Math.random()}`, null, null, '#123456')
+
+rodarCasos('atomicidade · projetos e tags', [
+  {
+    nome: 'deleteTag',
+    gatilho: 'BEFORE DELETE ON tags',
+    preparar: async () => {
+      const tag = await q.createTag(`t-${Math.random()}`, '#111111', 1)
+      await inserir('INSERT INTO tasks (title, tagId, startTime) VALUES (?, ?, ?)', ['tarefa', tag.id, '2026-01-01T10:00:00.000Z'])
+      return () => q.deleteTag(tag.id)
+    }
+  },
+  {
+    nome: 'setProjectRepos',
+    gatilho: 'BEFORE INSERT ON project_repos WHEN NEW.sortOrder = 1',
+    preparar: async () => {
+      const p = await projeto()
+      await q.setProjectRepos(p.id, [{ name: 'antigo', path: '/caminho/sintetico/antigo', githubRepoUrl: null }])
+      return () =>
+        q.setProjectRepos(p.id, [
+          { name: 'a', path: '/caminho/sintetico/a', githubRepoUrl: null },
+          { name: 'b', path: '/caminho/sintetico/b', githubRepoUrl: null }
+        ])
+    }
+  },
+  {
+    nome: 'deleteProject',
+    gatilho: 'BEFORE DELETE ON projects',
+    preparar: async () => {
+      const p = await projeto()
+      await q.setProjectRepos(p.id, [{ name: 'a', path: '/caminho/sintetico/a', githubRepoUrl: null }])
+      await q.createAgent('agente', null, null, 'prompt', '[]', '[]', p.id)
+      return () => q.deleteProject(p.id)
+    }
+  },
+  {
+    nome: 'setProjectStatus',
+    gatilho: "BEFORE INSERT ON project_events WHEN NEW.kind = 'proxima_acao'",
+    preparar: async () => {
+      const p = await projeto()
+      return () => q.setProjectStatus(p.id, 'pausado', { reason: 'motivo', nextAction: 'próximo passo' })
+    }
+  },
+  {
+    nome: 'completeNextAction',
+    gatilho: "BEFORE INSERT ON project_events WHEN NEW.kind = 'proxima_acao'",
+    preparar: async () => {
+      const p = await projeto()
+      await q.setProjectStatus(p.id, 'foco', { nextAction: 'primeira' })
+      return () => q.completeNextAction(p.id, 'segunda')
+    }
+  },
+  {
+    nome: 'createProjectCycle',
+    gatilho: 'BEFORE INSERT ON project_events',
+    preparar: async () => {
+      const p = await projeto()
+      return () => q.createProjectCycle(p.id, 'ciclo', null, '2026-01-01', '2026-02-01')
+    }
+  },
+  {
+    nome: 'extendProjectCycle',
+    gatilho: 'BEFORE INSERT ON project_events',
+    preparar: async () => {
+      const c = await q.createProjectCycle((await projeto()).id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      return () => q.extendProjectCycle(c.id, '2026-03-01', 'motivo')
+    }
+  },
+  {
+    nome: 'closeProjectCycle',
+    gatilho: 'BEFORE INSERT ON project_events',
+    preparar: async () => {
+      const c = await q.createProjectCycle((await projeto()).id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      return () => q.closeProjectCycle(c.id, 'concluido', null)
+    }
+  },
+  {
+    nome: 'deleteProjectCycle',
+    gatilho: 'BEFORE DELETE ON project_cycles',
+    preparar: async () => {
+      const p = await projeto()
+      const c = await q.createProjectCycle(p.id, 'ciclo', null, '2026-01-01', '2026-02-01')
+      const m = await q.createProjectMilestone(p.id, 'marco', null)
+      await sql.tx((cx) => cx.run('UPDATE project_milestones SET cycleId = ? WHERE id = ?', [c.id, m.id]))
+      return () => q.deleteProjectCycle(c.id)
+    }
+  },
+  {
+    nome: 'saveProjectNote (decisão)',
+    gatilho: 'BEFORE INSERT ON project_events',
+    preparar: async () => {
+      const p = await projeto()
+      return () => q.saveProjectNote({ projectId: p.id, kind: 'decisao', title: 'decisão', body: null, url: null })
+    }
+  },
+  {
+    nome: 'linkTodosToProject',
+    gatilho: 'BEFORE UPDATE OF projectId ON todos WHEN NEW.title = ' + "'segunda'",
+    preparar: async () => {
+      const p = await projeto()
+      const a = await q.createTodo('primeira', null, 'todo', 'manual')
+      const b = await q.createTodo('segunda', null, 'todo', 'manual')
+      return () => q.linkTodosToProject([a.id, b.id], p.id)
+    }
+  }
+])
+
+const transacao = (descricao: string, tipo = 'expense'): Promise<q.DbTransaction> => q.createTransaction(null, null, 10, 'BRL', tipo, descricao, '2026-01-15')
+const investimento = (): Promise<q.DbInvestment> => q.createInvestment(`i-${Math.random()}`, null, 100, 'BRL', '2026-01')
+const movimento = (externalId: string): q.DbInvestmentMovement =>
+  ({ externalId, externalInvestmentId: 'inv-sintetico', investmentName: 'fundo', investmentKind: 'fund', date: '2026-01-10', type: 'buy', movementType: 'buy', amount: 1, netAmount: 1, quantity: 1 }) as q.DbInvestmentMovement
+
+rodarCasos('atomicidade · finanças', [
+  {
+    nome: 'deleteCategory',
+    gatilho: 'BEFORE DELETE ON categories',
+    preparar: async () => {
+      const cat = await q.createCategory(`c-${Math.random()}`, 'expense', '#222222')
+      await q.createFinanceRule(cat.id, 'mercado')
+      const t = await transacao('compra')
+      await q.setTransactionsCategory([{ id: t.id, categoryId: cat.id }])
+      await q.setBudget(cat.id, '2026-01', 500)
+      return () => q.deleteCategory(cat.id)
+    }
+  },
+  {
+    nome: 'moveFinanceRule',
+    gatilho: 'BEFORE UPDATE OF position ON finance_rules WHEN NEW.keywords = ' + "'primeira-regra'",
+    preparar: async () => {
+      const cat = await q.createCategory(`c-${Math.random()}`, 'expense', '#222222')
+      await q.createFinanceRule(cat.id, 'primeira-regra')
+      await q.createFinanceRule(cat.id, 'segunda-regra')
+      const regras = await q.getFinanceRules()
+      const segunda = regras.find((r) => r.keywords === 'segunda-regra')!
+      return () => q.moveFinanceRule(segunda.id, -1)
+    }
+  },
+  {
+    nome: 'setTransactionsCategory',
+    gatilho: "BEFORE UPDATE OF categoryId ON transactions WHEN NEW.description = 'segunda'",
+    preparar: async () => {
+      const cat = await q.createCategory(`c-${Math.random()}`, 'expense', '#222222')
+      const a = await transacao('primeira')
+      const b = await transacao('segunda')
+      return () => q.setTransactionsCategory([{ id: a.id, categoryId: cat.id }, { id: b.id, categoryId: cat.id }])
+    }
+  },
+  {
+    nome: 'upsertExternalAccount',
+    gatilho: 'BEFORE INSERT ON account_balance_history',
+    preparar: async () => {
+      const id = `conta-${Math.random()}`
+      return () => q.upsertExternalAccount(id, 'conta sintética', 'BRL', 100)
+    }
+  },
+  {
+    nome: 'upsertInvestmentMovements',
+    gatilho: "BEFORE INSERT ON investment_movements WHEN NEW.externalId LIKE '%-b'",
+    preparar: async () => {
+      const k = Math.random()
+      return () => q.upsertInvestmentMovements([movimento(`${k}-a`), movimento(`${k}-b`)])
+    }
+  },
+  {
+    nome: 'setTransactionsRecurring',
+    gatilho: "BEFORE UPDATE OF recurring ON transactions WHEN NEW.description = 'recorrente-b'",
+    preparar: async () => {
+      const a = await transacao('recorrente-a')
+      const b = await transacao('recorrente-b')
+      return () => q.setTransactionsRecurring(new Set([a.id, b.id]))
+    }
+  },
+  {
+    nome: 'setTransactionIgnored (estorno)',
+    gatilho: 'BEFORE UPDATE OF ignoredReason ON transactions',
+    preparar: async () => {
+      const t = await transacao('entrada', 'income')
+      return () => q.setTransactionIgnored(t.id, 'motivo')
+    }
+  },
+  {
+    nome: 'applyRefundPairs',
+    gatilho: "BEFORE UPDATE ON transactions WHEN NEW.description = 'compra-estornada'",
+    preparar: async () => {
+      const estorno = await transacao('estorno', 'income')
+      const compra = await transacao('compra-estornada')
+      return () => q.applyRefundPairs([[estorno.id, compra.id]], 'estorno', 'estornada')
+    }
+  },
+  {
+    nome: 'bulkInsertTransactions',
+    gatilho: "BEFORE INSERT ON transactions WHEN NEW.description = 'lote-b'",
+    preparar: async () => {
+      const linha = (description: string) => ({ accountId: null, categoryId: null, amount: 1, currency: 'BRL', type: 'expense', description, date: '2026-01-01' }) as Omit<q.DbTransaction, 'id'>
+      return () => q.bulkInsertTransactions([linha('lote-a'), linha('lote-b')])
+    }
+  },
+  {
+    nome: 'createInvestment',
+    gatilho: 'BEFORE INSERT ON investment_history',
+    preparar: async () => () => q.createInvestment(`i-${Math.random()}`, null, 100, 'BRL', '2026-01')
+  },
+  {
+    nome: 'setInvestmentValue',
+    gatilho: 'BEFORE UPDATE OF amount ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      return () => q.setInvestmentValue(i.id, '2026-02', 150)
+    }
+  },
+  {
+    nome: 'closeInvestment',
+    gatilho: 'BEFORE UPDATE OF amount ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      await q.setInvestmentValue(i.id, '2026-03', 120)
+      return () => q.closeInvestment(i.id, '2026-03')
+    }
+  },
+  {
+    nome: 'createInvestmentGroup',
+    gatilho: 'BEFORE INSERT ON investment_groups',
+    preparar: async () => () => q.createInvestmentGroup(`g-${Math.random()}`, '📦')
+  },
+  {
+    nome: 'deleteInvestmentGroup',
+    gatilho: 'BEFORE DELETE ON investment_groups',
+    preparar: async () => {
+      const g = await q.createInvestmentGroup(`g-${Math.random()}`, '📦')
+      const i = await investimento()
+      await sql.tx((c) => c.run('UPDATE investments SET groupKey = ? WHERE id = ?', [g.key, i.id]))
+      return () => q.deleteInvestmentGroup(g.key)
+    }
+  },
+  {
+    nome: 'moveInvestmentGroup',
+    gatilho: 'BEFORE UPDATE OF sortOrder ON investment_groups WHEN NEW.sortOrder = (SELECT count(*) * 10 FROM investment_groups)',
+    preparar: async () => {
+      await q.createInvestmentGroup(`g-${Math.random()}`, '📦')
+      const grupos = await sql.ler((c) => c.all<{ key: string }>('SELECT key FROM investment_groups ORDER BY sortOrder, label'))
+      return () => q.moveInvestmentGroup(grupos[0].key, 1)
+    }
+  },
+  {
+    nome: 'setInvestmentExternal',
+    gatilho: 'BEFORE UPDATE OF externalId ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      return () => q.setInvestmentExternal(i.id, `ext-${Math.random()}`, 'nome externo', '{}', 'fund', 'nome novo')
+    }
+  },
+  {
+    nome: 'deleteInvestment',
+    gatilho: 'BEFORE DELETE ON investments',
+    preparar: async () => {
+      const i = await investimento()
+      return () => q.deleteInvestment(i.id)
+    }
+  }
+])
+
+const topico = (): Promise<q.DbStudyTopic> => q.createStudyTopic(`t-${Math.random()}`, null, 'studying', null, 0, '#333333')
+
+rodarCasos('atomicidade · estudos', [
+  {
+    nome: 'deleteStudyTopic',
+    gatilho: 'BEFORE DELETE ON study_topics',
+    preparar: async () => {
+      const t = await topico()
+      await inserir('INSERT INTO study_v2_topic_state (topicId, updatedAt) VALUES (?, ?)', [t.id, '2026-01-01T00:00:00.000Z'])
+      await q.createStudyNode(t.id, null, 'nó', null, null)
+      return () => q.deleteStudyTopic(t.id)
+    }
+  },
+  {
+    nome: 'deleteStudyNode (subárvore)',
+    gatilho: "BEFORE DELETE ON study_nodes WHEN OLD.title = 'neto'",
+    preparar: async () => {
+      const t = await topico()
+      const raiz = await q.createStudyNode(t.id, null, 'raiz', null, null)
+      const filho = await q.createStudyNode(t.id, raiz.id, 'filho', null, null)
+      await q.createStudyNode(t.id, filho.id, 'neto', null, null)
+      return () => q.deleteStudyNode(raiz.id)
+    }
+  },
+  {
+    nome: 'reorderStudyNode',
+    gatilho: "BEFORE UPDATE OF orderIndex ON study_nodes WHEN NEW.title = 'c'",
+    preparar: async () => {
+      const t = await topico()
+      const a = await q.createStudyNode(t.id, null, 'a', null, null)
+      await q.createStudyNode(t.id, null, 'b', null, null)
+      await q.createStudyNode(t.id, null, 'c', null, null)
+      return () => q.reorderStudyNode(a.id, null, 1)
+    }
+  },
+  {
+    nome: 'moveStudyNode',
+    gatilho: "BEFORE UPDATE OF orderIndex ON study_nodes WHEN NEW.title = 'primeiro'",
+    preparar: async () => {
+      const t = await topico()
+      await q.createStudyNode(t.id, null, 'primeiro', null, null)
+      const segundo = await q.createStudyNode(t.id, null, 'segundo', null, null)
+      return () => q.moveStudyNode(segundo.id, 'up')
+    }
+  },
+  {
+    nome: 'createStudyFlashcard',
+    gatilho: 'BEFORE INSERT ON study_card_states',
+    preparar: async () => {
+      const t = await topico()
+      return () => q.createStudyFlashcard(t.id, null, 'frente', 'verso')
+    }
+  },
+  {
+    nome: 'reviewStudyFlashcard',
+    gatilho: 'BEFORE INSERT ON study_review_log',
+    preparar: async () => {
+      const t = await topico()
+      const c = await q.createStudyFlashcard(t.id, null, 'frente', 'verso')
+      return () => q.reviewStudyFlashcard(c.id, 2.6, 1, 1, '2026-01-02', '2026-01-01', 'good')
+    }
+  },
+  {
+    nome: 'importStudyBundle',
+    gatilho: 'BEFORE INSERT ON study_card_states',
+    preparar: async () => {
+      const t = await topico()
+      const n = await q.createStudyNode(t.id, null, 'nó', null, null)
+      await q.saveStudyNote(t.id, n.id, 'nota')
+      await q.createStudyFlashcard(t.id, n.id, 'frente', 'verso')
+      const bundle = (await q.getStudyBundle(t.id))!
+      return () => q.importStudyBundle(bundle)
+    }
+  }
+])
+
+describe('atomicidade · ler e gravar na mesma transação', () => {
+  it('saveStudyNote: dois salvamentos simultâneos do mesmo nó deixam uma nota só', async () => {
+    const t = await topico()
+    const n = await q.createStudyNode(t.id, null, 'nó', null, null)
+    await Promise.all([q.saveStudyNote(t.id, n.id, 'versão 1'), q.saveStudyNote(t.id, n.id, 'versão 2')])
+    const notas = await sql.ler((c) => c.all<{ content: string }>('SELECT content FROM study_notes WHERE nodeId = ?', [n.id]))
+    assert.equal(notas.length, 1)
+    assert.equal(notas[0].content, 'versão 2', 'o último salvamento vence')
+  })
+})
+
+const issue = (id: number, title: string): q.DbGithubIssue =>
+  ({ id, number: id, title, state: 'open', repo: 'exemplo/repo', url: `https://example.com/issues/${id}`, labels: '[]', milestone: null, updatedAt: '2026-01-01T00:00:00.000Z' }) as q.DbGithubIssue
+
+rodarCasos('atomicidade · sincronizações e registros', [
+  {
+    nome: 'replaceGithubIssues',
+    gatilho: "BEFORE INSERT ON github_issues WHEN NEW.title = 'nova-b'",
+    preparar: async () => {
+      await q.replaceGithubIssues([issue(900001, 'antiga')])
+      return () => q.replaceGithubIssues([issue(900002, 'nova-a'), issue(900003, 'nova-b')])
+    }
+  },
+  {
+    nome: 'upsertGithubIssues',
+    gatilho: "BEFORE INSERT ON github_issues WHEN NEW.title = 'upsert-b'",
+    preparar: async () => () => q.upsertGithubIssues([issue(900011, 'upsert-a'), issue(900012, 'upsert-b')])
+  },
+  {
+    nome: 'replaceGoogleEvents',
+    gatilho: "BEFORE INSERT ON calendar_events WHEN NEW.title = 'evento-b'",
+    preparar: async () => {
+      await q.replaceGoogleEvents([{ title: 'evento-antigo', startTime: '2026-01-01T10:00:00.000Z', endTime: null, location: null }])
+      return () =>
+        q.replaceGoogleEvents([
+          { title: 'evento-a', startTime: '2026-01-02T10:00:00.000Z', endTime: null, location: null },
+          { title: 'evento-b', startTime: '2026-01-03T10:00:00.000Z', endTime: null, location: null }
+        ])
+    }
+  },
+  {
+    nome: 'createExecution (uso das skills)',
+    gatilho: 'BEFORE UPDATE OF usageCount ON skills',
+    preparar: async () => {
+      const s = await q.createSkill('skill', null, null, '[]', 'conteúdo')
+      return () => q.createExecution(null, JSON.stringify([s.id]), 'pedido', 'prompt final', null)
+    }
+  },
+  {
+    nome: 'removeStayWatch',
+    gatilho: 'BEFORE DELETE ON travel_stay_price_history',
+    preparar: async () => {
+      const id = `w-${Math.random()}`
+      await inserir('INSERT INTO travel_stay_watches (id, city, createdAt) VALUES (?, ?, ?)', [id, 'Cidade Sintética', '2026-01-01T00:00:00.000Z'])
+      await inserir('INSERT INTO travel_stay_price_history (watchId, checkedAt, price) VALUES (?, ?, ?)', [id, '2026-01-01T00:00:00.000Z', 100])
+      return () => q.removeStayWatch(id)
+    }
+  }
+])

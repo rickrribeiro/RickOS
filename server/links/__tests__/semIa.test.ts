@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-semia-'))
 
@@ -43,8 +44,8 @@ after(() => {
 describe('zero IA e zero rede em todas as operações da L1', () => {
   it('todos os canais registrados', async () => {
     const db = (await import('../../database/db'))
-    ;(await db.getDb()).run("INSERT INTO projects (name) VALUES ('Projeto sintético')")
-    const projeto = Number((await db.getDb()).exec('SELECT max(id) FROM projects')[0].values[0][0])
+    ;(await camadaSql.conexao()).run("INSERT INTO projects (name) VALUES ('Projeto sintético')")
+    const projeto = Number(Object.values((await camadaSql.conexao()).one('SELECT max(id) FROM projects') ?? {})[0])
     const usados = new Set<string>()
     const c = async <T>(canal: string, ...args: unknown[]): Promise<T> => {
       usados.add(canal)

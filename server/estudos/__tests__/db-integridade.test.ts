@@ -16,6 +16,11 @@ process.env.RICKOS_INTEGRIDADE_REFERENCIAL = '1'
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let dbm: typeof import('../../database/db')
 let sql: typeof import('../sql')
+// carregado DEPOIS do isolateDb (a ordem de carga importa para a pasta de dados)
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const nativo = (require('../../database/db') as typeof import('../../database/db')).motorDoBanco() === 'nativo'
+/** Mecanismos que só existem no sql.js (export que reabre a conexão; marca de arquivo por mtime/tamanho). */
+const soSqlJs = { skip: nativo && 'só no sql.js: no nativo não há export nem gravação do arquivo inteiro (equivalentes em persistencia-atomica e sql-camada)' }
 const fk = async (): Promise<number> => (await dbm.getDb()).exec('PRAGMA foreign_keys')[0].values[0][0] as number
 
 before(async () => {
@@ -68,7 +73,7 @@ describe('integridade referencial · correção central', () => {
     assert.equal(await sql.read((db) => sql.one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM study_flashcards WHERE topicId = ?', [t])!.n), 0, 'CASCADE')
   })
 
-  it('saveDb com transação aberta é recusado (o export descartaria a transação em silêncio)', async () => {
+  it('saveDb com transação aberta é recusado (o export descartaria a transação em silêncio)', soSqlJs, async () => {
     const db = await dbm.getDb()
     db.run('BEGIN')
     assert.throws(() => dbm.saveDb(), /transação aberta/)
@@ -81,7 +86,7 @@ describe('integridade referencial · correção central', () => {
     const bytes = fs.readFileSync(arquivo)
     dbm.closeDb()
     assert.equal(await fk(), 1)
-    dbm.replaceDbFile(bytes)
+    assert.equal((await (await import('../../database/substituicao')).substituirBanco(bytes, 'importacao')).ok, true)
     assert.equal(await fk(), 1)
   })
 
@@ -126,7 +131,7 @@ describe('integridade referencial · correção central', () => {
     assert.equal(await sql.read((d) => sql.one<{ n: number }>(d, "SELECT COUNT(*) AS n FROM study_topics WHERE name = 'atomico'")!.n), 1)
   })
 
-  it('falha de gravação depois do export: erro visível, configuração da conexão reaplicada e o arquivo anterior intacto', async () => {
+  it('falha de gravação depois do export: erro visível, configuração da conexão reaplicada e o arquivo anterior intacto', soSqlJs, async () => {
     await topico('gravado') // tx grava depois do COMMIT
     const antes = fs.readFileSync(arquivo)
     ;(await dbm.getDb()).run("INSERT INTO study_topics (name, status, createdAt) VALUES ('so-em-memoria', 'studying', 'x')")
@@ -151,7 +156,7 @@ describe('integridade referencial · correção central', () => {
     dbm.saveDb()
   })
 
-  it('a configuração da conexão é reaplicada mesmo quando a gravação falha depois do export', async () => {
+  it('a configuração da conexão é reaplicada mesmo quando a gravação falha depois do export', soSqlJs, async () => {
     const db = await dbm.getDb()
     fs.chmodSync(dir, 0o500)
     try {
@@ -179,15 +184,16 @@ describe('integridade referencial · correção central', () => {
   it('trava tomada por outro processo durante a execução: gravar é recusado e o banco fica interrompido', async () => {
     await dbm.getDb()
     fs.writeFileSync(trava(), JSON.stringify({ pid: process.ppid }))
-    assert.throws(() => dbm.saveDb(), /Persistência interrompida: este processo não detém mais a trava/)
+    // a próxima ESCRITA confere a trava (sql.js: ao gravar o arquivo; nativo: no início da transação)
+    await assert.rejects(topico('depois-da-trava-perdida'), /Persistência interrompida: este processo não detém mais a trava/)
     await assert.rejects(dbm.getDb(), /Persistência interrompida/)
     fs.writeFileSync(trava(), JSON.stringify({ pid: process.pid }))
     dbm.recarregarDoArquivo()
     await dbm.getDb()
-    dbm.saveDb()
+    await topico('recuperado')
   })
 
-  it('divergência entre memória e arquivo: arquivo alterado por fora → não sobrescreve e avisa', async () => {
+  it('divergência entre memória e arquivo: arquivo alterado por fora → não sobrescreve e avisa', soSqlJs, async () => {
     await dbm.getDb()
     dbm.saveDb()
     const externo = fs.readFileSync(arquivo)

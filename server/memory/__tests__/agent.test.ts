@@ -116,8 +116,8 @@ describe('Memory Agent — extração', () => {
       const r = await agent.submitEvidence(uc, 'Eu adoro viajar para o Japão todo ano em abril.')
       assert.equal(r.ok, false, uc)
     }
-    const db = await (await import('../../database/db')).getDb()
-    assert.equal(Number(db.exec('SELECT COUNT(*) FROM memory_events')[0].values[0][0]), 0)
+    const db = await (await import('../../database/sql')).conexao()
+    assert.equal(Number(Object.values(db.one('SELECT COUNT(*) FROM memory_events') ?? {})[0]), 0)
     assert.equal(calls.length, 0)
   })
 
@@ -152,7 +152,7 @@ describe('Migração da Base de Conhecimento', () => {
     await queries.setSetting('knowledge_base', KB)
     await transfer.migrateLegacy({ ai: false })
     for (const s of await sug.listSuggestions(OWNER)) await sug.approve(OWNER, s.id)
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     db.run('DELETE FROM memory_suggestions')
     const r = await transfer.migrateLegacy({ ai: false, force: true })
     assert.equal(r.suggested, 0)
@@ -265,7 +265,7 @@ describe('Importação e exportação', () => {
 describe('Jobs e eventos', () => {
   async function authorizeProducer(): Promise<string> {
     // simula um produtor aprovado sem mexer na política real: usa o caso interno memory.text pela fila
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     const now = new Date().toISOString()
     db.run(`INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, createdAt) VALUES ('me','memory.text','Eu adoro trilhas na montanha todo fim de semana.','k1','${now}')`)
     return 'memory.text'
@@ -280,7 +280,7 @@ describe('Jobs e eventos', () => {
 
   it('processa em lote com uma chamada e marca como feito; falha conta tentativa', async () => {
     await authorizeProducer()
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     db.run(`INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, createdAt) VALUES ('me','memory.text','Também gosto de acampar perto de rios.','k2','${new Date().toISOString()}')`)
     await queries.setSetting('memory_agent_enabled', '1')
     responder = () => json({ suggestions: [{ op: 'CREATE', content: 'Gosto de trilhas na montanha.', category: 'interesses', explicit: true, evidence: 'adoro trilhas na montanha' }] })
@@ -288,12 +288,12 @@ describe('Jobs e eventos', () => {
     assert.equal(r.events, 2)
     assert.equal(r.calls, 1, 'um lote = uma chamada')
     assert.equal(r.proposed, 1)
-    assert.deepEqual(db.exec('SELECT DISTINCT status FROM memory_events')[0].values, [['done']])
+    assert.deepEqual(db.all('SELECT DISTINCT status FROM memory_events').map((r) => Object.values(r)), [['done']])
     db.run(`INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, createdAt) VALUES ('me','memory.text','Outro evento qualquer sobre mim e viagens.','k3','${new Date().toISOString()}')`)
     responder = () => 'não é json'
     const f = await agent.processEventBatch()
     assert.equal(f.failed, 1)
-    assert.equal(String(db.exec("SELECT status FROM memory_events WHERE dedupeKey='k3'")[0].values[0][0]), 'retry')
+    assert.equal(String(Object.values(db.one("SELECT status FROM memory_events WHERE dedupeKey='k3'") ?? {})[0]), 'retry')
   })
 
   it('runJob é idempotente por período e registra falhas para retry', async () => {
@@ -338,7 +338,7 @@ describe('Cognitive', () => {
   it('freshness: objetivo antigo pede revisão; formação concluída não', async () => {
     const g = await repo.createMemory(OWNER, { content: 'Quero trabalhar no exterior.', type: 'GOAL', stability: 'evolving' })
     const f = await repo.createMemory(OWNER, { content: 'Me formei em Computação.', type: 'FACT', stability: 'permanent', occurredAt: '2015-12-01' })
-    const db = await (await import('../../database/db')).getDb()
+    const db = await (await import('../../database/sql')).conexao()
     db.run(`UPDATE memories SET confirmedAt = '2025-01-01T00:00:00Z', createdAt = '2025-01-01T00:00:00Z' WHERE id IN (${g.id}, ${f.id})`)
     const items = await cog.freshness()
     assert.deepEqual(items.map((i) => i.memory.id), [g.id])
@@ -478,5 +478,144 @@ describe('Integrações aprovadas (canais dedicados)', () => {
     assert.match(s.sourceRef ?? '', /^revisao-semanal#/)
     assert.equal((await repo.listMemories(OWNER)).total, 0)
     await assert.rejects(call('memory:produceBraindump', 'curto'), /Escreva um pouco mais/)
+  })
+})
+
+describe('memória · tudo-ou-nada e retomada depois de queda', () => {
+  const comGatilho = async (gatilho: string, fn: () => Promise<unknown>): Promise<void> => {
+    await repo.tx((c) => c.run(`CREATE TRIGGER teste_interromper ${gatilho} BEGIN SELECT RAISE(ABORT, 'interrompido pelo teste'); END`))
+    try {
+      await fn()
+    } finally {
+      await repo.tx((c) => c.run('DROP TRIGGER IF EXISTS teste_interromper'))
+    }
+  }
+  const linhas = (sqlTexto: string, params: (string | number)[] = []): Promise<Record<string, unknown>[]> => repo.read((c) => repo.all(c, sqlTexto, params))
+
+  it('runJob: reivindicação interrompida não deixa job registrado nem "running"', async () => {
+    await comGatilho("BEFORE UPDATE OF status ON memory_jobs WHEN NEW.status = 'running'", () =>
+      assert.rejects(jobs.runJob('teste', 'p1', async () => ({})), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas("SELECT id FROM memory_jobs WHERE dedupeKey = 'teste:p1'")).length, 0)
+    const r = await jobs.runJob('teste', 'p1', async () => ({ ok: 1 }))
+    assert.equal(r.ran, true, 'sem o gatilho a mesma reivindicação conclui')
+  })
+
+  it('lacunas: interrompida na segunda inserção, nenhuma lacuna da chamada fica', async () => {
+    responder = () =>
+      json({
+        gaps: [
+          { topic: 'Lacuna A', category: 'viagens', priority: 2, sensitivity: 'NORMAL', question: 'Pergunta A?' },
+          { topic: 'Lacuna B', category: 'viagens', priority: 2, sensitivity: 'NORMAL', question: 'Pergunta B?' }
+        ]
+      })
+    await comGatilho("BEFORE INSERT ON memory_gaps WHEN NEW.topic = 'Lacuna B'", () => assert.rejects(cog.detectGaps(), /interrompido pelo teste/))
+    assert.equal((await linhas('SELECT id FROM memory_gaps')).length, 0)
+    assert.equal((await cog.detectGaps()).created, 2)
+  })
+
+  it('contexto: uso das memórias e trace do Inspector gravam juntos', async () => {
+    const ctx = await import('../context')
+    const v = (await repo.listCategories(OWNER)).find((c) => c.slug === 'viagens')!.id
+    const m = await repo.createMemory(OWNER, { content: 'Gosto de viajar de trem.', categoryId: v, type: 'PREFERENCE' })
+    ctx.clearContextCache()
+    await comGatilho('BEFORE INSERT ON memory_usage', () =>
+      assert.rejects(ctx.getMemoryContext({ useCase: 'memory.interview', query: 'viajar de trem', required: true }), /interrompido pelo teste/)
+    )
+    assert.equal(Number((await linhas('SELECT useCount FROM memories WHERE id = ?', [m.id]))[0].useCount), 0)
+  })
+
+  it('extração: as sugestões e evidências de uma resposta da IA entram juntas', async () => {
+    responder = () =>
+      json({ suggestions: [
+        { op: 'CREATE', content: 'Gosto de chá verde.', category: 'preferencias', explicit: true, evidence: 'chá verde' },
+        { op: 'CREATE', content: 'Gosto de caminhar cedo.', category: 'preferencias', explicit: true, evidence: 'caminhar cedo' }
+      ] })
+    await comGatilho("BEFORE INSERT ON memory_suggestions WHEN NEW.payload LIKE '%caminhar%'", () =>
+      assert.rejects(agent.extractFromText({ useCase: 'memory.text', text: 'Gosto de chá verde e de caminhar cedo.', sourceKind: 'text', op: 'texto' }), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas('SELECT id FROM memory_suggestions')).length, 0)
+    assert.equal((await linhas('SELECT id FROM memory_evidence')).length, 0)
+  })
+
+  it('consolidação: as sugestões de uma análise entram juntas', async () => {
+    const v = (await repo.listCategories(OWNER)).find((c) => c.slug === 'viagens')!.id
+    const a = await repo.createMemory(OWNER, { content: 'Tive dificuldade em viagens com lugares que não aceitam cartão.', categoryId: v, type: 'EXPERIENCE' })
+    const b = await repo.createMemory(OWNER, { content: 'Em viagens gostei de pagar com cartão e WeChat em todo lugar.', categoryId: v, type: 'EXPERIENCE' })
+    responder = () =>
+      json({ suggestions: [
+        { op: 'MERGE', targetIds: [a.id, b.id], content: 'Valorizo pagamentos digitais em viagens.', category: 'viagens', type: 'LEARNING', explicit: true },
+        { op: 'UPDATE', targetIds: [a.id], content: 'Prefiro lugares que aceitam cartão em viagens.', category: 'viagens', type: 'PREFERENCE', explicit: true }
+      ] })
+    await comGatilho("BEFORE INSERT ON memory_suggestions WHEN NEW.op = 'UPDATE'", () =>
+      assert.rejects(agent.analyzeMemories('memory.consolidation'), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas('SELECT id FROM memory_suggestions')).length, 0)
+  })
+
+  it('entrevista: sugestões da resposta e turnos gravam juntos; resposta concorrente não sobrescreve', async () => {
+    responder = (_op, prompt) =>
+      /Analise a última resposta/.test(prompt)
+        ? json({ suggestions: [{ op: 'CREATE', content: 'Prefiro viagens lentas.', category: 'viagens', type: 'PREFERENCE', explicit: true, evidence: 'viagens lentas' }], next_question: 'E hospedagem?' })
+        : json({ suggestions: [], next_question: 'Você prefere viagens lentas ou intensas?' })
+    const iv = await cog.startInterview('Preferências de viagem', null)
+    await comGatilho('BEFORE UPDATE OF turns ON memory_interviews', () =>
+      assert.rejects(cog.answerInterview(iv.id, 'Gosto de viagens lentas.'), /interrompido pelo teste/)
+    )
+    assert.equal((await linhas('SELECT id FROM memory_suggestions')).length, 0, 'sugestão sem o turno não fica')
+    assert.equal(JSON.parse(String((await linhas('SELECT turns FROM memory_interviews WHERE id = ?', [iv.id]))[0].turns)).length, 1)
+    // outra resposta grava a entrevista enquanto esta espera a IA: esta recusa em vez de apagar o turno da outra
+    let liberar: () => void = () => undefined
+    const antes = responder
+    responder = (op, prompt) => antes(op, prompt)
+    ai.setMemoryAi({
+      id: 'mock-lento',
+      async complete(system, prompt, opts) {
+        await new Promise<void>((ok) => (liberar = ok))
+        return responder(opts.op, prompt)
+      }
+    })
+    try {
+      const lenta = cog.answerInterview(iv.id, 'Gosto de viagens lentas.')
+      await new Promise((r) => setTimeout(r, 20))
+      await repo.tx((c) => c.run("UPDATE memory_interviews SET turns = json_insert(turns, '$[#]', json('{\"question\":\"outra\"}')) WHERE id = ?", [iv.id]))
+      liberar()
+      await assert.rejects(lenta, /mudou enquanto/)
+    } finally {
+      ai.setMemoryAi({ id: 'mock', async complete(system, prompt, opts) { calls.push({ op: opts.op, system, prompt }); return responder(opts.op, prompt) } })
+    }
+    assert.equal(JSON.parse(String((await linhas('SELECT turns FROM memory_interviews WHERE id = ?', [iv.id]))[0].turns)).length, 2)
+  })
+
+  it('expiração: todas as memórias vencidas mudam juntas (status + revisão)', async () => {
+    const a = await repo.createMemory(OWNER, { content: 'Estou morando em Lisboa.', validUntil: '2020-01-01' })
+    const b = await repo.createMemory(OWNER, { content: 'Estou fazendo curso de alemão.', validUntil: '2020-01-01' })
+    await comGatilho(`BEFORE UPDATE OF status ON memories WHEN NEW.id = ${b.id}`, () => assert.rejects(repo.listMemories(OWNER, { status: 'all' }), /interrompido pelo teste/))
+    const st = await linhas(`SELECT id, status FROM memories WHERE id IN (${a.id}, ${b.id}) ORDER BY id`)
+    assert.deepEqual(st.map((r) => r.status), ['active', 'active'])
+    const page = await repo.listMemories(OWNER, { status: 'all' })
+    assert.deepEqual([a.id, b.id].map((id) => page.items.find((x) => x.id === id)?.status), ['expired', 'expired'])
+  })
+
+  it('job "running" e lote "processing" deixados por uma queda voltam para retentativa; o que está rodando fica', async () => {
+    await repo.tx((c) => {
+      const agora = new Date().toISOString()
+      repo.exec(c, "INSERT INTO memory_jobs (ownerId, kind, dedupeKey, params, status, attempts, runAfter, createdAt) VALUES (?, 'teste', 'teste:queda', '{}', 'running', 1, ?, ?)", [OWNER, agora, agora])
+      repo.exec(c, "INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, status, attempts, createdAt) VALUES (?, 'teste', 'x', 'evento-queda', 'processing', 1, ?)", [OWNER, agora])
+    })
+    let liberar: () => void = () => undefined
+    const rodando = jobs.runJob('teste', 'vivo', () => new Promise<object>((ok) => (liberar = () => ok({}))))
+    await new Promise((r) => setTimeout(r, 20))
+    const r = await jobs.reconciliarInterrompidos()
+    assert.deepEqual(r, { jobs: 1, eventos: 1 })
+    const [job] = await linhas("SELECT status, error FROM memory_jobs WHERE dedupeKey = 'teste:queda'")
+    assert.equal(job.status, 'failed')
+    assert.match(String(job.error), /interrompido/)
+    assert.equal((await linhas("SELECT status FROM memory_events WHERE dedupeKey = 'evento-queda'"))[0].status, 'retry')
+    assert.equal((await linhas("SELECT status FROM memory_jobs WHERE dedupeKey = 'teste:vivo'"))[0].status, 'running', 'o job deste processo não é tocado')
+    liberar()
+    await rodando
+    const retomado = await jobs.runJob('teste', 'queda', async () => ({}))
+    assert.equal(retomado.ran, true, 'a retentativa roda')
   })
 })

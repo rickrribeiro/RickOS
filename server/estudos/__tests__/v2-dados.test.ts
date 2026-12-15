@@ -48,15 +48,13 @@ before(async () => {
   db.run("INSERT INTO study_nodes (id, topicId, title, orderIndex, createdAt) VALUES (1, 1, 'TCP', 0, '2026-01-01T00:00:00Z')")
   db.run("INSERT INTO study_notes (topicId, nodeId, content, updatedAt) VALUES (1, 1, 'nota v1', '2026-01-01T00:00:00Z')")
   db.run('PRAGMA user_version = 47')
-  const bytes = Buffer.from(db.export())
-  dbm.closeDb()
-  fs.writeFileSync(path.join(dir, 'timetracker.db'), bytes)
+  dbm.closeDb() // grava e fecha (sql.js: arquivo inteiro; nativo: checkpoint); o arquivo fica como banco legado
   repo = await import('../v2/repo')
   id = await import('../v2/identidade')
   bundle = await import('../bundle')
 })
 
-const tx = <T>(fn: (db: import('sql.js').Database) => T): Promise<T> => sql.tx(fn)
+const tx = <T>(fn: (db: import('../../database/sql').Conexao) => T): Promise<T> => sql.tx(fn)
 const um = async <T>(q: string, p: (string | number | null)[] = []): Promise<T | null> => sql.read((db) => sql.one<T>(db, q, p))
 
 async function topicoComVersao(): Promise<{ topicId: number; v1: import('../v2/repo').CurriculoRow }> {
@@ -70,7 +68,7 @@ async function topicoComVersao(): Promise<{ topicId: number; v1: import('../v2/r
 
 describe('v2 · migração 48 sobre banco legado (v47)', () => {
   it('cria tabelas e colunas, preserva os dados v1 e não muda a cópia de um tópico v1', async () => {
-    const v = await sql.read((db) => db.exec('PRAGMA user_version')[0].values[0][0])
+    const v = await sql.read((db) => db.one<{ user_version: number }>('PRAGMA user_version')?.user_version)
     // a migração 48 foi aplicada (o alvo pode ser maior: migrações posteriores de outros módulos)
     assert.ok(Number(v) >= 48)
     assert.equal((await um<{ engine: string | null }>('SELECT engine FROM study_topics WHERE id = 1'))?.engine, null)

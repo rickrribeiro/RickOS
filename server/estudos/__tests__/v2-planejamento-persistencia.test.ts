@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { before, describe, it } from 'node:test'
 import { isolateDb } from './helpers'
@@ -10,7 +11,6 @@ import { isolateDb } from './helpers'
  * imutabilidade das partes, reabertura (reinício) e exportação/restauração do arquivo.
  */
 const dir = isolateDb('planejamento-migracao')
-const arquivo = path.join(dir, 'timetracker.db')
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let dbm: typeof import('../../database/db')
@@ -21,6 +21,13 @@ before(async () => {
   delete process.env.RICKOS_PLANEJAMENTO_HIERARQUICO
   dbm = await import('../../database/db')
 })
+
+/** Exportação = cópia consistente do banco (no nativo o arquivo principal sozinho não tem o que está no WAL). */
+function exportar(): Buffer {
+  const exportado = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-exportado-')), 'e.db')
+  dbm.capturarBancoPara(exportado)
+  return fs.readFileSync(exportado)
+}
 
 describe('planejamento · migração gated (banco descartável)', () => {
   it('a flag do planejamento sem a integridade referencial é recusada na abertura', async () => {
@@ -106,20 +113,19 @@ describe('planejamento · migração gated (banco descartável)', () => {
     d2.run(`DELETE FROM study_v2_runs WHERE id = ${run}`)
     assert.equal(d2.exec("SELECT runId FROM study_v2_plan_parts WHERE uid = 'pp_r'")[0].values[0][0], null)
     dbm.saveDb()
-    const copia = fs.readFileSync(arquivo)
+    const copia = exportar()
     d2.run(`DELETE FROM study_topics WHERE id = ${topic}`)
     assert.equal(d2.exec('SELECT COUNT(*) FROM study_v2_plans')[0].values[0][0], 0)
     assert.equal(d2.exec('SELECT COUNT(*) FROM study_v2_plan_parts')[0].values[0][0], 0)
-    dbm.replaceDbFile(copia)
+    assert.equal((await (await import('../../database/substituicao')).substituirBanco(copia, 'importacao')).ok, true)
   })
 
   it('exportação e restauração do arquivo: os dados do plano voltam íntegros; gatilhos continuam valendo', async () => {
     const db = await dbm.getDb()
-    dbm.saveDb()
-    const bytes = fs.readFileSync(arquivo)
+    const bytes = exportar()
     db.run("DELETE FROM study_v2_plans WHERE uid = 'pl_a'")
     assert.equal(db.exec('SELECT COUNT(*) FROM study_v2_plan_parts')[0].values[0][0], 0, 'cascata do plano')
-    dbm.replaceDbFile(bytes)
+    assert.equal((await (await import('../../database/substituicao')).substituirBanco(bytes, 'importacao')).ok, true)
     const r = await dbm.getDb()
     assert.equal(r.exec('PRAGMA foreign_keys')[0].values[0][0], 1, 'restauração reabre com integridade')
     assert.equal(r.exec('SELECT COUNT(*) FROM study_v2_plan_parts')[0].values[0][0], 3)

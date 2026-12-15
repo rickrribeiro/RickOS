@@ -13,5 +13,11 @@ export const rpc = {
   'rpc.oArquivoNaoEUm': 'O arquivo não é um banco SQLite.',
   'rpc.rickosTokenEObrigatorioQuando': 'RICKOS_TOKEN é obrigatório quando o servidor escuta em {host} (fora do localhost).',
   'rpc.anexoIndisponivel': 'anexo indisponível',
+  'rpc.substituicaoRecusada': 'Nada foi trocado ({etapa}): {erro}',
+  'rpc.substituicaoComAvisos': 'Banco substituído. Cópia do anterior: {copia}. Avisos: {avisos}',
+  'rpc.operacaoSoLocal': 'Por segurança, esta operação só pode ser feita no computador onde o servidor do rickOS roda (não por acesso remoto nem por proxy).',
+  'rpc.exportacaoDriveSuspensa': 'O envio do banco ao Google Drive está suspenso: ele mandava seus dados pessoais sem criptografia. Use o backup criptografado (Configurações → Dados ou docs/operacao/backup.md). Os arquivos já enviados ao Drive não foram apagados.',
+  'rpc.backupFalhouTitulo': '💾 Backup falhou',
+  'rpc.backupFalhouCorpo': 'O backup não foi concluído: {erro}. O rickOS segue funcionando; veja Configurações → Dados.',
   'rpc.notFound': 'not found'
 }

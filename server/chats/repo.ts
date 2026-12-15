@@ -1,8 +1,8 @@
-import type { Database } from 'sql.js'
 import type { ChatLabel, ChatTemplate, ManualReplyState, ChatPriority } from '../../shared/chats'
 import { normalizeNetwork } from '../../shared/chats'
-import { getDb, saveDb } from '../database/db'
 import type { RemoteAccount, RemoteChat } from './providers/types'
+import { all, one, exec, lastId, tx, ler as read, type Conexao } from '../database/sql'
+export { tx, read }
 
 /**
  * Banco da Central de Mensagens. Como em `flights/repo.ts`, escritas em lote rodam numa
@@ -10,47 +10,7 @@ import type { RemoteAccount, RemoteChat } from './providers/types'
  */
 type P = (string | number | null)[]
 
-function all<T>(db: Database, sql: string, params: P = []): T[] {
-  const st = db.prepare(sql)
-  if (params.length) st.bind(params)
-  const out: T[] = []
-  while (st.step()) out.push(st.getAsObject() as T)
-  st.free()
-  return out
-}
-function one<T>(db: Database, sql: string, params: P = []): T | null {
-  return all<T>(db, sql, params)[0] ?? null
-}
-function exec(db: Database, sql: string, params: P = []): number {
-  const st = db.prepare(sql)
-  st.run(params)
-  st.free()
-  return db.getRowsModified()
-}
-function lastId(db: Database): number {
-  return Number(one<{ id: number }>(db, 'SELECT last_insert_rowid() AS id')?.id ?? 0)
-}
 
-export async function tx<T>(fn: (db: Database) => T): Promise<T> {
-  const db = await getDb()
-  db.run('BEGIN')
-  try {
-    const r = fn(db)
-    db.run('COMMIT')
-    saveDb()
-    return r
-  } catch (e) {
-    try {
-      db.run('ROLLBACK')
-    } catch {
-      // nada a desfazer
-    }
-    throw e
-  }
-}
-export async function read<T>(fn: (db: Database) => T): Promise<T> {
-  return fn(await getDb())
-}
 
 const nowIso = (): string => new Date().toISOString()
 const b = (v: boolean | null | undefined): number | null => (v == null ? null : v ? 1 : 0)
@@ -396,7 +356,7 @@ export async function deleteChatsByRemote(providerId: string, remoteIds: string[
   })
 }
 
-function hasOrgData(db: Database, chatId: number): boolean {
+function hasOrgData(db: Conexao, chatId: number): boolean {
   const o = one<OrgRow>(db, 'SELECT * FROM chat_org WHERE chatId = ?', [chatId])
   const labels = one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM label_links WHERE entityType = 'chat' AND entityId = ?", [chatId])?.n ?? 0
   const todos = one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM chat_todos WHERE chatId = ?', [chatId])?.n ?? 0
@@ -439,7 +399,7 @@ export type OrgPatch = Partial<Omit<OrgRow, 'chatId' | 'updatedAt'>>
 
 const ORG_COLS = ['contactId', 'priority', 'manualState', 'manualAt', 'snoozeUntil', 'snoozedAt', 'reopenOnMessage', 'reminderNote', 'reminderNotifiedAt', 'notes', 'mentionsReviewedCount', 'pinnedAt'] as const
 
-function patchOrgDb(db: Database, chatId: number, patch: OrgPatch): void {
+function patchOrgDb(db: Conexao, chatId: number, patch: OrgPatch): void {
   exec(db, 'INSERT OR IGNORE INTO chat_org (chatId, updatedAt) VALUES (?, ?)', [chatId, nowIso()])
   const sets: string[] = []
   const params: P = []

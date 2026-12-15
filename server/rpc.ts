@@ -1,8 +1,13 @@
 import { randomUUID } from 'crypto'
+import { emUnidade } from './database/autocommit'
 import os from 'os'
 import { join } from 'path'
 import fs from 'fs'
-import { getDb, saveDb, dbFilePath, replaceDbFile, listSnapshots, restoreSnapshot, backupDbFile } from './database/db'
+import path from 'path'
+import { listSnapshots, arquivoDoSnapshot, backupDbFile, tamanhoDoBanco } from './database/db'
+import { sincronizarArquivo } from './database/sql'
+import { substituirBanco } from './database/substituicao'
+import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
 import {
   getAllTags,
   getAllTasks,
@@ -217,7 +222,7 @@ import { setServerLocale, tt } from './i18n'
 import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
 import type { DbTransaction, DbSkill, DbAgent, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
 import { syncGithubIssues, createIssueViaClaude } from './services/github'
-import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar, uploadFileToDrive } from './services/google'
+import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar } from './services/google'
 import { syncPluggy, syncPluggyInvestments, pluggyConfigured, createConnectToken, reclassifyInvestmentFlags } from './services/pluggy'
 import { categorizeNew, previewFinanceRules } from './services/financeRules'
 import { approveRuleSuggestion, isAnalyzingRules, listRuleSuggestions, rejectRuleSuggestion, suggestFinanceRules } from './services/financeRuleSuggestions'
@@ -233,7 +238,7 @@ import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
 import { memoryTick } from './memory/jobs'
 import { recoverConversations, registerAiConvRpc } from './aiconv/rpc'
-import { startChatsEngine } from './chats/sync'
+import { startChatsEngine, stopChatsEngine } from './chats/sync'
 import { schedulerTick as flightsTick, bootFlights } from './flights/runner'
 import { encodeSecret, decodeSecret, legacySecrets, SERVER_ONLY_KEYS } from './services/secrets'
 import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, setNewsCategories } from './services/news'
@@ -285,7 +290,8 @@ const ipcMain = {
 export async function callRpc(channel: string, args: unknown[]): Promise<unknown> {
   const fn = handlers.get(channel)
   if (!fn) throw new Error(tt('rpc.canalRpcDesconhecido', { channel }))
-  return fn({ source: 'rpc' }, ...args)
+  // cada requisição é uma unidade de trabalho para o detector de autocommit (server/database/autocommit.ts)
+  return emUnidade(`rpc ${channel}`, () => fn({ source: 'rpc' }, ...args))
 }
 
 /** Hora local do sync automático diário do Google Calendar. */
@@ -405,43 +411,57 @@ async function maybeMonthlyReservedReminder(): Promise<void> {
 }
 
 let schedulerStarted = false
+/** Timers do agendador, para o encerramento parar tudo antes de fechar o banco. */
+const timersDoAgendador: NodeJS.Timeout[] = []
+const agendar = (fn: () => void, ms: number): void => void timersDoAgendador.push(setTimeout(() => emUnidade('tarefa do agendador', fn), ms))
+const repetir = (fn: () => void, ms: number): void => void timersDoAgendador.push(setInterval(() => emUnidade('tarefa do agendador', fn), ms))
+/** Para os motores de fundo (regras, agentes, sincronizações, mensagens). Chamado pelo encerramento do servidor. */
+export function stopScheduler(): void {
+  for (const t of timersDoAgendador.splice(0)) clearTimeout(t)
+  stopChatsEngine()
+  schedulerStarted = false
+}
 /** Background engines (rules, scheduled agents, Google sync) — run while the server is up. */
 export function startScheduler(): void {
   if (schedulerStarted) return
   schedulerStarted = true
   // Rules engine: evaluate every minute.
-  setTimeout(() => void evaluateRules(), 15000)
-  setInterval(() => void evaluateRules(), 60 * 1000)
+  agendar(() => void evaluateRules(), 15000)
+  repetir(() => void evaluateRules(), 60 * 1000)
   // Scheduled agents: check every 5 minutes (+ shortly after boot).
-  setTimeout(() => void runScheduledJobs(), 20000)
-  setInterval(() => void runScheduledJobs(), 5 * 60 * 1000)
+  agendar(() => void runScheduledJobs(), 20000)
+  repetir(() => void runScheduledJobs(), 5 * 60 * 1000)
   // Google Calendar: sync diário às 7h (checa a cada 5 min).
-  setTimeout(() => void maybeDailyGoogleSync(), 10000)
-  setInterval(() => void maybeDailyGoogleSync(), 5 * 60 * 1000)
+  agendar(() => void maybeDailyGoogleSync(), 10000)
+  repetir(() => void maybeDailyGoogleSync(), 5 * 60 * 1000)
   // Radar de projetos: notificações 1x/dia (pausa vencida, foco sem próxima ação, ciclos…).
-  setTimeout(() => void checkProjectRadar().catch(() => undefined), 60000)
+  agendar(() => void checkProjectRadar().catch(() => undefined), 60000)
   void recoverDelegations().catch(() => undefined)
   void recoverConversations().catch((e) => console.error('[prompt-runner] recuperação', e))
   // Finanças: investimentos do Open Finance no 1º dia útil do mês (checa de hora em hora).
-  setTimeout(() => void maybeMonthlyInvestmentSync(), 90_000)
-  setInterval(() => void maybeMonthlyInvestmentSync(), 60 * 60 * 1000)
+  agendar(() => void maybeMonthlyInvestmentSync(), 90_000)
+  repetir(() => void maybeMonthlyInvestmentSync(), 60 * 60 * 1000)
   // Finanças: lembrete de revisar o saldo separado no começo do mês (checa de hora em hora).
-  setTimeout(() => void maybeMonthlyReservedReminder(), 100_000)
-  setInterval(() => void maybeMonthlyReservedReminder(), 60 * 60 * 1000)
+  agendar(() => void maybeMonthlyReservedReminder(), 100_000)
+  repetir(() => void maybeMonthlyReservedReminder(), 60 * 60 * 1000)
   // Finanças: pareia estornos pendentes no boot (cobre dados já importados).
-  setTimeout(() => void reconcileRefunds().catch((e) => console.error('[estornos]', e)), 4000)
+  agendar(() => void reconcileRefunds().catch((e) => console.error('[estornos]', e)), 4000)
   // Finanças: recorrência é derivada das transações — recalcula no boot (cobre a migração e regras novas).
-  setTimeout(() => void recomputeRecurring().catch((e) => console.error('[recorrência]', e)), 5000)
-  setInterval(() => void checkProjectRadar().catch(() => undefined), 60 * 60 * 1000)
+  agendar(() => void recomputeRecurring().catch((e) => console.error('[recorrência]', e)), 5000)
+  repetir(() => void checkProjectRadar().catch(() => undefined), 60 * 60 * 1000)
   // Passagens: retoma execuções interrompidas, migra registros antigos e dispara monitores vencidos.
   void bootFlights().catch((e) => console.error('[flights] boot', e))
-  setTimeout(() => void flightsTick().catch(() => undefined), 45000)
-  setInterval(() => void flightsTick().catch(() => undefined), 5 * 60 * 1000)
+  agendar(() => void flightsTick().catch(() => undefined), 45000)
+  repetir(() => void flightsTick().catch(() => undefined), 5 * 60 * 1000)
   // Central de Mensagens: sincronização (tempo real + polling) e lembretes.
   startChatsEngine()
+  // Backup: confere a cada 15 min se o backup agendado (backup/config.json) está devido; falha vira notificação.
+  definirAvisoDeFalha((t) => void notify({ title: tt('rpc.backupFalhouTitulo'), body: tt('rpc.backupFalhouCorpo', { erro: t.erro ?? '' }) }))
+  agendar(() => void backupAgendadoSeDevido().catch(() => undefined), 120_000)
+  repetir(() => void backupAgendadoSeDevido().catch(() => undefined), 15 * 60 * 1000)
   // Memória Pessoal: expiração, retenção e (só se ligados) Memory Agent e consolidação.
-  setTimeout(() => void memoryTick().catch(() => undefined), 90000)
-  setInterval(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
+  agendar(() => void memoryTick().catch(() => undefined), 90000)
+  repetir(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
 }
 
 // ── IPC: Tags ─────────────────────────────────────────────────────────────────
@@ -1070,8 +1090,7 @@ ipcMain.handle('transactions:bulk', async (_, rows: Omit<DbTransaction, 'id'>[])
 ipcMain.handle('finance:resetImportedData', async () => {
   const backup = backupDbFile('timetracker.backup-pre-reset-financas')
   if (!backup) throw new Error(tt('rpc.bancoNaoCarregadoNadaFoi'))
-  const removed = await resetFinanceImportedData()
-  saveDb()
+  const removed = await resetFinanceImportedData() // transação: já gravada ao retornar
   return { backup, removed }
 })
 
@@ -1594,47 +1613,38 @@ ipcMain.handle('ai:cancel', (_, runId: string) => {
 // ── IPC: App ──────────────────────────────────────────────────────────────────
 
 // Download of the DB file itself is served by GET /api/export/db (see server/index.ts).
-/** Tamanho atual do arquivo do banco (bytes), após persistir o que está em memória. */
+/** Tamanho atual do banco em disco (bytes): sql.js após persistir; nativo, arquivo principal + WAL. */
 ipcMain.handle('app:dbSize', async () => {
-  await getDb()
-  saveDb()
-  return fs.statSync(dbFilePath()).size
+  await sincronizarArquivo()
+  return tamanhoDoBanco()
 })
 
-ipcMain.handle('app:exportDbToDrive', async (_, email?: string) => {
-  try {
-    await getDb()
-    saveDb()
-    const now = new Date()
-    const pad = (n: number): string => String(n).padStart(2, '0')
-    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`
-    const fileName = `timetracker_snapshot_${stamp}.sqlite`
-    const r = await uploadFileToDrive(dbFilePath(), fileName, email)
-    return { ok: true, target: 'drive', message: tt('rpc.enviadoAoGoogleDrive', { account: r.account, name: r.name }), link: r.link }
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) }
-  }
-})
+// S4: enviar o banco ao Drive mandava dados pessoais em claro. Suspenso (sem fallback): o caminho seguro é o backup
+// criptografado (server/backup/). Arquivos que já estão no Drive não são tocados.
+ipcMain.handle('app:exportDbToDrive', async () => ({ ok: false, error: tt('rpc.exportacaoDriveSuspensa') }))
 
-/** Replace the whole DB with an uploaded SQLite file (base64). Clients reload after. */
+/** Substitui o banco inteiro por um arquivo SQLite enviado (base64), pelo fluxo seguro (server/database/substituicao.ts). */
 ipcMain.handle('app:importDbData', async (_, base64: string) => {
   const bytes = Buffer.from(base64.includes(',') ? base64.split(',')[1] : base64, 'base64')
-  // SQLite files start with "SQLite format 3\0"
-  if (bytes.subarray(0, 15).toString('latin1') !== 'SQLite format 3') {
-    return { ok: false, error: tt('rpc.oArquivoNaoEUm') }
-  }
-  replaceDbFile(bytes)
-  await getDb()
+  const r = await substituirBanco(bytes, 'importacao')
+  if (!r.ok) return { ok: false, error: tt('rpc.substituicaoRecusada', { etapa: r.etapa, erro: r.erro }) }
   broadcast('db:replaced', {})
-  return { ok: true }
+  return { ok: true, copiaAnterior: path.basename(r.copiaAnterior), avisos: r.relatorio.avisos }
 })
+
+// Backup (server/backup/): estado sem caminhos nem segredos; execução manual só local (CANAIS_SO_LOCAIS).
+ipcMain.handle('backup:estado', () => {
+  const c = lerConfigBackup()
+  return { configurado: !!c, ativo: !!c?.ativo, intervaloHoras: c?.intervaloHoras ?? 0, ...lerEstadoBackup() }
+})
+ipcMain.handle('backup:executar', async () => (await executarBackup('manual')).tentativa)
 
 ipcMain.handle('app:snapshots', () => listSnapshots())
 ipcMain.handle('app:restoreSnapshot', async (_, snapPath: string) => {
-  const ok = restoreSnapshot(snapPath)
-  if (ok) {
-    await getDb()
-    broadcast('db:replaced', {})
-  }
-  return ok
+  const arq = arquivoDoSnapshot(String(snapPath ?? ''))
+  if (!arq) return false
+  const r = await substituirBanco(fs.readFileSync(arq), 'snapshot')
+  if (!r.ok) throw new Error(tt('rpc.substituicaoRecusada', { etapa: r.etapa, erro: r.erro }))
+  broadcast('db:replaced', {})
+  return true
 })

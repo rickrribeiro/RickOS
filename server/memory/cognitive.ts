@@ -1,12 +1,11 @@
-import type { Database } from 'sql.js'
 import type { PersonalMemory, Sensitivity } from '../../shared/memory'
 import { SENS_RANK, normText } from '../../shared/memory'
-import { getDb, saveDb } from '../database/db'
 import { callAi, parseJsonObject } from './ai'
 import { extractFromText, proposeFromItems, type RunStats } from './agent'
 import { MEMORY_POLICIES, categoryAllowed, resolveConsume, resolveProduce, sensitivityAllowed } from './policy'
 import { MEM_SELECT, MemoryError, all, categoriesSync, currentOwner, ensureSeeded, exec, jparse, lastId, nowIso, one, read, toMemory, tx } from './repo'
 import { retrieve, sanitizeForPrompt } from './retrieval'
+import { conexao, persistirAgora, type Conexao } from '../database/sql'
 
 // ── Freshness (determinístico, sem IA) ───────────────────────────────────────
 
@@ -46,7 +45,7 @@ export function freshnessOf(m: PersonalMemory, now = Date.now()): FreshnessItem 
   }
 }
 
-function liveMemories(db: Database, owner: string): (PersonalMemory & { catSlug: string | null })[] {
+function liveMemories(db: Conexao, owner: string): (PersonalMemory & { catSlug: string | null })[] {
   return all<Parameters<typeof toMemory>[0] & { catSlug: string | null }>(
     db,
     `${MEM_SELECT.replace('FROM memories m', ', c.slug AS catSlug FROM memories m')} WHERE m.ownerId = ? AND m.status IN ('active','unconfirmed','outdated')`,
@@ -184,7 +183,7 @@ export async function detectGaps(): Promise<{ created: number; calls: number }> 
   const consume = await resolveConsume('memory.gaps')
   const produce = await resolveProduce('memory.gaps')
   if (!consume.ok || !produce.ok) throw new MemoryError('Lacunas bloqueadas pela política.', 'forbidden')
-  const db = await getDb()
+  const db = await conexao()
   const cov = await coverage()
   const mems = liveMemories(db, owner).filter((m) => m.status === 'active' && categoryAllowed(consume.rule, m.catSlug) && sensitivityAllowed(consume.rule, m.effectiveSensitivity))
   const dismissed = all<{ topic: string; status: string }>(db, "SELECT topic, status FROM memory_gaps WHERE ownerId = ? AND status != 'open' ORDER BY id DESC LIMIT 40", [owner])
@@ -205,37 +204,40 @@ export async function detectGaps(): Promise<{ created: number; calls: number }> 
   }
   const raw = await callAi('lacunas', 'memoria.lacunas', params)
   const parsed = parseJsonObject<{ gaps?: { topic?: string; category?: string; why?: string; beneficiaries?: string[]; priority?: number; sensitivity?: string; question?: string }[] }>(raw)
-  let created = 0
-  const cats = categoriesSync(db, owner)
-  for (const g of (parsed.gaps ?? []).slice(0, produce.rule.maxSuggestionsPerRun)) {
-    const topic = String(g.topic ?? '').trim().slice(0, 120)
-    const question = String(g.question ?? '').trim().slice(0, 300)
-    if (!topic || !question) continue
-    // lacunas restritas nunca viram pergunta
-    if (g.sensitivity === 'RESTRICTED') continue
-    const cat = cats.find((c) => c.slug === g.category)
-    if (cat && !categoryAllowed(produce.rule, cat.slug)) continue
-    const given: Sensitivity = g.sensitivity === 'PRIVATE' ? 'PRIVATE' : 'NORMAL'
-    const sens: Sensitivity = cat && SENS_RANK[cat.defaultSensitivity] > SENS_RANK[given] ? cat.defaultSensitivity : given
-    if (SENS_RANK[sens] > SENS_RANK[produce.rule.maxSensitivity] || sens === 'RESTRICTED') continue
-    created += exec(
-      db,
-      'INSERT OR IGNORE INTO memory_gaps (ownerId, topic, categoryId, why, beneficiaries, priority, sensitivity, question, normKey, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      [
-        owner,
-        topic,
-        cat?.id ?? null,
-        String(g.why ?? '').slice(0, 300),
-        JSON.stringify((Array.isArray(g.beneficiaries) ? g.beneficiaries : []).map(String).slice(0, 5)),
-        Math.min(3, Math.max(1, Math.round(Number(g.priority) || 2))),
-        sens,
-        question,
-        normText(topic),
-        nowIso()
-      ]
-    )
-  }
-  saveDb()
+  // as lacunas sugeridas por uma chamada entram juntas (tudo-ou-nada), depois que a IA respondeu
+  const created = await tx((c) => {
+    let created = 0
+    const cats = categoriesSync(c, owner)
+    for (const g of (parsed.gaps ?? []).slice(0, produce.rule.maxSuggestionsPerRun)) {
+      const topic = String(g.topic ?? '').trim().slice(0, 120)
+      const question = String(g.question ?? '').trim().slice(0, 300)
+      if (!topic || !question) continue
+      // lacunas restritas nunca viram pergunta
+      if (g.sensitivity === 'RESTRICTED') continue
+      const cat = cats.find((c) => c.slug === g.category)
+      if (cat && !categoryAllowed(produce.rule, cat.slug)) continue
+      const given: Sensitivity = g.sensitivity === 'PRIVATE' ? 'PRIVATE' : 'NORMAL'
+      const sens: Sensitivity = cat && SENS_RANK[cat.defaultSensitivity] > SENS_RANK[given] ? cat.defaultSensitivity : given
+      if (SENS_RANK[sens] > SENS_RANK[produce.rule.maxSensitivity] || sens === 'RESTRICTED') continue
+      created += exec(
+        c,
+        'INSERT OR IGNORE INTO memory_gaps (ownerId, topic, categoryId, why, beneficiaries, priority, sensitivity, question, normKey, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [
+          owner,
+          topic,
+          cat?.id ?? null,
+          String(g.why ?? '').slice(0, 300),
+          JSON.stringify((Array.isArray(g.beneficiaries) ? g.beneficiaries : []).map(String).slice(0, 5)),
+          Math.min(3, Math.max(1, Math.round(Number(g.priority) || 2))),
+          sens,
+          question,
+          normText(topic),
+          nowIso()
+        ]
+      )
+    }
+    return created
+  })
   return { created, calls: 1 }
 }
 
@@ -246,12 +248,12 @@ export async function setGapStatus(id: number, status: 'dismissed' | 'irrelevant
 /** Responder uma lacuna: a resposta vira sugestões (nunca memória direta). */
 export async function answerGap(id: number, answer: string): Promise<RunStats> {
   const owner = currentOwner()
-  const db = await getDb()
+  const db = await conexao()
   const g = one<{ question: string; topic: string }>(db, 'SELECT question, topic FROM memory_gaps WHERE id = ? AND ownerId = ?', [id, owner])
   if (!g) throw new MemoryError('Lacuna não encontrada.', 'not_found')
   const st = await extractFromText({ useCase: 'memory.interview', text: answer, sourceKind: 'interview', sourceRef: `lacuna#${id}`, op: 'entrevista', hint: `Resposta à pergunta: "${g.question}"` })
   exec(db, "UPDATE memory_gaps SET status = 'answered', resolvedAt = ? WHERE id = ? AND ownerId = ?", [nowIso(), id, owner])
-  saveDb()
+  persistirAgora()
   return st
 }
 
@@ -275,7 +277,7 @@ export interface Interview {
   endedAt: string | null
 }
 
-function interviewSync(db: Database, owner: string, id: number): Interview | null {
+function interviewSync(db: Conexao, owner: string, id: number): Interview | null {
   const r = one<Interview & { turns: string }>(db, 'SELECT * FROM memory_interviews WHERE id = ? AND ownerId = ?', [id, owner])
   return r ? { ...r, id: Number(r.id), turns: jparse<InterviewTurn[]>(r.turns, []) } : null
 }
@@ -290,10 +292,11 @@ async function interviewStep(id: number, answer: string | null): Promise<Intervi
   const consume = await resolveConsume('memory.interview')
   const produce = await resolveProduce('memory.interview')
   if (!consume.ok || !produce.ok) throw new MemoryError('Entrevista bloqueada pela política.', 'forbidden')
-  const db = await getDb()
+  const db = await conexao()
   const iv = interviewSync(db, owner, id)
   if (!iv) throw new MemoryError('Entrevista não encontrada.', 'not_found')
   if (iv.status !== 'open') throw new MemoryError('Esta conversa já foi encerrada.')
+  const turnosLidos = JSON.stringify(iv.turns)
   const last = iv.turns[iv.turns.length - 1]
   const cats = categoriesSync(db, owner, false)
   const cat = cats.find((c) => c.id === iv.categoryId)
@@ -317,23 +320,28 @@ async function interviewStep(id: number, answer: string | null): Promise<Intervi
   }
   const raw = await callAi('entrevista', 'memoria.entrevista', params)
   const parsed = parseJsonObject<{ suggestions?: unknown[]; next_question?: string | null; why?: string }>(raw)
-  let proposed = 0
-  if (answer && last) {
-    proposed = proposeFromItems(db, owner, parsed.suggestions ?? [], produce.rule, { sourceKind: 'interview', sourceRef: `entrevista#${id}`, source: answer, allowedIds: new Set(known.map((k) => k.memory.id)) })
-    last.proposed = proposed
-  }
-  const next = String(parsed.next_question ?? '').trim()
-  if (next) iv.turns.push({ question: next.slice(0, 400), why: String(parsed.why ?? '').slice(0, 200), at: nowIso() })
-  const ended = !next
-  exec(db, 'UPDATE memory_interviews SET turns = ?, status = ?, updatedAt = ?, endedAt = ? WHERE id = ? AND ownerId = ?', [
-    JSON.stringify(iv.turns),
-    ended ? 'ended' : 'open',
-    nowIso(),
-    ended ? nowIso() : null,
-    id,
-    owner
-  ])
-  saveDb()
+  // sugestões da resposta + estado da entrevista: uma transação só, depois da IA
+  await tx((c) => {
+    // leitura → IA → gravação: se outra resposta gravou a entrevista durante a chamada, não sobrescreve os turnos dela
+    const atual = interviewSync(c, owner, id)
+    if (!atual || atual.status !== 'open' || JSON.stringify(atual.turns) !== turnosLidos) throw new MemoryError('A entrevista mudou enquanto a resposta era analisada; tente de novo.', 'conflict')
+    let proposed = 0
+    if (answer && last) {
+      proposed = proposeFromItems(c, owner, parsed.suggestions ?? [], produce.rule, { sourceKind: 'interview', sourceRef: `entrevista#${id}`, source: answer, allowedIds: new Set(known.map((k) => k.memory.id)) })
+      last.proposed = proposed
+    }
+    const next = String(parsed.next_question ?? '').trim()
+    if (next) iv.turns.push({ question: next.slice(0, 400), why: String(parsed.why ?? '').slice(0, 200), at: nowIso() })
+    const ended = !next
+    exec(c, 'UPDATE memory_interviews SET turns = ?, status = ?, updatedAt = ?, endedAt = ? WHERE id = ? AND ownerId = ?', [
+      JSON.stringify(iv.turns),
+      ended ? 'ended' : 'open',
+      nowIso(),
+      ended ? nowIso() : null,
+      id,
+      owner
+    ])
+  })
   return interviewSync(db, owner, id)!
 }
 

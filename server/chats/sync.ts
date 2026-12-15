@@ -1,7 +1,7 @@
 import type { ChatsStatus, ProviderState } from '../../shared/chats'
 import { NO_CAPABILITIES } from '../../shared/chats'
 import { broadcast } from '../events'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting, setSettings } from '../database/queries'
 import { notify } from '../services/notifications'
 import { agentDetails, agentOnline } from './agentRelay'
 import { K, loadConfig } from './config'
@@ -65,13 +65,23 @@ function setState(state: ProviderState, message: string | null = null): void {
   broadcast('chats:status', getStatus())
 }
 
+let timersLembretes: NodeJS.Timeout[] = []
 export function startChatsEngine(): void {
   if (started) return
   started = true
   void reconfigure()
   // lembretes vencidos: checa a cada minuto
-  setInterval(() => void checkReminders().catch(() => undefined), 60_000)
-  setTimeout(() => void checkReminders().catch(() => undefined), 30_000)
+  timersLembretes = [setInterval(() => void checkReminders().catch(() => undefined), 60_000), setTimeout(() => void checkReminders().catch(() => undefined), 30_000)]
+}
+
+/** Para sincronização, tempo real e lembretes (encerramento do servidor). */
+export function stopChatsEngine(): void {
+  for (const t of timersLembretes) clearTimeout(t)
+  timersLembretes = []
+  stopRealtime()
+  if (timer) clearTimeout(timer)
+  timer = null
+  started = false
 }
 
 /** Reaplica a configuração (chamado ao salvar Configurações → Mensagens). */
@@ -201,8 +211,7 @@ async function finishOk(message: string | null): Promise<void> {
   failures = 0
   status.lastSyncAt = new Date().toISOString()
   status.lastError = null
-  await setSetting(K.lastSync, status.lastSyncAt)
-  await setSetting(K.lastError, '')
+  await setSettings({ [K.lastSync]: status.lastSyncAt, [K.lastError]: '' }) // um estado só: sucesso sem erro antigo
   setState(status.realtime === 'on' ? 'connected' : 'idle', message)
 }
 

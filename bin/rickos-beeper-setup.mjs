@@ -49,8 +49,10 @@ const env = (k, d = '') => (process.env[k] ?? d).trim()
 
 const RICKOS_URL = env('RICKOS_URL', 'http://127.0.0.1:4318').replace(/\/+$/, '')
 // Credencial do rickOS: RICKOS_TOKEN, ou a chave local (access.key) do diretório de dados do servidor.
-const DATA_DIR = env('RICKOS_DATA_DIR') || (process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'time-tracker') : process.platform === 'win32' ? path.join(process.env.APPDATA || os.homedir(), 'time-tracker') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'time-tracker'))
+// Sem RICKOS_DATA_DIR não há pasta padrão: nunca lemos a pasta real antiga às cegas (use RICKOS_TOKEN ou a pasta do Stable).
+const DATA_DIR = env('RICKOS_DATA_DIR')
 const chaveLocal = () => {
+  if (!DATA_DIR) return ''
   try {
     return fs.readFileSync(path.join(DATA_DIR, 'access.key'), 'utf8').trim()
   } catch {

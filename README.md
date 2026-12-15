@@ -35,24 +35,30 @@ Pré-requisitos: **Node.js 18+** e npm. Para os recursos de IA, o **Claude Code 
 
 ```bash
 npm install
-npm run dev        # desktop (Electron); o servidor sobe embutido
-npm run dev:web    # web: servidor + Vite em http://127.0.0.1:5317
+npm run dev        # desenvolvimento: servidor :4320 + Vite :5320 + app desktop (Electron, só cliente)
+npm run dev:web    # desenvolvimento: servidor em :4320 + Vite em http://127.0.0.1:5320
 ```
 
-### Uso no dia a dia
+> **Dados reais só no Stable.** Do checkout, tudo roda em **Development**: dados sintéticos em `.rickos-dev/dados`
+> e porta 4320. A pasta real é recusada. O uso pessoal é um *release* instalado fora do checkout, com
+> `RICKOS_ENV=stable`, na porta 4318, com backup criptografado. Instalação, promoção, rollback e a transição:
+> `docs/operacao/stable.md`; backup: `docs/operacao/backup.md`.
+
+### Scripts de conveniência (Development)
 
 ```bash
 npm run app:install   # gera o TimeTracker.app e instala em /Applications (rode de novo após mudanças)
 npm run desktop       # bin/rickos-desktop: sobe o servidor (se preciso) e abre o TimeTracker.app
-npm run web           # bin/rickos-web: sobe o servidor (se preciso) e abre http://127.0.0.1:4318
+npm run web           # bin/rickos-web: sobe o servidor (se preciso) e abre http://127.0.0.1:4320
 npm run stop          # bin/rickos-stop: desliga o servidor iniciado pelos scripts
 ```
 
+- Esses scripts sobem um servidor **Development** (pasta sintética, porta 4320) e recusam `RICKOS_ENV=stable`. O Stable sobe com `<instalação>/atual/bin/rickos-stable`.
 - O servidor só sobe quando você roda um dos scripts e fica ligado até o `stop`. Os logs ficam em `~/Library/Logs/rickOS/`.
 - Os scripts recompilam a web sozinhos quando o código muda.
-- Abrir o `TimeTracker.app` direto (Dock/Spotlight) também funciona: sem servidor rodando, o app sobe um embutido, que serve a web em `:4318` e desliga ao sair do app.
+- O app desktop **empacotado** é só cliente do Stable: conecta ao servidor da porta 4318 se ele responder como Stable e saudável; senão, mostra o erro e fecha (nunca embute servidor). Em desenvolvimento (`npm run dev`), o Electron reaproveita o servidor Development ou embute um.
 
-Desktop e web usam **o mesmo servidor e o mesmo banco**. Se o `dev:web` já estiver rodando, o Electron reaproveita o servidor dele.
+Desktop e web usam **o mesmo servidor e o mesmo banco**.
 
 Build de produção:
 
@@ -60,13 +66,14 @@ Build de produção:
 npm run build            # desktop: typecheck + bundle (main/preload/renderer)
 npx electron-builder     # empacota o app (saída em release/)
 npm run build:web        # web: front em dist/ + servidor em dist-server/
-npm start                # servidor de produção (serve a web em http://127.0.0.1:4318)
+node scripts/stable/preparar.mjs --destino <instalação>/releases   # release isolado para o Stable
 ```
 
 ### Celular
 
 ```bash
-RICKOS_HOST=0.0.0.0 RICKOS_TOKEN=<um-segredo-longo> npm start
+# no <instalação>/stable.json: "host": "0.0.0.0", "tokenArquivo": "<arquivo 600 com um segredo longo>"
+<instalação>/atual/bin/rickos-stable
 ```
 
 Abra `http://<ip-do-mac>:4318` no celular, cole o token **uma vez** (vira uma sessão por cookie; o token não fica guardado no navegador) e use "Adicionar à tela inicial" (é um PWA). Para usar fora de casa, rode numa VPS atrás de HTTPS (Caddy/sslip.io) e defina `RICKOS_PUBLIC_URL` para o OAuth do Google.
@@ -82,8 +89,10 @@ O CORS só aceita origens conhecidas, e o Host é validado contra DNS rebinding.
 
 | Variável | Padrão | Uso |
 |---|---|---|
-| `RICKOS_DATA_DIR` | `~/Library/Application Support/time-tracker` | banco, snapshots, `secret.key` e `access.key` |
-| `RICKOS_PORT` | `4318` | porta do servidor |
+| `RICKOS_ENV` | `development` | `stable` (uso pessoal; exige release, pasta marcada e `RICKOS_DATA_DIR`) ou `development` |
+| `RICKOS_DATA_DIR` | Development: `<checkout>/.rickos-dev/dados` | banco, snapshots, `secret.key` e `access.key` (no Stable, obrigatório) |
+| `RICKOS_PORT` | Stable `4318` · Development `4320` | porta do servidor (Development recusa 4318) |
+| `RICKOS_AUTORIZAR_MIGRACAO` | (vazio) | Stable: `v<de>-v<para>` autoriza uma migração de schema (o `promover.mjs` passa sozinho) |
 | `RICKOS_HOST` | `127.0.0.1` | `0.0.0.0` para acesso pela rede |
 | `RICKOS_TOKEN` | (vazio) | chave de acesso; obrigatória fora do localhost (sem ela, o servidor local usa `access.key`) |
 | `RICKOS_ALLOWED_ORIGINS` / `RICKOS_ALLOWED_HOSTS` | (vazio) | origens/hosts extras permitidos (valor inválido impede o servidor de subir) |

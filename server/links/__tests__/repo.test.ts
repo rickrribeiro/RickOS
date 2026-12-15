@@ -9,27 +9,28 @@ process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-link
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let repo: typeof import('../repo')
-let getDb: typeof import('../../database/db').getDb
+let getDb: typeof import('../../database/sql').conexao
 
 before(async () => {
   repo = await import('../repo')
-  ;({ getDb } = await import('../../database/db'))
+  ;({ conexao: getDb } = await import('../../database/sql'))
 })
 
 beforeEach(async () => {
-  const db = await getDb()
-  for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'projects']) db.run(`DELETE FROM ${t}`)
+  await (await import('../../database/sql')).tx((db) => {
+    for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'projects']) db.run(`DELETE FROM ${t}`)
+  })
   repo.definirRelogio(null)
 })
 
 async function projeto(nome: string): Promise<number> {
   const db = await getDb()
   db.run('INSERT INTO projects (name) VALUES (?)', [nome])
-  return Number(db.exec('SELECT last_insert_rowid()')[0].values[0][0])
+  return db.ultimoId
 }
 const tagsJson = async (id: number): Promise<string[]> => {
   const db = await getDb()
-  return JSON.parse(String(db.exec(`SELECT tags FROM links WHERE id = ${id}`)[0].values[0][0]))
+  return JSON.parse(String(Object.values(db.one(`SELECT tags FROM links WHERE id = ${id}`) ?? {})[0]))
 }
 
 describe('cadastro e edição (LK-103)', () => {
@@ -317,15 +318,23 @@ describe('lote (LK-107)', () => {
 
 describe('persistência', () => {
   it('falha do saveDb chega ao chamador (nada é dado como salvo)', async () => {
-    const { dbFilePath } = await import('../../database/db')
+    const { dbFilePath, getDb: bancoAberto, recarregarDoArquivo } = await import('../../database/db')
     await repo.criar({ url: 'https://example.com/antes' })
     const arq = dbFilePath()
-    fs.chmodSync(arq, 0o444) // gravação do arquivo falha
+    const nativo = (await import('../../database/db')).motorDoBanco() === 'nativo'
+    // falha REAL de gravação: sql.js — pasta sem escrita (o temporário da gravação atômica falha); nativo — banco
+    // somente leitura (o WAL já aberto continuaria gravável numa pasta sem escrita)
+    if (nativo) (await bancoAberto()).run('PRAGMA query_only = 1')
+    else fs.chmodSync(path.dirname(arq), 0o500)
     try {
-      await assert.rejects(repo.criar({ url: 'https://example.com/depois' }), /EACCES|permission|read-only/i)
+      await assert.rejects(repo.criar({ url: 'https://example.com/depois' }), nativo ? /Persistência interrompida.*SQLITE_READONLY/ : /Persistência interrompida.*EACCES/)
     } finally {
-      fs.chmodSync(arq, 0o644)
+      fs.chmodSync(path.dirname(arq), 0o700)
+      recarregarDoArquivo() // recuperação explícita (fail-stop)
     }
+    const { conexao: getDb } = await import('../../database/sql')
+    const n = Object.values((await getDb()).one("SELECT count(*) FROM links WHERE url = 'https://example.com/depois'") ?? {})[0]
+    assert.equal(n, 0, 'a criação que falhou não ficou valendo')
   })
 })
 

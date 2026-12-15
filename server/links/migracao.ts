@@ -6,7 +6,7 @@
  * - Único erro tolerado: "duplicate column name" (coluna já existente → reexecução).
  * - Backfill idempotente: só linhas com urlKey IS NULL (as anteriores à V2).
  */
-import type { Database } from 'sql.js'
+import type { BancoSql as Database } from '../database/bancoSql'
 import { classificarRisco, dominio, nomeExibido, nomeKey, textoDeBusca, urlKey } from '../../shared/links/url'
 
 export const COLUNAS_LINKS_V2: Array<[string, string]> = [

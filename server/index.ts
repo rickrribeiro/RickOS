@@ -2,11 +2,13 @@ import Fastify, { FastifyInstance } from 'fastify'
 import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
-import { getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { getDb, saveDb, closeDb, dbFilePath, snapshotDailyIfNeeded } from './database/db'
+import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
+import { arquivoParaExportar, encerrarPersistencia, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { conexao } from './database/sql'
+import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
-import { callRpc, handlers, startScheduler } from './rpc'
+import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
 import { recuperarEstudosNoBoot } from './estudos/rpc'
 import { subscribe } from './events'
 import { finishGoogleConnect } from './services/google'
@@ -16,7 +18,7 @@ import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
 import { arquivoDaCapa } from './entretenimento/capas'
 import { loadServerLocale, tt } from './i18n'
-import { autenticado, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { autenticado, CANAIS_SO_LOCAIS, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -38,6 +40,8 @@ export interface StartedServer {
 export async function startServer(overrides: Partial<ServerConfig> = {}, opts: { origensExtras?: string[]; /** só testes: não liga os timers do agendador */ semAgendador?: boolean } = {}): Promise<StartedServer> {
   setConfig(overrides)
   const cfg = getConfig()
+  // Stable: só artefato de release (nada de tsx/watch/checkout), antes de tocar em qualquer dado
+  if (ambiente() === 'stable') exigirArtefatoDeRelease()
   // fail-closed: política e chave válidas antes de abrir a porta
   definirOrigensExtras(opts.origensExtras ?? [])
   montarPolitica()
@@ -46,8 +50,13 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   if (!isLocalHost(cfg.host) && !cfg.token) {
     throw new Error(tt('rpc.rickosTokenEObrigatorioQuando', { host: cfg.host }))
   }
+  if (!isLocalHost(cfg.host) && !cfg.publicUrl.startsWith('https://'))
+    console.warn(
+      `[rickOS] servidor exposto em ${cfg.host} sem HTTPS: chave e cookie trafegam em texto claro nesta rede. ` +
+        'Use só em rede privada criptografada (ex.: VPN) ou atrás de um proxy HTTPS com RICKOS_PUBLIC_URL=https://…'
+    )
 
-  await getDb()
+  await conexao() // abre (e migra, se preciso) o banco antes de aceitar requisições
   await loadServerLocale()
   snapshotDailyIfNeeded()
   await recuperarEstudosNoBoot()
@@ -57,6 +66,16 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   // Segurança central (server/seguranca.ts): Host, Origin/CORS, CSRF e autenticação por
   // cookie de sessão (navegador) ou Bearer no header (fora do navegador). Nada de token em URL.
   app.addHook('onRequest', guarda)
+  // Cabeçalhos de defesa em todas as respostas (não mudam o visual): sem sniffing de tipo, sem Referer para fora,
+  // interface fora de iframes de outros sites; páginas HTML sem <object>/<embed> e sem <base> trocado.
+  app.addHook('onSend', async (_req, reply, payload) => {
+    if (!reply.hasHeader('X-Content-Type-Options')) reply.header('X-Content-Type-Options', 'nosniff')
+    reply.header('Referrer-Policy', 'no-referrer')
+    reply.header('X-Frame-Options', 'DENY')
+    if (!reply.hasHeader('Content-Security-Policy') && String(reply.getHeader('Content-Type') ?? '').startsWith('text/html'))
+      reply.header('Content-Security-Policy', "object-src 'none'; base-uri 'self'")
+    return payload
+  })
 
   // Sessão do navegador: troca a chave de acesso por um cookie HttpOnly/SameSite=Strict.
   app.get('/api/session', async (req) => ({ ok: true, autenticado: autenticado(req) }))
@@ -78,7 +97,22 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
     return { ok: true }
   })
 
-  app.get('/api/health', async () => ({ ok: true, auth: true, channels: handlers.size, busy: !!assistedBusy() }))
+  // Identidade: o Electron e os scripts conferem ambiente e schema antes de usar o servidor (nunca aceitam
+  // qualquer servidor só porque responde). Versão e commit só para clientes autenticados.
+  app.get('/api/health', async (req) => {
+    const b = infoBuild()
+    const p = estadoPersistencia()
+    return {
+      ok: true,
+      auth: true,
+      channels: handlers.size,
+      busy: !!assistedBusy(),
+      ambiente: ambiente(),
+      schema: VERSAO_ALVO,
+      persistencia: p.ok ? 'ok' : 'interrompida',
+      ...(autenticado(req) ? { build: { origem: b.origem, versao: b.versao, commit: b.commit } } : {})
+    }
+  })
 
   app.post<{ Params: { channel: string }; Body: { args?: unknown[]; undef?: number[] } }>(
     '/api/rpc/:channel',
@@ -86,6 +120,10 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       const args = Array.isArray(req.body?.args) ? [...req.body.args] : []
       // restore `undefined` args (JSON turns them into null) — see src/api/transport.ts
       for (const i of req.body?.undef ?? []) if (Number.isInteger(i) && i >= 0 && i < 64) args[i] = undefined
+      if (CANAIS_SO_LOCAIS.has(req.params.channel) && !requisicaoLocal(req)) {
+        reply.code(403)
+        return { ok: false, error: tt('rpc.operacaoSoLocal') }
+      }
       try {
         const result = await callRpc(req.params.channel, args)
         return { ok: true, result: result === undefined ? null : result }
@@ -156,14 +194,19 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
   })
 
   app.get('/api/export/db', async (_req, reply) => {
-    await getDb()
-    saveDb()
+    await conexao() // banco aberto
+    // cópia consistente (no motor nativo, o arquivo principal sozinho pode não ter o que está no WAL)
+    const { arquivo, descartar } = arquivoParaExportar()
     const now = new Date()
     const pad = (n: number): string => String(n).padStart(2, '0')
     const name = `timetracker_snapshot_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.sqlite`
     reply.header('Content-Type', 'application/x-sqlite3')
     reply.header('Content-Disposition', `attachment; filename="${name}"`)
-    return reply.send(fs.readFileSync(dbFilePath()))
+    try {
+      return reply.send(fs.readFileSync(arquivo))
+    } finally {
+      descartar()
+    }
   })
 
   app.get('/api/google/callback', async (req, reply) => {
@@ -193,13 +236,17 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       // A conexão SSE do navegador nunca termina sozinha: sem fechá-la, o app.close() espera
       // para sempre e o processo fica vivo SEM a porta, gravando no mesmo banco que o próximo
       // servidor (dois escritores do sql.js = um apaga o que o outro gravou).
+      // 1. nada novo começa: agendador e motores de fundo param
+      stopScheduler()
       stopAssisted()
       // Prompt Runner: mata os processos do Claude e grava os turnos como interrompidos
       await stopAllRuns().catch(() => undefined)
+      // 2. requisições em andamento terminam (até 3 s) e a porta fecha
       const closing = app.close()
       app.server.closeAllConnections?.()
       await Promise.race([closing, new Promise((r) => setTimeout(r, 3000))])
-      closeDb()
+      // 3. gravação final + trava liberada; falha aqui rejeita close() (o processo sai com erro)
+      encerrarPersistencia()
     }
   }
 }

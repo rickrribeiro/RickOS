@@ -1,8 +1,8 @@
-import type { Database } from 'sql.js'
 import { tt } from '../i18n'
 import { treeOrder, type NodeRow, type TopicRow } from './repo'
 import { all, exec, nowIso, one, read, StudyError, tx } from './sql'
 import type { ModeloAula, ModeloItem, ModeloPreview, ModeloRoadmap, ModeloImportOpts } from '../../shared/estudos'
+import { type Conexao } from '../database/sql'
 export type { ModeloAula, ModeloItem, ModeloPreview, ModeloRoadmap, ModeloImportOpts }
 
 /**
@@ -18,7 +18,7 @@ const LIM = { itens: 600, profundidade: 12, texto: 200_000, turnos: 400 }
 
 type Turno = { role: string; content: string; payload: string | null }
 
-function aulaDe(db: Database, topicId: number, nodeId: number | null): ModeloAula | null {
+function aulaDe(db: Conexao, topicId: number, nodeId: number | null): ModeloAula | null {
   const l = one<{ id: number; title: string; openQuestion: string | null; resumePhrase: string | null }>(
     db,
     'SELECT id, title, openQuestion, resumePhrase FROM study_lessons WHERE topicId = ? AND IFNULL(nodeId, -1) = IFNULL(?, -1) ORDER BY id DESC LIMIT 1',

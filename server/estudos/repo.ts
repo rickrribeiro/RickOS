@@ -1,4 +1,3 @@
-import type { Database } from 'sql.js'
 import {
   groupOf,
   START_MODES,
@@ -43,6 +42,7 @@ import type {
   TopicRow
 } from '../../shared/estudos'
 import { tt } from '../i18n'
+import { type Conexao } from '../database/sql'
 
 export type {
   AttemptRow,
@@ -81,10 +81,10 @@ type CardDb = CardDbShape
 
 // ── Configurações do módulo ───────────────────────────────────────────────────
 
-function setting(db: Database, key: string): string | null {
+function setting(db: Conexao, key: string): string | null {
   return one<{ value: string }>(db, 'SELECT value FROM settings WHERE key = ?', [key])?.value ?? null
 }
-function setSetting(db: Database, key: string, value: string | null): void {
+function setSetting(db: Conexao, key: string, value: string | null): void {
   if (value == null) exec(db, 'DELETE FROM settings WHERE key = ?', [key])
   else exec(db, 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, value])
 }
@@ -97,7 +97,7 @@ export async function getPrefs(): Promise<{ newPerDay: number; pinned: PinnedAct
   return read((db) => ({ newPerDay: newPerDay(db), pinned: pinned(db) }))
 }
 
-function newPerDay(db: Database): number {
+function newPerDay(db: Conexao): number {
   const n = Number(setting(db, NEW_PER_DAY_KEY))
   return Number.isFinite(n) && n >= 0 && setting(db, NEW_PER_DAY_KEY) != null ? Math.floor(n) : DEFAULT_NEW_PER_DAY
 }
@@ -108,7 +108,7 @@ export async function setNewPerDay(n: number): Promise<void> {
 }
 
 
-function pinned(db: Database): PinnedAction | null {
+function pinned(db: Conexao): PinnedAction | null {
   try {
     const v = JSON.parse(setting(db, PINNED_KEY) || 'null')
     return v && typeof v.topicId === 'number' ? v : null
@@ -285,14 +285,14 @@ function firstPending(nodes: NodeRow[], filter: (n: NodeRow) => boolean = () => 
 
 // ── Continuar ─────────────────────────────────────────────────────────────────
 
-function activeTopics(db: Database): TopicRow[] {
+function activeTopics(db: Conexao): TopicRow[] {
   return all<TopicRow>(db, "SELECT * FROM study_topics WHERE status = 'studying' ORDER BY priority DESC, name COLLATE NOCASE ASC, id ASC")
 }
 
 /** Estudo guiado (Learning Engine novo): tem continuidade própria; as heurísticas do caderno não se aplicam. */
 export const ehGuiado = (t: { engine?: string | null }): boolean => t.engine === 'v2'
 
-function nodeTitle(db: Database, id: number | null): string | null {
+function nodeTitle(db: Conexao, id: number | null): string | null {
   return id == null ? null : one<{ title: string }>(db, 'SELECT title FROM study_nodes WHERE id = ?', [id])?.title ?? null
 }
 
@@ -452,7 +452,7 @@ function parseVariants(v: string | null): string[] {
   }
 }
 
-function cardOut(db: Database, c: CardDb & { categoryName?: string | null }, states?: StateRow[]): CardOut {
+function cardOut(db: Conexao, c: CardDb & { categoryName?: string | null }, states?: StateRow[]): CardOut {
   return {
     ...c,
     variants: parseVariants(c.variants),
@@ -513,7 +513,7 @@ export async function getCard(id: number): Promise<CardOut | null> {
   })
 }
 
-function ensureState(db: Database, cardId: number, direction: CardDirection): void {
+function ensureState(db: Conexao, cardId: number, direction: CardDirection): void {
   const s = one<StateRow>(db, 'SELECT * FROM study_card_states WHERE cardId = ? AND direction = ?', [cardId, direction])
   if (!s) exec(db, 'INSERT INTO study_card_states (cardId, direction) VALUES (?, ?)', [cardId, direction])
   else if (s.suspended) exec(db, 'UPDATE study_card_states SET suspended = 0 WHERE id = ?', [s.id])
@@ -526,7 +526,7 @@ function validCard(input: StudyCardInput): void {
 }
 
 /** Insere um cartão dentro de uma transação já aberta (usado também por importações). */
-export function insertCard(db: Database, input: StudyCardInput): number {
+export function insertCard(db: Conexao, input: StudyCardInput): number {
   validCard(input)
   const now = nowIso()
   const id = exec(
@@ -605,7 +605,7 @@ export async function deleteCard(id: number): Promise<void> {
 // ── Fila de revisão ──────────────────────────────────────────────────────────
 
 
-function introducedToday(db: Database, now: Date): number {
+function introducedToday(db: Conexao, now: Date): number {
   const since = new Date(now.getTime() - 36 * 3600_000).toISOString()
   const today = localDate(now)
   return all<{ introducedAt: string }>(db, 'SELECT introducedAt FROM study_card_states WHERE introducedAt >= ?', [since]).filter(
@@ -754,7 +754,7 @@ export async function listSources(topicId: number, nodeId?: number | null): Prom
   )
 }
 
-export function insertSource(db: Database, s: SourceInput): number {
+export function insertSource(db: Conexao, s: SourceInput): number {
   const title = (s.title ?? '').trim()
   if (!title) throw new StudyError(tt('estudos.fonteSemTitulo'))
   if (s.kind === 'link' && !(s.url ?? '').trim()) throw new StudyError(tt('estudos.informeLink'))
@@ -886,7 +886,7 @@ export async function getCheckpoint(topicId: number, nodeId: number | null, targ
 // ── Perguntas e tentativas ───────────────────────────────────────────────────
 
 
-export function insertQuestion(db: Database, q: QuestionInput): number {
+export function insertQuestion(db: Conexao, q: QuestionInput): number {
   const prompt = (q.prompt ?? '').trim()
   if (!prompt) throw new StudyError(tt('estudos.perguntaVazia'))
   const now = nowIso()

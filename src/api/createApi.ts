@@ -1,6 +1,6 @@
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
 import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBase64, saveFolder } from './files'
-import type { NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
+import type { BackupEstado, BackupTentativa, NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
 import { ENT_METHODS, type EntWindowApi } from '../modules/entretenimento/api'
@@ -778,6 +778,10 @@ export function createApi() {
       quickCapture: (cb: () => void) => window.desktop?.onQuickCapture(cb) ?? (() => {}),
       calendarUpdated: (cb: () => void) => subscribe('calendar:updated', () => cb())
     },
+    backup: {
+      estado: () => invoke<BackupEstado>('backup:estado'),
+      executar: () => invoke<BackupTentativa>('backup:executar')
+    },
     app: {
       exportDbToDevice: () => exportDbToDevice(),
       exportDbToDrive: (email: string): Promise<ExportResult> =>
@@ -796,9 +800,14 @@ export function createApi() {
       dbSize: () => invoke<number>('app:dbSize'),
       snapshots: () => invoke('app:snapshots'),
       restoreSnapshot: async (snapPath: string) => {
-        const ok = await invoke<boolean>('app:restoreSnapshot', snapPath)
-        if (ok) window.location.reload()
-        return ok
+        try {
+          const ok = await invoke<boolean>('app:restoreSnapshot', snapPath)
+          if (ok) window.location.reload()
+          return ok
+        } catch (e) {
+          alert(t('api.falhaAoRestaurar', { error: e instanceof Error ? e.message : String(e) }))
+          return false
+        }
       },
       openExternal: async (url: string): Promise<boolean> => openExternal(url)
     }

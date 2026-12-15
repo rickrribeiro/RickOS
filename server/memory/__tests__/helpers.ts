@@ -28,11 +28,12 @@ const MEMORY_TABLES = [
 
 /** Limpa todas as tabelas da Memória Pessoal e as configurações `memory_*`. */
 export async function resetMemory(): Promise<void> {
-  const { getDb } = await import('../../database/db')
+  const { tx } = await import('../../database/sql')
   const repo = await import('../repo')
-  const db = await getDb()
-  for (const t of MEMORY_TABLES) db.run(`DELETE FROM ${t}`)
-  db.run("DELETE FROM settings WHERE key LIKE 'memory_%'")
-  db.run("DELETE FROM ai_usage WHERE source LIKE 'memoria%'")
+  await tx((db) => {
+    for (const t of MEMORY_TABLES) db.run(`DELETE FROM ${t}`)
+    db.run("DELETE FROM settings WHERE key LIKE 'memory_%'")
+    db.run("DELETE FROM ai_usage WHERE source LIKE 'memoria%'")
+  })
   repo.resetSeedCache()
 }

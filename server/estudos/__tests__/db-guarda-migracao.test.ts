@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { before, describe, it } from 'node:test'
 import { isolateDb } from './helpers'
 
@@ -11,7 +12,17 @@ import { isolateDb } from './helpers'
  */
 const dir = isolateDb('guarda-migracao')
 const arquivo = path.join(dir, 'timetracker.db')
-const sha = (): string => crypto.createHash('sha256').update(fs.readFileSync(arquivo)).digest('hex')
+/** Conteúdo lógico de um arquivo de banco (user_version + todas as linhas), por conexão própria somente leitura. */
+const estadoDe = (arq: string): string => {
+  const d = new DatabaseSync(arq, { readOnly: true })
+  try {
+    const t = d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => String(r.name))
+    const dados = [d.prepare('PRAGMA user_version').get(), ...t.map((n) => [n, d.prepare(`SELECT * FROM "${n}" ORDER BY rowid`).all()])]
+    return crypto.createHash('sha256').update(JSON.stringify(dados)).digest('hex')
+  } finally {
+    d.close()
+  }
+}
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let dbm: typeof import('../../database/db')
@@ -27,20 +38,19 @@ before(async () => {
   for (const [t, c] of [['study_topics', 'engine'], ['study_nodes', 'v2EntityUid'], ['study_nodes', 'v2CurriculumId'], ['study_nodes', 'v2Archived']]) db.run(`ALTER TABLE ${t} DROP COLUMN ${c}`)
   db.run("INSERT INTO study_topics (name, status, createdAt) VALUES ('legado', 'studying', 'x')")
   db.run('PRAGMA user_version = 47')
-  const bytes = Buffer.from(db.export())
-  dbm.closeDb()
-  fs.writeFileSync(arquivo, bytes)
+  dbm.closeDb() // grava e fecha (sql.js: arquivo inteiro; nativo: checkpoint); o arquivo fica como banco legado
 })
 
 describe('migração de banco existente', () => {
   it('migra sem pedir autorização, faz cópia pré-migração e preserva os dados', async () => {
-    const antes = sha()
+    const antes = estadoDe(arquivo)
     const db = await dbm.getDb()
     assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
     assert.equal(db.exec("SELECT name FROM study_topics")[0].values[0][0], 'legado')
     const copia = fs.readdirSync(fs.realpathSync(dir)).find((f) => new RegExp(`^pre-migracao-v47-v${dbm.VERSAO_ALVO}-\\d{8}-\\d{6}\\.db$`).test(f))
     assert.ok(copia, 'cópia pré-migração gravada')
-    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(fs.realpathSync(dir), copia))).digest('hex'), antes, 'a cópia é o arquivo de antes')
+    // sql.js: cópia byte a byte do arquivo; nativo: cópia consistente (VACUUM INTO) — mesmo conteúdo, schema v47
+    assert.equal(estadoDe(path.join(fs.realpathSync(dir), copia)), antes, 'a cópia tem exatamente o estado de antes da migração')
   })
 
   it('reabrir sem mudança não gera cópia; objeto novo do SCHEMA na mesma versão é recriado com cópia', async () => {

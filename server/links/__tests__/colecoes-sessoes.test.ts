@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { before, beforeEach, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-l5-'))
 
@@ -20,8 +21,9 @@ before(async () => {
   db = await import('../../database/db')
 })
 beforeEach(async () => {
-  const d = await db.getDb()
-  for (const t of ['link_session_items', 'link_sessions', 'link_collection_items', 'link_collections', 'links']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_session_items', 'link_sessions', 'link_collection_items', 'link_collections', 'links']) d.run(`DELETE FROM ${t}`)
+  })
 })
 
 describe('coleções', () => {

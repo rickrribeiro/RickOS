@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { before, beforeEach, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-ia-'))
 
@@ -33,8 +34,9 @@ before(async () => {
   ev.subscribe((canal, payload) => eventos.push({ canal, payload }))
 })
 beforeEach(async () => {
-  const d = await db.getDb()
-  for (const t of ['link_ai_proposals', 'link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_ai_proposals', 'link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+  })
   pedidos = []
   eventos.length = 0
   responder = async (r) => {
@@ -184,8 +186,8 @@ describe('falhas, cancelamento e retenção local', () => {
   it('retenção local: nada em prompt_executions; banco sem texto do prompt; SSE só com contagens', async () => {
     const l = await repo.criar({ url: 'https://example.com/ret', title: 'Retenção sintética' })
     await terminar((await ia.iniciar([l.id])).id)
-    const d = await db.getDb()
-    assert.equal(d.exec('SELECT count(*) FROM prompt_executions')[0].values[0][0], 0)
+    const d = await camadaSql.conexao()
+    assert.equal(Object.values(d.one('SELECT count(*) FROM prompt_executions') ?? {})[0], 0)
     db.saveDb()
     const bytes = fs.readFileSync(db.dbFilePath()).toString('latin1')
     for (const trecho of ['DADOS NÃO CONFIÁVEIS', 'Responda APENAS com JSON', 'Categorias existentes:']) assert.ok(!bytes.includes(Buffer.from(trecho, 'utf8').toString('latin1')), trecho)

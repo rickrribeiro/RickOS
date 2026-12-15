@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import type { Database, SqlValue } from 'sql.js'
+import type { BancoSql as Database, ValorSql as SqlValue } from '../bancoSql'
 
 /**
  * Reparação de órfãos de integridade referencial (registros cujo pai já não existe porque as FKs ficaram

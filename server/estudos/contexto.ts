@@ -1,8 +1,8 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import { treeOrder, type NodeRow, type TopicRow } from './repo'
 import { all, one } from './sql'
 import { pontoDePartidaTexto } from '../../shared/estudos'
+import { type Conexao } from '../database/sql'
 
 /**
  * Recortes de contexto que o app ENVIA ao provedor (o Codex roda local, mas este texto vai para a
@@ -76,7 +76,7 @@ export function mapaComIds(nodes: NodeRow[]): string {
   return ordered.map((n) => `${'  '.repeat(depth(n))}- [id ${n.id}] ${n.title}${n.status === 'done' ? ' (concluído)' : ''}${n.origin === 'plan' ? ' (roteiro)' : ''}`).join('\n')
 }
 
-export function contextoMasterclass(db: Database, t: TopicRow): string {
+export function contextoMasterclass(db: Conexao, t: TopicRow): string {
   const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [t.id])
   const notes = all<{ nodeId: number | null; content: string }>(db, "SELECT nodeId, content FROM study_notes WHERE topicId = ? AND TRIM(content) <> ''", [t.id])
   const titleOf = new Map(nodes.map((n) => [n.id, n.title]))
@@ -196,7 +196,7 @@ interface PlanoSalvo {
 }
 
 /** Plano que criou o nó (ou um ancestral dele); null para nós que eu criei à mão. */
-export function planoDoNo(db: Database, nodeId: number | null): number | null {
+export function planoDoNo(db: Conexao, nodeId: number | null): number | null {
   let cur = nodeId
   for (let guard = 0; cur != null && guard < 20; guard++) {
     const n = one<{ parentId: number | null; planId: number | null }>(db, 'SELECT parentId, planId FROM study_nodes WHERE id = ?', [cur])
@@ -211,7 +211,7 @@ export function planoDoNo(db: Database, nodeId: number | null): number | null {
  * Plano (roteiro) que originou esta aula: o da aula → o do nó → o de um ancestral → o roteiro
  * aprovado mais recente do tópico. Assim cada aula usa o briefing certo mesmo com vários planos.
  */
-export function planoDaAula(db: Database, topicId: number, lesson: { planId?: number | null; nodeId: number | null }): PlanoSalvo | null {
+export function planoDaAula(db: Conexao, topicId: number, lesson: { planId?: number | null; nodeId: number | null }): PlanoSalvo | null {
   const byId = (id: number | null | undefined): PlanoSalvo | null => (id == null ? null : one<PlanoSalvo>(db, 'SELECT id, request, content, status FROM study_plans WHERE id = ?', [id]))
   return (
     byId(lesson.planId) ??
@@ -250,7 +250,7 @@ export function briefingDoPlano(plano: PlanoSalvo): string {
 }
 
 /** Onde esta aula está no roteiro (pela árvore real, que reflete minhas edições). */
-function posicaoNoRoteiro(db: Database, planId: number, nodeId: number | null): string {
+function posicaoNoRoteiro(db: Conexao, planId: number, nodeId: number | null): string {
   if (nodeId == null) return ''
   const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE planId = ?', [planId])
   const ordem = treeOrder(nodes)
@@ -268,7 +268,7 @@ function posicaoNoRoteiro(db: Database, planId: number, nodeId: number | null): 
 }
 
 export function contextoAula(
-  db: Database,
+  db: Conexao,
   t: TopicRow,
   lesson: { nodeId: number | null; planId?: number | null; title: string; openQuestion: string | null; returnPoint: string | null },
   turnos: TurnoCtx[]
@@ -312,7 +312,7 @@ export interface ContextoNo {
 }
 
 /** Contexto do material do nó (C/D/E). nodeId null = tópico inteiro. */
-export function contextoNo(db: Database, t: TopicRow, nodeId: number | null, opts: { vocabulario?: string[] } = {}): ContextoNo {
+export function contextoNo(db: Conexao, t: TopicRow, nodeId: number | null, opts: { vocabulario?: string[] } = {}): ContextoNo {
   const nodes = all<NodeRow>(db, 'SELECT * FROM study_nodes WHERE topicId = ?', [t.id])
   const node = nodeId != null ? nodes.find((n) => n.id === nodeId) ?? null : null
   const nota =

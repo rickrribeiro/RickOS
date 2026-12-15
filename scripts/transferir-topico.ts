@@ -34,7 +34,18 @@ async function exportar(): Promise<void> {
   const saida = arg('--saida') ?? falhar('informe --saida <pasta>')
   if (fs.existsSync(saida) && fs.readdirSync(saida).length) falhar(`${saida} não está vazia`)
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-transferencia-'))
-  fs.copyFileSync(path.join(origem, 'timetracker.db'), path.join(tmp, 'timetracker.db'))
+  // pasta de trabalho descartável: marcada como do ambiente deste processo ANTES da cópia (a guarda de ambiente
+  // recusa uma pasta com arquivos e sem marcador)
+  const { ambienteDoProcesso, gravarMarcador } = await import('../server/ambiente')
+  gravarMarcador(tmp, ambienteDoProcesso())
+  // cópia consistente (inclui o que estiver no WAL), nunca o arquivo principal sozinho
+  const { abrir, copiaConsistente } = await import('../server/database/nativo')
+  const fonte = abrir(path.join(origem, 'timetracker.db'), { fk: false, somenteLeitura: true })
+  try {
+    copiaConsistente(fonte, path.join(tmp, 'timetracker.db'))
+  } finally {
+    fonte.close()
+  }
   const anexos = path.join(origem, 'estudos', 'anexos')
   if (fs.existsSync(anexos)) fs.cpSync(anexos, path.join(tmp, 'estudos', 'anexos'), { recursive: true })
   process.env.RICKOS_DATA_DIR = tmp

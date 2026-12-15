@@ -5,8 +5,8 @@ import path from 'node:path'
 import { it } from 'node:test'
 
 /**
- * Importar o servidor (o Electron importa server/index para poder subir o embutido, mesmo quando só
- * reaproveita o `dev:web`) não pode abrir nem gravar o banco: senão há dois escritores do mesmo arquivo.
+ * Importar o servidor (scripts e ferramentas importam server/index sem subir o servidor) não pode abrir nem
+ * gravar o banco: senão há dois escritores do mesmo arquivo.
  * Aqui outro processo detém a trava de escrita; o import precisa terminar sem nenhuma tentativa de abertura.
  */
 it('importar server/index não abre o banco (recuperações de boot só em startServer)', async () => {

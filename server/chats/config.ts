@@ -1,6 +1,6 @@
 import type { ChatsConfig, PriorityWeights } from '../../shared/chats'
 import { DEFAULT_PRIORITY_WEIGHTS } from '../../shared/chats'
-import { getAllSettings, setSetting } from '../database/queries'
+import { getAllSettings, setSettings } from '../database/queries'
 import { decodeSecret, encodeSecret } from '../services/secrets'
 import { validateBeeperUrl } from './transport'
 import { tt } from '../i18n'
@@ -104,7 +104,11 @@ export interface ConfigPatch extends Partial<ChatsConfig> {
 }
 
 export async function saveConfig(p: ConfigPatch): Promise<void> {
-  const set = (k: string, v: string): Promise<void> => setSetting(k, v)
+  // acumula e grava tudo numa transação no fim: validação que falha no meio não deixa configuração pela metade
+  const entradas: Record<string, string> = {}
+  const set = async (k: string, v: string): Promise<void> => {
+    entradas[k] = v
+  }
   const b = (v: boolean): string => (v ? '1' : '0')
   if (p.beeperUrl !== undefined) {
     const v = validateBeeperUrl(p.beeperUrl || DEFAULT_BEEPER_URL)
@@ -141,4 +145,5 @@ export async function saveConfig(p: ConfigPatch): Promise<void> {
   if (p.noContactDays !== undefined) await set(K.noContactDays, String(p.noContactDays))
   if (p.priorityWeights !== undefined) await set(K.weights, JSON.stringify(p.priorityWeights))
   if (p.professionalLabels !== undefined) await set(K.professional, JSON.stringify(p.professionalLabels.map((x) => x.trim()).filter(Boolean)))
+  await setSettings(entradas)
 }

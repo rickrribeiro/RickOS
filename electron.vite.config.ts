@@ -1,6 +1,5 @@
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
-import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   main: {
@@ -24,29 +23,6 @@ export default defineConfig({
         }
       }
     }
-  },
-  renderer: {
-    root: '.',
-    server: {
-      host: '127.0.0.1',
-      port: 5173,
-      strictPort: true,
-      // mesma origem para a API: o cookie de sessão (HttpOnly) vale para o renderer de dev
-      proxy: { '/api': { target: `http://127.0.0.1:${process.env.RICKOS_PORT || 4318}`, changeOrigin: true } }
-    },
-    build: {
-      outDir: 'dist',
-      rollupOptions: {
-        input: {
-          index: resolve(__dirname, 'index.html')
-        }
-      }
-    },
-    resolve: {
-      alias: {
-        '@': resolve('src')
-      }
-    },
-    plugins: [react()]
   }
+  // Sem renderer: a interface do desktop vem do próprio servidor (produção) ou do Vite web (`npm run dev`).
 })

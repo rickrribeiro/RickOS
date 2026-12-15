@@ -117,7 +117,7 @@ export function montarPolitica(): Politica {
   for (const o of [...lista(process.env.RICKOS_ALLOWED_ORIGINS), ...origensExtrasDeProcesso]) origens.add(normOrigem(o))
   // `npm run dev:web`: o Vite (porta da web) faz proxy de /api — só essas duas origens, explícitas
   if (process.env.RICKOS_DEV_WEB === '1') {
-    const p = Number(process.env.RICKOS_WEB_PORT || 5317)
+    const p = Number(process.env.RICKOS_WEB_PORT || 5320)
     if (!Number.isInteger(p) || p <= 0) throw new Error('[rickOS] RICKOS_WEB_PORT inválido')
     origens.add(`http://127.0.0.1:${p}`)
     origens.add(`http://localhost:${p}`)
@@ -296,3 +296,23 @@ export async function guarda(req: FastifyRequest, reply: FastifyReply): Promise<
 
 /** Para respostas que precisam saber se a requisição vem de um cliente autenticado (ex.: health). */
 export const autenticado = (req: FastifyRequest): boolean => credencialDe(req) !== null
+
+/**
+ * Operações destrutivas (substituem ou apagam dados em bloco): só pedidas do PRÓPRIO computador do servidor.
+ * A guarda é no servidor (esconder o botão no front não basta) e vale mesmo com cliente autenticado.
+ */
+export const CANAIS_SO_LOCAIS: ReadonlySet<string> = new Set(['app:importDbData', 'app:restoreSnapshot', 'finance:resetImportedData', 'backup:executar'])
+
+/** Cabeçalhos que um proxy reverso acrescenta: presentes = a origem real não é este computador (ou é desconhecida). */
+const CABECALHOS_DE_PROXY = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via', 'cf-connecting-ip', 'true-client-ip']
+
+/**
+ * A requisição veio deste computador? Olha o endereço do SOCKET (não req.ip nem cabeçalhos, que o cliente controla)
+ * e trata qualquer cabeçalho de proxy como remoto: atrás de um proxy na mesma máquina, o socket é loopback mas o
+ * cliente real pode ser o celular.
+ */
+export function requisicaoLocal(req: { socket: { remoteAddress?: string }; headers: Record<string, unknown> }): boolean {
+  const ip = req.socket.remoteAddress ?? ''
+  const loopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'
+  return loopback && !CABECALHOS_DE_PROXY.some((h) => req.headers[h] !== undefined)
+}

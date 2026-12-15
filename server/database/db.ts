@@ -1,15 +1,45 @@
-import initSqlJs, { Database } from 'sql.js'
-import { dataDir } from '../config'
+import type { Database, SqlJsStatic } from 'sql.js'
+import { ambiente, dataDir } from '../config'
 import path from 'path'
 import fs from 'fs'
+import crypto from 'crypto'
+import os from 'os'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
 import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
 import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../links/migracao'
+import { endurecerPermissoes } from '../permissoes'
+import type { BancoSql } from './bancoSql'
+import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
+import { exigirPastaNaoSincronizada } from './pastaSincronizada'
+import * as nativo from './nativo'
+
+/** sql.js (em memória, arquivo inteiro a cada gravação) ou node:sqlite (nativo, WAL). Ver motorDoBanco(). */
+export type MotorBanco = 'sqljs' | 'nativo'
+const MOTOR_PADRAO: MotorBanco = 'nativo'
+
+/**
+ * Motor do banco deste processo: o nativo. `RICKOS_MOTOR_BANCO=sqljs` existe só em Development/testes, enquanto o
+ * motor sql.js é mantido temporariamente (testes diferenciais e produção de bancos "do sql.js" para os testes de
+ * conversão; critérios de remoção em docs/operacao/persistencia.md). Nunca há troca automática de um motor para o
+ * outro depois de uma falha. No Stable a variável é recusada (o motor é o do release; o sql.js nem está instalado).
+ */
+export function motorDoBanco(): MotorBanco {
+  const v = process.env.RICKOS_MOTOR_BANCO
+  if (!v) return MOTOR_PADRAO
+  if (v !== 'sqljs' && v !== 'nativo') throw new Error(`[rickOS] RICKOS_MOTOR_BANCO="${v}" inválido (sqljs ou nativo)`)
+  if (v !== MOTOR_PADRAO && ambiente() === 'stable') throw new Error('[rickOS] RICKOS_MOTOR_BANCO não é aceito no Stable: o motor é o do release.')
+  return v
+}
 
 let db: Database | null = null
 let dbPath: string
+/** Motor nativo: a conexão de escrita (única) e a mesma conexão vista como BancoSql. */
+let nativa: nativo.DatabaseSync | null = null
+let nativaSql: BancoSql | null = null
+/** Identidade do arquivo aberto pelo motor nativo: troca/remoção por fora é detectada antes de cada escrita. */
+let identidade: { dev: number; ino: number } | null = null
 
 /**
  * Lightweight migration runner keyed on `PRAGMA user_version`.
@@ -20,7 +50,7 @@ let dbPath: string
 interface Migration {
   version: number
   label: string
-  run: (db: Database) => void
+  run: (db: BancoSql) => void
 }
 
 const MIGRATIONS: Migration[] = [
@@ -709,13 +739,13 @@ const MIGRATIONS: Migration[] = [
   }
 ]
 
-function getUserVersion(database: Database): number {
+function getUserVersion(database: BancoSql): number {
   const res = database.exec('PRAGMA user_version')
   const v = res[0]?.values?.[0]?.[0]
   return typeof v === 'number' ? v : 0
 }
 
-function runMigrations(database: Database): void {
+function runMigrations(database: BancoSql): void {
   const current = getUserVersion(database)
   const target = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
   if (current >= target) return
@@ -733,7 +763,7 @@ function runMigrations(database: Database): void {
  * exceção: é a categoria padrão das importações e das regras (FALLBACK_CATEGORY_ID), então
  * continua garantida.
  */
-function seedFinanceCategories(database: Database): void {
+function seedFinanceCategories(database: BancoSql): void {
   const flag = database.exec("SELECT 1 FROM settings WHERE key = 'finance_categories_seeded'")
   if (!flag[0]?.values?.length) {
     const any = database.exec('SELECT 1 FROM categories LIMIT 1')
@@ -755,9 +785,35 @@ function seedFinanceCategories(database: Database): void {
 
 // Abertura em andamento: chamadas simultâneas na primeira vez esperam a MESMA abertura.
 // (Sem isso, cada uma criava sua própria instância e as escritas de uma se perdiam.)
-let opening: Promise<Database> | null = null
+let opening: Promise<unknown> | null = null
 
-export async function getDb(): Promise<Database> {
+/** Operação que tornou o banco temporariamente indisponível (substituição em andamento), ou null. */
+let bloqueio: string | null = null
+/** Só server/database/substituicao.ts: impede aberturas/gravações enquanto troca o arquivo. */
+export function bloquearBanco(motivo: string | null): void {
+  bloqueio = motivo
+}
+
+/** Banco aberto (abre na primeira chamada), no formato BancoSql — só server/database/** e infraestrutura. */
+export async function getDb(): Promise<BancoSql> {
+  return motorDoBanco() === 'nativo' ? (await abrirNativa(), nativaSql!) : getDbSqlJs()
+}
+
+/** Conexão nativa aberta (motor nativo). */
+export async function abrirNativa(): Promise<nativo.DatabaseSync> {
+  if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: o banco está temporariamente indisponível; tente de novo em instantes.`)
+  if (encerrado) throw new Error('[rickOS] O servidor está encerrando: o banco já foi fechado e não reabre neste processo.')
+  if (falhaPersistencia) throw erroDePersistencia()
+  if (nativa) return nativa
+  if (!opening) opening = openDb().finally(() => (opening = null))
+  await opening
+  return nativa!
+}
+
+/** O banco do sql.js (motor sql.js). */
+export async function getDbSqlJs(): Promise<Database> {
+  if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: o banco está temporariamente indisponível; tente de novo em instantes.`)
+  if (encerrado) throw new Error('[rickOS] O servidor está encerrando: o banco já foi fechado e não reabre neste processo.')
   if (falhaPersistencia) throw erroDePersistencia()
   if (db) return db
   if (!opening) {
@@ -765,17 +821,26 @@ export async function getDb(): Promise<Database> {
       opening = null
     })
   }
-  return opening
+  return opening as Promise<Database>
 }
 
-async function carregarSql(): Promise<Awaited<ReturnType<typeof initSqlJs>>> {
-  // Locate wasm relative to sql.js module itself (works in dev + production)
+/**
+ * Motor sql.js: carregado sob demanda e só em Development/testes (dependência de desenvolvimento; o release
+ * Stable não o instala). Mantido temporariamente — ver "Motor sql.js: situação" em docs/operacao/persistencia.md.
+ */
+async function carregarSql(): Promise<SqlJsStatic> {
+  let mod: { default: (c?: { locateFile?: () => string }) => Promise<SqlJsStatic> }
+  try {
+    mod = await import('sql.js')
+  } catch {
+    throw new Error('[rickOS] o motor sql.js não está instalado neste build (só existe em Development/testes); use o motor nativo.')
+  }
   const wasmPath = path.join(path.dirname(require.resolve('sql.js')), 'sql-wasm.wasm')
-  return initSqlJs({ locateFile: () => wasmPath })
+  return mod.default({ locateFile: () => wasmPath })
 }
 
 /** SCHEMA, migrações e (com o planejamento ligado) as tabelas do planejamento — o que a abertura aplica. */
-function aplicarSchema(database: Database, integridade = integridadeReferencial()): void {
+function aplicarSchema(database: BancoSql, integridade = integridadeReferencial()): void {
   database.run(SCHEMA)
   runMigrations(database)
   // tabelas do planejamento por fases: só com a flag (e com a cópia pré-migração)
@@ -791,27 +856,61 @@ function aplicarSchema(database: Database, integridade = integridadeReferencial(
 const MARCA_INTEGRIDADE = 'rickos_integridade_referencial'
 const MARCA_PLANEJAMENTO = 'rickos_planejamento_hierarquico'
 let integridadeMarcada = false
-const lerMarca = (database: Database, chave: string): boolean => {
+const lerMarca = (database: BancoSql, chave: string): boolean => {
   try {
     return database.exec(`SELECT value FROM settings WHERE key = '${chave}'`)[0]?.values?.[0]?.[0] === '1'
   } catch {
     return false
   }
 }
-const gravarMarca = (database: Database, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
+const gravarMarca = (database: BancoSql, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
 
-async function openDb(): Promise<Database> {
-  dbPath = dbFilePath()
-  const SQL = await carregarSql()
+async function openDb(): Promise<unknown> {
+  // caminho canônico: um link simbólico para a pasta ou para o arquivo dá a mesma trava e o mesmo destino
+  dbPath = arquivoCanonico(dbFilePath())
+  const motor = motorDoBanco()
+  const SQL = motor === 'sqljs' ? await carregarSql() : null
   falhaPersistencia = null
 
-  // um único processo escritor por arquivo (com a integridade ligada): recusa antes de ler/gravar
-  if (integridadeReferencial()) adquirirEscritor(dbPath)
+  // um único processo escritor por arquivo, sempre (independe da integridade referencial): recusa antes de ler
+  const jaDetinha = detemTrava(dbPath)
+  adquirirTrava(dbPath)
+  ultimaMarca = null
+  endurecerPermissoes(path.dirname(dbPath)) // só o dono lê banco, chave, sessões, cópias e logs
+  try {
+    return SQL ? abrirComTrava(SQL) : abrirNativoComTrava()
+  } catch (e) {
+    // falha de inicialização não deixa trava presa (nem banco meio aberto)
+    db = null
+    nativa = null
+    nativaSql = null
+    if (!jaDetinha) liberarTrava(dbPath)
+    throw e
+  }
+}
+
+function abrirComTrava(SQL: SqlJsStatic): Database {
   const existia = fs.existsSync(dbPath)
-  const fresh = existia ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+  const bytes = existia ? fs.readFileSync(dbPath) : null
+  // compatibilidade ANTES de qualquer migração, seed, criação de tabela, settings ou gravação
+  if (bytes) exigirCompatibilidade(avaliarCabecalho(bytes), ambiente())
+  const fresh = bytes ? new SQL.Database(bytes) : new SQL.Database()
+  ultimaMarca = marca(dbPath) // o que foi lido: mudança por fora até a 1ª gravação também é divergência
+  // banco existente corrompido nunca é migrado nem regravado (o export o substituiria): quick_check antes de tudo
+  if (bytes) {
+    let qc: string
+    try {
+      qc = String(fresh.exec('PRAGMA quick_check')[0]?.values?.[0]?.[0] ?? '')
+    } catch (e) {
+      qc = e instanceof Error ? e.message : String(e)
+    }
+    if (qc !== 'ok') {
+      fresh.close()
+      throw new ErroDeCompatibilidade(`O banco não passou no quick_check (${qc.slice(0, 200)}): recusado para não regravar um arquivo corrompido.`)
+    }
+  }
   integridadeMarcada = lerMarca(fresh, MARCA_INTEGRIDADE)
   marcarPlanejamento(lerMarca(fresh, MARCA_PLANEJAMENTO))
-  if (integridadeReferencial()) adquirirEscritor(dbPath) // marcado no banco (idempotente se já detém)
 
   configurarConexao(fresh, true)
   const antes = { versao: getUserVersion(fresh), objetos: objetosDoSchema(fresh) }
@@ -845,21 +944,162 @@ async function openDb(): Promise<Database> {
   return fresh
 }
 
+/** Os 100 bytes do cabeçalho (sem ler o banco inteiro). */
+function lerCabecalho(arquivo: string): Uint8Array {
+  const fd = fs.openSync(arquivo, 'r')
+  try {
+    const b = Buffer.alloc(100)
+    return b.subarray(0, fs.readSync(fd, b, 0, 100, 0))
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
+const valorPragma = (d: nativo.DatabaseSync, sql: string): unknown => Object.values((d.prepare(sql).get() as object | undefined) ?? {})[0]
+
 /**
- * O que abrir este arquivo mudaria no schema, sem gravar nada (carrega uma cópia em memória e aplica o mesmo
- * SCHEMA/migrações/DDL). Serve para ver o conjunto exato antes de abrir.
+ * Abertura pelo motor nativo (node:sqlite, WAL). Mesmas guardas e mesma ordem da abertura do sql.js:
+ *  1. disco local (o WAL não roda em sistema de arquivos remoto) e fora de pasta sincronizada (iCloud, File Provider…);
+ *  2. cabeçalho (vazio, não-SQLite, schema futuro; Stable sem autorização) ANTES de abrir;
+ *  3. com o arquivo aberto: user_version autoritativo (um WAL pendente pode ter versão mais nova que o cabeçalho)
+ *     e quick_check — recusa sem gravar nada;
+ *  4. ensaio do schema/migrações numa transação desfeita (ROLLBACK), ainda no journal mode original, para saber
+ *     se o schema muda (uma migração que falha aqui deixa o arquivo intacto); se muda, cópia pré-migração consistente;
+ *  5. banco que ainda não está em WAL (vindo do sql.js): cópia `pre-conversao-nativo-*.db` antes de ativar o WAL;
+ *  6. WAL + durabilidade do perfil (nativo.configurarDurabilidade);
+ *  7. schema, migrações, seeds e marcas numa ÚNICA transação (queda no meio = nada aplicado);
+ *  8. PRAGMA foreign_keys conforme a política (integridadeReferencial()), nunca o padrão do driver.
+ */
+function abrirNativoComTrava(): BancoSql {
+  nativo.exigirSistemaDeArquivosLocal(path.dirname(dbPath))
+  exigirPastaNaoSincronizada(path.dirname(dbPath)) // iCloud/Dropbox/File Provider: o WAL não pode ser separado do banco
+  const existia = fs.existsSync(dbPath)
+  if (existia) exigirCompatibilidade(avaliarCabecalho(lerCabecalho(dbPath)), ambiente())
+  // durante schema e migrações as FKs ficam ligadas (como na abertura do sql.js); depois, a política
+  const d = nativo.abrir(dbPath, { fk: true })
+  try {
+    const b = nativo.bancoSql(d)
+    if (existia) {
+      exigirCompatibilidade({ situacao: 'ok', versao: getUserVersion(b) }, ambiente())
+      let qc: string
+      try {
+        qc = String(valorPragma(d, 'PRAGMA quick_check') ?? '')
+      } catch (e) {
+        qc = e instanceof Error ? e.message : String(e)
+      }
+      if (qc !== 'ok') throw new ErroDeCompatibilidade(`O banco não passou no quick_check (${qc.slice(0, 200)}): recusado para não regravar um arquivo corrompido.`)
+    }
+    integridadeMarcada = lerMarca(b, MARCA_INTEGRIDADE)
+    marcarPlanejamento(lerMarca(b, MARCA_PLANEJAMENTO))
+
+    // ensaio ANTES de qualquer mudança no arquivo (inclusive a do journal mode): uma migração que falha aqui
+    // deixa o arquivo byte a byte como estava
+    const antes = { versao: getUserVersion(b), objetos: objetosDoSchema(b) }
+    let mudanca: MudancaDeSchema | null = null
+    d.exec('BEGIN IMMEDIATE')
+    try {
+      aplicarSchema(b)
+      mudanca = existia ? mudancaDeSchema(antes, { versao: getUserVersion(b), objetos: objetosDoSchema(b) }) : null
+    } finally {
+      d.exec('ROLLBACK')
+    }
+    if (mudanca) {
+      const copia = backupAntesDaMigracao(dbPath, mudanca, d)
+      console.log(`[rickOS] schema ${mudanca.de}->${mudanca.para}${mudanca.objetosNovos.length ? ` (+${mudanca.objetosNovos.length} objeto(s))` : ''}; cópia anterior em ${copia}`)
+    }
+    if (existia && String(valorPragma(d, 'PRAGMA journal_mode')).toLowerCase() !== 'wal') {
+      const copia = path.join(path.dirname(dbPath), `pre-conversao-nativo-${carimboLocal()}-${crypto.randomBytes(3).toString('hex')}.db`)
+      nativo.copiaConsistente(d, copia)
+      console.log(`[rickOS] primeira abertura pelo motor nativo: cópia do banco anterior em ${copia}`)
+    }
+    nativo.configurarDurabilidade(d)
+
+    d.exec('BEGIN IMMEDIATE')
+    try {
+      aplicarSchema(b)
+      seedFinanceCategories(b)
+      seedAiLibrary(b)
+      if (process.env.RICKOS_INTEGRIDADE_REFERENCIAL === '1' && !integridadeMarcada) {
+        const violacoes = b.exec('PRAGMA foreign_key_check')[0]?.values.length ?? 0
+        if (violacoes === 0) {
+          gravarMarca(b, MARCA_INTEGRIDADE)
+          integridadeMarcada = true
+        } else console.warn(`[rickOS] integridade referencial ligada só nesta execução: ${violacoes} violação(ões) de FK impedem registrá-la no banco.`)
+      }
+      if (process.env.RICKOS_PLANEJAMENTO_HIERARQUICO === '1' && !lerMarca(b, MARCA_PLANEJAMENTO) && objetosDoSchema(b).includes('table:study_v2_plans')) {
+        gravarMarca(b, MARCA_PLANEJAMENTO)
+        marcarPlanejamento(true)
+      }
+      d.exec('COMMIT')
+    } catch (e) {
+      try {
+        d.exec('ROLLBACK')
+      } catch {
+        /* já desfeita */
+      }
+      throw e
+    }
+    d.exec(`PRAGMA foreign_keys = ${integridadeReferencial() ? 'ON' : 'OFF'}`)
+    if (integridadeReferencial() && valorPragma(d, 'PRAGMA foreign_keys') !== 1) throw new Error('[rickOS] PRAGMA foreign_keys não ficou ativo na conexão.')
+    // banco, WAL e índice compartilhado: só o dono lê (o SQLite cria -wal/-shm com o modo do banco)
+    for (const f of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) if (fs.existsSync(f)) fs.chmodSync(f, fs.statSync(f).mode & 0o600)
+    const st = fs.statSync(dbPath)
+    identidade = { dev: st.dev, ino: st.ino }
+    nativa = d
+    nativaSql = b
+    return b
+  } catch (e) {
+    try {
+      d.close()
+    } catch {
+      /* já fechada */
+    }
+    throw e
+  }
+}
+
+export const carimboLocal = (): string => {
+  const now = new Date()
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+}
+
+/** PRAGMAs efetivos da conexão nativa aberta (null no motor sql.js ou com o banco fechado). */
+export const pragmasDoBanco = (): Record<string, unknown> | null => (nativa ? nativo.pragmasEfetivos(nativa) : null)
+
+/**
+ * O que abrir este arquivo mudaria no schema, sem gravar nada no arquivo: tira uma cópia consistente (VACUUM INTO,
+ * inclui o que está no WAL) numa pasta temporária, aplica nela o mesmo SCHEMA/migrações/DDL numa transação
+ * desfeita e apaga a cópia. Serve para ver o conjunto exato antes de abrir. Vale para banco do sql.js e do nativo.
  */
 export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSchema | null> {
-  const SQL = await carregarSql()
-  const d = new SQL.Database(fs.readFileSync(arquivo))
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-previsao-'))
   try {
-    const antes = { versao: getUserVersion(d), objetos: objetosDoSchema(d) }
-    // a integridade deste ARQUIVO: variável ou a marca gravada nele (como a abertura faria)
-    const env = process.env.RICKOS_INTEGRIDADE_REFERENCIAL
-    aplicarSchema(d, env === '0' ? false : env === '1' || lerMarca(d, MARCA_INTEGRIDADE))
-    return mudancaDeSchema(antes, { versao: getUserVersion(d), objetos: objetosDoSchema(d) })
+    const copia = path.join(pasta, 'previsao.db')
+    const origem = nativo.abrir(arquivo, { fk: false, somenteLeitura: true })
+    try {
+      origem.prepare('VACUUM INTO ?').run(copia)
+    } finally {
+      origem.close()
+    }
+    const d = nativo.abrir(copia, { fk: true })
+    try {
+      const b = nativo.bancoSql(d)
+      const antes = { versao: getUserVersion(b), objetos: objetosDoSchema(b) }
+      // a integridade deste ARQUIVO: variável ou a marca gravada nele (como a abertura faria)
+      const env = process.env.RICKOS_INTEGRIDADE_REFERENCIAL
+      d.exec('BEGIN')
+      try {
+        aplicarSchema(b, env === '0' ? false : env === '1' || lerMarca(b, MARCA_INTEGRIDADE))
+        return mudancaDeSchema(antes, { versao: getUserVersion(b), objetos: objetosDoSchema(b) })
+      } finally {
+        d.exec('ROLLBACK')
+      }
+    } finally {
+      d.close()
+    }
   } finally {
-    d.close()
+    fs.rmSync(pasta, { recursive: true, force: true })
   }
 }
 
@@ -870,6 +1110,8 @@ export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSche
 // também exigia RICKOS_AUTORIZAR_MIGRACAO (guarda fail-closed); a exigência foi removida a pedido.
 
 export const VERSAO_ALVO = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
+/** Versões declaradas em MIGRATIONS, na ordem do array (o teste de invariantes confere que são 1..N, sem lacunas). */
+export const VERSOES_MIGRACOES: readonly number[] = MIGRATIONS.map((m) => m.version)
 
 export interface MudancaDeSchema {
   de: number
@@ -877,7 +1119,7 @@ export interface MudancaDeSchema {
   objetosNovos: string[]
 }
 
-function objetosDoSchema(database: Database): string[] {
+function objetosDoSchema(database: BancoSql): string[] {
   const r = database.exec("SELECT type || ':' || name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY 1")
   return (r[0]?.values ?? []).map((v) => String(v[0]))
 }
@@ -888,24 +1130,53 @@ export function mudancaDeSchema(antes: { versao: number; objetos: string[] }, de
   return { de: antes.versao, para: depois.versao, objetosNovos }
 }
 
-function backupAntesDaMigracao(arquivo: string, m: MudancaDeSchema): string {
-  const now = new Date()
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  const alvo = path.join(path.dirname(fs.realpathSync(arquivo)), `pre-migracao-v${m.de}-v${m.para}-${stamp}.db`)
-  fs.copyFileSync(arquivo, alvo)
+function backupAntesDaMigracao(arquivo: string, m: MudancaDeSchema, d?: nativo.DatabaseSync): string {
+  const alvo = path.join(path.dirname(fs.realpathSync(arquivo)), `pre-migracao-v${m.de}-v${m.para}-${carimboLocal()}.db`)
+  // nativo: instantâneo consistente (inclui o WAL); sql.js: o arquivo ainda não foi tocado por esta abertura
+  if (d) nativo.copiaConsistente(d, alvo)
+  else fs.copyFileSync(arquivo, alvo)
   return alvo
+}
+
+// ── Compatibilidade de schema (antes de abrir) ───────────────────────────────
+//
+// Lê só o cabeçalho do arquivo (bytes 0–99): assinatura "SQLite format 3\0" e user_version (offset 60, 4 bytes
+// big-endian). Um build nunca abre para escrita um banco de schema MAIS NOVO que o que ele conhece, nem um
+// arquivo vazio ou que não é SQLite (o arquivo fica intacto). Schema mais antigo: Development migra (com a
+// cópia pré-migração); Stable só migra com RICKOS_AUTORIZAR_MIGRACAO=v<de>-v<para> (dada pelo fluxo de
+// promoção depois do backup pré-atualização).
+
+export interface Cabecalho {
+  situacao: 'vazio' | 'invalido' | 'ok'
+  versao: number | null
+}
+
+const ASSINATURA = Buffer.from('SQLite format 3\0', 'latin1')
+
+export function avaliarCabecalho(bytes: Uint8Array): Cabecalho {
+  if (bytes.length === 0) return { situacao: 'vazio', versao: null }
+  if (bytes.length < 100 || !Buffer.from(bytes.buffer, bytes.byteOffset, 16).equals(ASSINATURA)) return { situacao: 'invalido', versao: null }
+  return { situacao: 'ok', versao: Buffer.from(bytes.buffer, bytes.byteOffset, 100).readUInt32BE(60) }
+}
+
+export class ErroDeCompatibilidade extends Error {
+  constructor(mensagem: string) {
+    super(`[rickOS] ${mensagem} Nada foi lido além do cabeçalho nem gravado.`)
+    this.name = 'ErroDeCompatibilidade'
+  }
+}
+
+export function exigirCompatibilidade(c: Cabecalho, amb: string, autorizacao = process.env.RICKOS_AUTORIZAR_MIGRACAO ?? ''): void {
+  if (c.situacao === 'vazio') throw new ErroDeCompatibilidade('O arquivo do banco está vazio (0 bytes): recusado para não substituí-lo por um banco novo.')
+  if (c.situacao === 'invalido' || c.versao === null) throw new ErroDeCompatibilidade('O arquivo do banco não é um banco SQLite válido.')
+  if (c.versao > VERSAO_ALVO) throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao}, mais novo que o deste build (v${VERSAO_ALVO}). Use um build compatível (o mais novo) ou restaure um backup compatível.`)
+  if (amb === 'stable' && c.versao < VERSAO_ALVO && autorizacao !== `v${c.versao}-v${VERSAO_ALVO}`)
+    throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao} e este build migraria para v${VERSAO_ALVO}. No Stable a migração só roda pelo fluxo de promoção, depois do backup pré-atualização (RICKOS_AUTORIZAR_MIGRACAO=v${c.versao}-v${VERSAO_ALVO}).`)
 }
 
 /** Absolute path of the live database file. */
 export function dbFilePath(): string {
   return path.join(dataDir(), 'timetracker.db')
-}
-
-/** Replace the live DB with the given bytes (import). The next getDb() reloads it. */
-export function replaceDbFile(bytes: Buffer): void {
-  closeDb()
-  fs.writeFileSync(dbFilePath(), bytes)
 }
 
 /**
@@ -948,22 +1219,195 @@ function emTransacao(database: Database): boolean {
 }
 
 export function saveDb(): void {
+  if (nativa) {
+    // nativo: cada COMMIT já está no arquivo (WAL, synchronous do perfil); aqui só as recusas
+    exigirSemFalha()
+    if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: gravação recusada durante a operação.`)
+    return
+  }
   if (!db || !dbPath) return
-  if (integridadeReferencial()) return salvarProtegido(db, dbPath)
-  const data = db.export()
-  configurarConexao(db)
-  fs.writeFileSync(dbPath, Buffer.from(data))
+  if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: gravação recusada durante a operação.`)
+  salvarProtegido(db, dbPath)
 }
 
-// ── Persistência protegida (RICKOS_INTEGRIDADE_REFERENCIAL=1) ─────────────────
+/**
+ * Captura do banco para backup: grava o estado em memória (protegido) e devolve os bytes do arquivo, no mesmo
+ * tick síncrono — nenhuma outra operação do servidor intercala (sql.js é single-thread). Persistência
+ * interrompida = recusa (o estado em memória não é confiável).
+ */
+export function capturarBancoSincrono(): Uint8Array {
+  if (falhaPersistencia) throw erroDePersistencia()
+  if (!db || !dbPath) throw new Error('[rickOS] banco não está aberto: nada a capturar.')
+  salvarProtegido(db, dbPath)
+  return fs.readFileSync(dbPath)
+}
+
+/**
+ * Grava em `destino` (que não pode existir) uma cópia consistente e autossuficiente do banco aberto, de forma
+ * SÍNCRONA (o chamador pode copiar anexos no mesmo tick e ter tudo do mesmo instante). Nativo: VACUUM INTO (inclui
+ * o que está no WAL; nunca a cópia do arquivo principal sozinho). sql.js: gravação protegida + bytes.
+ */
+export function capturarBancoPara(destino: string): void {
+  exigirSemFalha()
+  if (nativa) return nativo.copiaConsistente(nativa, destino)
+  const bytes = capturarBancoSincrono()
+  fs.writeFileSync(destino, bytes, { mode: 0o600, flag: 'wx' })
+}
+
+/**
+ * Arquivo com o banco inteiro para a rota de exportação. Nativo: cópia consistente temporária (o chamador chama
+ * `descartar()` depois de enviar); sql.js: o próprio arquivo, já gravado.
+ */
+export function arquivoParaExportar(): { arquivo: string; descartar: () => void } {
+  exigirSemFalha()
+  if (nativa) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-exportacao-'))
+    const arquivo = path.join(dir, 'timetracker.db')
+    nativo.copiaConsistente(nativa, arquivo)
+    return { arquivo, descartar: () => fs.rmSync(dir, { recursive: true, force: true }) }
+  }
+  saveDb()
+  return { arquivo: dbPath, descartar: () => {} }
+}
+
+/** Tamanho do banco em disco (nativo: arquivo principal + WAL). */
+export function tamanhoDoBanco(): number {
+  const t = (f: string): number => fs.statSync(f, { throwIfNoEntry: false })?.size ?? 0
+  const arq = dbPath || dbFilePath()
+  return t(arq) + (nativa ? t(`${arq}-wal`) : 0)
+}
+
+// ── motor nativo: fail-stop ───────────────────────────────────────────────────
 //
-// O banco vive em memória (sql.js) e é gravado inteiro a cada save. Com a integridade ligada:
+// O SQLite garante atomicidade por transação; o que muda em relação ao sql.js é QUANDO a falha aparece:
+//  - antes do COMMIT (BEGIN, comandos da transação): a transação é desfeita, nada desta operação foi gravado;
+//  - no COMMIT ou num comando fora de transação (autocommit): o resultado é INDETERMINADO (a escrita pode ou não
+//    ter chegado ao disco; a próxima abertura recupera um estado consistente, com ou sem ela);
+//  - depois do COMMIT (checkpoint automático): o dado já está no WAL e é durável; não afeta a operação.
+// Falha GRAVE (disco cheio, E/S, somente leitura, corrompido, arquivo sumiu/trocado) = fail-stop: a operação não é
+// confirmada, toda leitura/escrita seguinte falha e o encerramento não tenta mais gravar. Erro normal (constraint,
+// SQL, código) e banco ocupado por outro processo (BUSY) NÃO param o app: só a operação falha.
+
+export type MomentoNativo = 'leitura' | 'inicio' | 'transacao' | 'commit' | 'comando' | 'rollback'
+
+/** Converte um erro do driver nativo: grave → fail-stop (devolve o erro de persistência); o resto volta como veio. */
+export function falhaNativa(e: unknown, momento: MomentoNativo): unknown {
+  if (falhaPersistencia) return erroDePersistencia()
+  if (nativo.gravidade(e) !== 'grave') return e
+  const efeito =
+    momento === 'commit' || momento === 'comando'
+      ? 'o resultado desta escrita é INDETERMINADO (pode ou não ter sido gravada; a próxima abertura recupera um estado consistente)'
+      : momento === 'leitura'
+        ? 'falha ao ler o banco'
+        : 'a transação foi desfeita; nada desta operação foi gravado'
+  falhaPersistencia = `${nativo.nomeDoErro(e)} (${momento}): ${efeito}`
+  console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+  return erroDePersistencia()
+}
+
+/**
+ * Só testes: a próxima operação nativa no momento indicado falha com o código SQLite dado (ex.: 778 =
+ * SQLITE_IOERR_WRITE). `commit-depois` executa o COMMIT e então falha (o dado FOI gravado, mas o chamador recebe
+ * erro: é o caso "indeterminado" visto de fora). Disco cheio e somente leitura reais são testados sem injeção.
+ */
+export type FalhaNativaInjetada = { momento: 'inicio' | 'comando' | 'commit-antes' | 'commit-depois'; errcode: number }
+let falhaNativaInjetada: FalhaNativaInjetada | null = null
+export function injetarFalhaNativa(f: FalhaNativaInjetada | null): void {
+  falhaNativaInjetada = f
+}
+/** Consome a falha injetada para este momento (se houver), devolvendo o erro no formato do node:sqlite. */
+export function falhaInjetadaPara(momento: FalhaNativaInjetada['momento']): Error | null {
+  if (falhaNativaInjetada?.momento !== momento) return null
+  const { errcode } = falhaNativaInjetada
+  falhaNativaInjetada = null
+  return Object.assign(new Error('disk I/O error (injetado)'), { code: 'ERR_SQLITE_ERROR', errcode, errstr: 'disk I/O error' })
+}
+
+function exigirSemFalha(): void {
+  if (falhaPersistencia) throw erroDePersistencia()
+}
+
+/**
+ * Antes de cada escrita do motor nativo (início de transação ou comando fora dela): sem fail-stop, sem bloqueio,
+ * trava de escritor ainda nossa e o arquivo no caminho ainda é o que abrimos (substituído ou removido por fora =
+ * as escritas iriam para um arquivo desvinculado: fail-stop, nada é gravado).
+ */
+export function exigirGravavel(): void {
+  exigirSemFalha()
+  if (bloqueio) throw new Error(`[rickOS] ${bloqueio}: gravação recusada durante a operação.`)
+  try {
+    exigirTrava(dbPath)
+    const st = fs.statSync(dbPath, { throwIfNoEntry: false })
+    if (!st || !identidade || st.ino !== identidade.ino || st.dev !== identidade.dev)
+      throw new Error('o arquivo do banco foi substituído ou removido fora deste processo desde a abertura (outro escritor ou restauração manual); nada foi gravado')
+  } catch (e) {
+    falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, '')
+    console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+    throw erroDePersistencia()
+  }
+}
+
+/** Checkpoint completo (TRUNCATE): todo o WAL vai para o arquivo principal. Devolve se completou. */
+function checkpointCompleto(d: nativo.DatabaseSync): boolean {
+  const r = d.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as { busy: number; log: number; checkpointed: number } | undefined
+  return !!r && r.busy === 0 && (r.log === -1 || r.log === r.checkpointed)
+}
+
+/** Fecha a conexão nativa. `checkpoint`: tenta incorporar o WAL antes (encerramento limpo). Não mexe na trava. */
+function fecharNativa(checkpoint: boolean): { checkpoint: 'ok' | 'incompleto' | 'pulado' | string } {
+  const d = nativa
+  nativa = null
+  nativaSql = null
+  identidade = null
+  if (!d) return { checkpoint: 'pulado' }
+  let resultado: string = 'pulado'
+  if (checkpoint) {
+    try {
+      resultado = checkpointCompleto(d) ? 'ok' : 'incompleto'
+    } catch (e) {
+      resultado = nativo.nomeDoErro(e)
+    }
+  }
+  try {
+    d.close() // fecha também transação aberta (desfeita) — nada pendente é confirmado aqui
+  } catch {
+    /* já fechada */
+  }
+  return { checkpoint: resultado }
+}
+
+/**
+ * Grava o estado atual e fecha o banco em memória SEM liberar a trava (a substituição continua dona do arquivo).
+ * Lança se a gravação falhar (aí nada deve ser substituído).
+ */
+export function fecharMantendoTrava(): void {
+  if (nativa) {
+    exigirSemFalha()
+    const { checkpoint } = fecharNativa(true)
+    // a substituição troca o arquivo principal: um WAL que sobrou seria aplicado ao arquivo novo na próxima abertura
+    if (checkpoint !== 'ok' || (fs.statSync(`${dbPath}-wal`, { throwIfNoEntry: false })?.size ?? 0) > 0)
+      throw new Error(`[rickOS] o WAL não pôde ser incorporado ao banco (checkpoint: ${checkpoint}); nada foi substituído`)
+    return
+  }
+  if (!db || !dbPath) return
+  salvarProtegido(db, dbPath)
+  db.close()
+  db = null
+}
+
+// ── Persistência protegida (sempre; independe da integridade referencial) ─────
+//
+// O banco vive em memória (sql.js) e é gravado inteiro a cada save. Sempre (desde a Fase 1, com ou sem a
+// integridade referencial — esta só decide as FKs):
 // 1. transação aberta → recusa (o export a descartaria);
 // 2. a configuração da conexão é reaplicada depois do export MESMO se a gravação falhar (try/finally);
-// 3. gravação atômica: arquivo temporário + fsync + rename (um arquivo truncado nunca substitui o bom);
-// 4. um único processo escritor: `<banco>.lock` com o pid; outro processo vivo → recusa abrir;
-// 5. divergência: se o arquivo mudou fora deste processo desde a última gravação (outro escritor,
+// 3. gravação atômica: temporário exclusivo (600) na mesma pasta + escrita completa + fsync + rename + fsync da
+//    pasta (um arquivo truncado nunca substitui o bom; ver escreverAtomico);
+// 4. um único processo escritor: trava `<banco>.lock` (server/database/trava.ts), conferida a cada gravação;
+// 5. divergência: se o arquivo mudou fora deste processo desde a última leitura/gravação (outro escritor,
 //    restauração manual), NÃO sobrescreve — falha alto e mantém o que está em memória.
+// Qualquer falha é fail-stop: a operação não é confirmada, nenhuma leitura/gravação seguinte acontece e o
+// encerramento não grava nada (ver falhaPersistencia).
 
 interface MarcaArquivo {
   ino: number
@@ -993,6 +1437,7 @@ export const estadoPersistencia = (): { ok: boolean; falha: string | null } => (
 
 /** Descarta o banco em memória SEM gravar e volta a ler o arquivo na próxima abertura (mantém a trava). */
 export function recarregarDoArquivo(): void {
+  fecharNativa(false)
   try {
     db?.close()
   } catch {
@@ -1008,7 +1453,7 @@ function salvarProtegido(database: Database, arquivo: string): void {
   // export fecha a conexão: uma transação aberta seria descartada em silêncio (e o arquivo gravado sem ela)
   if (emTransacao(database)) throw new Error('[rickOS] saveDb() chamado com uma transação aberta; grave depois do COMMIT.')
   try {
-    exigirEscritor(arquivo)
+    exigirTrava(arquivo)
     if (ultimaMarca && !mesmaMarca(ultimaMarca, marca(arquivo)))
       throw new Error('o arquivo do banco mudou fora deste processo desde a última gravação (outro escritor ou restauração manual); nada foi sobrescrito')
     let data: Uint8Array
@@ -1026,94 +1471,125 @@ function salvarProtegido(database: Database, arquivo: string): void {
   }
 }
 
-function escreverAtomico(arquivo: string, data: Uint8Array): void {
-  const tmp = `${arquivo}.tmp-${process.pid}`
-  const fd = fs.openSync(tmp, 'w', 0o600)
+/** Etapas da gravação, para injetar falhas nos testes e para dizer na mensagem onde a falha ocorreu. */
+export type EtapaGravacao = 'criar-temporario' | 'escrever' | 'fsync' | 'rename' | 'fsync-pasta'
+let falhaInjetada: { etapa: EtapaGravacao; codigo: string } | null = null
+/** Só testes: a próxima gravação falha na etapa indicada com o código de erro dado (ENOSPC, EIO, EACCES…). */
+export function injetarFalhaDeGravacao(f: { etapa: EtapaGravacao; codigo: string } | null): void {
+  falhaInjetada = f
+}
+const talvezFalhe = (etapa: EtapaGravacao): void => {
+  if (falhaInjetada?.etapa !== etapa) return
+  const e = Object.assign(new Error(`${falhaInjetada.codigo}: falha injetada (${etapa})`), { code: falhaInjetada.codigo })
+  falhaInjetada = null
+  throw e
+}
+const codigoDe = (e: unknown): string => (e as NodeJS.ErrnoException)?.code ?? 'erro'
+
+/**
+ * Grava `data` em `arquivo` de forma atômica. Antes da troca (criar/escrever/fsync/rename), uma falha deixa o
+ * arquivo anterior INTACTO e remove só o temporário desta operação. Depois da troca, a falha do fsync da pasta
+ * deixa o arquivo novo no lugar, mas com durabilidade indeterminada (pode não sobreviver a uma queda de
+ * energia) — a mensagem diz qual dos dois casos ocorreu. Nunca há fallback para gravação não atômica.
+ *
+ * Durabilidade: `fs.fsyncSync` do Node (libuv) usa F_FULLFSYNC no macOS (descarrega o cache do próprio disco;
+ * se o sistema de arquivos não suportar, cai para F_BARRIERFSYNC e depois fsync). Em Linux é fsync(2); no Windows,
+ * FlushFileBuffers. O sincronismo da PASTA (rename durável) não existe no Windows (abrir a pasta dá EISDIR → tratado como
+ * não suportado).
+ */
+export function escreverAtomico(arquivo: string, data: Uint8Array): void {
+  // temporário exclusivo desta operação, na MESMA pasta (mesmo sistema de arquivos → rename atômico), 600 desde a criação
+  const tmp = `${arquivo}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`
+  let etapa: EtapaGravacao = 'criar-temporario'
+  let fd: number | null = null
   try {
-    fs.writeSync(fd, data)
+    talvezFalhe(etapa)
+    fd = fs.openSync(tmp, 'wx', 0o600)
+    etapa = 'escrever'
+    talvezFalhe(etapa)
+    for (let feito = 0; feito < data.length; ) feito += fs.writeSync(fd, data, feito, data.length - feito)
+    etapa = 'fsync'
+    talvezFalhe(etapa)
     fs.fsyncSync(fd)
-  } finally {
     fs.closeSync(fd)
-  }
-  try {
+    fd = null
+    etapa = 'rename'
+    talvezFalhe(etapa)
     fs.renameSync(tmp, arquivo)
   } catch (e) {
-    fs.rmSync(tmp, { force: true })
-    throw e
-  }
-  try {
-    const dir = fs.openSync(path.dirname(arquivo), 'r')
-    fs.fsyncSync(dir)
-    fs.closeSync(dir)
-  } catch {
-    /* fsync de diretório não é suportado em todo sistema */
-  }
-}
-
-const arquivoTrava = (arquivo: string): string => `${arquivo}.lock`
-const vivo = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-const donoDaTrava = (arquivo: string): number | null => {
-  try {
-    const pid = Number((JSON.parse(fs.readFileSync(arquivoTrava(arquivo), 'utf8')) as { pid?: unknown }).pid)
-    return Number.isInteger(pid) && pid > 0 ? pid : null
-  } catch {
-    return null
-  }
-}
-
-/** Trava de escritor único: recusa se outro processo VIVO a detém; trava de processo morto é retomada. */
-function adquirirEscritor(arquivo: string): void {
-  const dono = donoDaTrava(arquivo)
-  if (dono === process.pid) return
-  if (dono && vivo(dono)) throw new Error(`[rickOS] Outro processo (pid ${dono}) já escreve neste banco (${arquivo}). Pare-o antes de abrir; nada foi lido nem gravado.`)
-  fs.writeFileSync(arquivoTrava(arquivo), JSON.stringify({ pid: process.pid, desde: new Date().toISOString() }), { mode: 0o600 })
-  ultimaMarca = null
-  if (!liberarNaSaida) {
-    liberarNaSaida = true
-    process.once('exit', () => {
+    if (fd !== null) {
       try {
-        if (dbPath) liberarEscritor(dbPath)
+        fs.closeSync(fd)
       } catch {
-        /* saída do processo: melhor esforço (trava de processo morto é retomada na próxima abertura) */
+        /* já fechado */
       }
-    })
+    }
+    if (etapa !== 'criar-temporario') fs.rmSync(tmp, { force: true }) // só o NOSSO temporário
+    throw new Error(`gravação falhou em "${etapa}" (${codigoDe(e)}) antes da troca; o arquivo anterior ficou intacto`)
+  }
+  etapa = 'fsync-pasta'
+  try {
+    talvezFalhe(etapa)
+    const dir = fs.openSync(path.dirname(arquivo), 'r')
+    try {
+      fs.fsyncSync(dir)
+    } finally {
+      fs.closeSync(dir)
+    }
+  } catch (e) {
+    // fsync de pasta não suportado neste sistema de arquivos: não é falha de durabilidade conhecida
+    if (['EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'EISDIR'].includes(codigoDe(e))) return
+    throw new Error(`o arquivo novo já substituiu o anterior, mas a sincronização da pasta falhou (${codigoDe(e)}): durabilidade indeterminada`)
   }
 }
-let liberarNaSaida = false
-function exigirEscritor(arquivo: string): void {
-  const dono = donoDaTrava(arquivo)
-  if (dono !== process.pid) throw new Error(`este processo não detém mais a trava de escrita do banco (${dono ? `pid ${dono}` : 'trava ausente'}); nada foi gravado`)
-}
-function liberarEscritor(arquivo: string): void {
-  if (donoDaTrava(arquivo) === process.pid) fs.rmSync(arquivoTrava(arquivo), { force: true })
-  ultimaMarca = null
+
+let encerrado = false
+/**
+ * Encerramento definitivo do processo: grava, fecha e libera a trava; depois disso getDb() recusa (nenhum job
+ * atrasado reabre o banco). Se a persistência estava interrompida ou a gravação final falha, LANÇA — o
+ * processo deve sair com erro, sabendo que o arquivo tem o último estado gravado (nada foi sobrescrito).
+ */
+export function encerrarPersistencia(): void {
+  encerrado = true
+  if (falhaPersistencia) {
+    const erro = erroDePersistencia()
+    recarregarDoArquivo()
+    if (dbPath) liberarTrava(dbPath)
+    throw erro
+  }
+  closeDb()
 }
 
 export function closeDb(): void {
+  if (nativa) {
+    // encerramento limpo: checkpoint (o WAL vai para o arquivo principal), fecha, libera a trava. Checkpoint que
+    // não completa (leitor externo segurando o WAL) não perde nada: o confirmado continua no WAL e a próxima
+    // abertura o usa. Com fail-stop, fecha sem checkpoint (não toca mais no arquivo).
+    const { checkpoint } = fecharNativa(!falhaPersistencia)
+    if (dbPath) liberarTrava(dbPath)
+    if (checkpoint !== 'ok' && checkpoint !== 'pulado') console.warn(`[rickOS] checkpoint no encerramento: ${checkpoint}; os dados confirmados continuam no WAL (seguros) e entram no arquivo principal na próxima abertura.`)
+    if (falhaPersistencia) recarregarDoArquivo()
+    return
+  }
   if (falhaPersistencia) return recarregarDoArquivo() // nada a salvar com segurança: o arquivo tem o último estado bom
   if (db) {
     saveDb()
     db.close()
     db = null
-    if (integridadeReferencial() && dbPath) liberarEscritor(dbPath)
+    if (dbPath) liberarTrava(dbPath)
   }
 }
 
 /** Backup avulso do banco inteiro em `<dataDir>/<prefixo>-<data-hora>.db` (fora da rotação de snapshots). */
 export function backupDbFile(prefix: string): string | null {
   if (!dbPath) return null
+  const target = path.join(dataDir(), `${prefix}-${carimboLocal()}.db`)
+  if (nativa) {
+    exigirSemFalha()
+    nativo.copiaConsistente(nativa, target)
+    return target
+  }
   saveDb()
-  const now = new Date()
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  const target = path.join(dataDir(), `${prefix}-${stamp}.db`)
   fs.copyFileSync(dbPath, target)
   return target
 }
@@ -1123,7 +1599,7 @@ const SNAP_KEEP = 3
 
 function snapshotsDir(): string {
   const dir = path.join(dataDir(), 'snapshots')
-  fs.mkdirSync(dir, { recursive: true })
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   return dir
 }
 
@@ -1156,8 +1632,11 @@ export function snapshotDailyIfNeeded(): void {
   const target = path.join(dir, `timetracker_${day}.sqlite`)
   try {
     if (!fs.existsSync(target)) {
-      saveDb()
-      fs.copyFileSync(dbPath, target)
+      if (nativa) nativo.copiaConsistente(nativa, target)
+      else {
+        saveDb()
+        fs.copyFileSync(dbPath, target)
+      }
     }
     // prune oldest beyond SNAP_KEEP
     const all = listSnapshots()
@@ -1173,13 +1652,9 @@ export function snapshotDailyIfNeeded(): void {
   }
 }
 
-/** Restore a snapshot: overwrite the live DB file and reset the in-memory handle. */
-export function restoreSnapshot(snapPath: string): boolean {
-  // only files inside snapshots/ can be restored (the path comes from the client)
-  const resolved = path.resolve(snapPath)
-  if (path.dirname(resolved) !== path.resolve(snapshotsDir())) return false
-  if (!dbPath || !fs.existsSync(resolved)) return false
-  closeDb()
-  fs.copyFileSync(resolved, dbPath)
-  return true
+/** Caminho de um snapshot pelo nome, só se ele estiver dentro de snapshots/ (o nome vem do cliente). */
+export function arquivoDoSnapshot(snapPath: string): string | null {
+  const resolved = path.resolve(snapshotsDir(), path.basename(snapPath))
+  if (path.dirname(resolved) !== path.resolve(snapshotsDir()) || !fs.existsSync(resolved)) return null
+  return resolved
 }

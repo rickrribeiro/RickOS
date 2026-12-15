@@ -8,6 +8,7 @@ export const api = {
   'api.downloadIniciado': 'Backup download started.',
   'api.cadernoBaixado': 'Notebook downloaded: {name}',
   'api.roadmapNaoEncontrado': 'roadmap.json not found in the folder.',
+  'api.falhaAoRestaurar': 'Restore failed: {error}',
   'api.falhaAoImportar': 'Import failed: {error}',
   'api.erroDesconhecido': 'unknown error'
 }

@@ -1,7 +1,7 @@
 // Prints lado a lado: skin clássica × nova, em desktop e celular.
 //
 // Uso: com `npm run dev:web` rodando (ou `npm start`), execute `npm run screenshots`.
-//   RICKOS_WEB_URL  URL da web (padrão http://127.0.0.1:5317)
+//   RICKOS_WEB_URL  URL da web (padrão http://127.0.0.1:5320)
 //   PAGES           lista separada por vírgula (padrão abaixo)
 // Saída: docs/screenshots/<pagina>-<viewport>-<skin>.png + docs/screenshots/index.html
 import { chromium } from 'playwright'
@@ -9,7 +9,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 
-const BASE = (process.env.RICKOS_WEB_URL || 'http://127.0.0.1:5317').replace(/\/+$/, '')
+const BASE = (process.env.RICKOS_WEB_URL || 'http://127.0.0.1:5320').replace(/\/+$/, '')
 const PAGES = (process.env.PAGES || 'home,timeline,todo,inbox,crm,finance-dashboard,estudos,ai-runner,settings').split(',')
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, scale: 1 },

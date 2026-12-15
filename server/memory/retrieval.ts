@@ -1,9 +1,9 @@
-import type { Database } from 'sql.js'
 import type { MemoryLayer, MemoryType, PersonalMemory, Sensitivity } from '../../shared/memory'
 import { TYPE_LABEL, estimateTokens, normText } from '../../shared/memory'
 import type { ConsumeRule } from './policy'
 import { categoryAllowed, sensitivityAllowed, typeAllowed } from './policy'
 import { MEM_SELECT, all, toMemory } from './repo'
+import { type Conexao } from '../database/sql'
 
 /**
  * Recuperação híbrida SEM LLM: filtros estruturados (política) → relevância lexical (BM25 com
@@ -140,7 +140,7 @@ export interface RetrieveOptions {
   includeUnconfirmed?: boolean
 }
 
-export function retrieve(db: Database, owner: string, opts: RetrieveOptions): RetrievalResult {
+export function retrieve(db: Conexao, owner: string, opts: RetrieveOptions): RetrievalResult {
   retrievalStats.candidateLoads++
   const { rule } = opts
   const now = (opts.now ?? new Date()).toISOString()

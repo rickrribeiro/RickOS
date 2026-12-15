@@ -2,9 +2,9 @@ import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { dataDir } from '../config'
-import { getDb, saveDb } from '../database/db'
 import { tt } from '../i18n'
 import { EntError } from './repo'
+import { conexao, persistirAgora, type Conexao } from '../database/sql'
 
 /**
  * Capas do Entretenimento: arquivos locais em `<dataDir>/entretenimento/capas/`, servidos pelo
@@ -93,18 +93,11 @@ export function arquivoDaCapa(nome: string): { file: string; mime: string } | nu
 const TABELA = { obra: 'ent_works', franquia: 'ent_franchises' } as const
 export type AlvoCapa = keyof typeof TABELA
 
-function referencias(db: Awaited<ReturnType<typeof getDb>>, nome: string): number {
-  const st = db.prepare('SELECT (SELECT COUNT(*) FROM ent_works WHERE cover = ?) + (SELECT COUNT(*) FROM ent_franchises WHERE cover = ?) AS n')
-  try {
-    st.bind([nome, nome])
-    st.step()
-    return Number(st.getAsObject().n ?? 0)
-  } finally {
-    st.free()
-  }
+function referencias(db: Conexao, nome: string): number {
+  return Number(db.one<{ n: number }>('SELECT (SELECT COUNT(*) FROM ent_works WHERE cover = ?) + (SELECT COUNT(*) FROM ent_franchises WHERE cover = ?) AS n', [nome, nome])?.n ?? 0)
 }
 
-function apagarSeOrfa(db: Awaited<ReturnType<typeof getDb>>, nome: string | null): void {
+function apagarSeOrfa(db: Conexao, nome: string | null): void {
   if (!nome || !NOME_VALIDO.test(nome) || referencias(db, nome) > 0) return
   try {
     fs.unlinkSync(path.join(pastaCapas(), nome))
@@ -120,57 +113,46 @@ function alvoValido(alvo: unknown, id: unknown): { tabela: string; id: number } 
   return { tabela, id: n }
 }
 
-function capaAtual(db: Awaited<ReturnType<typeof getDb>>, tabela: string, id: number): string | null {
-  const st = db.prepare(`SELECT cover FROM ${tabela} WHERE id = ?`)
-  try {
-    st.bind([id])
-    if (!st.step()) throw new EntError(tt(tabela === 'ent_works' ? 'ent.erro.obraNaoEncontrada' : 'ent.erro.franquiaNaoEncontrada'), 'not_found')
-    return (st.getAsObject().cover as string) ?? null
-  } finally {
-    st.free()
-  }
+function capaAtual(db: Conexao, tabela: string, id: number): string | null {
+  const r = db.one<{ cover: string | null }>(`SELECT cover FROM ${tabela} WHERE id = ?`, [id])
+  if (!r) throw new EntError(tt(tabela === 'ent_works' ? 'ent.erro.obraNaoEncontrada' : 'ent.erro.franquiaNaoEncontrada'), 'not_found')
+  return r.cover ?? null
 }
 
 /** Livros não têm capa nesta versão. */
-function semCapa(db: Awaited<ReturnType<typeof getDb>>, id: number): boolean {
-  const st = db.prepare('SELECT kind FROM ent_works WHERE id = ?')
-  try {
-    st.bind([id])
-    return st.step() && st.getAsObject().kind === 'livro'
-  } finally {
-    st.free()
-  }
+function semCapa(db: Conexao, id: number): boolean {
+  return db.one<{ kind: string }>('SELECT kind FROM ent_works WHERE id = ?', [id])?.kind === 'livro'
 }
 
 /** Define (ou substitui) a capa de uma obra/franquia com os bytes enviados pelo usuário. */
 export async function definirCapa(alvo: AlvoCapa, id: number, base64: string): Promise<string> {
   const a = alvoValido(alvo, id)
-  if (alvo === 'obra' && semCapa(await getDb(), a.id)) throw new EntError(tt('ent.erro.livroSemCapa'))
+  if (alvo === 'obra' && semCapa(await conexao(), a.id)) throw new EntError(tt('ent.erro.livroSemCapa'))
   if (typeof base64 !== 'string' || !base64) throw new EntError(tt('ent.erro.capaVazia'))
   const bytes = Buffer.from(base64.replace(/^data:[^,]*,/, ''), 'base64')
   const f = validarCapa(bytes)
   const nome = `${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 24)}.${f.ext}`
-  const db = await getDb()
+  const db = await conexao()
   const anterior = capaAtual(db, a.tabela, a.id)
   const file = path.join(pastaCapas(), nome)
   if (!fs.existsSync(file)) fs.writeFileSync(file, bytes)
   db.run(`UPDATE ${a.tabela} SET cover = ?, updatedAt = ? WHERE id = ?`, [nome, new Date().toISOString(), a.id])
   if (anterior !== nome) apagarSeOrfa(db, anterior)
-  saveDb()
+  persistirAgora()
   return nome
 }
 
 export async function removerCapa(alvo: AlvoCapa, id: number): Promise<void> {
   const a = alvoValido(alvo, id)
-  const db = await getDb()
+  const db = await conexao()
   const anterior = capaAtual(db, a.tabela, a.id)
   db.run(`UPDATE ${a.tabela} SET cover = NULL, updatedAt = ? WHERE id = ?`, [new Date().toISOString(), a.id])
   apagarSeOrfa(db, anterior)
-  saveDb()
+  persistirAgora()
 }
 
 /** Depois de excluir obra/franquia: apaga o arquivo se ninguém mais usa. */
 export async function limparCapa(nome: string | null): Promise<void> {
   if (!nome) return
-  apagarSeOrfa(await getDb(), nome)
+  apagarSeOrfa(await conexao(), nome)
 }

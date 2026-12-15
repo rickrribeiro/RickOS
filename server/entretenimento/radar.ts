@@ -10,7 +10,6 @@
  * referências das fontes (ver ressalva contratual em docs/entretenimento.md).
  */
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import {
   PRECISOES_DATA,
   elegivelAoRadar,
@@ -30,6 +29,7 @@ import { ErroGemini, gerarComBusca, type ClienteGemini, type ResultadoGemini } f
 import { decodeSecret } from '../services/secrets'
 import { agruparPorFranquia, interpretar, lotes, montarEntrada, urlsDasFontes, type Interpretacao } from './radarContrato'
 import * as repo from './repo'
+import { type Conexao } from '../database/sql'
 
 /** Mesma chave do Gemini do Resumo de Notícias (Configurações), criptografada em settings. */
 const CHAVE_GEMINI = 'gemini_api_key'
@@ -211,7 +211,7 @@ function novidadeAcionavel(o: ObraResumo, l: Pick<Lancamento, 'tipo' | 'situacao
 }
 
 function upsertNovidade(
-  db: Database,
+  db: Conexao,
   queryId: number,
   workId: number,
   chave: string,

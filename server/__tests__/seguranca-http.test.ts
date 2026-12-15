@@ -77,6 +77,14 @@ describe('segurança HTTP · chave e sessão', () => {
     const h = await req({ path: '/api/health' })
     assert.equal(h.status, 200)
     assert.ok(!h.body.includes(srv.chave))
+    // identidade para clientes (Electron confere ambiente e schema); versão/commit só autenticado
+    const j = JSON.parse(h.body) as Record<string, unknown>
+    assert.equal(j.ambiente, 'test')
+    assert.equal(typeof j.schema, 'number')
+    assert.equal(j.persistencia, 'ok')
+    assert.ok(!('build' in j), 'sem autenticação, nada de versão/commit')
+    const ha = JSON.parse((await req({ path: '/api/health', headers: { authorization: `Bearer ${srv.chave}` } })).body) as { build?: { origem: string } }
+    assert.equal(ha.build?.origem, 'checkout')
   })
 
   it('login: chave errada 401; certa vira cookie HttpOnly + SameSite=Strict (por porta); a chave não volta na resposta', async () => {
@@ -204,6 +212,18 @@ describe('segurança HTTP · negativos', () => {
     for (let i = 0; i < 11; i++) ultimo = (await req({ method: 'POST', path: '/api/session', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chave: 'errada' }) })).status
     assert.equal(ultimo, 429)
     seg.limparFalhasDeTeste()
+  })
+
+  it('cabeçalhos de defesa: nosniff, sem Referer, sem iframe externo; HTML sem object/embed; anexos mantêm a CSP própria', async () => {
+    for (const r of [await req({ path: '/' }), await req({ path: '/api/health' }), await rpc('settings:get', bearer())]) {
+      assert.equal(r.headers['x-content-type-options'], 'nosniff')
+      assert.equal(r.headers['referrer-policy'], 'no-referrer')
+      assert.equal(r.headers['x-frame-options'], 'DENY')
+    }
+    const html = await req({ path: '/' })
+    assert.match(String(html.headers['content-type']), /^text\/html/)
+    assert.equal(html.headers['content-security-policy'], "object-src 'none'; base-uri 'self'")
+    assert.equal((await req({ path: '/api/health' })).headers['content-security-policy'], undefined, 'JSON não recebe CSP de página')
   })
 
   it('logout invalida o cookie', async () => {

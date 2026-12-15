@@ -1,5 +1,4 @@
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import { planejamentoHabilitado } from '../../../database/schemaPlanejamento'
 import { tt } from '../../../i18n'
 import { contratoExterno } from '../../../../shared/prompts/estudos/v2/base'
@@ -19,6 +18,7 @@ import { analisarImpacto } from './impacto'
 import { contratoDaFase, ehUltimaFase, mapaCompacto, marcosDoMapa, shaCanonico, shaContrato, validarMapa } from './mapa'
 import { bloqueiaComposicao, classificarPropostas } from './propostas'
 import type { DecisaoProposta, EmendaFase, EstadoPlanoV2, ExpansaoFase, MapaPlanner, Problema, PropostaClassificada, StatusEtapaPlano } from './tipos'
+import { type Conexao } from '../../../database/sql'
 
 /**
  * Planejamento detalhado por fases no PRODUTO (Estudo guiado), atrás de `RICKOS_PLANEJAMENTO_HIERARQUICO=1`.
@@ -87,19 +87,19 @@ interface ParteRow {
   createdAt: string
 }
 
-const plano = (db: Database, planUid: string): PlanoRow => {
+const plano = (db: Conexao, planUid: string): PlanoRow => {
   const p = one<PlanoRow>(db, 'SELECT * FROM study_v2_plans WHERE uid = ?', [planUid])
   if (!p) throw new StudyError(tt('estudos.plano.inexistente'))
   return p
 }
-const planoAtivo = (db: Database, topicId: number): PlanoRow | null => one<PlanoRow>(db, "SELECT * FROM study_v2_plans WHERE topicId = ? AND status = 'ativo'", [topicId])
+const planoAtivo = (db: Conexao, topicId: number): PlanoRow | null => one<PlanoRow>(db, "SELECT * FROM study_v2_plans WHERE topicId = ? AND status = 'ativo'", [topicId])
 
 /** Parte corrente de (plano, tipo, fase): a mais nova ainda vigente ou inválida (as outras estão arquivadas). */
-const parteAtual = (db: Database, planId: number, kind: ParteRow['kind'], phaseId = ''): ParteRow | null =>
+const parteAtual = (db: Conexao, planId: number, kind: ParteRow['kind'], phaseId = ''): ParteRow | null =>
   one<ParteRow>(db, "SELECT * FROM study_v2_plan_parts WHERE planId = ? AND kind = ? AND phaseId = ? AND status IN ('vigente', 'invalida') ORDER BY seq DESC LIMIT 1", [planId, kind, phaseId])
 
 /** Grava uma parte nova (imutável) e arquiva a anterior corrente do mesmo (tipo, fase). */
-function gravarParte(db: Database, d: Omit<ParteRow, 'id' | 'uid' | 'seq' | 'createdAt' | 'contentSha256' | 'problems'> & { problemas: Problema[] }): ParteRow {
+function gravarParte(db: Conexao, d: Omit<ParteRow, 'id' | 'uid' | 'seq' | 'createdAt' | 'contentSha256' | 'problems'> & { problemas: Problema[] }): ParteRow {
   const anteriores = all<ParteRow>(db, "SELECT * FROM study_v2_plan_parts WHERE planId = ? AND kind = ? AND phaseId = ? AND status IN ('vigente', 'invalida')", [d.planId, d.kind, d.phaseId])
   for (const a of anteriores) exec(db, "UPDATE study_v2_plan_parts SET status = 'substituida' WHERE id = ?", [a.id])
   const seq = (one<{ n: number }>(db, 'SELECT COALESCE(MAX(seq), 0) AS n FROM study_v2_plan_parts WHERE planId = ? AND kind = ? AND phaseId = ?', [d.planId, d.kind, d.phaseId])?.n ?? 0) + 1
@@ -114,25 +114,25 @@ function gravarParte(db: Database, d: Omit<ParteRow, 'id' | 'uid' | 'seq' | 'cre
   return one<ParteRow>(db, 'SELECT * FROM study_v2_plan_parts WHERE uid = ?', [u])!
 }
 
-const invalidarComposicao = (db: Database, planId: number): void => void exec(db, "UPDATE study_v2_plan_parts SET status = 'invalidada' WHERE planId = ? AND kind = 'composicao' AND status = 'vigente'", [planId])
+const invalidarComposicao = (db: Conexao, planId: number): void => void exec(db, "UPDATE study_v2_plan_parts SET status = 'invalidada' WHERE planId = ? AND kind = 'composicao' AND status = 'vigente'", [planId])
 
 const schema = (id: 'curriculum-planner.v1' | 'phase-designer.v1'): SchemaJson => contratoExterno(id) as SchemaJson
 const problemas = (estrutura: string[], semantica: () => Problema[]): Problema[] => (estrutura.length ? estrutura.map((m): Problema => ({ nivel: 'erro', regra: 'schema', onde: '', mensagem: m })) : semantica())
 const temErro = (ps: Problema[]): boolean => ps.some((p) => p.nivel === 'erro')
 
-function mapaDoPlano(db: Database, p: PlanoRow): { parte: ParteRow; mapa: MapaPlanner } | null {
+function mapaDoPlano(db: Conexao, p: PlanoRow): { parte: ParteRow; mapa: MapaPlanner } | null {
   const parte = parteAtual(db, p.id, 'mapa')
   return parte && parte.status === 'vigente' ? { parte, mapa: JSON.parse(parte.content) as MapaPlanner } : null
 }
 
-function mapaAprovado(db: Database, p: PlanoRow): { parte: ParteRow; mapa: MapaPlanner } {
+function mapaAprovado(db: Conexao, p: PlanoRow): { parte: ParteRow; mapa: MapaPlanner } {
   const m = mapaDoPlano(db, p)
   if (!m) throw new StudyError(tt('estudos.plano.mapaInvalido'))
   if (p.mapApprovedSha256 !== m.parte.contentSha256) throw new StudyError(tt('estudos.plano.mapaNaoAprovado'))
   return m
 }
 
-function dadosBase(db: Database, topicId: number): { dados: Record<string, unknown>; profileId: number } {
+function dadosBase(db: Conexao, topicId: number): { dados: Record<string, unknown>; profileId: number } {
   const x = perfilEVersaoAtiva(db, topicId)
   return { profileId: x.perfil.id, dados: dadosArquiteto(x.perfil.perfil, estadoResumido(x.curriculo, x.mapa, projecaoDoTopico(db, topicId))) }
 }
@@ -252,7 +252,7 @@ export async function aprovarMapa(planUid: string, shaExibido: string): Promise<
 // ── propostas de revisão do mapa (classificadas; decisão humana) ────────────────
 
 /** Propostas da parte corrente de uma fase, classificadas e com a decisão registrada (se houver). */
-function propostasDaParte(db: Database, p: PlanoRow, mapa: MapaPlanner, a: ParteRow): PropostaClassificada[] {
+function propostasDaParte(db: Conexao, p: PlanoRow, mapa: MapaPlanner, a: ParteRow): PropostaClassificada[] {
   const exp = JSON.parse(a.content) as ExpansaoFase
   if (!exp.propostasDeRevisaoDoMapa?.length) return []
   const contrato = contratoDaFase(mapa, a.phaseId)
@@ -286,14 +286,14 @@ export async function decidirProposta(planUid: string, parteUid: string, chave: 
 
 // ── 4–5: fases ─────────────────────────────────────────────────────────────────
 
-function vigentesDoPlano(db: Database, p: PlanoRow): Record<string, { expansao: ExpansaoFase; contratoSha: string; parte: ParteRow } | undefined> {
+function vigentesDoPlano(db: Conexao, p: PlanoRow): Record<string, { expansao: ExpansaoFase; contratoSha: string; parte: ParteRow } | undefined> {
   const r: Record<string, { expansao: ExpansaoFase; contratoSha: string; parte: ParteRow }> = {}
   for (const f of all<ParteRow>(db, "SELECT * FROM study_v2_plan_parts WHERE planId = ? AND kind = 'fase' AND status = 'vigente'", [p.id])) r[f.phaseId] = { expansao: JSON.parse(f.content) as ExpansaoFase, contratoSha: f.contractSha256 ?? '', parte: f }
   return r
 }
 
 /** Fases a expandir: sem expansão vigente, contrato mudado ou última geração inválida. */
-function pendentes(db: Database, p: PlanoRow, mapa: MapaPlanner): string[] {
+function pendentes(db: Conexao, p: PlanoRow, mapa: MapaPlanner): string[] {
   return mapa.fases
     .filter((f) => {
       const a = parteAtual(db, p.id, 'fase', f.id)
@@ -420,7 +420,7 @@ export async function emendarFase(planUid: string, emenda: EmendaFase): Promise<
  * humana, ou composição inválida.
  */
 /** Por que a sequência automática não pode compor e publicar agora (null: pode). Mesma regra no painel. */
-function motivoBloqueio(db: Database, planUid: string): string | null {
+function motivoBloqueio(db: Conexao, planUid: string): string | null {
   const p = plano(db, planUid)
   if (p.status !== 'ativo' || p.canceledAt) return 'plano cancelado ou inativo'
   const m = mapaDoPlano(db, p)

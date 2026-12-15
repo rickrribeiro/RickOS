@@ -2,13 +2,13 @@
 
 "Sistema operacional pessoal" local-first de um usuário só: time tracker, TODO/Inbox, hábitos, estudos (flashcards SM-2), finanças, viagens, CRM, projetos/GitHub e uma camada de IA que roda o **Claude Code CLI local**. UI e commits em **pt-BR**.
 
-Stack: Electron + React 18 + TypeScript + Vite (`electron-vite`) · servidor **Fastify** · **sql.js** (SQLite em WASM) · **Zustand**. Sem libs pesadas de UI: gráficos, markdown e drag-and-drop são feitos à mão.
+Stack: Electron + React 18 + TypeScript + Vite (`electron-vite`) · servidor **Fastify** · **node:sqlite** (SQLite nativo do Node 24, WAL; Node fixado em `.nvmrc`/`engines`) · **Zustand**. Sem libs pesadas de UI: gráficos, markdown e drag-and-drop são feitos à mão.
 
 ## Comandos
 
 ```bash
-npm run dev        # desktop (Electron); o main sobe o servidor embutido em :4318
-npm run dev:web    # servidor (tsx watch) + Vite em http://127.0.0.1:5317
+npm run dev        # Development: servidor :4320 + Vite :5320 + Electron (só cliente; nunca embute servidor)
+npm run dev:web    # Development: servidor (tsx watch) em :4320 + Vite em http://127.0.0.1:5320, dados em .rickos-dev/dados
 npx tsc -p tsconfig.node.json --noEmit   # typecheck servidor + electron
 npx tsc -p tsconfig.web.json  --noEmit   # typecheck front
 npm run build:web && npm start           # produção web (dist/ + dist-server/)
@@ -18,13 +18,14 @@ npm run screenshots                      # prints desktop×celular×skins em doc
 * Testes automatizados no monitoramento de passagens, na Central de Mensagens, no parser de transcripts do Prompt Runner, na Memória Pessoal, em Estudos, no Entretenimento, em Links e o guardrail do catálogo de IA: `npm test` (`node:test` via tsx, em `server/flights/__tests__/`, `server/chats/__tests__/`, `server/aiconv/__tests__/`, `server/memory/__tests__/`, `server/estudos/__tests__/`, `server/entretenimento/__tests__/`, `server/links/__tests__/` e `server/ia/__tests__/`). Extração da memória com LLM real: `npm run memory:evals`; prompts pedagógicos de Estudos com o Codex real: `npm run estudos:evals` (sob demanda). No resto, a verificação é typecheck + uso real.
 * **Nunca** use `tsc -b` nem `tsc` sem `--noEmit`: ele gera `.js` ao lado dos fontes.
 * Mudou `server/` ou `electron/`? Reinicie o `npm run dev`. O `dev:web` recarrega o servidor sozinho.
-* 🚨 **Banco real × migrações.** Abrir um banco cujo schema mudou migra **na hora, sem pedir confirmação** (só grava antes `pre-migracao-*.db` ao lado). Um `dev:web` sem `RICKOS_DATA_DIR` usa o banco **real** (`~/Library/Application Support/time-tracker`) e o hot reload do `tsx watch` aplica nele qualquer migração ou tabela nova que você acabou de escrever (foi o incidente da migração 48, em 2026-11-28). Por isso:
-  * `npm run dev` / `npm run dev:web` sem variáveis = uso cotidiano do usuário, com os dados reais. **Agentes nunca usam essa forma** para testar, validar ou experimentar.
-  * 🚨 **Agentes: todo teste, validação, roteiro de navegador, script ou experimento que possa escrever dados roda isolado**: banco em pasta descartável e porta própria, `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399 RICKOS_WEB_PORT=5399 npm run dev:web` (com `RICKOS_PORT`, o Vite também aponta para ela), com dados sintéticos. Para validar compatibilidade, use uma **cópia** do `timetracker.db` nessa pasta e apague-a depois. Nunca aponte nada para a pasta real.
-  * **Electron também grava na pasta real**: o perfil dele (`userData`: cookies, storage, cache) é `~/Library/Application Support/time-tracker`, a mesma pasta do banco. Para validar o desktop, rode uma **cópia** do build com outro `name` no `package.json`, `--user-data-dir=<pasta temporária>`, `--use-mock-keychain` e `RICKOS_SERVER_URL`/`ELECTRON_RENDERER_URL` apontando para o servidor/Vite isolados (assim o processo principal nem abre banco). Nunca abra o navegador real do usuário em testes: substitua `shell.openExternal` no processo principal.
-  * Testes automatizados já nascem isolados: o `npm test` pré-carrega `server/__tests__/isolamento.ts` (pasta temporária nova por processo, mesmo com `RICKOS_DATA_DIR` herdado), e `dataDir()` (`server/config.ts`) recusa, dentro do test runner do Node, qualquer pasta fora do diretório temporário, antes de ler ou criar algo (vale também para `npx tsx --test arquivo`). Teste novo que usa banco: crie a pasta com `mkdtemp` (ou os helpers `isolateDb`) e não contorne essa barreira.
-  * **Nunca** suba, reinicie nem deixe rodando um servidor sobre o banco real enquanto edita `server/database/` (`schema.ts`, `MIGRATIONS`, `schemaPlanejamento.ts`). Se encontrar um `dev:web` do usuário rodando sobre o banco real, avise antes de mexer no schema.
-  * Migração nova só chega ao banco real quando o usuário abrir o app/servidor dele. Se ela der errado: pare o servidor e restaure o `pre-migracao-*.db` como `timetracker.db`.
+* 🚨 **Stable × Development (Fase 1; ver `docs/operacao/stable.md`).** Os dados reais do usuário vivem só no **Stable**: um *release* instalado fora do checkout (`scripts/stable/`), com `RICKOS_ENV=stable`, pasta marcada e porta 4318. Tudo que roda do checkout é **Development** (padrão sem `RICKOS_ENV`): pasta sintética `.rickos-dev/dados`, porta 4320. O código recusa sozinho a pasta real antiga, pastas Stable e pastas não vazias sem marcador, e uma migração no Stable exige `RICKOS_AUTORIZAR_MIGRACAO` explícito. Mesmo assim:
+  * 🚨 **Agentes nunca acessam o `dataDir` real nem cópias dele**: não abrem nem consultam o banco, não leem anexos, memórias, credenciais, sessões ou `secret.key`, não acessam o repositório nem a senha do backup, não executam migração, reparo, restauração nem backup reais. Também não sobem, reiniciam, promovem nem substituem o Stable. Validação de compatibilidade é com bancos **sintéticos**. Proteções de máquina: `docs/operacao/agentes.md`.
+  * Todo teste, validação, roteiro ou experimento roda isolado em pasta descartável e porta própria: `RICKOS_DATA_DIR=$SCRATCHPAD/dev-data RICKOS_PORT=4399 RICKOS_WEB_PORT=5399 npm run dev:web` (com `RICKOS_PORT`, o Vite também aponta para ela). Pasta já existente com dados sintéticos: `npm run ambiente -- marcar-development <pasta> --confirmo-dados-sinteticos`.
+  * **Electron:** o perfil (`userData`) do Development fica em `.rickos-dev/electron-perfil`, e o do app empacotado em `~/Library/Application Support/rickOS Desktop` (não mais na pasta de dados). O app empacotado só conecta a um servidor Stable saudável. Agentes não rodam o Electron (a validação de interface é do usuário); se for indispensável, use `--user-data-dir=<pasta temporária>`, `--use-mock-keychain` e `RICKOS_SERVER_URL` de um servidor isolado. Nunca abra o navegador real do usuário em testes: substitua `shell.openExternal`.
+  * Testes automatizados já nascem isolados: o `npm test` pré-carrega `server/__tests__/isolamento.ts`, e `dataDir()` recusa, dentro do test runner do Node, qualquer pasta fora do diretório temporário (vale também para `npx tsx --test arquivo`). Teste novo que usa banco: crie a pasta com `mkdtemp` (ou os helpers `isolateDb`) e não contorne essa barreira.
+  * Persistência: um único escritor por banco (trava `timetracker.db.lock`), gravação atômica com `fsync` e *fail-stop* (falhou = o servidor para de gravar até reiniciar), `quick_check` e checagem de schema antes de abrir. Importar e restaurar só via `substituirBanco` (`server/database/substituicao.ts`), nunca escrevendo o arquivo direto.
+  * Mudança de schema (`schema.ts`, `MIGRATIONS`) chega ao Stable só pela promoção de um release (`scripts/stable/promover.mjs`, com backup antes e autorização da migração). Se der errado, use `scripts/stable/rollback.mjs --restaurar-banco <pre-migracao-*.db>`.
+  * Backup: `server/backup/` (restic; `docs/operacao/backup.md`). Arquivo novo na pasta de dados precisa de uma regra em `server/backup/inventario.ts` (incluir ou excluir, com motivo); sem regra, ele entra como "não classificado".
 
 ## Arquitetura
 
@@ -34,7 +35,7 @@ Desktop e web/celular (PWA) são **dois clientes do mesmo servidor e do mesmo ba
 UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
          → POST /api/rpc/<ns>:<ação>                   src/api/transport.ts (fetch + SSE)
          → ipcMain.handle('<ns>:<ação>')               server/rpc.ts (shim, não é Electron)
-         → funções em server/database/queries.ts       sql.js, só o servidor toca no banco
+         → funções em server/database/queries.ts       node:sqlite, só o servidor toca no banco
 ```
 
 | Caminho | O que é |
@@ -43,7 +44,8 @@ UI React → store Zustand → window.api.<ns>.<ação>()   src/api/createApi.ts
 | `server/rpc.ts` | **todos** os handlers RPC + agendador (regras, agentes, sync Google, radar de projetos) |
 | `server/database/schema.ts` | `CREATE TABLE IF NOT EXISTS` de tudo |
 | `server/database/db.ts` | carga/persistência do arquivo, `MIGRATIONS` (`PRAGMA user_version`), snapshots |
-| `server/database/queries.ts` | CRUD; helpers `getAll`/`getOne`/`run` |
+| `server/database/sql.ts` | **camada única de acesso ao banco**: `ler`, `tx`, `conexao`/`gravar`; grava o arquivo antes de retornar (ver `docs/operacao/persistencia.md`) |
+| `server/database/queries.ts` | CRUD; helpers `getAll`/`getOne`/`run` sobre a camada |
 | `server/services/` | efeitos colaterais: `claude` (CLI), `github`/`gitscan` (`gh`/git), `google`, `pluggy`, `projectHub`, `secrets` |
 | `server/services/projectRepos.ts` | repositórios de um projeto: simples (`localPath` = repo) ou **workspace** (pasta raiz com vários repos em `project_repos`). Código que mexe com git itera `repoTargets()`, nunca `localPath`/`githubRepoUrl` direto |
 | `server/flights/` | monitoramento de passagens: geo, planejador, restrições/ranking, executor de jobs, provedores, IA (ver `docs/passagens.md`) |
@@ -89,7 +91,8 @@ Molde simples para copiar: `todos` / `habits`.
 * Arquivos: download/upload via `src/api/files.ts`, nunca diálogos nativos.
 * Efeitos colaterais (CLI, rede, arquivos) ficam em `server/`, que não importa nada de Electron.
 * Servidor → clientes: `broadcast()` no servidor + `subscribe()` de `src/api/transport.ts`. Os canais estão listados em `server/events.ts`.
-* sql.js **não aceita parâmetros em `db.exec`**: use `getAll`/`getOne`/`run` (prepare/step).
+* Banco só pela camada `server/database/sql.ts` (`ler`/`tx`/`conexao`): nada de importar `node:sqlite`/`sql.js`, chamar `getDb`/`saveDb`/`export` fora de `server/database/` (o guardrail `arquitetura-banco.test.ts` quebra). Escrita em grupo = `tx(fn)` com `fn` síncrona.
+* Motor nativo em **WAL**: o estado atual é `timetracker.db` + `timetracker.db-wal`. Nunca apague `-wal`/`-shm` nem copie só o arquivo principal de um banco aberto (cópia = `capturarBancoPara`/`copiaConsistente`). O motor sql.js segue só para testes (`npm run test:sqljs`) até os critérios de remoção em `docs/operacao/persistencia.md`.
 * 🚨 **REGRA ABSOLUTA — toda chamada de IA está no catálogo.** Criou, mudou ou removeu qualquer lugar que chama IA (Claude Code, Codex, Gemini, `window.api.ai.*`, `runJson`/`runText`, CLI direto): atualize **no mesmo commit** a entrada em `shared/prompts/catalogo.ts` (motor, modelo, effort, prompt de exemplo; nome em `settings.iaChamada.<id>` nos 3 idiomas) e o `MANIFESTO` de `server/ia/__tests__/guardrails.test.ts`. Sem exceção: é o que aparece em Configurações → IA → "Onde a IA é usada". O guardrail (`npm test`) quebra se houver chamada fora do catálogo; **nunca** contorne o teste (nada de adicionar o arquivo em `TRANSPORTE` para silenciá-lo).
 * **Prompt de IA nunca fica cru no código** e **nunca se chama IA direto** (`runClaude`, CLI, SDK): defina a chamada em `shared/prompts/<módulo>/<nome>.ts` com a factory `definirChamada` (template com `{{variáveis}}` + `preparar(dados)` + padrões de motor/modelo/effort) e execute pelo gateway: `executarChamada(id, dados)` no servidor; `window.api.ai.start({ chamada, params })` / `runJson` / `runText` / `iaChamadas.montar` no front. Assim o usuário pode sobrescrever o prompt em Configurações → IA. Checklist em `shared/prompts/README.md`.
 * **Versões de prompts:** Produção mantém **uma versão vigente por finalidade**; candidatas são desenvolvidas e avaliadas no laboratório; aprovada, a nova versão substitui a anterior em produção (sem seletor novo na interface); a aposentada fica no laboratório só se tiver uso experimental concreto e, de resto, no histórico Git, com os metadados de proveniência preservados em `shared/prompts/estudos/v2/fontes/PROVENIENCIA.json`. Mais de uma versão simultânea em produção só com finalidade funcional ou necessidade de compatibilidade justificada. Detalhes em `shared/prompts/README.md` ("Versões de prompts").
@@ -137,7 +140,7 @@ Nenhum dado pessoal real do usuário entra em commit, em **qualquer** módulo. N
 ## Git
 
 * Commits convencionais em pt-BR: `feat(projetos): …`, `fix(scripts): …`.
-* `dist-electron/` é versionado (o `TimeTracker.app` usa esse build). Atualize com `npm run build` num commit separado: `build: atualiza dist-electron`.
+* `dist-electron/` é gerado e fica fora do git: `npm run dev` e `npm run app:build` (usado por `npm run app:install`) o recriam.
 * `docs/screenshots/` contém dados pessoais e fica fora do git.
 
 ## Processo enxuto (vale para todo o rickOS; prevalece sobre exigências antigas de docs/backlogs)
@@ -161,6 +164,7 @@ App pessoal de um usuário só: o processo tem que ser proporcional. Priorize en
 * `docs/ia.md`: catálogo detalhado de features para brainstorm. Pode estar desatualizado; o código manda.
 * `docs/estudos.md`: módulo Estudos (arquitetura, Codex, repositório/Sincronizar, cenários, revisão dos prompts).
 * `docs/studies/LEARNING-ENGINE.md`: Estudo guiado (arquitetura, contratos, prompts congelados em `shared/prompts/estudos/v2/fontes/`, planejamento por fases); `docs/studies/HISTORICO-BENCHMARKS.md`: síntese das avaliações e uso do laboratório.
+* `docs/operacao/`: **Stable/Development, release, promoção e rollback** (`stable.md`), **backup e recuperação** (`backup.md`), **proteção contra agentes** (`agentes.md`).
 * `docs/banco-integridade-e-operacao.md`: integridade referencial, migrações (cópia automática), reparo de órfãos, transferência de tópico, backup e recuperação.
 * `docs/entretenimento.md`: módulo Entretenimento (modelo de dados, regras de progresso/ciclos/consumo, Visão geral, Livros, Histórico e estatísticas, Radar, limitações do Gemini).
 * `docs/passagens.md`: arquitetura, fontes e configuração do monitoramento de passagens.

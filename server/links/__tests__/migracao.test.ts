@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import initSqlJs, { type Database } from 'sql.js'
+import type { BancoSql } from '../../database/bancoSql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-mig-'))
 
@@ -46,7 +47,7 @@ async function bancoLegado(linhas: LinhaLegada[], extra = ''): Promise<Uint8Arra
   return bytes
 }
 
-function todas<T>(db: Database, sql: string, p: unknown[] = []): T[] {
+function todas<T>(db: Database | BancoSql, sql: string, p: unknown[] = []): T[] {
   const st = db.prepare(sql)
   st.bind(p as never)
   const out: T[] = []
@@ -55,7 +56,7 @@ function todas<T>(db: Database, sql: string, p: unknown[] = []): T[] {
   return out
 }
 
-async function abrirEm(bytes: Uint8Array | null): Promise<{ db: Database; dir: string }> {
+async function abrirEm(bytes: Uint8Array | null): Promise<{ db: BancoSql; dir: string }> {
   const { closeDb, getDb } = await import('../../database/db')
   const { setConfig } = await import('../../config')
   closeDb()
@@ -72,13 +73,19 @@ after(async () => {
 
 describe('migrações 50 a 52 — banco legado (2.000 links sintéticos)', () => {
   const origem = sinteticos(2000)
-  let db: Database
+  let db: BancoSql
   let dir: string
 
-  it('abre, migra e grava cópia pré-migração', async () => {
+  it('abre, migra até a versão-alvo e grava cópia pré-migração', async () => {
+    // Atualização de um banco v49: tem de chegar à versão-alvo do build (não a um número fixo, que envelhece a
+    // cada migração nova) passando pelas migrações 50–52, cujas colunas são conferidas abaixo.
+    const { VERSAO_ALVO } = await import('../../database/db')
+    assert.ok(VERSAO_ALVO >= 52, 'o build inclui as migrações de Links V2')
     ;({ db, dir } = await abrirEm(await bancoLegado(origem)))
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 52)
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('pre-migracao-v49-v52')), 'cópia pré-migração')
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], VERSAO_ALVO)
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v49-v${VERSAO_ALVO}-`)), 'cópia pré-migração')
+    const cols = todas<{ name: string }>(db, 'PRAGMA table_info(links)').map((c) => c.name)
+    for (const c of ['purpose', 'urlKey', 'importId', 'originGroup', 'recurrence', 'consumeState', 'queuePosition']) assert.ok(cols.includes(c), `coluna das migrações 50–52: ${c}`)
   })
 
   it('preserva url, título, checked, tags JSON, datas e ids', () => {
@@ -134,8 +141,9 @@ describe('migrações 50 a 52 — banco legado (2.000 links sintéticos)', () =>
 
 describe('migração v50 — outros cenários', () => {
   it('banco novo nasce na versão atual com as colunas', async () => {
+    const { VERSAO_ALVO } = await import('../../database/db')
     const { db } = await abrirEm(null)
-    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], 52)
+    assert.equal(db.exec('PRAGMA user_version')[0].values[0][0], VERSAO_ALVO)
     const cols = todas<{ name: string }>(db, 'PRAGMA table_info(links)').map((c) => c.name)
     for (const c of ['purpose', 'archivedAt', 'urlKey', 'searchText', 'openCount', 'categoryId', 'importId', 'originGroup', 'recurrence', 'consumeState', 'queuePosition']) assert.ok(cols.includes(c), c)
   })

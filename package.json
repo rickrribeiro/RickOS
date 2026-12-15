@@ -2,13 +2,16 @@
   "name": "time-tracker",
   "version": "1.0.0",
   "description": "RickOS — sistema pessoal local-first (desktop Electron + web/celular)",
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
   "main": "dist-electron/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "RICKOS_DEV_WEB=1 ELECTRON_RENDERER_URL=http://127.0.0.1:${RICKOS_WEB_PORT:-5320} concurrently -k -n server,web,desktop -c green,cyan,magenta \"tsx watch server/main.ts\" \"vite --config vite.web.config.ts\" \"electron-vite dev\"",
     "dev:web": "RICKOS_DEV_WEB=1 concurrently -k -n server,web -c green,cyan \"tsx watch server/main.ts\" \"vite --config vite.web.config.ts\"",
-    "build": "tsc && electron-vite build",
+    "build": "electron-vite build",
     "build:web": "vite build --config vite.web.config.ts && npm run build:server",
-    "build:server": "esbuild server/main.ts --bundle --platform=node --target=node18 --packages=external --format=cjs --outfile=dist-server/main.js",
+    "build:server": "esbuild server/main.ts --bundle --platform=node --target=node24 --packages=external --format=cjs --outfile=dist-server/main.js && esbuild scripts/backup.ts --bundle --platform=node --target=node24 --packages=external --format=cjs --outfile=dist-server/backup.js && esbuild scripts/ambiente.ts --bundle --platform=node --target=node24 --packages=external --format=cjs --outfile=dist-server/ambiente.js",
     "start": "node dist-server/main.js",
     "chave": "node bin/rickos-chave.mjs",
     "preview": "electron-vite preview",
@@ -19,7 +22,13 @@
     "web": "bash bin/rickos-web",
     "stop": "bash bin/rickos-stop",
     "chat-agent": "node bin/rickos-chat-agent.mjs",
+    "ambiente": "tsx scripts/ambiente.ts",
+    "bench:persistencia": "tsx scripts/bench/persistencia.ts",
+    "backup": "tsx scripts/backup.ts",
     "test": "tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/*.test.ts server/flights/__tests__/*.test.ts server/chats/__tests__/*.test.ts server/aiconv/__tests__/*.test.ts server/memory/__tests__/*.test.ts server/ia/__tests__/*.test.ts server/estudos/__tests__/*.test.ts server/entretenimento/__tests__/*.test.ts server/links/__tests__/*.test.ts",
+    "test:sqljs": "RICKOS_MOTOR_BANCO=sqljs npm test",
+    "test:nativo": "RICKOS_MOTOR_BANCO=nativo npm test",
+    "test:disco-cheio": "RICKOS_TESTE_DISCO_CHEIO=1 tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/disco-cheio-real.test.ts",
     "check:privacy": "node scripts/checar-privacidade.mjs",
     "memory:evals": "tsx server/memory/evals/run.ts",
     "estudos:evals": "tsx server/estudos/evals/run.ts",
@@ -28,33 +37,33 @@
     "beeper:down": "node bin/rickos-beeper-setup.mjs --down"
   },
   "dependencies": {
-    "@fastify/static": "^7.0.4",
+    "@fastify/static": "^11.0.0",
     "@google/genai": "^3.6.1",
-    "dompurify": "3.4.18",
-    "fastify": "^4.29.1",
+    "dompurify": "3.5.1",
+    "fastify": "^5.12.9",
     "mermaid": "12.3.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-pluggy-connect": "^2.12.0",
-    "sql.js": "^1.12.0",
     "zustand": "^4.5.2"
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
-    "@types/node": "^20.11.20",
+    "@types/node": "^24.19.5",
     "@types/react": "^18.2.57",
     "@types/react-dom": "^18.2.19",
     "@types/sql.js": "^1.4.9",
     "@vitejs/plugin-react": "^4.2.1",
     "concurrently": "^10.0.6",
-    "electron": "^29.4.6",
-    "electron-builder": "^24.13.3",
-    "electron-vite": "^2.0.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
     "playwright": "^1.65.0",
+    "sql.js": "^1.12.0",
     "tsx": "^4.23.15",
     "typescript": "^5.3.3",
-    "vite": "^5.1.4"
+    "vite": "^7.3.8"
   },
   "build": {
     "appId": "com.timetracker.app",
@@ -64,8 +73,8 @@
       "buildResources": "resources"
     },
     "files": [
-      "dist-electron",
-      "dist"
+      "dist-electron/**",
+      "!**/node_modules/**"
     ],
     "mac": {
       "icon": "resources/icon.png",

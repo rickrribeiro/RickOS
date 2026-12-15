@@ -20,7 +20,7 @@ import type { ItemClassificar } from '../../shared/prompts/links/classificar'
 import { ehFinalidade, type AprovacaoProposta, type CamposProposta, type EstimativaIa, type JobIa, type PropostaIa } from '../../shared/links/tipos'
 import { nomeKey, redigir } from '../../shared/links/url'
 import { agora, all, atualizar, criarCategoria, emBlocos, exec, listarCategorias, listarTags, obterVarios, ph, tx } from './repo'
-import { getDb } from '../database/db'
+import { conexao } from '../database/sql'
 
 export const TAMANHO_LOTE = 20
 export const MAX_ESCOPO = 500
@@ -232,7 +232,7 @@ export function estadoJob(jobId: string): JobIa | null {
 // ── propostas ────────────────────────────────────────────────────────────────
 
 export async function listarPropostas(): Promise<PropostaIa[]> {
-  const db = await getDb()
+  const db = await conexao()
   const linhas = all<{ id: number; linkId: number; fields: string; baseUpdatedAt: string; createdAt: string }>(
     db,
     "SELECT id, linkId, fields, baseUpdatedAt, createdAt FROM link_ai_proposals WHERE status = 'pending' ORDER BY id"
@@ -248,7 +248,7 @@ export async function listarPropostas(): Promise<PropostaIa[]> {
  * desde a sugestão, recusa — salvo `forcar` (confirmação explícita na interface).
  */
 export async function aprovar(propostaId: number, valores: AprovacaoProposta, opcoes: { forcar?: boolean } = {}): Promise<PropostaIa['link']> {
-  const db = await getDb()
+  const db = await conexao()
   const p = all<{ linkId: number; baseUpdatedAt: string; status: string }>(db, 'SELECT linkId, baseUpdatedAt, status FROM link_ai_proposals WHERE id = ?', [propostaId])[0]
   if (!p || p.status !== 'pending') throw new Error(tt('links.erro.dadosInvalidos'))
   const [atual] = await obterVarios([p.linkId])

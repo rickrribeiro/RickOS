@@ -1,12 +1,12 @@
 import type { MotorIa } from '../../../shared/prompts/definicao'
 import crypto from 'crypto'
-import type { Database } from 'sql.js'
 import { broadcast } from '../../events'
 import { executarChamada, montarChamada } from '../../ia/gateway'
 import { canonico, contratoExterno, type DadosV2, type IdContratoV2 } from '../../../shared/prompts/estudos/v2/base'
 import { exec, nowIso, one, read, StudyError, tx } from '../sql'
 import { AMBIENTE_V2, argsAmbienteV2 } from './ambiente'
 import { parseJson } from '../tutor'
+import { type Conexao } from '../../database/sql'
 
 /**
  * Executor do v2 (docs/studies/LEARNING-ENGINE.md §5):
@@ -99,11 +99,11 @@ export interface PedidoV2 {
   modelo?: string
   effort?: string
   /** Resultado já materializado para esta entrada (cache). */
-  cache?: (db: Database, inputHash: string) => string | null
+  cache?: (db: Conexao, inputHash: string) => string | null
   /** A versão alvo ainda é a corrente? (checado na transação de materialização). */
-  alvoValido: (db: Database) => boolean
+  alvoValido: (db: Conexao) => boolean
   /** Valida e grava (síncrono, dentro da transação). */
-  materializar: (db: Database, parsed: unknown, bruta: string, run: RunV2) => Materializacao
+  materializar: (db: Conexao, parsed: unknown, bruta: string, run: RunV2) => Materializacao
   /** Depois do commit (ex.: disparar a revisão automática de uma proposta nova). */
   depois?: (resultado: { run: RunV2; resultUid: string | null }) => Promise<void> | void
 }

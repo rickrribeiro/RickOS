@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { before, beforeEach, describe, it } from 'node:test'
+import * as camadaSql from '../../database/sql'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-links-imp-'))
 
@@ -24,8 +25,9 @@ before(async () => {
   motores.definirMotorDeTeste(() => ({ id: 'codex', async executar() { chamadasIa++; return '{}' } }))
 })
 beforeEach(async () => {
-  const d = await db.getDb()
-  for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
+  await camadaSql.tx((d) => {
+    for (const t of ['link_tag_map', 'link_projects', 'link_tags', 'links', 'link_categories', 'link_imports']) d.run(`DELETE FROM ${t}`)
+  })
 })
 
 type Resultado = Awaited<ReturnType<typeof imp.aplicar>>
@@ -122,27 +124,35 @@ describe('confirmação', () => {
     const p = await imp.previaDeTexto('https://example.com/f1')
     const id = req()
     const arq = db.dbFilePath()
-    fs.chmodSync(arq, 0o444)
+    const nativo = db.motorDoBanco() === 'nativo'
+    const antes = fs.readFileSync(arq)
+    // falha real: sql.js — pasta sem escrita (o temporário da gravação atômica falha, EACCES); nativo — banco somente
+    // leitura (SQLITE_READONLY; a transação é desfeita)
+    if (nativo) (await db.getDb()).run('PRAGMA query_only = 1')
+    else fs.chmodSync(path.dirname(arq), 0o500)
     try {
-      await assert.rejects(imp.aplicar(p.id, { reqId: id, destino: 'inbox' }), /EACCES|permission/i)
+      await assert.rejects(imp.aplicar(p.id, { reqId: id, destino: 'inbox' }), nativo ? /Persistência interrompida.*SQLITE_READONLY/ : /Persistência interrompida.*EACCES/)
     } finally {
-      fs.chmodSync(arq, 0o644)
+      fs.chmodSync(path.dirname(arq), 0o700)
     }
+    if (!nativo) assert.deepEqual(fs.readFileSync(arq), antes, 'o arquivo anterior ficou intacto')
+    // fail-stop: nada roda até a recuperação explícita, que volta ao último estado gravado
+    await assert.rejects(camadaSql.conexao(), /Persistência interrompida/)
+    db.recarregarDoArquivo()
     const r = ok(await imp.aplicar(p.id, { reqId: id, destino: 'inbox' }))
-    assert.equal(r.repetida, true)
     assert.equal(r.criados, 1)
     // está no arquivo de verdade
-    const initSqlJs = (await import('sql.js')).default
-    const SQL = await initSqlJs()
-    const noDisco = new SQL.Database(fs.readFileSync(arq))
-    assert.equal(noDisco.exec("SELECT count(*) FROM links WHERE url = 'https://example.com/f1'")[0].values[0][0], 1)
+    // conexão própria, somente leitura: vê o arquivo e, no nativo, o WAL — o que a próxima abertura veria
+    const { DatabaseSync } = await import('node:sqlite')
+    const noDisco = new DatabaseSync(arq, { readOnly: true })
+    assert.equal((noDisco.prepare("SELECT count(*) AS n FROM links WHERE url = 'https://example.com/f1'").get() as { n: number }).n, 1)
     noDisco.close()
   })
   it('link_imports guarda só metadados (sem URLs nem títulos)', async () => {
     const p = await imp.previaDeTexto('https://example.com/segredo-sintetico | Título sintético secreto')
     ok(await imp.aplicar(p.id, { reqId: req(), destino: 'inbox' }))
-    const d = await db.getDb()
-    const linha = JSON.stringify(d.exec('SELECT * FROM link_imports')[0].values)
+    const d = await camadaSql.conexao()
+    const linha = JSON.stringify(d.all('SELECT * FROM link_imports').map((r) => Object.values(r)))
     assert.ok(!linha.includes('segredo-sintetico') && !linha.includes('secreto'))
   })
 })
@@ -182,8 +192,9 @@ describe('formatos e grupos', () => {
     ok(await imp.aplicar(p1.id, { reqId: req(), destino: 'inbox' }))
     assert.equal((await repo.listarCategorias()).length, 0, 'sem restaurar: nada criado')
     assert.ok((await repo.listar({ arquivados: 'todos' })).itens.every((l) => l.purpose === 'inbox' && !l.archivedAt))
-    const d = await db.getDb()
-    for (const t of ['link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+    await camadaSql.tx((d) => {
+      for (const t of ['link_tag_map', 'link_tags', 'links', 'link_categories']) d.run(`DELETE FROM ${t}`)
+    })
     const p2 = await imp.previaDeTexto(fx('amostra-rickos.json'))
     ok(await imp.aplicar(p2.id, { reqId: req(), destino: 'inbox', restaurarJson: true }))
     const todos = await repo.listar({ arquivados: 'todos' }, 'titulo')
