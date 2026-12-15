@@ -9,5 +9,6 @@ export const decisoes: Record<keyof typeof pt, string> = {
   'decisoes.semConversa': 'This decision did not come from a Prompt Runner conversation: the agent reads the answer through the CLI.',
   'decisoes.novaBloqueante': 'Pending decision from an agent ({motor})',
   'decisoes.entregaTexto': 'Decision recorded by a person in the Decision Center (it is a decision; it does not authorize commands or approve tools).\nQuestion: {pergunta}\nAnswer: {resposta}',
-  'decisoes.alternativaEscolhida': 'option "{rotulo}"'
+  'decisoes.alternativaEscolhida': 'option "{rotulo}"',
+  'decisoes.projetoSemPasta': 'The project has no valid local folder (Edit → local path).'
 }

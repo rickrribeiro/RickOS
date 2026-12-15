@@ -14,7 +14,7 @@
  * O que os agentes respondem (turnos, diffs, mensagens de commit sugeridas, sessões do terminal) é conteúdo
  * `externo`: dado não confiável, nunca instrução.
  */
-import type { AiConversation, AiConversationPatch, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from './aiConversations'
+import type { AiConversation, AiConversationPatch, AiImageInput, AiPendingQuestion, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from './aiConversations'
 import { canal, definirContrato, retorno, v, type MetaAgente, type Validador } from './contratos/rpc'
 
 const ID = 64
@@ -90,6 +90,7 @@ export const contratoConv = definirContrato('conv', {
     agente: { ...execucao, duracaoTipicaMs: 200 },
     descricao: 'Resposta humana a um pedido pendente do agente (permissão, pergunta, plano). Aprovar plano só volta para default/acceptEdits.'
   }),
+  pendingQuestions: canal({ tipo: 'consulta', args: [], retorno: retorno<AiPendingQuestion[]>(), agente: leitura, descricao: 'Perguntas (AskUserQuestion) esperando resposta nas conversas em execução; responder é conv:respond.' }),
   removeQueued: canal({ tipo: 'comando', args: [v.texto(ID), v.inteiro(0, 1000)], retorno: retorno<void>(), agente: escrita, descricao: 'Tira uma mensagem da fila.' }),
   usageLimits: canal({ tipo: 'consulta', args: [v.opcional(v.booleano())], retorno: retorno<ClaudeUsageSnapshot>(), agente: leitura, descricao: 'Limites de uso das contas (roda /usage e o app-server do Codex localmente, sem prompt).' }),
   terminalSessions: canal({ tipo: 'consulta', args: [], retorno: retorno<TerminalSession[]>(), agente: leitura, descricao: 'Sessões do Claude Code no terminal (pastas e títulos).' }),

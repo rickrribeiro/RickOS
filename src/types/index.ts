@@ -5,7 +5,7 @@ import type { ChatsApi } from '../modules/chats/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
 export type { FinanceRule, FinanceRuleSuggestion, InvestmentGroupDef } from '../../shared/finance'
-import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
+import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPendingQuestion, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
 import type { StayFavorite, StayWatch, StayPricePoint, StaySearchHistory } from '../modules/travel-stays/types'
 
 import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard, StudyQuizAttempt, StudyIoResult } from '../../shared/estudos'
@@ -260,6 +260,7 @@ declare global {
         markSeen: (id: string) => Promise<boolean>
         slashCommands: (id: string | null, projectId?: number | null) => Promise<SlashCommandInfo[]>
         respond: (id: string, requestId: string, response: AiPromptResponse) => Promise<boolean>
+        pendingQuestions: () => Promise<AiPendingQuestion[]>
         removeQueued: (id: string, index: number) => Promise<void>
         usageLimits: (refresh?: boolean) => Promise<ClaudeUsageSnapshot>
         terminalSessions: () => Promise<TerminalSession[]>

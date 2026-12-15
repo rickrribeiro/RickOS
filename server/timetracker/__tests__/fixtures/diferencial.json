@@ -75,6 +75,22 @@
     "linhas": 2,
     "sha256": "6bd13d45206980d13530cc8d1b8f34ea41e1bd0d24e8ff976dbfd04a59191769"
   },
+  "dec_decisoes": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dec_eventos": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dec_resultados": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dec_sessoes": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
   "ent_ai_queries": {
     "linhas": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -501,7 +517,7 @@
   },
   "tasks": {
     "linhas": 5,
-    "sha256": "2ed75ee147485a2982ab7a8a8958125be0bc33c3458fb33575c064d24e9b3207"
+    "sha256": "d6b4161a62f39dcf13052797787906563b8c4fb1c40590bc336bafe2e7f8573c"
   },
   "todos": {
     "linhas": 0,
@@ -537,6 +553,6 @@
   },
   "__leituras": {
     "linhas": 10,
-    "sha256": "bd1d5c33003b72c60f5a86412602db7bcb84aaa654758e6f0415dbf7b2592b4f"
+    "sha256": "b4e4bf726387be122ee453b95f2373ee846d0760a98455389d25a3a9a207226d"
   }
 }

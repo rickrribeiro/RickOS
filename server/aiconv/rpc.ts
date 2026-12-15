@@ -303,6 +303,14 @@ export function registerAiConvRpc(handle: Handle, deps: AiConvDeps): void {
 
     respond: (id, requestId, response) => runner.respond(id, requestId, response),
 
+    pendingQuestions: async () =>
+      Promise.all(
+        runner.perguntasPendentes().map(async (q) => {
+          const c = await repo.getConversation(q.conversationId)
+          return { conversationId: q.conversationId, requestId: q.requestId, title: c?.title ?? '', projectId: c?.projectId ?? null, questions: q.questions, since: new Date(q.desde).toISOString() }
+        })
+      ),
+
     removeQueued: (id, index) => runner.removeQueued(id, index),
 
     // ── Limites de uso (/usage) ──

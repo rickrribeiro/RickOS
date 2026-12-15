@@ -74,7 +74,7 @@ export async function deleteTag(id: number): Promise<void> {
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
 const TASK_WITH_TAG_SQL = `
-  SELECT t.id, t.title, t.tagId, t.secondaryTagId, t.startTime, t.endTime, t.studyNodeId,
+  SELECT t.id, t.title, t.tagId, t.secondaryTagId, t.startTime, t.endTime, t.studyNodeId, t.isAutonomousAI,
          COALESCE(t.projectId, tg.projectId) as projectId, pj.name as projectName, pj.color as projectColor,
          tg.name as tagName, tg.color as tagColor, tg.isProductive as tagIsProductive,
          stg.name as secondaryTagName, stg.color as secondaryTagColor,
@@ -133,20 +133,23 @@ export async function createTask(
   startTime: string,
   endTime: string | null = null,
   studyNodeId: number | null = null,
-  projectId: number | null = null
+  projectId: number | null = null,
+  isAutonomousAI = false
 ): Promise<DbTask> {
   const db = await conexao()
-  run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+  const modo = isAutonomousAI ? 1 : 0
+  run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
     title,
     tagId,
     secondaryTagId,
     startTime,
     endTime,
     studyNodeId,
-    projectId
+    projectId,
+    modo
   ])
   const id = lastInsertId(db)
-  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId }
+  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI: modo }
 }
 
 /** Fusão de projetos (Projetos, na transação dela): tarefas cronometradas e tags do projeto `de` passam a `para`. */
@@ -177,7 +180,38 @@ export async function startTask(
       studyNodeId,
       projectId
     ])
-    return { id: lastInsertId(db), title, tagId, secondaryTagId, startTime, endTime: null, studyNodeId, projectId }
+    return { id: lastInsertId(db), title, tagId, secondaryTagId, startTime, endTime: null, studyNodeId, projectId, isAutonomousAI: 0 }
+  })
+}
+
+const TASK_COLS = 'id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI'
+
+/**
+ * Alterna o modo de execução da tarefa rodando (trabalho ativo ⇄ IA rodando): encerra o intervalo atual e abre outro
+ * com a mesma atividade (título, tags, estudo, projeto) e só o modo invertido, no MESMO instante (sem lacuna nem
+ * sobreposição). Uma transação: se a criação falhar, a anterior continua rodando.
+ *
+ * `expectedId` é a tarefa que o cliente via rodando. Se ela não é mais a rodando (clique repetido, outra aba já
+ * alternou ou parou), nada muda e volta null. Relógio do cliente adiantado no início: o fim nunca fica antes do início
+ * (o intervalo antigo fica com duração zero).
+ */
+export async function toggleAutonomousAI(expectedId: number, at: string): Promise<DbTask | null> {
+  return tx((db) => {
+    const atual = getOne<DbTask>(db, `SELECT ${TASK_COLS} FROM tasks WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1`)
+    if (!atual || atual.id !== expectedId) return null
+    const instante = Date.parse(at) < Date.parse(atual.startTime) ? atual.startTime : at
+    const modo = atual.isAutonomousAI ? 0 : 1
+    run(db, 'UPDATE tasks SET endTime = ? WHERE endTime IS NULL', [instante]) // "no máximo uma ativa", como em startTask
+    run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)', [
+      atual.title,
+      atual.tagId,
+      atual.secondaryTagId,
+      instante,
+      atual.studyNodeId,
+      atual.projectId ?? null,
+      modo
+    ])
+    return { ...atual, id: lastInsertId(db), startTime: instante, endTime: null, isAutonomousAI: modo }
   })
 }
 
@@ -203,16 +237,19 @@ export async function updateTask(
   tagId: number | null,
   secondaryTagId: number | null,
   startTime: string,
-  endTime: string | null
+  endTime: string | null,
+  isAutonomousAI?: boolean
 ): Promise<DbTask> {
   const db = await conexao()
+  const modo = isAutonomousAI === undefined ? null : isAutonomousAI ? 1 : 0
   run(
     db,
-    'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ? WHERE id = ?',
-    [title, tagId, secondaryTagId, startTime, endTime, id]
+    'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ?, isAutonomousAI = COALESCE(?, isAutonomousAI) WHERE id = ?',
+    [title, tagId, secondaryTagId, startTime, endTime, modo, id]
   )
-  // studyNodeId e projectId ficam como estavam (o UPDATE não os toca) e voltam no retorno, que é um Task completo
-  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId FROM tasks WHERE id = ?', [id])!
+  // studyNodeId e projectId ficam como estavam (o UPDATE não os toca), assim como o modo quando omitido (arrastar na
+  // linha do tempo), e voltam no retorno, que é um Task completo
+  return getOne<DbTask>(db, `SELECT ${TASK_COLS} FROM tasks WHERE id = ?`, [id])!
 }
 
 export async function stopTask(id: number, endTime: string): Promise<void> {
@@ -246,9 +283,9 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
   // startDate/endDate are UTC ISO instants; buckets are LOCAL calendar days, so
   // grouping has to happen in JS (substr on an ISO string would bucket by UTC day
   // and leak the neighbouring month's days into the range).
-  const rows = getAll<{ startTime: string; endTime: string | null; isProductive: number | null }>(
+  const rows = getAll<{ startTime: string; endTime: string | null; isProductive: number | null; isAutonomousAI: number }>(
     db,
-    `SELECT t.startTime, t.endTime, tg.isProductive
+    `SELECT t.startTime, t.endTime, tg.isProductive, t.isAutonomousAI
      FROM tasks t
      LEFT JOIN tags tg ON t.tagId = tg.id
      WHERE t.startTime >= ? AND t.startTime < ?`,
@@ -268,6 +305,7 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
         productiveMinutes: 0,
         semiProductiveMinutes: 0,
         productiveErosMinutes: 0,
+        autonomousAIMinutes: 0,
         isWorkDay: 0
       }
       byDate.set(date, entry)
@@ -284,7 +322,9 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
       (new Date(row.endTime).getTime() - new Date(row.startTime).getTime()) / 60000
     )
     entry.totalMinutes += minutes
-    if (row.isProductive === 1) entry.productiveMinutes += minutes
+    // IA rodando entra no total, mas não nas faixas de produtividade (esforço humano)
+    if (row.isAutonomousAI) entry.autonomousAIMinutes += minutes
+    else if (row.isProductive === 1) entry.productiveMinutes += minutes
     else if (row.isProductive === 2) entry.semiProductiveMinutes += minutes
     else if (row.isProductive === 3) entry.productiveErosMinutes += minutes
   }

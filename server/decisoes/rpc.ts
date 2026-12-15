@@ -8,6 +8,7 @@ import { projetoDaPasta } from '../projetos/publico'
 import { chamadaRemota } from '../seguranca'
 import { cancelar, consultar, encerrar, entregar, exigirPessoa, listar, responder, sessoesAguardandoDecisao, solicitar } from './decisoes'
 import { listarResultados, registrarResultado, sessoesValidando } from './resultados'
+import { configurarProjeto, hooksDoProjeto, removerDoProjeto } from './projeto'
 import { ativarCredenciais, credenciaisAtivas, revogarCredenciais } from './credenciais'
 import { instanciaLocal, paraInterface, registrarEvento, sessoes, type Correlacao } from './observacao'
 
@@ -115,6 +116,9 @@ export function registerDecisoesRpc(handle: Handle): void {
     entregar: (id) => entregar(id),
     credenciais: () => ({ ativas: credenciaisAtivas() }),
     ativarCredenciais: () => ativarCredenciais(),
-    revogarCredenciais: () => revogarCredenciais()
+    revogarCredenciais: () => revogarCredenciais(),
+    hooksDoProjeto: (id) => hooksDoProjeto(id),
+    configurarProjeto: (id) => configurarProjeto(id),
+    removerDoProjeto: (id) => removerDoProjeto(id)
   })
 }

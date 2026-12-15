@@ -13,6 +13,7 @@ import { CycleModal } from '../components/CycleModal'
 import { ChangelogModal } from '../components/ChangelogModal'
 import { DelegateModal, DelegationsPanel } from '../components/Delegations'
 import { ScheduleEditor } from '../components/ScheduleEditor'
+import { HooksDaCentral } from '../components/HooksDaCentral'
 import { EVENT_LABEL, PULSE, SIZES, STATUSES, areaLabel, fmtDate, fmtMinutes, isClosed, stageLabel, statusDef } from '../lib/constants'
 import { projectContext, runJson, runText } from '../lib/ai'
 import { repoFromUrl } from '../store/githubStore'
@@ -790,6 +791,7 @@ export function ProjectDetailPage(): React.ReactElement {
                   {tr('projects.gerenciarBranches')}
                 </button>
               </div>
+              <HooksDaCentral projetoId={project.id} />
               {wsRepos.length > 0 && (
                 <>
                   <h3 className="ph-section-title">{tr('projects.repositorios2')} <span className="kanban-count">{wsRepos.length}</span></h3>

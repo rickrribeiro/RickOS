@@ -707,5 +707,15 @@ export const projects = {
   'projects.timer.withTag': 'Inicia o timer com a tag {names}',
   'projects.timer.noTag': 'Inicia o timer sem tag',
   'projects.timer.auto': ' (automático — configure em ✏️ Editar)',
-  'projects.prCriada': 'PR criada: {url}'
+  'projects.prCriada': 'PR criada: {url}',
+  'projects.hooksCentral.titulo': 'Central de Decisões',
+  'projects.hooksCentral.explicacao': 'Hooks de projeto que mostram as sessões do Claude Code e do Codex desta pasta na Central de Decisões. Ficam fora do git (.git/info/exclude) e não mexem nos seus outros hooks.',
+  'projects.hooksCentral.instalado': 'configurado',
+  'projects.hooksCentral.ausente': 'não configurado',
+  'projects.hooksCentral.versionado': 'versionado no repositório (não alterado)',
+  'projects.hooksCentral.invalido': 'JSON inválido (não alterado)',
+  'projects.hooksCentral.codexConfianca': 'No Codex, aprove os hooks do projeto em /hooks na próxima sessão.',
+  'projects.hooksCentral.configurar': 'Configurar no projeto',
+  'projects.hooksCentral.atualizar': 'Atualizar hooks',
+  'projects.hooksCentral.remover': 'Remover do projeto'
 }

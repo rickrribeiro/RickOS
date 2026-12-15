@@ -91,8 +91,9 @@ outra frente de desenvolvimento, compare o conjunto, não só o número.
 | `decisoes:0002-decisoes` | v55 | 6B.2 | `v54-v55` |
 | `decisoes:0003-resultados` | v56 | 6B | `v55-v56` |
 | `automacoes:0001-estado-dos-agendados` | v57 | 6E.1 | `v56-v57`; só `ALTER TABLE scheduled_jobs ADD COLUMN` (4 colunas nulas), sem mudança de dados |
+| `timetracker:0001-modo-ia-autonoma` | v58 | Time Tracker (IA rodando) | `v57-v58`; só `ALTER TABLE tasks ADD COLUMN isAutonomousAI INTEGER NOT NULL DEFAULT 0`, linhas antigas = trabalho ativo |
 
-Um Stable em v53 promovido para um release com as quatro passa direto com `--autorizar-migracao v53-v57`.
+Um Stable em v53 promovido para um release com as cinco passa direto com `--autorizar-migracao v53-v58`.
 
 ## Limites conhecidos
 

@@ -4,8 +4,7 @@
  */
 
 .mobile-menu-btn,
-.nav-scrim,
-.mobile-switch-toggle {
+.nav-scrim {
   display: none;
 }
 
@@ -144,7 +143,7 @@
     padding-right: 12px !important;
   }
 
-  /* active task bar: compact row (title · timer · Trocar · Stop), switch form collapsible */
+  /* active task bar: compact rows (title · timer, then mode · Stop · Pomodoro) */
   .active-task-bar {
     flex-wrap: wrap;
     row-gap: 10px;
@@ -161,19 +160,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .active-task-bar.has-active .mobile-switch-toggle {
-    display: inline-flex;
-  }
   .active-task-controls {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
     flex-wrap: wrap;
-  }
-  .active-task-bar.has-active:not(.switch-open) .active-task-controls .task-input-row,
-  .active-task-bar.has-active:not(.switch-open) .pomodoro-widget {
-    display: none;
-  }
-  .active-task-bar.has-active:not(.switch-open) .active-task-controls {
-    flex: 0 0 auto;
   }
   .task-input-row {
     flex-wrap: wrap;

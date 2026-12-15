@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { ConfiguracaoDaCentral, DecisaoParaInterface, ResultadoParaInterface, SessaoObservada } from '../../../../shared/decisoes/contrato'
+import type { AiPendingQuestion } from '../../../../shared/aiConversations'
 import { fmtDateTime, t, type MessageKey } from '../../../i18n'
+import { PerguntasDoRunner } from '../components/PerguntasDoRunner'
 import '../decisoes.css'
 
 /**
@@ -20,6 +22,7 @@ export function DecisoesPage(): React.ReactElement {
   const api = window.api.decisoes
   const [aba, setAba] = useState<Aba>('pendentes')
   const [pendentes, setPendentes] = useState<DecisaoParaInterface[]>([])
+  const [perguntas, setPerguntas] = useState<AiPendingQuestion[]>([])
   const [historico, setHistorico] = useState<DecisaoParaInterface[]>([])
   const [sessoes, setSessoes] = useState<SessaoObservada[]>([])
   const [resultados, setResultados] = useState<ResultadoParaInterface[]>([])
@@ -28,8 +31,9 @@ export function DecisoesPage(): React.ReactElement {
 
   const carregar = useCallback(async () => {
     try {
-      const [p, h, s, r] = await Promise.all([api.pendentes(), api.historico(), api.sessoes(), api.resultados()])
+      const [p, h, s, r, q] = await Promise.all([api.pendentes(), api.historico(), api.sessoes(), api.resultados(), window.api.conv.pendingQuestions().catch(() => [])])
       setPendentes(p)
+      setPerguntas(q)
       setHistorico(h)
       setSessoes(s)
       setResultados(r)
@@ -44,17 +48,21 @@ export function DecisoesPage(): React.ReactElement {
   useEffect(() => {
     void carregar()
     let timer: ReturnType<typeof setTimeout> | null = null
-    const off = api.onUpdate(() => {
+    const recarregar = (): void => {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => void carregar(), 150)
-    })
+    }
+    const off = api.onUpdate(recarregar)
+    // perguntas do Prompt Runner: chegam e somem com as atualizações das conversas
+    const offConv = window.api.conv.onUpdate(recarregar)
     return () => {
       off()
+      offConv()
       if (timer) clearTimeout(timer)
     }
   }, [api, carregar])
 
-  const contagem: Record<Aba, number> = { pendentes: pendentes.length, sessoes: sessoes.length, resultados: resultados.length, historico: historico.length }
+  const contagem: Record<Aba, number> = { pendentes: pendentes.length + perguntas.length, sessoes: sessoes.length, resultados: resultados.length, historico: historico.length }
 
   return (
     <div className="module-page dec-pagina">
@@ -82,7 +90,10 @@ export function DecisoesPage(): React.ReactElement {
       ) : carregando ? (
         <div className="dec-estado">{t('decisoes.carregando')}</div>
       ) : aba === 'pendentes' ? (
-        <Lista itens={pendentes} vazio="decisoes.vazio.pendentes" aoMudar={carregar} />
+        <>
+          <PerguntasDoRunner itens={perguntas} aoMudar={carregar} />
+          {(pendentes.length > 0 || perguntas.length === 0) && <Lista itens={pendentes} vazio="decisoes.vazio.pendentes" aoMudar={carregar} />}
+        </>
       ) : aba === 'historico' ? (
         <Lista itens={historico} vazio="decisoes.vazio.historico" aoMudar={carregar} />
       ) : aba === 'sessoes' ? (

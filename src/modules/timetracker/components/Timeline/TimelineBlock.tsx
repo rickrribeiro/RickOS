@@ -100,11 +100,12 @@ export function TimelineBlock({
 
   return (
     <div
-      className={`timeline-block ${selected ? 'selected' : ''}`}
+      className={`timeline-block ${selected ? 'selected' : ''} ${task.isAutonomousAI ? 'ai-mode' : ''}`}
+      title={task.isAutonomousAI ? t('timetracker.iaRodando') : undefined}
       style={{
         top,
         height,
-        background: color,
+        backgroundColor: color,
         opacity: task.endTime ? 1 : 0.9
       }}
       onClick={onClick}
@@ -113,6 +114,7 @@ export function TimelineBlock({
       <div className="timeline-block-content">
         {height > 20 && (
           <div className="timeline-block-title">
+            {task.isAutonomousAI === 1 && <span aria-label={t('timetracker.iaRodando')}>🤖 </span>}
             {task.studyNodeId != null && <span title={task.studyTopicName ? t('timetracker.estudo2', { studyTopicName: task.studyTopicName }) : t('timetracker.estudo3')}>📖 </span>}
             {task.title}
           </div>

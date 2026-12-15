@@ -707,5 +707,15 @@ export const projects = {
   'projects.decisoesERegistros': 'Decisions and records',
   'projects.nadaRegistrado': 'Nothing recorded.',
   'projects.sessoesNoTimer': 'Timer sessions',
-  'projects.semSessoesUseTrabalharNisso': 'No sessions. Use “▶ Work on this”.'
+  'projects.semSessoesUseTrabalharNisso': 'No sessions. Use “▶ Work on this”.',
+  'projects.hooksCentral.titulo': 'Decision Center',
+  'projects.hooksCentral.explicacao': 'Project hooks that show the Claude Code and Codex sessions of this folder in the Decision Center. They stay out of git (.git/info/exclude) and leave your other hooks alone.',
+  'projects.hooksCentral.instalado': 'configured',
+  'projects.hooksCentral.ausente': 'not configured',
+  'projects.hooksCentral.versionado': 'tracked by the repository (left unchanged)',
+  'projects.hooksCentral.invalido': 'invalid JSON (left unchanged)',
+  'projects.hooksCentral.codexConfianca': 'In Codex, approve the project hooks with /hooks in the next session.',
+  'projects.hooksCentral.configurar': 'Set up in project',
+  'projects.hooksCentral.atualizar': 'Update hooks',
+  'projects.hooksCentral.remover': 'Remove from project'
 }

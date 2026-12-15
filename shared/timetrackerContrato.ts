@@ -40,14 +40,27 @@ export const contratoTasks = definirContrato('tasks', {
   }),
   setProject: canal({ tipo: 'comando', args: [v.id(), v.anulavel(v.id())], retorno: retorno<void>(), agente: escrita, descricao: 'Vincula a tarefa a um projeto (null desvincula).' }),
   stop: canal({ tipo: 'comando', args: [v.id(), v.opcional(v.texto(DATA))], retorno: retorno<void>(), agente: escrita, descricao: 'Para a tarefa (fim informado ou agora).' }),
-  update: canal({ tipo: 'comando', args: [v.id(), v.texto(TITULO), tagOuNada, tagOuNada, v.texto(DATA), v.anulavel(v.texto(DATA))], retorno: retorno<Task>(), agente: escrita, descricao: 'Edita título, tags e horários (nó de estudo e projeto ficam).' }),
+  toggleAutonomousAI: canal({
+    tipo: 'comando',
+    args: [v.id()],
+    retorno: retorno<Task | null>(),
+    agente: escrita,
+    descricao: 'Alterna o modo da tarefa rodando (trabalho ativo ⇄ IA rodando): encerra o intervalo e abre outro igual com o modo invertido, no mesmo instante. Null se o id já não é a tarefa rodando (nada muda).'
+  }),
+  update: canal({
+    tipo: 'comando',
+    args: [v.id(), v.texto(TITULO), tagOuNada, tagOuNada, v.texto(DATA), v.anulavel(v.texto(DATA)), v.opcional(v.booleano())],
+    retorno: retorno<Task>(),
+    agente: escrita,
+    descricao: 'Edita título, tags, horários e, se informado, o modo (IA rodando ou trabalho ativo); nó de estudo e projeto ficam.'
+  }),
   delete: canal({ tipo: 'comando', args: [v.id()], retorno: retorno<void>(), agente: exclusao, descricao: 'Exclui a tarefa.' }),
   add: canal({
     tipo: 'comando',
-    args: [v.texto(TITULO), tagOuNada, tagOuNada, v.texto(DATA), v.anulavel(v.texto(DATA)), v.opcional(v.id())],
+    args: [v.texto(TITULO), tagOuNada, tagOuNada, v.texto(DATA), v.anulavel(v.texto(DATA)), v.opcional(v.id()), v.opcional(v.booleano())],
     retorno: retorno<Task>(),
     agente: escrita,
-    descricao: 'Registra uma tarefa com horários informados (sem parar as que rodam).'
+    descricao: 'Registra uma tarefa com horários informados (sem parar as que rodam); modo opcional (padrão: trabalho ativo).'
   }),
   stopAll: canal({ tipo: 'comando', args: [v.texto(DATA)], retorno: retorno<void>(), agente: escrita, descricao: 'Para todas as tarefas rodando.' }),
   studyHours: canal({ tipo: 'consulta', args: [], retorno: retorno<StudyTopicHours[]>(), agente: leitura, descricao: 'Minutos focados por tópico de estudo.' })

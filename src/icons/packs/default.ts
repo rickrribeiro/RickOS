@@ -19,6 +19,8 @@ export const DEFAULT_ICONS = {
   tasks: '📋',
   tags: '🏷',
   stats: '📊',
+  'ai-running': '🤖', // tarefa rodando com a IA sozinha (Deixar IA rodando)
+  'active-work': '🧑‍💻', // de volta ao trabalho ativo (Retomar trabalho)
   // Organização
   organization: '🗂',
   inbox: '📥',

@@ -6,6 +6,7 @@ import { projetoFechado, useProjetos } from '../../../_shared/projetos'
 import { useUIStore } from '../../../../store/uiStore'
 import { t as tr } from '../../../../i18n'
 import { emSegundoPlano } from '../../../../utils/segundoPlano'
+import { Icon } from '../../../../icons/Icon'
 
 function formatDuration(startTime: string): string {
   const diff = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)
@@ -22,7 +23,7 @@ interface StudyOption {
 }
 
 export function ActiveTask(): React.ReactElement {
-  const { activeTask, startTask, stopActiveTask, switchTask } = useTaskStore()
+  const { activeTask, startTask, stopActiveTask, toggleAutonomousAI, togglingMode } = useTaskStore()
   const { tags } = useTagStore()
   const [timer, setTimer] = useState('')
   const [newTitle, setNewTitle] = useState('')
@@ -35,8 +36,7 @@ export function ActiveTask(): React.ReactElement {
   const openProjects = projects.filter((p) => !projetoFechado(p))
   const [studyOptions, setStudyOptions] = useState<StudyOption[]>([])
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
-  // Phone: the switch form is collapsed behind a "Trocar" button (CSS < 900px only).
-  const [switchOpen, setSwitchOpen] = useState(false)
+  const aiRunning = activeTask?.isAutonomousAI === 1
 
   // One option per study topic. The session still links to a node (tasks.studyNodeId): the
   // topic's first top-level node, so the time counts toward the topic like before.
@@ -82,27 +82,23 @@ export function ActiveTask(): React.ReactElement {
     setNewProjectId(null)
   }
 
-  const handleSwitch = async () => {
-    if (!newTitle.trim()) return
-    await switchTask(newTitle.trim(), newTagId, newSecondaryTagId, newStudyNodeId, newProjectId)
-    setNewTitle('')
-    setNewProjectId(null)
-    setSwitchOpen(false)
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !activeTask) emSegundoPlano(handleStart())
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      if (activeTask) emSegundoPlano(handleSwitch())
-      else emSegundoPlano(handleStart())
-    }
-  }
+  const modeLabel = aiRunning ? tr('timetracker.iaRodando') : tr('timetracker.trabalhoAtivo')
 
   return (
-    <div className={`active-task-bar ${switchOpen ? 'switch-open' : ''} ${activeTask ? 'has-active' : ''}`}>
+    <div className={`active-task-bar ${activeTask ? 'has-active' : ''} ${aiRunning ? 'ai-mode' : ''}`}>
       {activeTask ? (
         <>
           <div className="active-task-info">
-            <div className="active-task-dot" />
+            <div className="active-task-dot" role="img" aria-label={modeLabel} title={modeLabel} />
+            {aiRunning && (
+              <span className="active-task-mode">
+                <Icon name="ai-running" /> {modeLabel}
+              </span>
+            )}
             <span className="active-task-title">{activeTask.title}</span>
             {activeTask.studyTopicName && (
               <span className="active-task-tag" style={{ background: activeTask.studyTopicColor || '#6366f1' }} title={activeTask.studyNodeTitle || ''}>
@@ -138,61 +134,17 @@ export function ActiveTask(): React.ReactElement {
               )}
             </div>
           </div>
-          <div className="active-task-timer">{timer}</div>
-          <button
-            className="btn btn-secondary btn-sm mobile-switch-toggle"
-            onClick={() => setSwitchOpen((v) => !v)}
-            aria-expanded={switchOpen}
-          >
-            {switchOpen ? '✕' : tr('timetracker.trocar')}
-          </button>
+          <div className="active-task-timer" title={modeLabel}>{timer}</div>
           <div className="active-task-controls">
-            <div className="task-input-row">
-              <input
-                type="text"
-                placeholder={tr('timetracker.switchTo')}
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                onKeyDown={handleKeyDown}
-              />
-              <select
-                value={newTagId ?? ''}
-                onChange={(e) => setNewTagId(e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">{tr('timetracker.tag1')}</option>
-                {tags.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-              <select
-                value={newSecondaryTagId ?? ''}
-                onChange={(e) => setNewSecondaryTagId(e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">{tr('timetracker.tag2')}</option>
-                {tags.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-              {studyOptions.length > 0 && (
-                <select value={newStudyNodeId ?? ''} onChange={(e) => setNewStudyNodeId(e.target.value ? Number(e.target.value) : null)} title={tr('timetracker.vincularAUmEstudo')}>
-                  <option value="">{tr('timetracker.estudo')}</option>
-                  {studyOptions.map((o) => (
-                    <option key={o.id} value={o.id}>{o.label}</option>
-                  ))}
-                </select>
-              )}
-              {openProjects.length > 0 && (
-                <select value={newProjectId ?? ''} onChange={(e) => setNewProjectId(e.target.value ? Number(e.target.value) : null)} title={tr('timetracker.vincularAUmProjetoConta')} style={{ minWidth: 0, width: 120 }}>
-                  <option value="">{tr('timetracker.projeto')}</option>
-                  {openProjects.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-              )}
-              <button className="btn btn-primary" onClick={handleSwitch}>
-                {tr('timetracker.switch')}
-              </button>
-            </div>
+            <button
+              className="btn btn-secondary active-task-mode-btn"
+              onClick={() => emSegundoPlano(toggleAutonomousAI())}
+              disabled={togglingMode}
+              aria-pressed={aiRunning}
+              title={aiRunning ? tr('timetracker.retomarTrabalhoDica') : tr('timetracker.deixarIaRodandoDica')}
+            >
+              <Icon name={aiRunning ? 'active-work' : 'ai-running'} /> {aiRunning ? tr('timetracker.retomarTrabalho') : tr('timetracker.deixarIaRodando')}
+            </button>
             <button className="btn btn-danger" onClick={stopActiveTask}>
               {tr('timetracker.stop')}
             </button>

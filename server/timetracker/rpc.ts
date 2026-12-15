@@ -21,9 +21,12 @@ export function registerTimetrackerRpc(handle: Handle): void {
       const now = endTime || new Date().toISOString()
       await repo.stopTask(id, now)
     },
-    update: (id, title, tagId, secondaryTagId, startTime, endTime) => repo.updateTask(id, title, tagId, secondaryTagId, startTime, endTime),
+    // o instante da alternância é capturado uma vez, no servidor, e serve de fim de um intervalo e início do outro
+    toggleAutonomousAI: (id) => repo.toggleAutonomousAI(id, new Date().toISOString()),
+    update: (id, title, tagId, secondaryTagId, startTime, endTime, isAutonomousAI) => repo.updateTask(id, title, tagId, secondaryTagId, startTime, endTime, isAutonomousAI),
     delete: (id) => repo.deleteTask(id),
-    add: (title, tagId, secondaryTagId, startTime, endTime, studyNodeId) => repo.createTask(title, tagId, secondaryTagId, startTime, endTime, studyNodeId ?? null),
+    add: (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, isAutonomousAI) =>
+      repo.createTask(title, tagId, secondaryTagId, startTime, endTime, studyNodeId ?? null, null, isAutonomousAI ?? false),
     stopAll: (endTime) => repo.stopAllActiveTasks(endTime),
     studyHours: () => repo.getStudyHoursByTopic()
   })
