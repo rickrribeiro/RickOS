@@ -31,6 +31,9 @@ delegações emitem no barramento `server/ia/telemetria.ts` (plataforma, sem est
    `decisao-humana-registrada` e **não autoriza** comando privilegiado.
 2. **Autorização operacional**: nenhuma. Um pedido do tipo `aprovacao-operacional` é só uma pergunta.
 3. **Aprovação nativa de ferramenta** do fornecedor: continua no fluxo do agente (Prompt Runner: `conv:respond`).
+   Exceção de exibição: as perguntas (`AskUserQuestion`) pendentes de conversas do **Prompt Runner** aparecem também
+   em Decisões pendentes (`conv:pendingQuestions`) e são respondidas ali pelo mesmo `conv:respond`. Sessões do
+   terminal não: o rickOS não controla esses processos.
 
 Conteúdo de agente é **não confiável**: mostrado como texto puro (sem Markdown/HTML), com origem visível, nunca
 executado nem repassado a outro modelo automaticamente. IA não responde decisão.

@@ -101,5 +101,11 @@ export const decisoes: Record<keyof typeof pt, string> = {
   'decisoes.cred.codex': 'Codex: the project\'s .codex/hooks.json (Codex\'s own trust still applies)',
   'decisoes.cred.nota': 'Nothing is installed in the agents\' global configuration. The agent key does not answer decisions; this guards against mistakes, not against a process that reads the access key on disk.',
   'decisoes.copiar': 'Copy',
-  'decisoes.copiado': 'Copied'
+  'decisoes.copiado': 'Copied',
+  'decisoes.runner.titulo': 'Prompt Runner questions',
+  'decisoes.runner.tipo': 'Agent question',
+  'decisoes.runner.origem': 'Prompt Runner · conversation "{titulo}"',
+  'decisoes.runner.outra': 'Other answer…',
+  'decisoes.runner.abrir': 'Open conversation',
+  'decisoes.runner.jaRespondida': 'This question was already answered or the run ended.'
 }

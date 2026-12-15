@@ -101,5 +101,11 @@ export const decisoes: Record<keyof typeof pt, string> = {
   'decisoes.cred.codex': 'Codex: .codex/hooks.json del proyecto (respeta la confianza del propio Codex)',
   'decisoes.cred.nota': 'No se instala nada en la configuración global de los agentes. La clave de agente no responde decisiones; esto protege contra errores, no contra un proceso que lee la clave de acceso en el disco.',
   'decisoes.copiar': 'Copiar',
-  'decisoes.copiado': 'Copiado'
+  'decisoes.copiado': 'Copiado',
+  'decisoes.runner.titulo': 'Preguntas del Prompt Runner',
+  'decisoes.runner.tipo': 'Pregunta del agente',
+  'decisoes.runner.origem': 'Prompt Runner · conversación "{titulo}"',
+  'decisoes.runner.outra': 'Otra respuesta…',
+  'decisoes.runner.abrir': 'Abrir conversación',
+  'decisoes.runner.jaRespondida': 'Esta pregunta ya fue respondida o la ejecución terminó.'
 }

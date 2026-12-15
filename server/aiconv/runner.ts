@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import type { AiBlock, AiConversation, AiImageInput, AiPromptResponse, AiQueuedMessage, AiTurn } from '../../shared/aiConversations'
+import type { AiBlock, AiConversation, AiImageInput, AiPromptResponse, AiQuestion, AiQueuedMessage, AiTurn } from '../../shared/aiConversations'
 import { broadcast } from '../events'
 import { recordAiUsage } from '../ia/uso'
 import { escritasIndependentes } from '../database/autocommit'
@@ -53,6 +53,8 @@ interface PendingRequest {
   toolName: string
   input: Record<string, unknown>
   suggestions?: unknown[]
+  /** Quando o pedido chegou (ms). */
+  desde: number
 }
 
 interface LiveRun {
@@ -221,6 +223,19 @@ function writeLine(run: LiveRun, obj: unknown): void {
 
 function findTool(turn: AiTurn, id: string): Extract<AiBlock, { type: 'tool' }> | undefined {
   return turn.blocks.find((b): b is Extract<AiBlock, { type: 'tool' }> => b.type === 'tool' && b.id === id)
+}
+
+/** Perguntas (`AskUserQuestion`) esperando resposta nas conversas em execução (só turnos ao vivo). */
+export function perguntasPendentes(): { conversationId: string; requestId: string; questions: AiQuestion[]; desde: number }[] {
+  const out: { conversationId: string; requestId: string; questions: AiQuestion[]; desde: number }[] = []
+  for (const run of live.values()) {
+    for (const [requestId, p] of run.pending) {
+      if (p.toolName !== 'AskUserQuestion') continue
+      const qs = Array.isArray(p.input.questions) ? (p.input.questions as AiQuestion[]).filter((q) => q && typeof q.question === 'string' && Array.isArray(q.options)) : []
+      if (qs.length) out.push({ conversationId: run.conversationId, requestId, questions: qs, desde: p.desde })
+    }
+  }
+  return out.sort((a, b) => a.desde - b.desde)
 }
 
 /** Resposta do usuário a uma permissão / pergunta / plano pendente. */
@@ -605,7 +620,7 @@ function handleEvent(run: LiveRun, conv: AiConversation, evt: StreamEvent): void
       blockedPath: req.blocked_path,
       description: req.description
     }
-    run.pending.set(evt.request_id, { toolUseId, toolName: req.tool_name || 'tool', input: req.input ?? {}, suggestions: req.permission_suggestions })
+    run.pending.set(evt.request_id, { toolUseId, toolName: req.tool_name || 'tool', input: req.input ?? {}, suggestions: req.permission_suggestions, desde: Date.now() })
     emitTurn(run, true)
     void emitConversation(run.conversationId)
     scheduleAttentionNotice(run, evt.request_id, req.tool_name || 'tool', conv)

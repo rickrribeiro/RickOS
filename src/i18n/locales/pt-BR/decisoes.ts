@@ -100,5 +100,11 @@ export const decisoes = {
   'decisoes.cred.codex': 'Codex: .codex/hooks.json do projeto (respeita a confiança do próprio Codex)',
   'decisoes.cred.nota': 'Nada é instalado na configuração global dos agentes. A chave de agente não responde decisões; isso protege contra erro, não contra um processo que lê a chave de acesso no disco.',
   'decisoes.copiar': 'Copiar',
-  'decisoes.copiado': 'Copiado'
+  'decisoes.copiado': 'Copiado',
+  'decisoes.runner.titulo': 'Perguntas do Prompt Runner',
+  'decisoes.runner.tipo': 'Pergunta do agente',
+  'decisoes.runner.origem': 'Prompt Runner · conversa "{titulo}"',
+  'decisoes.runner.outra': 'Outra resposta…',
+  'decisoes.runner.abrir': 'Abrir conversa',
+  'decisoes.runner.jaRespondida': 'Essa pergunta já foi respondida ou a execução terminou.'
 }

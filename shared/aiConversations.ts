@@ -62,6 +62,18 @@ export interface AiQuestion {
   multiSelect?: boolean
 }
 
+/** Pergunta do agente (`AskUserQuestion`) esperando resposta numa conversa em execução (Central de Decisões). */
+export interface AiPendingQuestion {
+  conversationId: string
+  requestId: string
+  /** Título da conversa (texto da pessoa ou gerado). */
+  title: string
+  projectId: number | null
+  questions: AiQuestion[]
+  /** ISO. */
+  since: string
+}
+
 /** Pedido de permissão pendente/resolvido, preso ao bloco da ferramenta. */
 export interface AiPermissionState {
   requestId: string
