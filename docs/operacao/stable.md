@@ -113,7 +113,7 @@ Até esta fase, o uso diário rodava `npm run dev`/`dev:web` direto do checkout,
 esta mudança entrar na `main`, esse comando passa a ser Development e **não abre mais a pasta real**: ele cria
 uma pasta sintética vazia. Os dados continuam intactos, mas o app vai parecer vazio até a transição.
 
-A transição completa, com ordem, critérios de parada e volta, está no checklist do relatório da Fase 1. Resumo:
+A transição completa, com ordem, critérios de parada e volta, está em `promocao.md` (ensaiada na Fase 8A). Resumo:
 
 1. Pare a instância atual.
 2. Faça o backup completo e verifique-o, conforme `backup.md`.
