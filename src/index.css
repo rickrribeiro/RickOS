@@ -800,6 +800,12 @@ select:focus {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
 }
 
+/* intervalo com a IA rodando sozinha: listras sobre a cor da tag (a cor continua dizendo a classificação) */
+.timeline-block.ai-mode {
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.22) 0 6px, transparent 6px 12px);
+  border-left: 3px solid var(--warning);
+}
+
 .timeline-block-content {
   padding: 3px 6px;
   height: 100%;
@@ -1621,6 +1627,32 @@ select:focus {
   font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.task-row-ai {
+  border: 1px solid var(--warning);
+  color: var(--warning);
+}
+
+.task-mode-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.task-mode-check input {
+  flex: none;
+  width: auto;
+  height: auto;
+}
+
+.bar-chart-ai {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--warning);
+  z-index: 1;
 }
 
 .task-row-times {

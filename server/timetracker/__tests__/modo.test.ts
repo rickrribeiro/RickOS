@@ -10,6 +10,7 @@ import path from 'node:path'
 import { before, beforeEach, describe, it } from 'node:test'
 
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-timetracker-modo-'))
+process.env.TZ = 'UTC' // estatísticas agrupam por dia LOCAL
 
 type Repo = typeof import('../repo')
 type Fn = (e: unknown, ...a: unknown[]) => unknown
@@ -169,5 +170,21 @@ describe('time tracker · modo de execução (IA rodando)', () => {
     assert.equal(add.isAutonomousAI, 1)
     const padrao = (await handlers.get('tasks:add')!(null, 'Registrada', tag, null, '2026-04-10T12:00:00.000Z', '2026-04-10T13:00:00.000Z')) as { isAutonomousAI: number }
     assert.equal(padrao.isAutonomousAI, 0)
+  })
+  it('métricas: total inclui os dois modos; IA rodando à parte; produtividade (esforço humano) só com trabalho ativo', async () => {
+    const t = await repo.startTask('Métricas sintéticas', tag, null, '2026-04-11T09:00:00.000Z') // tag produtiva (1)
+    const ia = (await repo.toggleAutonomousAI(t.id, '2026-04-11T10:30:00.000Z'))! // 90 min ativo
+    const volta = (await repo.toggleAutonomousAI(ia.id, '2026-04-11T11:45:00.000Z'))! // 75 min IA
+    await repo.stopTask(volta.id, '2026-04-11T12:00:00.000Z') // 15 min ativo
+    await repo.createTask('Semi registrada como IA', tag2, null, '2026-04-11T13:00:00.000Z', '2026-04-11T14:00:00.000Z', null, null, true) // 60 min IA
+    const [dia] = await repo.getDailyStats('2026-04-11T00:00:00.000Z', '2026-04-12T00:00:00.000Z')
+    assert.deepEqual(
+      { total: dia.totalMinutes, ia: dia.autonomousAIMinutes, prod: dia.productiveMinutes, semi: dia.semiProductiveMinutes },
+      { total: 240, ia: 135, prod: 105, semi: 0 }
+    )
+    const porTag = await repo.getTagStats('2026-04-11T00:00:00.000Z', '2026-04-12T00:00:00.000Z')
+    // por tag: tempo registrado, nos dois modos. O SQL antigo trunca o julianday (90 min podem virar 89): ±1 por intervalo
+    const doTag = porTag.find((x) => x.tagId === tag)!.totalMinutes
+    assert.ok(doTag >= 177 && doTag <= 180, `por tag: ${doTag}`)
   })
 })

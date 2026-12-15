@@ -39,7 +39,8 @@ interface TaskState {
     tagId: number | null,
     secondaryTagId: number | null,
     startTime: string,
-    endTime: string | null
+    endTime: string | null,
+    isAutonomousAI?: boolean
   ) => Promise<void>
 }
 
@@ -104,8 +105,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     tagId: number | null,
     secondaryTagId: number | null,
     startTime: string,
-    endTime: string | null
+    endTime: string | null,
+    isAutonomousAI?: boolean
   ) => {
-    await window.api.tasks.update(id, title, tagId, secondaryTagId, startTime, endTime)
+    await window.api.tasks.update(id, title, tagId, secondaryTagId, startTime, endTime, isAutonomousAI)
   }
 }))

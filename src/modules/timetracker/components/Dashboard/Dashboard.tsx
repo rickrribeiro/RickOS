@@ -89,6 +89,9 @@ export function Dashboard(): React.ReactElement {
   })()
 
   const totalMinutes = dailyStats.reduce((a, b) => a + b.totalMinutes, 0)
+  // total = trabalho ativo + IA rodando; as faixas de produtividade (e o banco de horas) contam só o trabalho ativo
+  const aiMinutes = dailyStats.reduce((a, b) => a + (b.autonomousAIMinutes || 0), 0)
+  const activeMinutes = totalMinutes - aiMinutes
   const productiveMinutes = dailyStats.reduce((a, b) => a + b.productiveMinutes, 0)
   const productiveErosMinutes = dailyStats.reduce((a, b) => a + (b.productiveErosMinutes || 0), 0)
   const semiProductiveMinutes = dailyStats.reduce((a, b) => a + (b.semiProductiveMinutes || 0), 0)
@@ -151,6 +154,11 @@ export function Dashboard(): React.ReactElement {
               <div className="stat-card-sub">{formatHours(totalMinutes)}</div>
             </div>
             <div className="stat-card">
+              <div className="stat-card-label">{tr('timetracker.trabalhoAtivo')}</div>
+              <div className="stat-card-value">{formatHoursShort(activeMinutes)}<span style={{ fontSize: 18, color: 'var(--text-muted)' }}>{tr('timetracker.h2')}</span></div>
+              <div className="stat-card-sub">🤖 {tr('timetracker.iaRodandoHoras', { horas: formatHours(aiMinutes) })}</div>
+            </div>
+            <div className="stat-card">
               <div className="stat-card-label">{tr('timetracker.work')}</div>
               <div className="stat-card-value">{formatHoursShort(productiveMinutes)}<span style={{ fontSize: 18, color: 'var(--text-muted)' }}>{tr('timetracker.h2')}</span></div>
               <div className="stat-card-sub">{productivePercent}{tr('timetracker.ofTrackedTime')}</div>
@@ -188,17 +196,19 @@ export function Dashboard(): React.ReactElement {
                     const prodPct = d.totalMinutes > 0 ? (d.productiveMinutes / d.totalMinutes) * 100 : 0
                     const erosPct = d.totalMinutes > 0 ? ((d.productiveErosMinutes || 0) / d.totalMinutes) * 100 : 0
                     const semiPct = d.totalMinutes > 0 ? ((d.semiProductiveMinutes || 0) / d.totalMinutes) * 100 : 0
+                    const aiPct = d.totalMinutes > 0 ? ((d.autonomousAIMinutes || 0) / d.totalMinutes) * 100 : 0
                     const dateLabel = d.date.slice(5)
                     return (
                       <div
                         key={d.date}
                         className="bar-chart-bar"
                         style={{ height: `${Math.max(2, heightPct)}%`, background: 'var(--accent)', position: 'relative' }}
-                        title={tr('timetracker.prodErosSemi', { date: d.date, p1: formatHours(d.totalMinutes), p2: Math.round(prodPct), p3: Math.round(erosPct), p4: Math.round(semiPct) })}
+                        title={tr('timetracker.prodErosSemi', { date: d.date, p1: formatHours(d.totalMinutes), p2: Math.round(prodPct), p3: Math.round(erosPct), p4: Math.round(semiPct) }) + (aiPct > 0 ? ` · 🤖 ${Math.round(aiPct)}%` : '')}
                       >
                         <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${prodPct}%`, background: '#22c55e', borderRadius: 'inherit', zIndex: 3 }} />
                         <div style={{ position: 'absolute', bottom: `${prodPct}%`, left: 0, right: 0, height: `${erosPct}%`, background: '#fb7185', zIndex: 2 }} />
                         <div style={{ position: 'absolute', bottom: `${prodPct + erosPct}%`, left: 0, right: 0, height: `${semiPct}%`, background: '#a855f7', zIndex: 1 }} />
+                        <div className="bar-chart-ai" style={{ bottom: `${prodPct + erosPct + semiPct}%`, height: `${aiPct}%` }} />
                         <div className="bar-chart-label">{dateLabel}</div>
                       </div>
                     )
@@ -213,6 +223,9 @@ export function Dashboard(): React.ReactElement {
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <span style={{ width: 10, height: 10, borderRadius: 2, background: '#a855f7', display: 'inline-block' }} /> {tr('timetracker.semiProductive2')}
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--warning)', display: 'inline-block' }} /> {tr('timetracker.iaRodando')}
                   </span>
                 </div>
               </div>

@@ -27,6 +27,7 @@ interface FormState {
   secondaryTagId: number | null
   startTime: string
   endTime: string
+  isAutonomousAI: boolean
 }
 
 function toLocalInput(iso: string): string {
@@ -61,7 +62,8 @@ export function Timeline({ tasks, events, habitMarks = [], selectedDate, onRefre
       tagId: task.tagId,
       secondaryTagId: task.secondaryTagId,
       startTime: toLocalInput(task.startTime),
-      endTime: task.endTime ? toLocalInput(task.endTime) : ''
+      endTime: task.endTime ? toLocalInput(task.endTime) : '',
+      isAutonomousAI: task.isAutonomousAI === 1
     })
   }
 
@@ -71,7 +73,7 @@ export function Timeline({ tasks, events, habitMarks = [], selectedDate, onRefre
       ? toLocalInput(new Date().toISOString())
       : `${selectedDate}T09:00`
     setSelected(null)
-    setForm({ task: null, title: '', tagId: null, secondaryTagId: null, startTime: defaultStart, endTime: '' })
+    setForm({ task: null, title: '', tagId: null, secondaryTagId: null, startTime: defaultStart, endTime: '', isAutonomousAI: false })
   }
 
   function closeForm() {
@@ -88,9 +90,9 @@ export function Timeline({ tasks, events, habitMarks = [], selectedDate, onRefre
 
     try {
       if (form.task) {
-        await updateTask(form.task.id, form.title.trim(), form.tagId, form.secondaryTagId, startISO, endISO)
+        await updateTask(form.task.id, form.title.trim(), form.tagId, form.secondaryTagId, startISO, endISO, form.isAutonomousAI)
       } else {
-        await window.api.tasks.add(form.title.trim(), form.tagId, form.secondaryTagId, startISO, endISO)
+        await window.api.tasks.add(form.title.trim(), form.tagId, form.secondaryTagId, startISO, endISO, undefined, form.isAutonomousAI)
       }
       closeForm()
       onRefresh()
@@ -174,6 +176,12 @@ export function Timeline({ tasks, events, habitMarks = [], selectedDate, onRefre
               onChange={(e) => setForm({ ...form, endTime: e.target.value })}
               placeholder={tr('timetracker.leaveEmptyIfStillActive')}
             />
+          </div>
+          <div className="form-row">
+            <label className="task-mode-check" title={tr('timetracker.modoDica')}>
+              <input type="checkbox" checked={form.isAutonomousAI} onChange={(e) => setForm({ ...form, isAutonomousAI: e.target.checked })} />
+              🤖 {tr('timetracker.modoIaRodando')}
+            </label>
           </div>
 
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>

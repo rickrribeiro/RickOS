@@ -45,10 +45,14 @@ export interface StudyTopicHours {
 
 export interface DailyStats {
   date: string
+  /** Tempo total registrado: trabalho ativo + IA rodando. */
   totalMinutes: number
+  /** Faixas de produtividade (pela tag): só trabalho ativo, porque medem esforço humano (e o banco de horas). */
   productiveMinutes: number
   semiProductiveMinutes: number
   productiveErosMinutes: number
+  /** Parte do total com a IA rodando sozinha; trabalho ativo = total − isto. */
+  autonomousAIMinutes: number
   isWorkDay: number
 }
 

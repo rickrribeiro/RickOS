@@ -283,9 +283,9 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
   // startDate/endDate are UTC ISO instants; buckets are LOCAL calendar days, so
   // grouping has to happen in JS (substr on an ISO string would bucket by UTC day
   // and leak the neighbouring month's days into the range).
-  const rows = getAll<{ startTime: string; endTime: string | null; isProductive: number | null }>(
+  const rows = getAll<{ startTime: string; endTime: string | null; isProductive: number | null; isAutonomousAI: number }>(
     db,
-    `SELECT t.startTime, t.endTime, tg.isProductive
+    `SELECT t.startTime, t.endTime, tg.isProductive, t.isAutonomousAI
      FROM tasks t
      LEFT JOIN tags tg ON t.tagId = tg.id
      WHERE t.startTime >= ? AND t.startTime < ?`,
@@ -305,6 +305,7 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
         productiveMinutes: 0,
         semiProductiveMinutes: 0,
         productiveErosMinutes: 0,
+        autonomousAIMinutes: 0,
         isWorkDay: 0
       }
       byDate.set(date, entry)
@@ -321,7 +322,9 @@ export async function getDailyStats(startDate: string, endDate: string): Promise
       (new Date(row.endTime).getTime() - new Date(row.startTime).getTime()) / 60000
     )
     entry.totalMinutes += minutes
-    if (row.isProductive === 1) entry.productiveMinutes += minutes
+    // IA rodando entra no total, mas não nas faixas de produtividade (esforço humano)
+    if (row.isAutonomousAI) entry.autonomousAIMinutes += minutes
+    else if (row.isProductive === 1) entry.productiveMinutes += minutes
     else if (row.isProductive === 2) entry.semiProductiveMinutes += minutes
     else if (row.isProductive === 3) entry.productiveErosMinutes += minutes
   }

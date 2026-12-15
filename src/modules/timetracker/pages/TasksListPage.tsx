@@ -37,6 +37,7 @@ interface EditState {
   secondaryTagId: number | null
   startTime: string
   endTime: string
+  isAutonomousAI: boolean
 }
 
 function toLocalInput(iso: string): string {
@@ -91,7 +92,8 @@ export function TasksListPage(): React.ReactElement {
       tagId: task.tagId,
       secondaryTagId: task.secondaryTagId,
       startTime: toLocalInput(task.startTime),
-      endTime: task.endTime ? toLocalInput(task.endTime) : ''
+      endTime: task.endTime ? toLocalInput(task.endTime) : '',
+      isAutonomousAI: task.isAutonomousAI === 1
     })
   }
 
@@ -99,7 +101,7 @@ export function TasksListPage(): React.ReactElement {
     if (!editState) return
     const startISO = new Date(editState.startTime).toISOString()
     const endISO = editState.endTime ? new Date(editState.endTime).toISOString() : null
-    await window.api.tasks.update(editState.task.id, editState.title, editState.tagId, editState.secondaryTagId, startISO, endISO)
+    await window.api.tasks.update(editState.task.id, editState.title, editState.tagId, editState.secondaryTagId, startISO, endISO, editState.isAutonomousAI)
     setEditState(null)
     emSegundoPlano(load())
   }
@@ -183,6 +185,12 @@ export function TasksListPage(): React.ReactElement {
             <input type="datetime-local" value={editState.endTime}
               onChange={(e) => setEditState({ ...editState, endTime: e.target.value })} />
           </div>
+          <div className="form-row">
+            <label className="task-mode-check" title={tr('timetracker.modoDica')}>
+              <input type="checkbox" checked={editState.isAutonomousAI} onChange={(e) => setEditState({ ...editState, isAutonomousAI: e.target.checked })} />
+              🤖 {tr('timetracker.modoIaRodando')}
+            </label>
+          </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button className="btn btn-primary btn-sm" onClick={handleSave}>{tr('timetracker.save')}</button>
             <button className="btn btn-secondary btn-sm" onClick={() => setEditState(null)}>{tr('timetracker.cancel')}</button>
@@ -225,6 +233,7 @@ export function TasksListPage(): React.ReactElement {
                     <div className="task-row-main">
                       <span className="task-row-title">{task.title}</span>
                       <div style={{ display: 'flex', gap: 6 }}>
+                        {task.isAutonomousAI === 1 && <span className="task-row-tag task-row-ai">🤖 {tr('timetracker.iaRodando')}</span>}
                         {task.tagName && (
                           <span className="task-row-tag" style={{ background: task.tagColor + '33', color: task.tagColor || undefined }}>
                             {task.tagName}

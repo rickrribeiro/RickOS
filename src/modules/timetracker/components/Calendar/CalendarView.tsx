@@ -114,7 +114,7 @@ export function CalendarView({
     await window.api.dayConfig.update(date, next)
     setStatsMap(prev => ({
       ...prev,
-      [date]: { ...(prev[date] || { date, totalMinutes: 0, productiveMinutes: 0, semiProductiveMinutes: 0, productiveErosMinutes: 0 }), isWorkDay: next }
+      [date]: { ...(prev[date] || { date, totalMinutes: 0, productiveMinutes: 0, semiProductiveMinutes: 0, productiveErosMinutes: 0, autonomousAIMinutes: 0 }), isWorkDay: next }
     }))
   }
 
@@ -276,6 +276,7 @@ export function CalendarView({
                     <div>{t('timetracker.productive')} {formatHours(stats.productiveMinutes)}</div>
                     {stats.productiveErosMinutes > 0 && <div>{t('timetracker.productiveeros')} {formatHours(stats.productiveErosMinutes)}</div>}
                     <div>{t('timetracker.semiProductive')} {formatHours(stats.productiveMinutes + (stats.semiProductiveMinutes || 0) + (stats.productiveErosMinutes || 0))}</div>
+                    {stats.autonomousAIMinutes > 0 && <div>{t('timetracker.iaRodandoCurto')} {formatHours(stats.autonomousAIMinutes)}</div>}
                   </div>
                 )}
               </div>
