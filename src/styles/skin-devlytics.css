@@ -243,8 +243,11 @@
 :root[data-skin='devlytics'] .active-task-dot {
   box-shadow: 0 0 0 4px var(--accent-dim);
 }
+:root[data-skin='devlytics'] .active-task-bar.ai-mode .active-task-dot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 22%, transparent);
+}
 
-/* switch form: selects shrink so Switch/Stop never fall off the bar */
+/* start form: selects shrink so Start never falls off the bar */
 :root[data-skin='devlytics'] .active-task-bar .task-input-row {
   min-width: 0;
 }
@@ -254,10 +257,6 @@
 :root[data-skin='devlytics'] .active-task-bar .task-input-row select {
   flex: 0 1 150px;
   min-width: 84px;
-}
-:root[data-skin='devlytics'] .active-task-controls {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 /* ── Buttons ────────────────────────────────────────────────────────────────── */

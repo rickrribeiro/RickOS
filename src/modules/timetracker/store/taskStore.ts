@@ -26,7 +26,10 @@ interface TaskState {
 
   startTask: (title: string, tagId: number | null, secondaryTagId?: number | null, studyNodeId?: number | null, projectId?: number | null) => Promise<void>
   stopActiveTask: () => Promise<void>
-  switchTask: (title: string, tagId: number | null, secondaryTagId?: number | null, studyNodeId?: number | null, projectId?: number | null) => Promise<void>
+  /** Alternância em andamento: o botão fica desabilitado (evita clique duplo). */
+  togglingMode: boolean
+  /** Trabalho ativo ⇄ IA rodando na tarefa rodando: mesma atividade, novo intervalo, cronômetro do zero. */
+  toggleAutonomousAI: () => Promise<void>
   refreshTasks: (date: string) => Promise<void>
   refreshActive: () => Promise<void>
   deleteTask: (id: number) => Promise<void>
@@ -76,11 +79,19 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     avisarTroca(activeTask, null)
   },
 
-  switchTask: async (title: string, tagId: number | null, secondaryTagId: number | null = null, studyNodeId: number | null = null, projectId: number | null = null) => {
-    const prev = get().activeTask
-    await window.api.tasks.start(title, tagId, secondaryTagId, undefined, studyNodeId, projectId)
-    await get().refreshActive()
-    avisarTroca(prev, get().activeTask?.projectId ?? null)
+  togglingMode: false,
+  // Sem avisarTroca: a atividade continua a mesma (só o modo do intervalo muda), então não é fim de sessão para Projetos.
+  // O servidor ignora um id que já não é o da tarefa rodando; a releitura mostra o estado real nos dois casos.
+  toggleAutonomousAI: async () => {
+    const { activeTask, togglingMode } = get()
+    if (!activeTask || togglingMode) return
+    set({ togglingMode: true })
+    try {
+      await window.api.tasks.toggleAutonomousAI(activeTask.id)
+      await get().refreshActive()
+    } finally {
+      set({ togglingMode: false })
+    }
   },
 
   deleteTask: async (id: number) => {
