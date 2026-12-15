@@ -8,7 +8,7 @@ Este é o único lugar do roadmap. Os detalhes de cada fase ficam no documento d
 | 6A–6E | entregue | `docs/seguranca.md`, `docs/operacao/` (`agentes.md`, `persistencia.md`, `confiabilidade.md`), `docs/compute/` |
 | 7: consolidação, performance e dívidas | entregue (PR #5) | abaixo |
 | 7.1: Error Feedback Loop | entregue (PR #5) | `docs/operacao/erros-em-runtime.md`, skill `/analisar-logs` |
-| 8: integração e promoção | **não iniciada** | pendências em `docs/operacao/confiabilidade.md`, promoção em `docs/operacao/stable.md` |
+| 8: integração e promoção | entregue (2026-12-15) | `docs/operacao/promocao.md`, `docs/operacao/stable.md`; abaixo |
 | 9: Jarvis | **não iniciada** | — |
 
 ## Fase 7, em resumo
@@ -39,10 +39,18 @@ Este é o único lugar do roadmap. Os detalhes de cada fase ficam no documento d
 - **Análise:** skill `/analisar-logs` (manual) sobre um lote congelado; issue só com confirmação, limpeza por grupo.
 - Detalhes: `docs/operacao/erros-em-runtime.md`.
 
+## Fase 8, em resumo
+
+- **8A:** ensaio sintético completo da promoção e runbook (`docs/operacao/promocao.md`).
+- **8B:** promoção real em dois degraus (`18df9dc` com motor nativo em v53, depois v57). Antes, cópia fria
+  verificada e backup restic com restauração comprovada. O Stable roda por LaunchAgent; PRs #4 e #5 integradas
+  com merge commits, e a árvore integrada é a do release em produção.
+- **Pendências aceitas:** backup só local (o remoto fica com o usuário); payloads reais de Claude Code e Codex
+  ainda não validados (`capturar-payloads.mjs`).
+
 ## O que não entra sem pedido explícito
 
-- **8, integração e promoção:**
-  - merge do PR #5 e promoção para Stable (decisões do usuário);
+- **Depois da 8:**
   - jobs do agendador legado no invólucro instrumentado;
   - fim do sql.js nos critérios de `docs/operacao/persistencia.md`.
 - **9, Jarvis.**
