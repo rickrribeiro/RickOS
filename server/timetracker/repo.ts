@@ -133,20 +133,23 @@ export async function createTask(
   startTime: string,
   endTime: string | null = null,
   studyNodeId: number | null = null,
-  projectId: number | null = null
+  projectId: number | null = null,
+  isAutonomousAI = false
 ): Promise<DbTask> {
   const db = await conexao()
-  run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+  const modo = isAutonomousAI ? 1 : 0
+  run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
     title,
     tagId,
     secondaryTagId,
     startTime,
     endTime,
     studyNodeId,
-    projectId
+    projectId,
+    modo
   ])
   const id = lastInsertId(db)
-  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI: 0 }
+  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI: modo }
 }
 
 /** Fusão de projetos (Projetos, na transação dela): tarefas cronometradas e tags do projeto `de` passam a `para`. */
@@ -181,6 +184,37 @@ export async function startTask(
   })
 }
 
+const TASK_COLS = 'id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI'
+
+/**
+ * Alterna o modo de execução da tarefa rodando (trabalho ativo ⇄ IA rodando): encerra o intervalo atual e abre outro
+ * com a mesma atividade (título, tags, estudo, projeto) e só o modo invertido, no MESMO instante (sem lacuna nem
+ * sobreposição). Uma transação: se a criação falhar, a anterior continua rodando.
+ *
+ * `expectedId` é a tarefa que o cliente via rodando. Se ela não é mais a rodando (clique repetido, outra aba já
+ * alternou ou parou), nada muda e volta null. Relógio do cliente adiantado no início: o fim nunca fica antes do início
+ * (o intervalo antigo fica com duração zero).
+ */
+export async function toggleAutonomousAI(expectedId: number, at: string): Promise<DbTask | null> {
+  return tx((db) => {
+    const atual = getOne<DbTask>(db, `SELECT ${TASK_COLS} FROM tasks WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1`)
+    if (!atual || atual.id !== expectedId) return null
+    const instante = Date.parse(at) < Date.parse(atual.startTime) ? atual.startTime : at
+    const modo = atual.isAutonomousAI ? 0 : 1
+    run(db, 'UPDATE tasks SET endTime = ? WHERE endTime IS NULL', [instante]) // "no máximo uma ativa", como em startTask
+    run(db, 'INSERT INTO tasks (title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)', [
+      atual.title,
+      atual.tagId,
+      atual.secondaryTagId,
+      instante,
+      atual.studyNodeId,
+      atual.projectId ?? null,
+      modo
+    ])
+    return { ...atual, id: lastInsertId(db), startTime: instante, endTime: null, isAutonomousAI: modo }
+  })
+}
+
 /** Total focused minutes per study topic (from tasks linked to a study node). */
 export async function getStudyHoursByTopic(): Promise<StudyTopicHours[]> {
   const db = await conexao()
@@ -203,16 +237,19 @@ export async function updateTask(
   tagId: number | null,
   secondaryTagId: number | null,
   startTime: string,
-  endTime: string | null
+  endTime: string | null,
+  isAutonomousAI?: boolean
 ): Promise<DbTask> {
   const db = await conexao()
+  const modo = isAutonomousAI === undefined ? null : isAutonomousAI ? 1 : 0
   run(
     db,
-    'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ? WHERE id = ?',
-    [title, tagId, secondaryTagId, startTime, endTime, id]
+    'UPDATE tasks SET title = ?, tagId = ?, secondaryTagId = ?, startTime = ?, endTime = ?, isAutonomousAI = COALESCE(?, isAutonomousAI) WHERE id = ?',
+    [title, tagId, secondaryTagId, startTime, endTime, modo, id]
   )
-  // studyNodeId e projectId ficam como estavam (o UPDATE não os toca) e voltam no retorno, que é um Task completo
-  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI FROM tasks WHERE id = ?', [id])!
+  // studyNodeId e projectId ficam como estavam (o UPDATE não os toca), assim como o modo quando omitido (arrastar na
+  // linha do tempo), e voltam no retorno, que é um Task completo
+  return getOne<DbTask>(db, `SELECT ${TASK_COLS} FROM tasks WHERE id = ?`, [id])!
 }
 
 export async function stopTask(id: number, endTime: string): Promise<void> {
