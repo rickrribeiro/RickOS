@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { AiDraft, Cabin, FlightMonitor, GroundOption, MonitorConfig, Money, Need, SortStrategy } from '../../../../shared/flights'
 import { CABIN_LABEL, defaultMonitorConfig, fmtMinutes, fromMinor, STRATEGY_LABEL, toMinor } from '../../../../shared/flights'
-import type { Trip } from '../../../types'
+import type { Trip } from '../../../../shared/viagens'
 import type { ValidationResult } from '../api'
 import { errMsg, useFlightStore } from '../store/flightStore'
 import { DatesEditor } from './DatesEditor'

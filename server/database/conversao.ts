@@ -134,6 +134,7 @@ export interface RelatorioConversao {
  * cópia de segurança (passo 2) é a volta garantida.
  */
 export async function converterParaNativo(dataDir: string, o: { falharNoPasso?: number } = {}): Promise<RelatorioConversao> {
+  await dbm.prepararMigracoesDeModulos()
   const passos: Passo[] = []
   const arq = path.join(dataDir, 'timetracker.db')
   const motorAntes = process.env.RICKOS_MOTOR_BANCO
@@ -154,7 +155,7 @@ export async function converterParaNativo(dataDir: string, o: { falharNoPasso?: 
       exigirSemEscritor(arq)
       const i = impressaoDoArquivo(arq)
       if (i.integridade !== 'ok') throw new Error(`integrity_check: ${i.integridade.slice(0, 200)}`)
-      if (i.versao > dbm.VERSAO_ALVO) throw new Error(`schema v${i.versao} mais novo que o deste build (v${dbm.VERSAO_ALVO})`)
+      if (i.versao > dbm.versaoAlvo()) throw new Error(`schema v${i.versao} mais novo que o deste build (v${dbm.versaoAlvo()})`)
       return i
     })
     const copia = await passo(2, 'cópia de segurança verificada', () => {
@@ -179,7 +180,7 @@ export async function converterParaNativo(dataDir: string, o: { falharNoPasso?: 
     })
     await passo(4, 'compatibilidade de schema', async () => {
       const v = (await dbm.getDb()).exec('PRAGMA user_version')[0].values[0][0]
-      if (v !== dbm.VERSAO_ALVO) throw new Error(`user_version ${String(v)} depois da abertura (esperado ${dbm.VERSAO_ALVO})`)
+      if (v !== dbm.versaoAlvo()) throw new Error(`user_version ${String(v)} depois da abertura (esperado ${dbm.versaoAlvo()})`)
     })
     const pragmas = await passo(5, 'WAL e durabilidade', () => {
       const p = dbm.pragmasDoBanco()
@@ -190,7 +191,7 @@ export async function converterParaNativo(dataDir: string, o: { falharNoPasso?: 
     await passo(6, 'tabelas, índices e dados preservados', async () => {
       const agora = impressao(await dbm.getDb())
       // com migração (schema antigo), só se exige que nada do que existia tenha sumido; sem migração, igualdade total
-      const dif = diferencas(antes, agora).filter((d) => antes.versao === dbm.VERSAO_ALVO || /ausente/.test(d))
+      const dif = diferencas(antes, agora).filter((d) => antes.versao === dbm.versaoAlvo() || /ausente/.test(d))
       if (dif.length) throw new Error(dif.join('; '))
     })
     await passo(7, 'operações representativas', async () => {
@@ -219,7 +220,7 @@ export async function converterParaNativo(dataDir: string, o: { falharNoPasso?: 
     })
     const depois = await passo(10, 'integridade depois', () => {
       const i = impressaoDoArquivo(arq)
-      const dif = diferencas(antes, i).filter((d) => antes.versao === dbm.VERSAO_ALVO || /ausente/.test(d))
+      const dif = diferencas(antes, i).filter((d) => antes.versao === dbm.versaoAlvo() || /ausente/.test(d))
       if (i.integridade !== 'ok' || dif.length) throw new Error(`${i.integridade}; ${dif.join('; ')}`)
       const [w, r] = cabecalhoJournal(arq)
       if (w !== 2 || r !== 2) throw new Error(`cabeçalho do arquivo não está em WAL (${w},${r})`)
@@ -256,6 +257,7 @@ async function carregarSqlJs(): Promise<null | ((bytes: Uint8Array) => BancoSql 
  * autocontido (os dois motores o abrem) e repetir é seguro.
  */
 export async function reverterParaSqlJs(dataDir: string, o: { schemaMaximo: number; falharNoPasso?: number }): Promise<RelatorioReversao> {
+  await dbm.prepararMigracoesDeModulos()
   const passos: Passo[] = []
   const arq = path.join(dataDir, 'timetracker.db')
   let d: nativo.DatabaseSync | null = null
@@ -279,16 +281,25 @@ export async function reverterParaSqlJs(dataDir: string, o: { schemaMaximo: numb
       travado = true
     })
     const antes = await passo(2, 'integridade', () => {
-      d = nativo.abrir(arq, { fk: false })
-      const b = nativo.bancoSql(d)
-      const qc = String(b.exec('PRAGMA integrity_check')[0]?.values[0]?.[0])
-      if (qc !== 'ok') throw new Error(`integrity_check: ${qc.slice(0, 200)}`)
-      return impressao(b)
+      // só leitura até o schema ser aceito: uma reversão recusada não pode nem fazer checkpoint do WAL ao fechar
+      const ro = nativo.abrir(arq, { fk: false, somenteLeitura: true })
+      try {
+        const b = nativo.bancoSql(ro)
+        const qc = String(b.exec('PRAGMA integrity_check')[0]?.values[0]?.[0])
+        if (qc !== 'ok') throw new Error(`integrity_check: ${qc.slice(0, 200)}`)
+        return impressao(b)
+      } finally {
+        ro.close()
+      }
     })
     await passo(3, 'schema aceito pelo release de destino', () => {
-      if (antes.versao > o.schemaMaximo) throw new Error(`o banco está no schema v${antes.versao} e o destino abre até v${o.schemaMaximo}: restaure a cópia pré-migração (rollback.mjs --restaurar-banco)`)
+      if (antes.versao > o.schemaMaximo)
+        throw new Error(
+          `o banco está no schema v${antes.versao} e o destino abre até v${o.schemaMaximo}${antes.versao > dbm.VERSAO_LEGADA ? ` (há migração por módulo: acima de v${dbm.VERSAO_LEGADA} a reversão de motor não existe mais)` : ''}: restaure a cópia pré-migração (rollback.mjs --restaurar-banco)`
+        )
     })
     await passo(4, 'checkpoint completo confirmado', () => {
+      d = nativo.abrir(arq, { fk: false })
       const r = d!.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as { busy: number; log: number; checkpointed: number }
       if (r.busy !== 0 || (r.log !== -1 && r.log !== r.checkpointed)) throw new Error(`checkpoint incompleto (busy ${r.busy}, log ${r.log}, transferidos ${r.checkpointed}): há leitor ou escritor externo; nada foi alterado`)
     })

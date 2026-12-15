@@ -4,6 +4,7 @@ import { useStudyStore } from '../store/studyStore'
 import { renderMarkdown } from '../markdown'
 import { IaDiagnostico } from './IaSettings'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface TutorPayload {
   tipo?: string
@@ -48,13 +49,13 @@ export function LessonPanel({ onRecalibrar }: { onRecalibrar?: (texto: string) =
 
   useEffect(() => {
     setLesson(null)
-    load(true)
+    emSegundoPlano(load(true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId, selectedNodeId])
 
   useEffect(() => {
     return window.api.estudos.onIa((e) => {
-      if (e.operation === 'aula' && e.topicId === activeTopicId && (e.nodeId ?? null) === (selectedNodeId ?? null)) load()
+      if (e.operation === 'aula' && e.topicId === activeTopicId && (e.nodeId ?? null) === (selectedNodeId ?? null)) emSegundoPlano(load())
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId, selectedNodeId, lesson?.id])
@@ -94,7 +95,7 @@ export function LessonPanel({ onRecalibrar }: { onRecalibrar?: (texto: string) =
     if (activeTopicId == null) return
     await window.api.estudos.appendToNote(activeTopicId, selectedNodeId, turn.content)
     setAdded(new Set([...added, turn.id]))
-    refreshActive()
+    emSegundoPlano(refreshActive())
   }
 
   if (!lesson) return <div className="empty-hint">…</div>
@@ -181,7 +182,7 @@ export function LessonPanel({ onRecalibrar }: { onRecalibrar?: (texto: string) =
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) emSegundoPlano(send())
           }}
           placeholder={t('est.aulaPlaceholder')}
           disabled={!!running}

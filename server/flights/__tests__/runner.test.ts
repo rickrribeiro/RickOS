@@ -416,37 +416,49 @@ describe('Skyscanner via Chrome', () => {
     const ev = (text: string): string => JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
     const final = JSON.stringify({ status: 'ok', results: [{ combo: 2, status: 'empty', offers: [] }] })
     const o1 = offer('09:00')
-    // combo 1 chega quebrada em dois pedaços do streaming; combo 2 só no JSON final
+    // combo 1 chega quebrada em dois pedaços do streaming; combo 2 só no JSON final. Sem janelas de tempo: depois
+    // da combo 0 o claude falso PARA até o teste criar o arquivo-portão, então "gravada enquanto a sessão roda" é
+    // um estado garantido, não uma corrida (antes: 2,5 s de pausa × 3 s de espera, instável sob carga).
+    const portao = path.join(dir, 'fake-portao')
+    fs.rmSync(portao, { force: true })
     const script = [
       ev(`Abrindo…\nRESULT {"combo":0,"status":"ok","offers":[${offer('08:00')}]}\n`),
-      2500,
+      { esperar: portao },
       ev(`RESULT {"combo":1,"status":"ok","offers":[${o1.slice(0, 20)}`),
       ev(`${o1.slice(20)}]}\n`),
-      700,
       JSON.stringify({ type: 'result', result: final, usage: {} })
     ]
     fs.writeFileSync(path.join(dir, 'fake-script.json'), JSON.stringify(script))
-    const fake = path.join(dir, 'fake-claude.mjs')
+    // fora da pasta de dados (executável lá dentro é recusado: server/ia/cliDoAgente.ts)
+    const fake = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-flights-bin-')), 'fake-claude.mjs')
     fs.writeFileSync(
       fake,
       `#!/usr/bin/env node
 import fs from 'node:fs'
 for (const step of JSON.parse(fs.readFileSync(${JSON.stringify(path.join(dir, 'fake-script.json'))}, 'utf8'))) {
-  if (typeof step === 'number') await new Promise((r) => setTimeout(r, step))
+  if (typeof step === 'object') while (!fs.existsSync(step.esperar)) await new Promise((r) => setTimeout(r, 20))
   else process.stdout.write(step + '\\n')
 }
 `
     )
     fs.chmodSync(fake, 0o755)
     await q.setSetting('claude_command', fake)
+    // como ao salvar o comando neste computador: valor não confirmado aqui não roda (server/confirmacaoLocal.ts)
+    await (await import('../../confirmacaoLocal')).confirmarLocal('comando-de-agente', fake)
     await q.setSetting('flights_chrome_assisted', '1')
+    // ligar a busca no Chrome também é valor privilegiado (6C.0): vale confirmado neste computador
+    await (await import('../../confirmacaoLocal')).confirmarLocal('valor-privilegiado', 'flights_chrome_assisted=1')
     const { runId } = await sky.startSkyscanner(id, picks)
     const doneNow = async (): Promise<number> => (await repo.listTasks(id)).filter((t) => t.provider === 'skyscanner_chrome' && t.status === 'done').length
-    for (let i = 0; i < 60 && (await doneNow()) === 0; i++) await new Promise((r) => setTimeout(r, 50))
-    const mid = { length: await doneNow() }
-    assert.equal(mid.length, 1, 'a 1ª combinação deve estar gravada enquanto a sessão ainda roda')
-    assert.ok(sky.assistedBusy(), 'a sessão ainda está rodando')
-    for (let i = 0; i < 100 && sky.assistedBusy(); i++) await new Promise((r) => setTimeout(r, 100))
+    // limites só de segurança (o claude falso está parado no portão): folgados para máquina carregada
+    const ate = async (cond: () => Promise<boolean> | boolean, ms: number): Promise<void> => {
+      for (const fim = Date.now() + ms; !(await cond()) && Date.now() < fim; ) await new Promise((r) => setTimeout(r, 50))
+    }
+    await ate(async () => (await doneNow()) > 0, 60_000)
+    assert.equal(await doneNow(), 1, 'a 1ª combinação deve estar gravada enquanto a sessão ainda roda')
+    assert.ok(sky.assistedBusy(), 'a sessão ainda está rodando (parada no portão)')
+    fs.writeFileSync(portao, '')
+    await ate(() => !sky.assistedBusy(), 60_000)
     const run = (await repo.listRuns(id)).find((r) => r.id === runId)!
     assert.equal(run.status, 'done', run.message ?? '')
     assert.equal(run.done, 3)

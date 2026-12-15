@@ -1,7 +1,5 @@
 import { create } from 'zustand'
 import { ptBR, type Messages, type MessageKey } from './locales/pt-BR'
-import { en } from './locales/en'
-import { es } from './locales/es'
 import { SHARED_LABELS } from './sharedLabels'
 import { formatMessage, setSharedTranslator, type TParams } from '../../shared/i18n'
 
@@ -24,7 +22,8 @@ export const LOCALES: { id: Locale; label: string }[] = [
   { id: 'es', label: 'Español' }
 ]
 
-const DICTS: Record<Locale, Messages> = { 'pt-BR': ptBR, en, es }
+// pt-BR vem no pacote inicial (referência e fallback); en/es chegam por `carregarIdioma`, antes do app (src/main.tsx)
+const DICTS: Partial<Record<Locale, Messages>> = { 'pt-BR': ptBR }
 
 /** Chave na tabela `settings` (vale para todos os dispositivos) e cache local para não piscar em pt. */
 export const LOCALE_SETTING = 'language'
@@ -89,6 +88,17 @@ document.documentElement.lang = useLocaleStore.getState().locale
   setSharedTranslator(l, l === 'pt-BR' ? null : (key) => SHARED_LABELS[l][key])
 }
 
+/** Baixa o dicionário do idioma atual (en/es). Falhou: os textos ficam em pt-BR nesta carga. */
+export async function carregarIdioma(): Promise<void> {
+  const l = getLocale()
+  if (DICTS[l]) return
+  try {
+    DICTS[l] = l === 'en' ? (await import('./locales/en')).en : (await import('./locales/es')).es
+  } catch (e) {
+    console.error('[i18n] dicionário não carregou; seguindo em pt-BR', e)
+  }
+}
+
 export function getLocale(): Locale {
   return useLocaleStore.getState().locale
 }
@@ -98,7 +108,7 @@ export type { TParams }
 /** Traduz `key` no idioma atual. Cai no pt-BR e, em último caso, na própria chave. */
 export function t(key: MessageKey, params?: TParams): string {
   const locale = getLocale()
-  return formatMessage(DICTS[locale][key] ?? ptBR[key] ?? key, params, locale)
+  return formatMessage(DICTS[locale]?.[key] ?? ptBR[key] ?? key, params, locale)
 }
 
 /** Hook para componentes que precisam do idioma em si (o `t` já basta para textos). */

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { AiUsage } from '../../../types'
+import type { AiUsage } from '../../../../shared/ia'
 import { t as tr, getLocale } from '../../../i18n'
 
 /** Rótulos dos módulos que disparam o Claude CLI (chave = `source` gravada no servidor). */

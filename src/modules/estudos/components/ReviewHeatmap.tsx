@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { localDateStr, localDayStartISO } from '@/utils/dates'
 import { useStudyStore } from '../store/studyStore'
 import { monthNames, t, weekdayNames } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const WEEKDAYS = weekdayNames()
 const MONTH_NAMES = monthNames()
@@ -22,10 +23,10 @@ export function ReviewHeatmap(): React.ReactElement {
   useEffect(() => {
     const startStr = localDayStartISO(localDateStr(new Date(year, month, 1)))
     const endStr = localDayStartISO(localDateStr(new Date(year, month + 1, 1)))
-    refreshReviewCounts(startStr, endStr)
+    emSegundoPlano(refreshReviewCounts(startStr, endStr))
     // cada revisão (nesta tela ou em outro cliente) atualiza o mês na hora
     return window.api.estudos.onUpdated((p) => {
-      if (p.kind === 'review') refreshReviewCounts(startStr, endStr)
+      if (p.kind === 'review') emSegundoPlano(refreshReviewCounts(startStr, endStr))
     })
   }, [year, month, refreshReviewCounts])
 

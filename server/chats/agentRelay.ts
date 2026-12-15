@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { decodeSecret, encodeSecret } from '../services/secrets'
 import type { BeeperTransport, TransportRequest, TransportResponse } from './transport'
 import { routeAllowed } from './transport'

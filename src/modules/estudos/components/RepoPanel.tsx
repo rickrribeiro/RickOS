@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { AdoptPreview, GitStatus, LibraryTopic, LinkPreview, SyncResult } from '../../../../shared/estudos'
 import { t, fmtDateTime } from '../../../i18n'
 import type { MessageKey } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Texto da UI para o resultado do Sincronizar (o servidor manda a chave). */
 export function syncMessage(r: SyncResult): string {
@@ -15,10 +16,10 @@ export function SyncButton({ onOpen }: { onOpen: () => void }): React.ReactEleme
   const [busy, setBusy] = useState(false)
   const load = (): Promise<void> => window.api.estudos.gitStatus().then(setStatus)
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     return window.api.estudos.onSync((p) => {
       setBusy(p.phase === 'running')
-      if (p.phase === 'done') load()
+      if (p.phase === 'done') emSegundoPlano(load())
     })
   }, [])
   if (!status) return null
@@ -29,7 +30,7 @@ export function SyncButton({ onOpen }: { onOpen: () => void }): React.ReactEleme
       await window.api.estudos.sync()
     } finally {
       setBusy(false)
-      load()
+      emSegundoPlano(load())
     }
   }
   const last = status.last
@@ -76,8 +77,8 @@ export function RepoPanel({ onClose }: { onClose: () => void }): React.ReactElem
     setLastSync(s.last)
   }
   useEffect(() => {
-    load()
-    window.api.estudos.library().then(setTopics)
+    emSegundoPlano(load())
+    emSegundoPlano(window.api.estudos.library().then(setTopics))
   }, [])
 
   async function act<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -127,7 +128,7 @@ export function RepoPanel({ onClose }: { onClose: () => void }): React.ReactElem
       const r = await window.api.estudos.adoptApply({ subpath: sub, topicId: topicId ? Number(topicId) : null, newTopicName: newTopic || null, mode, decisions })
       setInfo(t('est.adotado', { criados: r.created, atualizados: r.updated, pulados: r.skipped, imagens: r.images }))
       setAdopt(null)
-      window.api.estudos.library().then(setTopics)
+      emSegundoPlano(window.api.estudos.library().then(setTopics))
     }).then(() => undefined)
 
   return (

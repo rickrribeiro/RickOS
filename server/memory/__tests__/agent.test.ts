@@ -597,25 +597,46 @@ describe('memória · tudo-ou-nada e retomada depois de queda', () => {
     assert.deepEqual([a.id, b.id].map((id) => page.items.find((x) => x.id === id)?.status), ['expired', 'expired'])
   })
 
-  it('job "running" e lote "processing" deixados por uma queda voltam para retentativa; o que está rodando fica', async () => {
+  it('queda: job seguro (housekeeping) volta para retentativa; o que está rodando neste processo fica', async () => {
     await repo.tx((c) => {
       const agora = new Date().toISOString()
-      repo.exec(c, "INSERT INTO memory_jobs (ownerId, kind, dedupeKey, params, status, attempts, runAfter, createdAt) VALUES (?, 'teste', 'teste:queda', '{}', 'running', 1, ?, ?)", [OWNER, agora, agora])
-      repo.exec(c, "INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, status, attempts, createdAt) VALUES (?, 'teste', 'x', 'evento-queda', 'processing', 1, ?)", [OWNER, agora])
+      repo.exec(c, "INSERT INTO memory_jobs (ownerId, kind, dedupeKey, params, status, attempts, runAfter, createdAt) VALUES (?, 'housekeeping', 'housekeeping:queda', '{}', 'running', 1, ?, ?)", [OWNER, agora, agora])
     })
     let liberar: () => void = () => undefined
     const rodando = jobs.runJob('teste', 'vivo', () => new Promise<object>((ok) => (liberar = () => ok({}))))
     await new Promise((r) => setTimeout(r, 20))
     const r = await jobs.reconciliarInterrompidos()
-    assert.deepEqual(r, { jobs: 1, eventos: 1 })
-    const [job] = await linhas("SELECT status, error FROM memory_jobs WHERE dedupeKey = 'teste:queda'")
+    assert.equal(r.jobs, 1)
+    const [job] = await linhas("SELECT status, error FROM memory_jobs WHERE dedupeKey = 'housekeeping:queda'")
     assert.equal(job.status, 'failed')
     assert.match(String(job.error), /interrompido/)
-    assert.equal((await linhas("SELECT status FROM memory_events WHERE dedupeKey = 'evento-queda'"))[0].status, 'retry')
     assert.equal((await linhas("SELECT status FROM memory_jobs WHERE dedupeKey = 'teste:vivo'"))[0].status, 'running', 'o job deste processo não é tocado')
     liberar()
     await rodando
-    const retomado = await jobs.runJob('teste', 'queda', async () => ({}))
-    assert.equal(retomado.ran, true, 'a retentativa roda')
+    const retomado = await jobs.runJob('housekeeping', 'queda', async () => ({}))
+    assert.equal(retomado.ran, true, 'a retentativa do job seguro roda')
+  })
+
+  it('queda durante chamada de IA: resultado desconhecido, sem repetição automática; nova tentativa só explícita', async () => {
+    await repo.tx((c) => {
+      const agora = new Date().toISOString()
+      repo.exec(c, "INSERT INTO memory_jobs (ownerId, kind, dedupeKey, params, status, attempts, runAfter, createdAt) VALUES (?, 'consolidation', 'consolidation:queda-ia', '{}', 'running', 1, ?, ?)", [OWNER, agora, agora])
+      repo.exec(c, "INSERT INTO memory_events (ownerId, producer, payload, dedupeKey, status, attempts, createdAt) VALUES (?, 'teste', 'x', 'evento-queda-ia', 'processing', 1, ?)", [OWNER, agora])
+    })
+    const r = await jobs.reconciliarInterrompidos()
+    assert.deepEqual(r, { jobs: 1, eventos: 1 })
+    const [job] = await linhas("SELECT status, error, attempts, maxAttempts FROM memory_jobs WHERE dedupeKey = 'consolidation:queda-ia'")
+    assert.equal(job.status, 'failed')
+    assert.match(String(job.error), /resultado desconhecido/)
+    let chamadas = 0
+    const deNovo = await jobs.runJob('consolidation', 'queda-ia', async () => (chamadas++, {}))
+    assert.equal(deNovo.ran, false, 'o mesmo período não roda de novo sozinho')
+    assert.equal(chamadas, 0)
+    const [ev] = await linhas("SELECT status, error FROM memory_events WHERE dedupeKey = 'evento-queda-ia'")
+    assert.equal(ev.status, 'failed', 'o lote interrompido não volta para a fila sozinho')
+    assert.match(String(ev.error), /resultado desconhecido/)
+    assert.deepEqual(await jobs.reconciliarInterrompidos(), { jobs: 0, eventos: 0 }, 'boot seguinte: nada muda')
+    assert.equal(await jobs.retentarEventosInterrompidos(), 1, 'pedido explícito devolve o lote à fila')
+    assert.equal((await linhas("SELECT status FROM memory_events WHERE dedupeKey = 'evento-queda-ia'"))[0].status, 'retry')
   })
 })

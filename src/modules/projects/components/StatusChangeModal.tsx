@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import type { Project, ProjectStatus } from '../../../types'
+import type { Project, ProjectStatus } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { statusDef, FOCUS_LIMIT_KEY } from '../lib/constants'
 import { ClosingRitualModal } from './ClosingRitualModal'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /**
  * Toda mudança de situação passa por aqui e vira uma decisão registrada:
@@ -23,7 +24,7 @@ export function StatusChangeModal({ project, to, onClose }: { project: Project; 
   const def = statusDef(to)
 
   useEffect(() => {
-    window.api.settings.get(FOCUS_LIMIT_KEY).then((v) => setLimit(Number(v) || 3))
+    emSegundoPlano(window.api.settings.get(FOCUS_LIMIT_KEY).then((v) => setLimit(Number(v) || 3)))
   }, [])
 
   if (to === 'concluido') return <ClosingRitualModal project={project} onClose={onClose} />

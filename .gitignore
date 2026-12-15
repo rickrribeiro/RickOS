@@ -29,6 +29,10 @@ coverage/
 # -----------------------------
 logs/
 *.log
+# logs de erro do rickOS e lotes da análise: nunca versionados, nem sanitizados (docs/operacao/erros-em-runtime.md).
+# Fixture sintética indispensável: git add -f, e o check:privacy ainda recusa .jsonl.
+*.jsonl
+analise.json
 
 # -----------------------------
 # OS files
@@ -91,7 +95,9 @@ electron/**/*.d.ts
 .cache/
 .eslintcache
 
-.claude/
+# .claude/ fica fora do git, menos as skills do projeto (ex.: /analisar-logs)
+.claude/*
+!.claude/skills/
 
 # Build do servidor web (npm run build:web)
 dist-server/

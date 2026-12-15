@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { DailyStats, TagStats } from '@/types'
+import type { DailyStats, TagStats } from '../../../../../shared/timetracker'
 import { localDateStr, localDayStartISO, localDayEndISO } from '@/utils/dates'
 import { t as tr, getLocale } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 type Period = 'day' | 'week' | 'month'
 
@@ -54,14 +55,14 @@ export function Dashboard(): React.ReactElement {
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([
+    emSegundoPlano(Promise.all([
       window.api.stats.daily(range.start, range.end),
       window.api.stats.byTag(range.start, range.end)
     ]).then(([daily, tags]) => {
       setDailyStats(daily)
       setTagStats(tags)
       setLoading(false)
-    })
+    }))
   }, [period, baseDate])
 
   const handlePrev = () => {

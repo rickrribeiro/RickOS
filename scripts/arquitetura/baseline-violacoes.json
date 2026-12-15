@@ -1,0 +1,20 @@
+[
+  "dominio-para-hub | server/chats/ai.ts -> shared/prompts/catalogo.ts",
+  "dominio-para-hub | server/estudos/tutor.ts -> shared/prompts/catalogo.ts",
+  "dominio-para-hub | server/estudos/v2/planejamento/servico.ts -> server/database/schemaPlanejamento.ts",
+  "dominio-para-hub | server/flights/ai.ts -> shared/prompts/catalogo.ts",
+  "dominio-para-hub | server/memory/ai.ts -> shared/prompts/catalogo.ts",
+  "dominio-para-hub | shared/prompts/mensagens/resumo.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/mensagens/sugerirRespostas.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/noticias/resumoCategoria.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/projetos/ondePareiProjeto.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/projetos/ondePareiTimer.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/projetos/plano.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/projetos/proximaAcao.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/projetos/retrospectiva.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | shared/prompts/promptRunner/sistemaConversa.ts -> shared/prompts/exemplos.ts",
+  "dominio-para-hub | src/modules/jarvis/pages/JarvisPage.tsx -> shared/prompts/catalogo.ts",
+  "dominio-para-hub | src/modules/projects/lib/ai.ts -> shared/prompts/catalogo.ts",
+  "dominio-para-hub | src/modules/settings/components/AiCallsModal.tsx -> shared/prompts/catalogo.ts",
+  "dominio-para-shell-ou-integrador | src/modules/settings/components/ModulesSection.tsx -> src/navigation.ts"
+]

@@ -125,7 +125,7 @@ describe('detector de autocommit · exceções explícitas', () => {
   })
 
   it('addStaySearchHistory: a poda depois da inserção é a exceção documentada', async () => {
-    const q = await import('../database/queries')
+    const q = await import('../viagens/repo')
     await ac.emUnidade('rpc travel:search', async () => {
       for (let i = 0; i < 22; i++) await ac.emUnidade(`rpc travel:search ${i}`, () => q.addStaySearchHistory(`{"i":${i}}`))
     })

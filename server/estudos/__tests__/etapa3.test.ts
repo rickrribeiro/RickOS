@@ -133,7 +133,7 @@ describe('masterclass (A) → roteiro aprovável', () => {
 
   it('aprovar com edições: nós do roteiro depois dos meus, primeira aula com a abertura reutilizada (zero chamadas)', async () => {
     const t = await repo.createTopic({ name: 'Unity netcode' })
-    const { createStudyNode, saveStudyNote, getStudyNodes } = await import('../../database/queries')
+    const { createStudyNode, saveStudyNote, getStudyNodes } = await import('../topicos')
     const meu = await createStudyNode(t.id, null, 'Minhas anotações soltas', null, null)
     await saveStudyNote(t.id, meu.id, 'texto que eu escrevi')
     fila.push(JSON.stringify(MASTERCLASS_BACKEND))
@@ -164,7 +164,7 @@ describe('masterclass (A) → roteiro aprovável', () => {
     assert.equal(c.reason, 'plan')
     assert.equal(c.nodeId, primeiro.id)
     // a nota que eu escrevi está intacta
-    const { getStudyNote } = await import('../../database/queries')
+    const { getStudyNote } = await import('../topicos')
     assert.equal((await getStudyNote(t.id, meu.id))!.content, 'texto que eu escrevi')
   })
 })
@@ -228,7 +228,7 @@ describe('aula conversacional (B)', () => {
 
   it('"adicionar à nota" só acrescenta por ação minha', async () => {
     const t = await repo.createTopic({ name: 'Q' })
-    const { saveStudyNote, getStudyNote } = await import('../../database/queries')
+    const { saveStudyNote, getStudyNote } = await import('../topicos')
     await saveStudyNote(t.id, null, 'minha nota')
     await tutor.appendToNote(t.id, null, 'trecho da aula')
     assert.equal((await getStudyNote(t.id, null))!.content, 'minha nota\n\ntrecho da aula\n')

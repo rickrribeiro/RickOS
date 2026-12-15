@@ -13,7 +13,7 @@ import type {
   TaskStage,
   TaskStatus
 } from '../../shared/flights'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { diffDays, expandWindows, summarizeDates, todayLocal } from './dates'
 import { diversify, displayTargetFor, evaluateOffer, Fx, makeFx, scoreAll, Scored, sortScored, withDurations } from './evaluate'
 import { airportCountry, summarizeSet } from './geo'

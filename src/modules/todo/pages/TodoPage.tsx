@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react'
-import { Todo } from '../../../types'
+import type { Todo } from '../../../../shared/tarefas'
 import { useTodoStore, DONE_PAGE } from '../store/todoStore'
-import { useProjectStore } from '../../projects/store/projectStore'
+import { useProjetos } from '../../_shared/projetos'
 import { TodoEditor } from '../components/TodoEditor'
 import { TodoBoard } from '../components/TodoBoard'
 import { AiPlanModal } from '../components/AiPlanModal'
 import { PRIORITIES, STATUSES, STATUS_LABELS, TodoStatus, TODO_TYPES, priorityDef, dueMeta, todoTypeDef } from '../constants'
 import { localDateStr, timeAgo } from '../../../utils/dates'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type StatusFilter = 'all' | 'todo' | 'doing' | 'done'
 
 export function TodoPage(): React.ReactElement {
   const { list, listLoading, loadList, loadMoreDone, closeList, create, setStatus, update, remove } = useTodoStore()
-  const { projects, refresh: refreshProjects } = useProjectStore()
+  const projects = useProjetos()
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -71,13 +72,12 @@ export function TodoPage(): React.ReactElement {
   }, [search])
 
   useEffect(() => {
-    refreshProjects()
     return () => closeList()
   }, [])
 
   // filtros, busca, ordenação e paginação das concluídas ficam no servidor (todos:list)
   useEffect(() => {
-    loadList({
+    emSegundoPlano(loadList({
       search: debouncedSearch,
       status: statusFilter,
       type: typeFilter,
@@ -85,7 +85,7 @@ export function TodoPage(): React.ReactElement {
       showUpcomingRecurring: showUpcoming,
       today: localDateStr(new Date()),
       projectId: projectFilter === 'all' ? null : projectFilter
-    })
+    }))
   }, [debouncedSearch, statusFilter, typeFilter, recurringFilter, showUpcoming, projectFilter])
 
   const projectName = (id: number | null): string | null =>
@@ -106,13 +106,13 @@ export function TodoPage(): React.ReactElement {
 
   function cyclePriority(t: Todo): void {
     const next = (t.priority + 1) % PRIORITIES.length
-    update({ ...t, priority: next })
+    emSegundoPlano(update({ ...t, priority: next }))
   }
 
   function postpone(t: Todo): void {
     const base = t.dueDate ? new Date(`${t.dueDate}T00:00:00`) : new Date()
     base.setDate(base.getDate() + 1)
-    update({ ...t, dueDate: localDateStr(base) })
+    emSegundoPlano(update({ ...t, dueDate: localDateStr(base) }))
   }
 
   // Keyboard shortcuts on the list: ↑↓ select, Space toggle done, p postpone, e edit.
@@ -134,7 +134,7 @@ export function TodoPage(): React.ReactElement {
         const t = items[idx]
         if (e.key === ' ' || e.key === 'x') {
           e.preventDefault()
-          setStatus(t.id, t.status === 'done' ? 'todo' : 'done')
+          emSegundoPlano(setStatus(t.id, t.status === 'done' ? 'todo' : 'done'))
         } else if (e.key === 'p') {
           e.preventDefault()
           postpone(t)

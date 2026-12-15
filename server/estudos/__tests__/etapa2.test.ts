@@ -14,7 +14,6 @@ const dataDir = isolateDb('estudos-etapa2')
 const work = fs.mkdtempSync(path.join(path.dirname(dataDir), 'rickos-git-'))
 const bare = path.join(work, 'remote.git')
 const seed = path.join(work, 'seed')
-const other = path.join(work, 'other')
 
 const g = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=teste', '-c', 'user.email=teste@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim()
@@ -97,7 +96,7 @@ describe('adotar acervo com prévia', () => {
     const r = await adopt.applyAdopt({ subpath: 'notas/mandarim', topicId: null, newTopicName: 'Mandarim', mode: 'note', decisions })
     assert.deepEqual([r.created, r.images], [2, 1])
     topicId = r.topicId
-    const { getAllStudyNotes } = await import('../../database/queries')
+    const { getAllStudyNotes } = await import('../topicos')
     const notes = (await getAllStudyNotes()).filter((n) => n.topicId === topicId)
     const aula = notes.find((n) => n.content.includes('明天几点见面'))!
     assert.match(aula.content, /!\[quadro da aula\]\(anexos\/[0-9a-f]{12}-quadro\.png\)/)
@@ -221,7 +220,6 @@ describe('restauração em instalação vazia', () => {
     const before = await repo.listCards({ topicId })
     const fwd = before.find((c) => c.front === '明天几点见面？')!.states.find((s) => s.direction === 'forward')!
     // "instalação vazia": apaga tudo de Estudos e os arquivos de anexo
-    const { conexao: getDb } = await import('../../database/sql')
     await (await import('../../database/sql')).tx((db) => {
       for (const t of ['study_attempts', 'study_questions', 'study_checkpoints', 'study_sources', 'study_review_log', 'study_card_states', 'study_flashcards', 'study_notes', 'study_nodes', 'study_origins', 'study_topics', 'study_attachments']) db.run(`DELETE FROM ${t}`)
     })
@@ -240,7 +238,7 @@ describe('restauração em instalação vazia', () => {
     assert.equal(cards.find((c) => c.front === '明天几点见面？')!.states.length, 2)
     const logs = Object.values((await (await import('../../database/sql')).conexao()).one('SELECT COUNT(*) FROM study_review_log') ?? {})[0]
     assert.equal(logs, 1)
-    const { getAllStudyNotes } = await import('../../database/queries')
+    const { getAllStudyNotes } = await import('../topicos')
     const aula = (await getAllStudyNotes()).find((n) => n.content.includes('明天几点见面'))!
     const file = aula.content.match(/anexos\/([^)]+)\)/)![1]
     const a = await att.attachmentFile(file)

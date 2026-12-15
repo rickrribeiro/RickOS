@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Transaction } from '../../../types'
+import type { Transaction } from '../../../../shared/financas'
 import { useFinanceStore } from '../store/financeStore'
 import { formatMoney, monthLabel, shiftMonth, convertToBase, currentMonth } from '../util'
 import { CategoryCharts } from '../components/CategoryCharts'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Intervalo de meses inclusivo (YYYY-MM). */
 interface Period {
@@ -86,7 +87,7 @@ export function ReportsPage(): React.ReactElement {
   const [pb, setPb] = useState<Period>(presetList[0].b)
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   const toBase = (t: Transaction): number => convertToBase(t.amount, t.currency, base, rates)

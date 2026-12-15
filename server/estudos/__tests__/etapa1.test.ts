@@ -12,7 +12,7 @@ const dir = isolateDb('estudos-etapa1')
 
 /* eslint-disable @typescript-eslint/consistent-type-imports */
 let repo: typeof import('../repo')
-let legacy: typeof import('../../database/queries')
+let legacy: typeof import('../topicos')
 let srs: typeof import('../../../shared/estudos')
 let chamadas: Awaited<ReturnType<typeof contarChamadas>>
 
@@ -46,7 +46,7 @@ before(async () => {
   fs.writeFileSync(path.join(dir, 'timetracker.db'), Buffer.from(db.export()))
   db.close()
   repo = await import('../repo')
-  legacy = await import('../../database/queries')
+  legacy = await import('../topicos')
   srs = await import('../../../shared/estudos')
   chamadas = await contarChamadas()
 })
@@ -80,6 +80,8 @@ describe('migração 45 preserva o legado', () => {
     assert.equal(q.items[0].isNew, false)
     // o canal antigo (Home/briefing/regra due_flashcards) enxerga a mesma fila
     assert.equal((await legacy.getDueFlashcards(new Date().toISOString())).length, 1)
+    // API pública (regra due_flashcards): o mesmo total da lista de study:due
+    assert.equal(await (await import('../publico')).contarRevisoesVencidas(), 1)
   })
 
   it('categorias padrão editáveis foram semeadas', async () => {

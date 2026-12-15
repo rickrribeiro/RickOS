@@ -1,7 +1,9 @@
 import { create } from 'zustand'
-import { Account, Category, Transaction, Budget, Investment, InvestmentHistory, RecurringSuggestion, InvestmentMovement, InvestmentGroupDef, AccountReserved } from '../../../types'
+import type { Account, Category, Transaction, Budget, Investment, InvestmentHistory, RecurringSuggestion, InvestmentMovement, AccountReserved } from '../../../../shared/financas'
+import type { InvestmentGroupDef } from '../../../../shared/finance'
 import { currentMonth, setMoneyHidden } from '../util'
 import { countsInTotals, INVESTMENT_GROUPS, type TransactionKind } from '../../../../shared/finance'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const HIDDEN_KEY = 'rickos:financeHidden'
 const initialHidden = ((): boolean => {
@@ -91,7 +93,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   setMonth: (m) => {
     set({ month: m })
-    get().refresh()
+    emSegundoPlano(get().refresh())
   },
 
   toggleHidden: () => {

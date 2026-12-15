@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { GitBranch, GitBranchDetails, GitBranchStatus, GitRepo } from '../../../types'
+import type { GitBranch, GitBranchDetails, GitBranchStatus, GitRepo } from '../../../../shared/projetos'
 import { useGitStore } from '../store/gitStore'
 import {
   STATUS_DEFS,
@@ -12,7 +12,7 @@ import {
   buildContinuePrompt,
   openInPromptRunner
 } from '../git'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import '../worktrees.css'
 import { t as tr, getLocale } from '../../../i18n'
 

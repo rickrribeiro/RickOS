@@ -203,6 +203,8 @@ export const MAX_IMAGES_PER_MESSAGE = 8
 export interface AiQueuedMessage {
   text: string
   images: AiImageInput[]
+  /** Servidor: enviada por cliente remoto (a política de permissão é a da origem, mesmo rodando depois, da fila). */
+  remota?: boolean
 }
 
 /** Um arquivo alterado na pasta da conversa. */
@@ -341,4 +343,21 @@ export interface ClaudeUsageAccount {
 export interface ClaudeUsageSnapshot {
   fetchedAt: string
   accounts: ClaudeUsageAccount[]
+}
+
+/**
+ * Entrada pública do Prompt Runner para outras telas (Histórico "reabrir", Skills do Claude Code, Projetos): grave um
+ * `RascunhoDoRunner` em JSON nesta chave do localStorage e navegue para `ai-runner`; o runner abre uma conversa nova
+ * com o prompt preenchido e apaga a chave.
+ */
+export const DRAFT_KEY = 'rickos:promptRunnerDraft'
+
+export interface RascunhoDoRunner {
+  agentId?: string | null
+  skillIds?: string[]
+  userPrompt?: string
+  projectId?: number | null
+  title?: string
+  useWorktree?: boolean
+  note?: string
 }

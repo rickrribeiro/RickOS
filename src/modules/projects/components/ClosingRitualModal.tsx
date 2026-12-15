@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { projectContext, runText } from '../lib/ai'
 import { fmtMinutes } from '../lib/constants'

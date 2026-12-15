@@ -1,4 +1,4 @@
-import { validarCurriculo, type Curriculo, type Unidade } from '../contrato'
+import { validarCurriculo, type Curriculo } from '../contrato'
 import { contratoDaFase, ehUltimaFase, shaCanonico, shaContrato } from './mapa'
 import { validarExpansao } from './expansao'
 import { projetarUnidade, type DerivacaoConceitos } from './projecao'

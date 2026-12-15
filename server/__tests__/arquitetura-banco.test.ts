@@ -84,9 +84,14 @@ const CONTROLE_TX_PERMITIDO: Record<string, string> = {
   'server/links/migracao.ts': 'SAVEPOINT dentro da transação da migração (BancoSql), não da Conexao'
 }
 const EXCECOES_AUTOCOMMIT: Record<string, number> = {
-  'server/database/queries.ts': 2, // poda idempotente de notificações e do histórico de busca de hospedagem
+  'server/automacoes/agendados.ts': 1, // agendamento: marca antes da IA; Inbox e notificação são o desfecho (jobs.test.ts)
+  'server/automacoes/regras.ts': 1, // regra: notificação, Inbox e lastFiredAt são avisos independentes (jobs.test.ts)
+  'server/services/notifications.ts': 1, // poda idempotente de notificações
+  'server/viagens/repo.ts': 1, // poda idempotente do histórico de busca de hospedagem
   'server/memory/jobs.ts': 2, // desfecho do job depois do I/O (sucesso/falha); reconciliação cobre a queda
-  'server/memory/agent.ts': 2 // desfecho do lote por produtor depois da IA (sucesso/falha)
+  'server/memory/agent.ts': 2, // desfecho do lote por produtor depois da IA (sucesso/falha)
+  'server/aiconv/runner.ts': 1, // turno do Prompt Runner vive além da requisição; cada gravação é o estado completo (fronteiras-execucao.test.ts)
+  'server/confirmacaoLocal.ts': 1 // confirmação local idempotente, gravada antes do valor que libera (fronteiras-execucao.test.ts)
 }
 
 describe('escritas em autocommit (estático)', () => {

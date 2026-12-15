@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import type { CardOut, CategoryRow, CardType, TopicRow } from '../../../../shared/estudos'
-import type { StudyNode } from '../../../types'
+import type { StudyNode } from '../../../../shared/estudos'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /**
  * Criar/editar cartão. Idioma-alvo do tópico, categoria do cartão, formato (frente/verso ou
@@ -40,7 +41,7 @@ export function CardEditor({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    window.api.estudos.categories().then(setCats)
+    emSegundoPlano(window.api.estudos.categories().then(setCats))
   }, [])
 
   async function addCategory(): Promise<void> {
@@ -186,7 +187,7 @@ export function CategoryManager({ onClose }: { onClose: () => void }): React.Rea
   const [error, setError] = useState('')
   const load = (): Promise<void> => window.api.estudos.categories().then(setCats)
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
   }, [])
   async function act(fn: () => Promise<unknown>): Promise<void> {
     setError('')

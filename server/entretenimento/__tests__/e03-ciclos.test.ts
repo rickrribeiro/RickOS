@@ -12,7 +12,6 @@ before(async () => {
   repo = await import('../repo')
 })
 beforeEach(async () => {
-  const { conexao: getDb } = await import('../../database/sql')
   await (await import('../../database/sql')).tx((db) => {
     for (const t of ['ent_news', 'ent_ai_queries', 'ent_releases', 'ent_events', 'ent_cycles', 'ent_works', 'ent_franchises']) db.run(`DELETE FROM ${t}`)
   })

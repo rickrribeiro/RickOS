@@ -15,8 +15,9 @@ import * as repo from './repo'
 import { cancelRun, evaluateAlerts, setting, startRun, usableProviders } from './runner'
 import { configErrors, normalizeConfig } from './validate'
 import * as views from './views'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { tt } from '../i18n'
+import { ligarPassagensAsViagens } from './publico'
 
 /**
  * Canais RPC `flightMon:*`. Nada de busca externa síncrona: `run` só enfileira e devolve
@@ -52,6 +53,7 @@ function prepare(input: MonitorInput): { name: string; status: MonitorStatus; co
 }
 
 export function registerFlightRpc(handle: Handle): void {
+  ligarPassagensAsViagens()
   handle('flightMon:list', async () => {
     const fx = await views.loadFx()
     return Promise.all((await repo.listMonitors()).map((m) => views.summarize(m, fx)))

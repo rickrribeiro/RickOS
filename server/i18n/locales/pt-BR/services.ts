@@ -17,6 +17,8 @@ export const services = {
   'services.canceleAExecucaoAntesDe': 'Cancele a execução antes de descartar.',
   'services.nenhumRepositorioTemCommitsNesta': 'Nenhum repositório tem commits nesta branch.',
   'services.ghSaiuComCodigo': 'gh saiu com código {code}.',
+  'services.caminhoRecusado': 'Caminho recusado ({motivo}). Use uma pasta de projeto dentro da sua pasta pessoal, fora de pastas do sistema, de credenciais e dos dados do rickOS.',
+  'services.worktreeDesconhecida': 'Worktree desconhecida. Atualize a lista.',
   'services.githubTokenNaoConfiguradoVa': 'GitHub token não configurado. Vá em Configurações e adicione um token.',
   'services.tokenInvalidoOuExpirado401': 'Token inválido ou expirado (401).',
   'services.githubApiFalhou': 'GitHub API falhou ({status}). {p1}',
@@ -80,5 +82,12 @@ export const services = {
   'services.alert.lateMilestones': '{n} marco(s) atrasado(s): {title}',
   'services.alert.noFinishLine': 'Sem linha de chegada ("pronto quando…")',
   'services.alert.focusExceeded': '{n} projetos em foco (limite {limit})',
-  'services.alert.notTriaged': 'Ainda não passou pela triagem'
+  'services.alert.notTriaged': 'Ainda não passou pela triagem',
+  'services.comandoNaoConfirmado': "O comando \"{comando}\" não foi confirmado neste computador. Abra Configurações → IA (ou o projeto/conversa) NO COMPUTADOR onde o rickOS roda e salve o comando de novo; um valor gravado de fora não é usado.",
+  'services.comandoRecusado': "Comando \"{comando}\" recusado: use o nome de um executável (ex.: claude, codex) ou o caminho absoluto de um executável seu, fora da pasta de dados do rickOS.",
+  'services.comandoNaoEncontrado': "Comando \"{comando}\" não encontrado. Sem shell interativo, aliases não são resolvidos: use o executável (claude/codex) e, para outra conta do Claude, a pasta ~/.claude-<nome> (o comando claude-<nome> passa a usá-la).",
+  'services.pastaDeConfigRecusada': "Pasta de configuração do Claude recusada: use ~/.claude ou ~/.claude-<nome>, existente e sua.",
+  'services.ferramentasNaoConfirmadas': "As ferramentas liberadas sem perguntar não foram confirmadas neste computador; usando o padrão. Salve-as de novo em Configurações → IA neste computador.",
+  'services.pastaRemotaNaoConfirmada': "A pasta deste projeto não foi confirmada neste computador. Para rodar um agente nela a partir de outro dispositivo, abra o projeto no computador onde o rickOS roda e salve a pasta de novo.",
+  'services.bypassSoLocal': "O modo \"sem perguntar\" (bypassPermissions) só pode ser escolhido e usado no computador onde o rickOS roda."
 }

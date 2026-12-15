@@ -3,6 +3,7 @@ import { useStudyStore } from '../store/studyStore'
 import { renderMarkdown, imageSrc } from '../markdown'
 import { fileToBase64 } from '../../../api/files'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 function fmt(iso: string | null): string {
   if (!iso) return '—'
@@ -69,14 +70,14 @@ export function NoteEditor(): React.ReactElement {
     const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
     if (f) {
       e.preventDefault()
-      uploadImage(f)
+      emSegundoPlano(uploadImage(f))
     }
   }
   function onDrop(e: React.DragEvent<HTMLTextAreaElement>): void {
     const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'))
     if (f) {
       e.preventDefault()
-      uploadImage(f)
+      emSegundoPlano(uploadImage(f))
     }
   }
 
@@ -84,7 +85,7 @@ export function NoteEditor(): React.ReactElement {
   useEffect(() => {
     if (activeTopicId == null) return
     let alive = true
-    window.api.estudos.checkpoint(activeTopicId, selectedNodeId, 'note', null).then((cp) => {
+    emSegundoPlano(window.api.estudos.checkpoint(activeTopicId, selectedNodeId, 'note', null).then((cp) => {
       if (!alive) return
       setWhereStopped(cp?.whereStopped ?? '')
       try {
@@ -98,7 +99,7 @@ export function NoteEditor(): React.ReactElement {
           })
         }
       } catch { /* posição antiga inválida */ }
-    })
+    }))
     return () => {
       alive = false
     }
@@ -112,7 +113,7 @@ export function NoteEditor(): React.ReactElement {
     const topicId = activeTopicId
     const nodeId = selectedNodeId
     cpTimer.current = setTimeout(() => {
-      window.api.estudos.saveCheckpoint({ topicId, nodeId, target: 'note', position, ...(where !== undefined ? { whereStopped: where } : {}) })
+      emSegundoPlano(window.api.estudos.saveCheckpoint({ topicId, nodeId, target: 'note', position, ...(where !== undefined ? { whereStopped: where } : {}) }))
     }, where !== undefined ? 0 : 1500)
   }
 
@@ -164,7 +165,7 @@ export function NoteEditor(): React.ReactElement {
       clearTimeout(timer.current)
       timer.current = null
     }
-    if (saveState === 'dirty' || saveState === 'error') persist(draft)
+    if (saveState === 'dirty' || saveState === 'error') emSegundoPlano(persist(draft))
     checkpoint()
   }
 
@@ -177,7 +178,7 @@ export function NoteEditor(): React.ReactElement {
       if (timer.current && topicId != null) {
         clearTimeout(timer.current)
         timer.current = null
-        window.api.study.saveNote(topicId, nodeId, draftRef.current)
+        emSegundoPlano(window.api.study.saveNote(topicId, nodeId, draftRef.current))
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,7 +205,7 @@ export function NoteEditor(): React.ReactElement {
           onChange={(e) => {
             const f = e.target.files?.[0]
             e.target.value = ''
-            if (f) uploadImage(f)
+            if (f) emSegundoPlano(uploadImage(f))
           }}
         />
         <button className="btn btn-secondary btn-sm" onClick={() => setPreview(!preview)}>{preview ? t('est.esconderPrevia') : t('est.mostrarPrevia')}</button>

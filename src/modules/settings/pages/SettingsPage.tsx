@@ -1,9 +1,9 @@
 import { useUIStore } from '../../../store/uiStore'
 import React, { useEffect, useState } from 'react'
 import { useSettingsStore } from '../store/settingsStore'
-import { useGithubStore } from '../../projects/store/githubStore'
-import { useCalendarStore } from '../../calendar/store/calendarStore'
-import { useFinanceStore } from '../../finance/store/financeStore'
+import { useSyncDoGithub } from '../../projects/publico'
+import { useProximosEventos } from '../../calendar/publico'
+import { finishPluggySync, useCambio } from '../../finance/publico'
 import { PluggyConnect } from 'react-pluggy-connect'
 import { ChatsSection } from '../components/ChatsSection'
 import { NewsSection } from '../components/NewsSection'
@@ -25,12 +25,12 @@ import {
 import { AiUsageModal } from '../components/AiUsageModal'
 import { AiCallsModal } from '../components/AiCallsModal'
 import { firstBusinessDay } from '../../../../shared/finance'
-import { finishPluggySync } from '../../finance/pluggySync'
 import { t as tr, getLocale } from '../../../i18n'
 import { IntegrationsGrid, type IntegrationItem, type IntegrationTone } from '../components/IntegrationsGrid'
 import { ExportDbModal } from '../../../components/ExportDbModal'
 import type { ChatsStatus } from '../../../../shared/chats'
-import { SETTINGS_TABS, SETTINGS_TAB_ICON, clearSettingsRequest, initialSettingsTab, rememberSettingsTab, type SettingsTab } from '../tabs'
+import { SETTINGS_TABS, SETTINGS_TAB_ICON, clearSettingsRequest, initialSettingsTab, rememberSettingsTab, type SettingsTab } from '../../../store/settingsTabs'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const FX_CURRENCIES = ['BRL', 'USD', 'JPY', 'EUR']
 
@@ -86,9 +86,9 @@ function chatsTone(s: ChatsStatus | null): { tone: IntegrationTone; text: string
 
 export function SettingsPage(): React.ReactElement {
   const { values, refresh, set } = useSettingsStore()
-  const { sync, syncing, error, lastCount } = useGithubStore()
-  const { refresh: refreshEvents } = useCalendarStore()
-  const { base, rates, refresh: refreshFinance, saveFxConfig } = useFinanceStore()
+  const { sync, syncing, error, lastCount } = useSyncDoGithub()
+  const { refresh: refreshEvents } = useProximosEventos()
+  const { base, rates, refresh: refreshFinance, saveFxConfig } = useCambio()
   const [fxBase, setFxBase] = useState('BRL')
   const [fxRates, setFxRates] = useState<Record<string, string>>({})
   const [fxSaved, setFxSaved] = useState(false)
@@ -168,9 +168,9 @@ export function SettingsPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    refresh()
-    refreshFinance()
-    refreshGoogle()
+    emSegundoPlano(refresh())
+    emSegundoPlano(refreshFinance())
+    emSegundoPlano(refreshGoogle())
     window.api.chats.status().then(setChatsStatus).catch(() => undefined)
     window.api.news.state().then((n) => setNewsKey(n.config.hasGeminiKey)).catch(() => undefined)
   }, [])
@@ -569,7 +569,7 @@ export function SettingsPage(): React.ReactElement {
     </div>
   )
 
-  const github = useGithubStore()
+  const github = useSyncDoGithub()
   const pluggyItem = (values.pluggy_item_id ?? '').trim()
   const pluggyCreds = !!(values.pluggy_client_id ?? '').trim() && !!(values.pluggy_client_secret ?? '').trim()
   const integrations: IntegrationItem[] = [

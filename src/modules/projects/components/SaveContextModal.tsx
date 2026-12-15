@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useContextPromptStore } from '../store/contextPromptStore'
 import { useProjectStore } from '../store/projectStore'
 import { fmtMinutes } from '../lib/constants'
 import { projectContext, runText } from '../lib/ai'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Aparece ao encerrar uma sessão do timer vinculada a um projeto: "onde parei" + próximo passo. */
 export function SaveContextModal(): React.ReactElement | null {
@@ -18,10 +19,10 @@ export function SaveContextModal(): React.ReactElement | null {
   useEffect(() => {
     if (!prompt) return
     setWhere('')
-    window.api.projects.get(prompt.projectId).then((p) => {
+    emSegundoPlano(window.api.projects.get(prompt.projectId).then((p) => {
       setProject(p)
       setNext(p?.nextAction ?? '')
-    })
+    }))
   }, [prompt])
 
   if (!prompt || !project) return null

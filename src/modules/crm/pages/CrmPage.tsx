@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Contact } from '../../../types'
+import type { Contact } from '../../../../shared/chats'
 import { useContactStore } from '../store/contactStore'
 import { ContactEditor } from '../components/ContactEditor'
 import { BRAZIL, BRAZIL_STATES } from '../geo'
@@ -10,6 +10,7 @@ import { PersonNetworks } from '../../chats/components/PersonNetworks'
 import { TagsModal, TagChip } from '../components/TagsModal'
 import { parseQuery, matches, QUERY_HELP, QUERY_FIELDS, type FieldValues } from '../query'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Days until the next occurrence of a MM-DD / YYYY-MM-DD birthday, or null. */
 function daysToBirthday(bday: string | null): number | null {
@@ -37,7 +38,7 @@ function SuggestModal({ contact, onClose }: { contact: Contact; onClose: () => v
       setRunning(false)
       setOut(ok ? output : error || 'Falha.')
     })
-    ;(async () => {
+    ;emSegundoPlano((async () => {
       const params = {
         nome: contact.name,
         local: [contact.location, contact.state, contact.country].filter(Boolean).join(', '),
@@ -46,7 +47,7 @@ function SuggestModal({ contact, onClose }: { contact: Contact; onClose: () => v
         contexto: contact.context
       }
       runId.current = await window.api.ai.start({ chamada: 'crm.retomarContato', params, save: false, source: 'crm' })
-    })()
+    })())
     return () => {
       offChunk()
       offDone()
@@ -98,7 +99,7 @@ export function CrmPage(): React.ReactElement {
     if (tagFilter && !ls.some((l) => l.id === tagFilter)) setTagFilter('')
   }
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
     window.api.chats.contactNetworks().then(setNets).catch(() => setNets({}))
     loadTags().catch(() => undefined)
   }, [])

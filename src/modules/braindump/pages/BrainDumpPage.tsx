@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useTodoStore } from '../../todo/store/todoStore'
-import { useProjectStore } from '../../projects/store/projectStore'
-import { useCalendarStore } from '../../calendar/store/calendarStore'
+import { useTodos } from '../../todo/publico'
+import { useRecarregarProjetos } from '../../projects/publico'
+import { useProximosEventos } from '../../calendar/publico'
 import { localDateStr } from '../../../utils/dates'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const STATE_KEY = 'rickos:brainDump'
 
@@ -30,7 +31,6 @@ interface Plan {
   calendar: PlanEvent[]
 }
 
-const EMPTY_PLAN: Plan = { tasks: [], projects: [], nextSteps: [], calendar: [] }
 
 function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : []
@@ -78,9 +78,9 @@ function fmtClock(sec: number): string {
 }
 
 export function BrainDumpPage(): React.ReactElement {
-  const { refresh: refreshTodos } = useTodoStore()
-  const { refresh: refreshProjects } = useProjectStore()
-  const { refresh: refreshEvents } = useCalendarStore()
+  const { refresh: refreshTodos } = useTodos()
+  const refreshProjects = useRecarregarProjetos()
+  const { refresh: refreshEvents } = useProximosEventos()
 
   const [text, setText] = useState('')
   const [model, setModel] = useState('')
@@ -99,7 +99,7 @@ export function BrainDumpPage(): React.ReactElement {
   const runIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    window.api.settings.get('claude_model').then((m) => setModel(m ?? ''))
+    emSegundoPlano(window.api.settings.get('claude_model').then((m) => setModel(m ?? '')))
     try {
       const saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null')
       if (saved) {
@@ -109,7 +109,7 @@ export function BrainDumpPage(): React.ReactElement {
         if (typeof saved.runId === 'string') {
           runIdRef.current = saved.runId
           setRunning(true)
-          window.api.ai.getRun(saved.runId).then((r) => {
+          emSegundoPlano(window.api.ai.getRun(saved.runId).then((r) => {
             if (!r) {
               runIdRef.current = null
               setRunning(false)
@@ -120,7 +120,7 @@ export function BrainDumpPage(): React.ReactElement {
               setRunning(false)
               finalize(r.output, r.error)
             }
-          })
+          }))
         }
       }
     } catch {
@@ -290,7 +290,7 @@ export function BrainDumpPage(): React.ReactElement {
           {tr('braindump.zerarTimer')}
         </button>
         <label style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 'auto' }}>{tr('braindump.modelo')}</label>
-        <select value={model} onChange={(e) => { setModel(e.target.value); window.api.settings.set('claude_model', e.target.value) }}>
+        <select value={model} onChange={(e) => { setModel(e.target.value); emSegundoPlano(window.api.settings.set('claude_model', e.target.value)) }}>
           <option value="">{tr('braindump.padrao')}</option>
           <option value="sonnet">{tr('braindump.sonnet')}</option>
           <option value="opus">{tr('braindump.opus')}</option>

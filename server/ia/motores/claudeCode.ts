@@ -1,4 +1,4 @@
-import { getSetting } from '../../database/queries'
+import { getSetting } from '../../configuracoes'
 import { runClaude } from '../../services/claude'
 import type { ExecucaoIa, MotorExecutor } from './tipos'
 

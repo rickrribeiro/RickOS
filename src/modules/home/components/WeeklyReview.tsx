@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { countsInTotals } from '../../../../shared/finance'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/dates'
-import { projectsDigest } from '../../projects/components/ProjectsReviewPanel'
-import { LAST_REVIEW_KEY } from '../../projects/lib/constants'
+import { LAST_REVIEW_KEY, projectsDigest } from '../../projects/publico'
 import { t as tr, getLocale } from '../../../i18n'
 import type { DadosRevisaoSemanal } from '../../../../shared/prompts/home/revisaoSemanal'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** Último relatório gerado (no servidor: desktop e celular veem o mesmo). */
 const REPORT_KEY = 'weekly_review_report'
@@ -120,7 +120,7 @@ export function WeeklyReview(): React.ReactElement {
       void persist(output)
     })
 
-    ;(async () => {
+    ;emSegundoPlano((async () => {
       const [raw, pending] = await Promise.all([window.api.settings.get(REPORT_KEY), window.api.settings.get(PENDING_KEY)])
       if (!alive) return
       try {
@@ -145,7 +145,7 @@ export function WeeklyReview(): React.ReactElement {
           void window.api.settings.set(PENDING_KEY, '')
         }
       }
-    })()
+    })())
 
     return () => {
       alive = false

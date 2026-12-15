@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const agent = await import('../agent')
   const sug = await import('../suggestions')
   const { tx } = await import('../../database/sql')
-  const { setSetting } = await import('../../database/queries')
+  const { setSetting } = await import('../../configuracoes')
   const { EXTRACTION_CASES, FIXTURE } = await import('./cases')
   const filter = process.argv[2]?.toLowerCase()
   await setSetting('memory_max_llm_calls_day', '100')

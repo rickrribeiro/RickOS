@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { GithubIssue } from '../../../types'
+import type { GithubIssue } from '../../../../shared/projetos'
 import { useGithubStore, columnFor, parseLabels, repoFromUrl, BoardColumn } from '../store/githubStore'
 import { reposOf, useProjectStore } from '../store/projectStore'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const COLUMNS: { key: BoardColumn; label: string }[] = [
   { key: 'backlog', label: t('projects.backlog') },
@@ -121,8 +122,8 @@ export function IssuesPage(): React.ReactElement {
   const [pushError, setPushError] = useState('')
 
   useEffect(() => {
-    refresh()
-    refreshProjects()
+    emSegundoPlano(refresh())
+    emSegundoPlano(refreshProjects())
   }, [])
 
   // projeto workspace entra com todos os seus repositórios

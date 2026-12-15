@@ -15,7 +15,6 @@ isolateDb('memory-study-briefing')
 let repo: typeof import('../repo')
 let ai: typeof import('../ai')
 let br: typeof import('../studyBriefing')
-let dbm: typeof import('../../database/db')
 const OWNER = 'me'
 
 let prompts: string[] = []
@@ -26,7 +25,7 @@ before(async () => {
   repo = await import('../repo')
   ai = await import('../ai')
   br = await import('../studyBriefing')
-  dbm = await import('../../database/db')
+  await import('../../database/db')
   ai.setMemoryAi({
     id: 'mock',
     async complete(system, prompt) {

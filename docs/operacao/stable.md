@@ -113,7 +113,7 @@ Até esta fase, o uso diário rodava `npm run dev`/`dev:web` direto do checkout,
 esta mudança entrar na `main`, esse comando passa a ser Development e **não abre mais a pasta real**: ele cria
 uma pasta sintética vazia. Os dados continuam intactos, mas o app vai parecer vazio até a transição.
 
-A transição completa, com ordem, critérios de parada e volta, está no checklist do relatório da Fase 1. Resumo:
+A transição completa, com ordem, critérios de parada e volta, está em `promocao.md` (ensaiada na Fase 8A). Resumo:
 
 1. Pare a instância atual.
 2. Faça o backup completo e verifique-o, conforme `backup.md`.
@@ -126,3 +126,16 @@ A transição completa, com ordem, critérios de parada e volta, está no checkl
 
 Para voltar, basta não usar o Stable e rodar o checkout antigo (o commit anterior a esta fase) sobre a pasta.
 O marcador Stable não altera nada no banco.
+
+### Depois de promover: configurações que só valem gravadas neste computador
+
+Valores gravados antes das regras das Fases 6B.0 e 6C.0 não são presumidos autorizados: podem ter vindo do celular
+ou de um proxy. Até serem salvos de novo **no computador do servidor**, eles são ignorados, com aviso no log:
+
+* comandos dos agentes (`claude_command`, `codex_command`): a execução é recusada;
+* `claude_allowed_tools` e `git_scan_roots`: usa o padrão;
+* busca no Chrome (`flights_chrome_assisted = 1`): fica desligada;
+* delegação sem limite (`projects_delegation_timeout_min = 0`): usa 120 min;
+* prompts personalizados em Configurações → IA: usa o padrão, com o selo "⚠️ Ignorado" na chamada.
+
+Para reativar, abra a tela correspondente no próprio computador e salve o valor de novo.

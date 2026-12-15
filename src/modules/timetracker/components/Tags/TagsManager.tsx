@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { useTagStore } from '../../store/tagStore'
-import { Tag } from '@/types'
-import { useProjectStore } from '../../../projects/store/projectStore'
+import type { Tag } from '../../../../../shared/timetracker'
+import { useProjetos } from '../../../_shared/projetos'
 import { t } from '../../../../i18n'
 
 const PRESET_COLORS = [
@@ -19,10 +19,7 @@ const defaultForm: FormState = { name: '', color: '#6366f1', isProductive: 1 }
 
 export function TagsManager(): React.ReactElement {
   const { tags, createTag, updateTag, deleteTag, refreshTags } = useTagStore()
-  const { projects, refresh: refreshProjects } = useProjectStore()
-  useEffect(() => {
-    if (!projects.length) void refreshProjects()
-  }, [])
+  const projects = useProjetos()
 
   async function linkProject(tag: Tag, projectId: number | null): Promise<void> {
     await window.api.projects.linkTag(tag.id, projectId)

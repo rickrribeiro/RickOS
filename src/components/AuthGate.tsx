@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { UNAUTHORIZED_EVENT, entrar, sessaoAtiva } from '../api/transport'
 import { t } from '../i18n'
+import { emSegundoPlano } from '../utils/segundoPlano'
 
 /**
  * O servidor sempre exige uma sessão. No desktop, o app abre a sessão sozinho (o main do Electron
@@ -15,13 +16,13 @@ export function AuthGate({ children, onSessao }: { children: React.ReactNode; on
   const [error, setError] = useState('')
 
   useEffect(() => {
-    sessaoAtiva().then((ok) => {
+    emSegundoPlano(sessaoAtiva().then((ok) => {
       if (ok && !sessaoIniciada) {
         sessaoIniciada = true
         onSessao?.()
       }
       setEstado(ok ? 'ok' : 'login')
-    })
+    }))
     const on = (): void => setEstado('login')
     window.addEventListener(UNAUTHORIZED_EVENT, on)
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, on)

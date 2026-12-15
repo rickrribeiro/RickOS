@@ -3,11 +3,14 @@ import fastifyStatic from '@fastify/static'
 import fs from 'fs'
 import path from 'path'
 import { ambiente, getConfig, setConfig, isLocalHost, ServerConfig } from './config'
-import { arquivoParaExportar, encerrarPersistencia, snapshotDailyIfNeeded, estadoPersistencia, VERSAO_ALVO } from './database/db'
+import { arquivoParaExportar, encerrarPersistencia, snapshotDailyIfNeeded, estadoPersistencia, prepararMigracoesDeModulos, versaoAlvo } from './database/db'
 import { conexao } from './database/sql'
 import { infoBuild, exigirArtefatoDeRelease } from './build'
 import { assistedBusy, stopAssisted } from './flights/assisted'
 import { stopAllRuns } from './aiconv/runner'
+import { encerrarProgramasAtivos } from './processos'
+import { canalSoLocal, ErroDeContrato } from './contratos'
+import { modulosDoServidor } from './modulos'
 import { callRpc, handlers, startScheduler, stopScheduler } from './rpc'
 import { recuperarEstudosNoBoot } from './estudos/rpc'
 import { subscribe } from './events'
@@ -16,9 +19,9 @@ import { registerChatAgentRoutes } from './chats/agentRelay'
 import { atualizarHookSeInstalado } from './services/claudeHook'
 import { fetchAsset } from './chats/service'
 import { attachmentFile } from './estudos/attachments'
-import { arquivoDaCapa } from './entretenimento/capas'
 import { loadServerLocale, tt } from './i18n'
-import { autenticado, CANAIS_SO_LOCAIS, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { autenticado, CANAIS_SO_LOCAIS, comOrigem, credencialDe, OperacaoSoLocal, requisicaoLocal, cabecalhoCookie, cabecalhoCookieApagado, chaveDeAcesso, cookieDaRequisicao, criarSessao, definirOrigensExtras, encerrarSessao, guarda, iguais, loginBloqueado, montarPolitica, registrarFalhaLogin } from './seguranca'
+import { registrarErro, registrarFalhaDeRpc } from './erros/publico'
 
 export interface StartedServer {
   app: FastifyInstance
@@ -37,9 +40,25 @@ export interface StartedServer {
  *  GET  /api/health
  *  /*                       the built web front (when staticDir exists)
  */
+let observandoProcesso = false
+/**
+ * Exceção e rejeição não tratadas vão para o log de erros (Fase 7.1). `uncaughtExceptionMonitor` só observa: o
+ * comportamento do processo (encerrar) continua o mesmo de antes.
+ */
+function observarFalhasDoProcesso(): void {
+  if (observandoProcesso) return
+  observandoProcesso = true
+  process.on('uncaughtExceptionMonitor', (e, origem) => {
+    const operacao = origem === 'unhandledRejection' ? 'rejeicao-nao-tratada' : 'excecao-nao-tratada'
+    registrarErro({ origem: 'backend', modulo: 'servidor', operacao, categoria: 'excecao-nao-tratada' }, e)
+  })
+}
+
 export async function startServer(overrides: Partial<ServerConfig> = {}, opts: { origensExtras?: string[]; /** só testes: não liga os timers do agendador */ semAgendador?: boolean } = {}): Promise<StartedServer> {
   setConfig(overrides)
   const cfg = getConfig()
+  observarFalhasDoProcesso()
+  await prepararMigracoesDeModulos() // nível de schema deste build (/api/health) antes de qualquer requisição
   // Stable: só artefato de release (nada de tsx/watch/checkout), antes de tocar em qualquer dado
   if (ambiente() === 'stable') exigirArtefatoDeRelease()
   // fail-closed: política e chave válidas antes de abrir a porta
@@ -108,7 +127,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       channels: handlers.size,
       busy: !!assistedBusy(),
       ambiente: ambiente(),
-      schema: VERSAO_ALVO,
+      schema: versaoAlvo(),
       persistencia: p.ok ? 'ok' : 'interrompida',
       ...(autenticado(req) ? { build: { origem: b.origem, versao: b.versao, commit: b.commit } } : {})
     }
@@ -120,15 +139,23 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       const args = Array.isArray(req.body?.args) ? [...req.body.args] : []
       // restore `undefined` args (JSON turns them into null) — see src/api/transport.ts
       for (const i of req.body?.undef ?? []) if (Number.isInteger(i) && i >= 0 && i < 64) args[i] = undefined
-      if (CANAIS_SO_LOCAIS.has(req.params.channel) && !requisicaoLocal(req)) {
+      if ((CANAIS_SO_LOCAIS.has(req.params.channel) || canalSoLocal(req.params.channel)) && !requisicaoLocal(req)) {
         reply.code(403)
         return { ok: false, error: tt('rpc.operacaoSoLocal') }
       }
       try {
-        const result = await callRpc(req.params.channel, args)
+        const result = await comOrigem(requisicaoLocal(req), () => callRpc(req.params.channel, args), credencialDe(req))
         return { ok: true, result: result === undefined ? null : result }
       } catch (e) {
-        reply.code(handlers.has(req.params.channel) ? 500 : 404)
+        if (e instanceof OperacaoSoLocal) {
+          reply.code(403)
+          return { ok: false, error: tt('rpc.operacaoSoLocal') }
+        }
+        // argumento recusado pelo contrato é erro do cliente (400), não do servidor
+        reply.code(e instanceof ErroDeContrato ? 400 : handlers.has(req.params.channel) ? 500 : 404)
+        // só canal existente e falha com cara de defeito (server/erros/classificar.ts); validação não vira bug
+        if (handlers.has(req.params.channel) && registrarFalhaDeRpc(e))
+          registrarErro({ origem: 'backend', modulo: req.params.channel.split(':')[0].toLowerCase(), operacao: req.params.channel, categoria: 'excecao' }, e)
         return { ok: false, error: e instanceof Error ? e.message : String(e) }
       }
     }
@@ -171,16 +198,8 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
     }
   })
 
-  // Entretenimento: capas locais (nome = hash do conteúdo, validado; nada de caminho do cliente)
-  app.get<{ Params: { file: string } }>('/api/ent/capa/:file', async (req, reply) => {
-    const c = arquivoDaCapa(String(req.params.file || ''))
-    if (!c) return reply.code(404).send({ ok: false, error: tt('rpc.anexoIndisponivel') })
-    reply.header('Content-Type', c.mime)
-    reply.header('Cache-Control', 'private, max-age=31536000, immutable')
-    reply.header('X-Content-Type-Options', 'nosniff')
-    reply.header('Content-Security-Policy', "default-src 'none'")
-    return reply.send(fs.createReadStream(c.file))
-  })
+  // Rotas HTTP declaradas nos manifestos dos módulos (server/manifesto.ts), depois da guarda
+  for (const m of modulosDoServidor()) m.rotas?.(app)
 
   // Estudos: imagens do caderno (link estável anexos/<arquivo>)
   app.get<{ Params: { file: string } }>('/api/estudos/anexo/:file', async (req, reply) => {
@@ -220,6 +239,9 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
     await app.register(fastifyStatic, { root: staticDir, prefix: '/' })
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ ok: false, error: tt('rpc.notFound') })
+      // asset que não existe (build trocado com a página aberta): 404 de verdade, não o index.html como se fosse
+      // JavaScript; o front reconhece a falha do chunk e recarrega uma vez (src/components/PaginaPreguicosa.tsx)
+      if (req.url.startsWith('/assets/')) return reply.code(404).header('Cache-Control', 'no-store').send({ ok: false, error: tt('rpc.notFound') })
       return reply.sendFile('index.html')
     })
   }
@@ -241,10 +263,15 @@ export async function startServer(overrides: Partial<ServerConfig> = {}, opts: {
       stopAssisted()
       // Prompt Runner: mata os processos do Claude e grava os turnos como interrompidos
       await stopAllRuns().catch(() => undefined)
+      // agentes do gateway (delegações, IA agentic) e outros processos longos: grupo inteiro, com graça curta
+      await encerrarProgramasAtivos().catch(() => undefined)
       // 2. requisições em andamento terminam (até 3 s) e a porta fecha
       const closing = app.close()
       app.server.closeAllConnections?.()
-      await Promise.race([closing, new Promise((r) => setTimeout(r, 3000))])
+      let limite: NodeJS.Timeout | undefined
+      await Promise.race([closing, new Promise((r) => (limite = setTimeout(r, 3000)))])
+      // fechou antes do limite: o timer não pode segurar o processo (custava até 3 s a cada encerramento)
+      clearTimeout(limite)
       // 3. gravação final + trava liberada; falha aqui rejeita close() (o processo sai com erro)
       encerrarPersistencia()
     }

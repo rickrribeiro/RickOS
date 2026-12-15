@@ -1,5 +1,5 @@
 import React from 'react'
-import type { Project, ProjectOverview, ProjectStatus } from '../../../types'
+import type { Project, ProjectOverview, ProjectStatus } from '../../../../shared/projetos'
 import { useUIStore } from '../../../store/uiStore'
 import { reposOf, useProjectStore } from '../store/projectStore'
 import { PULSE, STATUSES, areaLabel, fmtDate, fmtMinutes, stageLabel, sizeDef, workDaysLabel, isProjectDay } from '../lib/constants'

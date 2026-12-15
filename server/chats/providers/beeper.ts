@@ -1,6 +1,6 @@
 import type { ChatProviderCapabilities } from '../../../shared/chats'
 import type { BeeperTransport, TransportRequest, TransportResponse } from '../transport'
-import type { ChatProvider, Page, ProviderEvent, RealtimeState, RemoteAccount, RemoteAttachment, RemoteChat, RemoteMessage, RemoteParticipant } from './types'
+import type { ChatProvider, Page, ProviderEvent, RemoteAccount, RemoteAttachment, RemoteChat, RemoteMessage, RemoteParticipant } from './types'
 import { ProviderUnavailableError } from './types'
 import { readBeeperImage, sniffImage } from './localAsset'
 import { tt } from '../../i18n'

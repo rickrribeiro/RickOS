@@ -1,4 +1,4 @@
-import { Transaction, Investment, InvestmentHistory } from '../../types'
+import type { Transaction, Investment, InvestmentHistory } from '../../../shared/financas'
 import { getLocale } from '../../i18n'
 
 /** Current month as YYYY-MM (local). */

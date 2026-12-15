@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { localDateStr, localDayStartISO, localDayEndISO } from '../../../utils/dates'
-import { projectsDigest } from '../../projects/components/ProjectsReviewPanel'
+import { projectsDigest } from '../../projects/publico'
 import { t as tr } from '../../../i18n'
 
 const STATE_KEY = 'rickos:dailyStandup'

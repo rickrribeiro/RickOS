@@ -1,6 +1,41 @@
 import React, { useEffect, useState } from 'react'
-import { Rule, ScheduledJob } from '../../../types'
+import type { Rule, ScheduledJob } from '../../../../shared/automacoes'
+import type { EstadoDoJob } from '../../../../shared/modulos/jobs'
+import { subscribe } from '../../../api/transport'
 import { t, getLocale } from '../../../i18n'
+
+const quando = (iso: string | null | undefined): string =>
+  iso ? new Date(iso).toLocaleString(getLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
+
+const ROTULO_DO_ESTADO: Record<string, () => string> = {
+  reivindicado: () => t('automations.estadoReivindicado'),
+  'em-execucao': () => t('automations.estadoEmExecucao'),
+  sucesso: () => t('automations.estadoSucesso'),
+  falha: () => t('automations.estadoFalha'),
+  desconhecido: () => t('automations.estadoDesconhecido'),
+  'nao-executado': () => t('automations.estadoNaoExecutado')
+}
+
+/** Próxima execução prevista de um agendamento: uma por dia local, a partir da hora (o job verifica a cada 5 min). */
+function proximaDoAgendado(j: ScheduledJob, agora = new Date()): string {
+  const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`
+  const hora = String(j.hour).padStart(2, '0')
+  if ((j.lastRunAt ?? '').slice(0, 10) >= hoje) return t('automations.proximaAmanha', { hora })
+  return agora.getHours() < j.hour ? t('automations.proximaHoje', { hora }) : t('automations.proximaVerificacao')
+}
+
+/** Situação de um job de segundo plano, separando o que exige ação do que se recuperou sozinho. */
+function situacao(e: EstadoDoJob): { texto: string; cor: string } {
+  if (!e.ligado) return { texto: t('automations.saudeDesligado'), cor: 'var(--text-muted)' }
+  if (e.emCurso) return { texto: t('automations.saudeRodando'), cor: 'var(--accent)' }
+  if (!e.desfecho) return { texto: t('automations.saudeNuncaRodou'), cor: 'var(--text-muted)' }
+  if (e.desfecho === 'falha')
+    return e.falhasSeguidas >= 3
+      ? { texto: `${t('automations.saudeAtencao')} · ${t('automations.saudeFalhou', { count: e.falhasSeguidas })}`, cor: 'var(--danger, #d33)' }
+      : { texto: t('automations.saudeFalhou', { count: e.falhasSeguidas }), cor: 'var(--warning, #c80)' }
+  if (e.ultimaFalha) return { texto: t('automations.saudeRecuperou', { quando: quando(e.ultimaFalha.em) }), cor: 'var(--text-muted)' }
+  return { texto: t('automations.saudeOk'), cor: 'var(--text-muted)' }
+}
 
 interface ParamField {
   key: string
@@ -68,16 +103,26 @@ export function AutomationsPage(): React.ReactElement {
   const [jobName, setJobName] = useState('')
   const [jobPrompt, setJobPrompt] = useState('')
   const [jobHour, setJobHour] = useState(7)
+  const [saude, setSaude] = useState<EstadoDoJob[]>([])
 
   async function refresh(): Promise<void> {
     const r = await window.api.rules.getAll()
     setRules(r)
     setDrafts(Object.fromEntries(r.map((x) => [x.id, parseParams(x.params)])))
     setJobs(await window.api.jobs.getAll())
+    setSaude(await window.api.jobs.saude())
   }
   useEffect(() => {
-    refresh()
+    void refresh()
+    return subscribe('jobs:updated', () => void refresh())
   }, [])
+
+  async function rodarAgora(j: ScheduledJob): Promise<void> {
+    if (!window.confirm(t('automations.rodarAgoraConfirma', { nome: j.name }))) return
+    const r = await window.api.jobs.runNow(j.id)
+    if (!r.ok && r.motivo === 'em-execucao') window.alert(t('automations.jaEmExecucao'))
+    await refresh()
+  }
 
   async function addJob(): Promise<void> {
     if (!jobName.trim() || !jobPrompt.trim()) return
@@ -85,20 +130,20 @@ export function AutomationsPage(): React.ReactElement {
     setJobName('')
     setJobPrompt('')
     setJobHour(7)
-    refresh()
+    void refresh()
   }
 
   async function activate(def: RuleDef): Promise<void> {
     await window.api.rules.create(def.type, JSON.stringify(def.defaults))
-    refresh()
+    void refresh()
   }
   async function save(rule: Rule): Promise<void> {
     await window.api.rules.update(rule.id, rule.enabled, JSON.stringify(drafts[rule.id] ?? {}))
-    refresh()
+    void refresh()
   }
   async function toggle(rule: Rule): Promise<void> {
     await window.api.rules.update(rule.id, rule.enabled ? 0 : 1, rule.params)
-    refresh()
+    void refresh()
   }
 
   return (
@@ -185,9 +230,44 @@ export function AutomationsPage(): React.ReactElement {
               {j.name} <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>· {String(j.hour).padStart(2, '0')}{t('automations.h')}</span>
             </span>
             {j.lastRunAt && <span className="project-chip">{t('automations.ultimo')} {j.lastRunAt}</span>}
+            {j.estado && (
+              <span
+                className="project-chip"
+                title={j.estado === 'desconhecido' ? t('automations.desconhecidoDica') : j.estado === 'nao-executado' ? t('automations.naoExecutadoDica') : (j.ultimoErro ?? '')}
+                style={j.estado === 'falha' || j.estado === 'desconhecido' ? { color: 'var(--danger, #d33)' } : undefined}
+              >
+                {(ROTULO_DO_ESTADO[j.estado] ?? (() => j.estado))()} · {quando(j.estadoEm)}
+              </span>
+            )}
+            {j.ultimoSucessoEm && j.estado !== 'sucesso' && <span className="project-chip">{t('automations.ultimoSucesso', { quando: quando(j.ultimoSucessoEm) })}</span>}
+            {j.enabled === 1 && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{proximaDoAgendado(j)}</span>}
+            <button className="btn btn-secondary btn-sm" disabled={j.estado === 'em-execucao' || j.estado === 'reivindicado'} onClick={() => void rodarAgora(j)}>
+              {t('automations.rodarAgora')}
+            </button>
             <button className="btn btn-danger btn-sm" onClick={() => window.api.jobs.delete(j.id).then(refresh)}>✕</button>
           </div>
         ))}
+      </div>
+
+      <h3 className="dash-heading">{t('automations.segundoPlano')}</h3>
+      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 8px' }}>{t('automations.segundoPlanoDica')}</p>
+      <div className="list-stack">
+        {saude.map((e) => {
+          const s = situacao(e)
+          return (
+            <div key={e.id} className="list-row" style={{ flexWrap: 'wrap' }}>
+              <span className="list-row-title">{e.descricao}</span>
+              <span className="project-chip" style={{ color: s.cor }} title={e.ultimaFalha?.mensagem ?? ''}>
+                {s.texto}
+              </span>
+              {e.fimEm && (
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  {t('automations.saudeDetalhe', { quando: quando(e.fimEm), duracao: e.duracaoMs ?? 0, proxima: quando(e.proximaVerificacaoEm) })}
+                </span>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )

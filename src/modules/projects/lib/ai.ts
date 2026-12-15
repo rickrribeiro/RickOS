@@ -1,27 +1,15 @@
-import type { Project, ProjectMilestone, ProjectOverview, Todo } from '../../../types'
+import type { Project, ProjectMilestone, ProjectOverview } from '../../../../shared/projetos'
+import type { Todo } from '../../../../shared/tarefas'
 import { statusLabel, stageLabel, fmtMinutes } from './constants'
-import { t } from '../../../i18n'
 import type { IdChamadaIa, ParamsDe } from '../../../../shared/prompts/catalogo'
 import { promptResumoProjeto } from '../../../../shared/prompts/projetos/resumoProjeto'
+import { executarJson, executarTexto } from '../../../api/ia'
 
-/** Executa uma chamada do catálogo de IA e devolve o primeiro objeto/array JSON da resposta. */
-export async function runJson<T, K extends IdChamadaIa = IdChamadaIa>(chamada: K, params: ParamsDe<K>, source = 'projetos'): Promise<T> {
-  const out = await window.api.ai.executar(chamada, params, { source })
-  const text = String(out ?? '')
-  const start = text.search(/[[{]/)
-  if (start < 0) throw new Error(t('projects.iaNaoDevolveuJson'))
-  const open = text[start]
-  const close = open === '{' ? '}' : ']'
-  const end = text.lastIndexOf(close)
-  if (end <= start) throw new Error(t('projects.jsonIncompleto'))
-  return JSON.parse(text.slice(start, end + 1)) as T
-}
+/** Chamada do catálogo de IA com JSON na resposta (plataforma: src/api/ia.ts); origem padrão 'projetos'. */
+export const runJson = <T, K extends IdChamadaIa = IdChamadaIa>(chamada: K, params: ParamsDe<K>, source = 'projetos'): Promise<T> => executarJson<T, K>(chamada, params, source)
 
-/** Texto livre (markdown) de uma chamada do catálogo de IA. */
-export async function runText<K extends IdChamadaIa>(chamada: K, params: ParamsDe<K>, source = 'projetos'): Promise<string> {
-  const out = await window.api.ai.executar(chamada, params, { source })
-  return String(out ?? '').trim()
-}
+/** Texto livre (markdown) de uma chamada do catálogo de IA; origem padrão 'projetos'. */
+export const runText = <K extends IdChamadaIa>(chamada: K, params: ParamsDe<K>, source = 'projetos'): Promise<string> => executarTexto(chamada, params, source)
 
 /** Contexto compacto de um projeto para prompts. */
 export async function projectContext(p: Project, ov?: ProjectOverview | null): Promise<string> {

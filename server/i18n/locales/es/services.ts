@@ -27,6 +27,8 @@ export const services = {
   'services.canceleAExecucaoAntesDe': 'Cancela la ejecución antes de descartar.',
   'services.nenhumRepositorioTemCommitsNesta': 'Ningún repositorio tiene commits en esta rama.',
   'services.ghSaiuComCodigo': 'gh salió con código {code}.',
+  'services.caminhoRecusado': 'Ruta rechazada ({motivo}). Usa una carpeta de proyecto dentro de tu carpeta personal, fuera de carpetas del sistema, de credenciales y de los datos de rickOS.',
+  'services.worktreeDesconhecida': 'Worktree desconocido. Actualiza la lista.',
   'services.githubTokenNaoConfiguradoVa': 'Token de GitHub no configurado. Ve a Configuración y añade un token.',
   'services.tokenInvalidoOuExpirado401': 'Token no válido o caducado (401).',
   'services.githubApiFalhou': 'La API de GitHub falló ({status}). {p1}',
@@ -80,5 +82,12 @@ export const services = {
   'services.mesInvalido': 'Mes no válido: {month}',
   'services.configureOItemIdDo': 'Configura el Item ID de Pluggy (banco conectado) en Configuración.',
   'services.nenhumaContaEncontradaParaEsse': 'No se encontró ninguna cuenta para ese Item ID. Comprueba que el Item esté conectado y listo en Pluggy (y que el Item ID sea correcto).',
-  'services.configureOItemIdDo2': 'Configura el Item ID de Pluggy en Configuración.'
+  'services.configureOItemIdDo2': 'Configura el Item ID de Pluggy en Configuración.',
+  'services.comandoNaoConfirmado': "El comando \"{comando}\" no fue confirmado en este equipo. Abre Configuración → IA (o el proyecto/conversación) EN EL EQUIPO donde corre rickOS y guarda el comando de nuevo; un valor escrito desde fuera no se usa.",
+  'services.comandoRecusado': "Comando \"{comando}\" rechazado: usa el nombre de un ejecutable (p. ej. claude, codex) o la ruta absoluta de un ejecutable tuyo, fuera de la carpeta de datos de rickOS.",
+  'services.comandoNaoEncontrado': "Comando \"{comando}\" no encontrado. Sin shell interactivo, los alias no se resuelven: usa el ejecutable (claude/codex) y, para otra cuenta de Claude, la carpeta ~/.claude-<nombre> (el comando claude-<nombre> la usa).",
+  'services.pastaDeConfigRecusada': "Carpeta de configuración de Claude rechazada: usa ~/.claude o ~/.claude-<nombre>, existente y tuya.",
+  'services.ferramentasNaoConfirmadas': "Las herramientas permitidas sin preguntar no fueron confirmadas en este equipo; se usa el valor por defecto. Guárdalas de nuevo en Configuración → IA en este equipo.",
+  'services.pastaRemotaNaoConfirmada': "La carpeta de este proyecto no fue confirmada en este equipo. Para ejecutar un agente en ella desde otro dispositivo, abre el proyecto en el equipo donde corre rickOS y guarda la carpeta de nuevo.",
+  'services.bypassSoLocal': "El modo \"sin preguntar\" (bypassPermissions) solo se puede elegir y usar en el equipo donde corre rickOS."
 }

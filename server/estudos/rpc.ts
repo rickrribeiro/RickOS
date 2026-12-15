@@ -15,7 +15,7 @@ import { SECOES, type Secao } from '../../shared/prompts/estudos/pedagogia/schem
 import { diagnosticoCodex } from '../ia/motores/codex'
 import { EFFORTS_DO_MOTOR, modeloValido } from '../../shared/prompts/motores'
 import { PERFIS_ESTUDOS, type PerfilEstudos } from '../../shared/prompts/estudos/perfis'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { tt } from '../i18n'
 import { StudyError } from './sql'
 import { registerEstudosV2Rpc } from './v2/rpc'

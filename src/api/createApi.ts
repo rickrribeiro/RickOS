@@ -1,17 +1,19 @@
+import { clienteDe } from './contratos'
+import { contratoNotifications } from '../../shared/contratos/notificacoes'
+import { contratoClaudeSkills, contratoConv } from '../../shared/promptRunnerContrato'
 import { invoke, subscribe, downloadUrl, onReconnect } from './transport'
+import { apisDosModulos } from '../modulos'
 import { ExportFile, downloadText, pickFile, pickFolderFiles, pickJson, fileToBase64, saveFolder } from './files'
-import type { BackupEstado, BackupTentativa, NextActionSize, ProjectPatch, ProjectRepoInput, ProjectStatus, ProjectStatusPayload, TodoListFilters } from '../types'
+import type { BackupEstado, BackupTentativa } from '../types'
 import { CHATS_METHODS, type ChatsApi } from '../modules/chats/api'
 import { MEMORY_METHODS, type MemoryWindowApi } from '../modules/memory/api'
-import { ENT_METHODS, type EntWindowApi } from '../modules/entretenimento/api'
 import { LINKS_METHODS, type LinksWindowApi } from '../modules/links/api'
 import { ESTUDOS_METHODS, type EstudosWindowApi } from '../modules/estudos/api'
 import type { AiSuggestResult, ChatsStatus } from '../../shared/chats'
 import type { NewsConfig, NewsDigest, NewsState } from '../../shared/news'
 import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../shared/chatgpt'
-import type { AiConversation, AiConversationPatch, AiConvUpdate, AiImageInput, AiPromptResponse, AiTurn, ClaudeSkillInfo, ClaudeUsageSnapshot, ConvChanges, ConvFileDiff, ConvListPage, ConvListQuery, ConvTurnsPage, SlashCommandInfo, TerminalSession } from '../../shared/aiConversations'
+import type { AiConvUpdate } from '../../shared/aiConversations'
 import { t } from '../i18n'
-import { podeAbrir } from '../../shared/links/url'
 import type { IdChamadaIa, MotorIa, ParamsDe } from '../../shared/prompts/catalogo'
 
 /** `window.api.chats`: cada método vira o canal `chats:<método>` + assinaturas de eventos SSE. */
@@ -48,14 +50,6 @@ function memoryApi(): MemoryWindowApi {
   return out as unknown as MemoryWindowApi
 }
 
-/** `window.api.ent`: canais `ent:<método>` + evento `ent:updated` (Entretenimento). */
-function entApi(): EntWindowApi {
-  const out: Record<string, unknown> = {}
-  for (const m of ENT_METHODS) out[m] = (...args: unknown[]) => invoke(`ent:${m}`, ...args)
-  out.onUpdated = (cb: (p: { kind: string; obraId: number | null }) => void) => subscribe('ent:updated', (p) => cb(p as { kind: string; obraId: number | null }))
-  return out as unknown as EntWindowApi
-}
-
 /** `window.api.links`: canais `links:<método>` + evento `links:changed` (Links V2). */
 function linksApi(): LinksWindowApi {
   const out: Record<string, unknown> = {}
@@ -65,34 +59,9 @@ function linksApi(): LinksWindowApi {
   return out as unknown as LinksWindowApi
 }
 
-/**
- * Abre uma URL fora do app: navegador do sistema no desktop, nova aba na web. Só esquema explícito
- * http/https/mailto (o processo principal do Electron aplica a mesma regra); `javascript:`, `data:` etc. nunca.
- * Devolve `false` quando o pedido não pôde ser feito de forma detectável (URL recusada, pop-up bloqueado).
- */
-export function openExternal(url: string): boolean {
-  if (!podeAbrir(url, ['mailto'])) return false
-  if (window.desktop) {
-    window.desktop.openExternal(url)
-    return true
-  }
-  if (/^mailto:/i.test(url)) {
-    window.location.href = url
-    return true
-  }
-  // 'noopener' faria window.open devolver sempre null (bloqueio indetectável): abre em branco, corta o
-  // opener antes de navegar e então carrega a URL.
-  const w = window.open('about:blank', '_blank')
-  if (!w) return false
-  try {
-    w.opener = null
-    w.location.replace(url)
-    return true
-  } catch {
-    w.close()
-    return false
-  }
-}
+// openExternal mora em src/modules/links/abrirExterno.ts (Links é dono das regras de URL); reexportado aqui.
+export { openExternal } from '../modules/links/abrirExterno'
+import { openExternal } from '../modules/links/abrirExterno'
 
 async function exportFile(channel: string, id: string | number): Promise<boolean> {
   const f = await invoke<ExportFile | null>(channel, id)
@@ -159,50 +128,6 @@ interface SaveHandle {
  */
 export function createApi() {
   const api = {
-    // Tags
-    tags: {
-      getAll: () => invoke('tags:getAll'),
-      create: (name: string, color: string, isProductive: number) =>
-        invoke('tags:create', name, color, isProductive),
-      update: (id: number, name: string, color: string, isProductive: number) =>
-        invoke('tags:update', id, name, color, isProductive),
-      delete: (id: number) => invoke('tags:delete', id)
-    },
-    // Tasks
-    tasks: {
-      getAll: () => invoke('tasks:getAll'),
-      getForRange: (startDate: string, endDate: string) =>
-        invoke('tasks:getForRange', startDate, endDate),
-      getActive: () => invoke('tasks:getActive'),
-      start: (title: string, tagId: number | null, secondaryTagId: number | null, startTime?: string, studyNodeId?: number | null, projectId?: number | null) =>
-        invoke('tasks:start', title, tagId, secondaryTagId, startTime || new Date().toISOString(), studyNodeId ?? null, projectId ?? null),
-      setProject: (taskId: number, projectId: number | null) => invoke('tasks:setProject', taskId, projectId),
-      stop: (id: number, endTime?: string) =>
-        invoke('tasks:stop', id, endTime),
-      update: (
-        id: number,
-        title: string,
-        tagId: number | null,
-        secondaryTagId: number | null,
-        startTime: string,
-        endTime: string | null
-      ) => invoke('tasks:update', id, title, tagId, secondaryTagId, startTime, endTime),
-      delete: (id: number) => invoke('tasks:delete', id),
-      add: (title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, endTime: string | null, studyNodeId?: number | null) =>
-        invoke('tasks:add', title, tagId, secondaryTagId, startTime, endTime, studyNodeId ?? null),
-      stopAll: (endTime: string) => invoke('tasks:stopAll', endTime),
-      studyHours: () => invoke('tasks:studyHours')
-    },
-    stats: {
-      daily: (startDate: string, endDate: string) =>
-        invoke('stats:daily', startDate, endDate),
-      byTag: (startDate: string, endDate: string) =>
-        invoke('stats:byTag', startDate, endDate)
-    },
-    dayConfig: {
-      update: (date: string, isWorkDay: number) =>
-        invoke('dayConfig:update', date, isWorkDay)
-    },
     // Todos (Inbox + TODO)
     inbox: {
       ocr: (base64: string, ext: string) => invoke('inbox:ocr', base64, ext)
@@ -220,213 +145,14 @@ export function createApi() {
       searchHistory: () => invoke('stays:searchHistory'),
       addSearchHistory: (filters: string) => invoke('stays:addSearchHistory', filters)
     },
-    contacts: {
-      getAll: () => invoke('contacts:getAll'),
-      create: (name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, nextFollowUp: string | null) =>
-        invoke('contacts:create', name, location, country, state, birthday, interests, context, nextFollowUp),
-      update: (id: number, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, lastContactAt: string | null, nextFollowUp: string | null) =>
-        invoke('contacts:update', id, name, location, country, state, birthday, interests, context, lastContactAt, nextFollowUp),
-      log: (id: number) => invoke('contacts:log', id),
-      delete: (id: number) => invoke('contacts:delete', id)
-    },
-    notifications: {
-      list: (limit?: number) => invoke('notifications:list', limit),
-      unreadCount: () => invoke('notifications:unreadCount'),
-      create: (n: { title: string; body?: string; source?: string; page?: string | null }) => invoke('notifications:create', n),
-      markRead: (id: number, read?: boolean) => invoke('notifications:markRead', id, read),
-      markAllRead: (scope?: 'claude' | 'other') => invoke('notifications:markAllRead', scope),
-      delete: (id: number) => invoke('notifications:delete', id),
-      clear: (onlyRead?: boolean, scope?: 'claude' | 'other') => invoke('notifications:clear', onlyRead, scope)
-    },
-    rules: {
-      getAll: () => invoke('rules:getAll'),
-      create: (type: string, params: string) => invoke('rules:create', type, params),
-      update: (id: number, enabled: number, params: string) => invoke('rules:update', id, enabled, params),
-      delete: (id: number) => invoke('rules:delete', id)
-    },
-    jobs: {
-      getAll: () => invoke('jobs:getAll'),
-      create: (name: string, prompt: string, hour: number) => invoke('jobs:create', name, prompt, hour),
-      update: (id: number, name: string, prompt: string, hour: number, enabled: number) => invoke('jobs:update', id, name, prompt, hour, enabled),
-      delete: (id: number) => invoke('jobs:delete', id)
-    },
-    goals: {
-      getForMonth: (month: string) => invoke('goals:getForMonth', month),
-      create: (month: string, title: string, kind: string, refId: number | null, target: number, unit: string | null) =>
-        invoke('goals:create', month, title, kind, refId, target, unit),
-      update: (id: number, title: string, target: number, current: number, unit: string | null, done: number) =>
-        invoke('goals:update', id, title, target, current, unit, done),
-      delete: (id: number) => invoke('goals:delete', id)
-    },
-    todos: {
-      getAll: (status?: string) => invoke('todos:getAll', status),
-      list: (filters: TodoListFilters) => invoke('todos:list', filters),
-      create: (
-        title: string,
-        notes: string | null,
-        status: string,
-        source: string,
-        priority = 0,
-        dueDate: string | null = null,
-        projectId: number | null = null,
-        aiGenerated = 0,
-        recurrence: string | null = null,
-        type = 'projeto'
-      ) => invoke('todos:create', title, notes, status, source, priority, dueDate, projectId, aiGenerated, recurrence, type),
-      update: (
-        id: number,
-        title: string,
-        notes: string | null,
-        status: string,
-        priority: number,
-        dueDate: string | null,
-        projectId: number | null,
-        recurrence?: string | null,
-        type?: string
-      ) => invoke('todos:update', id, title, notes, status, priority, dueDate, projectId, recurrence, type),
-      delete: (id: number) => invoke('todos:delete', id)
-    },
-    // Projects
-    projects: {
-      getAll: () => invoke('projects:getAll'),
-      suggestions: () => invoke('projects:suggestions'),
-      ignoreSuggestion: (path: string) => invoke('projects:ignoreSuggestion', path),
-      restoreSuggestions: () => invoke('projects:restoreSuggestions'),
-      repos: (projectId?: number) => invoke('projects:repos', projectId),
-      setRepos: (projectId: number, repos: ProjectRepoInput[]) => invoke('projects:setRepos', projectId, repos),
-      detectRepos: (localPath: string) => invoke('projects:detectRepos', localPath),
-      workspaceDuplicates: (projectId: number) => invoke('projects:workspaceDuplicates', projectId),
-      absorb: (targetId: number, sourceId: number) => invoke('projects:absorb', targetId, sourceId),
-      create: (name: string, description: string | null, githubRepoUrl: string | null, color: string, claudeCommand: string | null, localPath?: string | null, stage?: string, businessModel?: string | null, pricing?: string | null, audience?: string | null) =>
-        invoke('projects:create', name, description, githubRepoUrl, color, claudeCommand, localPath, stage, businessModel, pricing, audience),
-      update: (
-        id: number,
-        name: string,
-        description: string | null,
-        githubRepoUrl: string | null,
-        color: string,
-        archived: number,
-        claudeCommand: string | null,
-        localPath?: string | null,
-        stage?: string,
-        businessModel?: string | null,
-        pricing?: string | null,
-        audience?: string | null
-      ) => invoke('projects:update', id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath, stage, businessModel, pricing, audience),
-      setStage: (id: number, stage: string) => invoke('projects:setStage', id, stage),
-      delete: (id: number) => invoke('projects:delete', id),
-      get: (id: number) => invoke('projects:get', id),
-      patch: (id: number, fields: ProjectPatch) => invoke('projects:patch', id, fields),
-      setStatus: (id: number, status: ProjectStatus, payload?: ProjectStatusPayload) => invoke('projects:setStatus', id, status, payload ?? {}),
-      completeNextAction: (id: number, next: string | null, size?: NextActionSize | null, todoId?: number | null) =>
-        invoke('projects:completeNextAction', id, next, size ?? null, todoId ?? null),
-      setSchedule: (projectId: number, days: number[], start: string | null, minutes: number | null, syncCalendar: boolean) =>
-        invoke('projects:setSchedule', projectId, days, start, minutes, syncCalendar),
-      hookStatus: () => invoke('projects:hookStatus'),
-      hookInstall: () => invoke('projects:hookInstall'),
-      hookUninstall: () => invoke('projects:hookUninstall'),
-      hookConfig: (enabled: boolean, model: string | null) => invoke('projects:hookConfig', enabled, model),
-      overview: () => invoke('projects:overview'),
-      events: (projectId?: number | null, limit?: number) => invoke('projects:events', projectId ?? null, limit),
-      addEvent: (projectId: number, kind: string, text: string | null) => invoke('projects:addEvent', projectId, kind, text),
-      commits: (projectId: number, limit?: number) => invoke('projects:commits', projectId, limit),
-      tasks: (projectId: number, limit?: number) => invoke('projects:tasks', projectId, limit),
-      hours: (from: string, to: string) => invoke('projects:hours', from, to),
-      unlinkedTags: () => invoke('projects:unlinkedTags'),
-      linkTodos: (todoIds: number[], projectId: number | null, milestoneId?: number | null) => invoke('projects:linkTodos', todoIds, projectId, milestoneId ?? null),
-      setTodoMilestone: (todoId: number, milestoneId: number | null) => invoke('projects:setTodoMilestone', todoId, milestoneId),
-      linkTag: (tagId: number, projectId: number | null) => invoke('projects:linkTag', tagId, projectId),
-      roadmap: (projectId: number) => invoke('projects:roadmap', projectId),
-      roadmapSet: (projectId: number, line: number, expected: string, mark: ' ' | 'x' | '~' | '-') => invoke('projects:roadmapSet', projectId, line, expected, mark),
-      roadmapCreate: (projectId: number) => invoke('projects:roadmapCreate', projectId),
-      roadmapSetMany: (projectId: number, items: { line: number; expected: string }[], mark: ' ' | 'x' | '~' | '-') => invoke('projects:roadmapSetMany', projectId, items, mark),
-      roadmapNumber: (projectId: number) => invoke('projects:roadmapNumber', projectId),
-      radarCheck: () => invoke('projects:radarCheck'),
-      onChanged: (cb: () => void) => subscribe('projects:updated', () => cb())
-    },
-    milestones: {
-      getAll: () => invoke('milestones:getAll'),
-      create: (projectId: number, title: string, targetDate: string | null) => invoke('milestones:create', projectId, title, targetDate),
-      toggle: (id: number, done: number) => invoke('milestones:toggle', id, done),
-      delete: (id: number) => invoke('milestones:delete', id),
-      update: (id: number, title: string, targetDate: string | null, cycleId: number | null, description: string | null) =>
-        invoke('milestones:update', id, title, targetDate, cycleId, description)
-    },
-    cycles: {
-      getAll: (projectId?: number | null) => invoke('cycles:getAll', projectId ?? null),
-      create: (projectId: number, name: string, goal: string | null, startDate: string, dueDate: string | null) => invoke('cycles:create', projectId, name, goal, startDate, dueDate),
-      update: (id: number, name: string, goal: string | null, dueDate: string | null) => invoke('cycles:update', id, name, goal, dueDate),
-      extend: (id: number, newDueDate: string, reason: string | null) => invoke('cycles:extend', id, newDueDate, reason),
-      close: (id: number, status: 'concluido' | 'cancelado', retrospective: string | null) => invoke('cycles:close', id, status, retrospective),
-      delete: (id: number) => invoke('cycles:delete', id),
-      changelog: (id: number, useAi: boolean) => invoke('cycles:changelog', id, useAi),
-      commits: (id: number) => invoke('cycles:commits', id)
-    },
-    delegations: {
-      getAll: (projectId?: number | null) => invoke('delegations:getAll', projectId ?? null),
-      start: (projectId: number, action: string | null, instructions: string | null) => invoke('delegations:start', projectId, action, instructions),
-      draftPrompt: (projectId: number, action: string | null, instructions: string | null) => invoke<string>('delegations:draftPrompt', projectId, action, instructions),
-      cancel: (id: number) => invoke('delegations:cancel', id),
-      review: (id: number) => invoke('delegations:review', id),
-      discard: (id: number) => invoke('delegations:discard', id),
-      accept: (id: number) => invoke('delegations:accept', id),
-      pr: (id: number) => invoke('delegations:pr', id)
-    },
-    projectNotes: {
-      getAll: (projectId: number) => invoke('projectNotes:getAll', projectId),
-      save: (note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => invoke('projectNotes:save', note),
-      delete: (id: number) => invoke('projectNotes:delete', id)
-    },
-    // Habits
-    habits: {
-      getAll: () => invoke('habits:getAll'),
-      create: (name: string, frequency: string, target: number) =>
-        invoke('habits:create', name, frequency, target),
-      update: (id: number, name: string, frequency: string, target: number, active: number) =>
-        invoke('habits:update', id, name, frequency, target, active),
-      delete: (id: number) => invoke('habits:delete', id),
-      getEntries: (date: string) => invoke('habits:getEntries', date),
-      getEntriesRange: (startDate: string, endDate: string) =>
-        invoke('habits:getEntriesRange', startDate, endDate),
-      toggleEntry: (habitId: number, date: string, completed: number) =>
-        invoke('habits:toggleEntry', habitId, date, completed),
-      completionsForDate: (date: string) => invoke('habits:completionsForDate', date)
-    },
+    notifications: clienteDe(contratoNotifications),
     // Settings (key-value)
     settings: {
       get: (key: string) => invoke('settings:get', key),
       set: (key: string, value: string) => invoke('settings:set', key, value),
       getAll: () => invoke('settings:getAll')
     },
-    // GitHub
-    github: {
-      getIssues: () => invoke('github:getIssues'),
-      sync: () => invoke('github:sync'),
-      createLocal: (repo: string, title: string, body: string | null) =>
-        invoke('github:createLocal', repo, title, body),
-      deleteIssue: (id: number) => invoke('github:deleteIssue', id),
-      createOnGithub: (id: number) => invoke('github:createOnGithub', id)
-    },
-    // Git: worktrees & branches of local repos (runs on the server machine)
-    git: {
-      scan: (opts?: { prs?: boolean; refreshPrs?: boolean }) => invoke('git:scan', opts),
-      summary: () => invoke('git:summary'),
-      details: (repoPath: string, branch: string | null, worktreePath: string | null) =>
-        invoke('git:details', repoPath, branch, worktreePath),
-      prune: (repoPath: string) => invoke('git:prune', repoPath),
-      fetch: (repoPath: string) => invoke('git:fetch', repoPath),
-      deleteBranch: (repoPath: string, branch: string) => invoke('git:deleteBranch', repoPath, branch),
-      createPr: (repoPath: string, branch: string) => invoke('git:createPr', repoPath, branch),
-      openPath: (target: string, app: 'vscode' | 'finder' | 'terminal') => invoke('git:openPath', target, app)
-    },
     // Calendar
-    calendar: {
-      upcoming: (fromISO: string, limit: number) => invoke('calendar:upcoming', fromISO, limit),
-      range: (startISO: string, endISO: string) => invoke('calendar:range', startISO, endISO),
-      create: (title: string, startTime: string, endTime: string | null, location: string | null) =>
-        invoke('calendar:create', title, startTime, endTime, location),
-      delete: (id: number) => invoke('calendar:delete', id)
-    },
     // Google Calendar (OAuth)
     google: {
       connect: () => connectGoogle(),
@@ -437,95 +163,10 @@ export function createApi() {
       sync: () => invoke('google:sync')
     },
     // Finance
-    accounts: {
-      getAll: () => invoke('accounts:getAll'),
-      create: (name: string, currency: string, balance: number) => invoke('accounts:create', name, currency, balance),
-      update: (id: number, name: string, currency: string, balance: number) => invoke('accounts:update', id, name, currency, balance),
-      delete: (id: number) => invoke('accounts:delete', id)
-    },
-    accountsHistory: {
-      balances: () => invoke('accounts:balanceHistory'),
-      reserved: () => invoke('accounts:reservedHistory'),
-      setReserved: (accountId: number, month: string, amount: number) => invoke('accounts:setReserved', accountId, month, amount)
-    },
-    financeRules: {
-      getAll: () => invoke('financeRules:getAll'),
-      create: (categoryId: number, keywords: string) => invoke('financeRules:create', categoryId, keywords),
-      update: (id: number, categoryId: number, keywords: string, active: boolean) =>
-        invoke('financeRules:update', id, categoryId, keywords, active),
-      delete: (id: number) => invoke('financeRules:delete', id),
-      move: (id: number, dir: -1 | 1) => invoke('financeRules:move', id, dir),
-      preview: (month?: string) => invoke('financeRules:preview', month),
-      apply: (changes: { id: number; categoryId: number }[]) => invoke('financeRules:apply', changes),
-      suggestions: () => invoke('financeRules:suggestions'),
-      analyzing: () => invoke('financeRules:analyzing'),
-      suggest: (month?: string) => invoke('financeRules:suggest', month),
-      approveSuggestion: (id: number, categoryId: number, keywords: string) => invoke('financeRules:approveSuggestion', id, categoryId, keywords),
-      rejectSuggestion: (id: number) => invoke('financeRules:rejectSuggestion', id)
-    },
-    categories: {
-      getAll: () => invoke('categories:getAll'),
-      create: (name: string, type: string, color: string) => invoke('categories:create', name, type, color),
-      update: (id: number, name: string, color: string) => invoke('categories:update', id, name, color),
-      setFixedIncome: (id: number, fixed: boolean) => invoke('categories:setFixedIncome', id, fixed),
-      delete: (id: number) => invoke('categories:delete', id)
-    },
-    transactions: {
-      getAll: (month?: string) => invoke('transactions:getAll', month),
-      create: (accountId: number | null, categoryId: number | null, amount: number, currency: string, type: string, description: string | null, date: string) =>
-        invoke('transactions:create', accountId, categoryId, amount, currency, type, description, date),
-      update: (id: number, accountId: number | null, categoryId: number | null, amount: number, currency: string, type: string, description: string | null, date: string) =>
-        invoke('transactions:update', id, accountId, categoryId, amount, currency, type, description, date),
-      delete: (id: number) => invoke('transactions:delete', id),
-      setIgnored: (id: number, reason: string | null) => invoke('transactions:setIgnored', id, reason),
-      setKind: (id: number, kind: 'normal' | 'investment' | 'transfer') => invoke('transactions:setKind', id, kind),
-      setPaymentMethod: (id: number, method: string | null) => invoke('transactions:setPaymentMethod', id, method),
-      recurringOverrides: () => invoke('transactions:recurringOverrides'),
-      setRecurring: (key: string, recurring: boolean | null) => invoke('transactions:setRecurring', key, recurring),
-      recurringSuggestions: () => invoke('transactions:recurringSuggestions'),
-      bulk: (rows: unknown[]) => invoke('transactions:bulk', rows)
-    },
-    budgets: {
-      getForMonth: (month: string) => invoke('budgets:getForMonth', month),
-      set: (categoryId: number, month: string, amount: number) => invoke('budgets:set', categoryId, month, amount)
-    },
-    investments: {
-      getAll: () => invoke('investments:getAll'),
-      history: () => invoke('investments:history'),
-      create: (name: string, type: string | null, amount: number, currency: string, month?: string, groupKey?: string | null) =>
-        invoke('investments:create', name, type, amount, currency, month, groupKey),
-      setGroup: (id: number, groupKey: string | null) => invoke('investments:setGroup', id, groupKey),
-      setValue: (investmentId: number, month: string, amount: number) => invoke('investments:setValue', investmentId, month, amount),
-      delete: (id: number) => invoke('investments:delete', id),
-      close: (id: number, month: string) => invoke('investments:close', id, month),
-      rename: (id: number, name: string) => invoke('investments:rename', id, name),
-      movements: () => invoke('investments:movements')
-    },
-    investmentGroups: {
-      getAll: () => invoke('investmentGroups:getAll'),
-      create: (label: string, icon: string) => invoke('investmentGroups:create', label, icon),
-      update: (key: string, label: string, icon: string) => invoke('investmentGroups:update', key, label, icon),
-      delete: (key: string) => invoke('investmentGroups:delete', key),
-      move: (key: string, dir: -1 | 1) => invoke('investmentGroups:move', key, dir)
-    },
-    pluggy: {
-      sync: (month?: string) => invoke('pluggy:sync', month),
-      syncInvestments: () => invoke('pluggy:syncInvestments'),
-      status: () => invoke('pluggy:status'),
-      connectToken: () => invoke('pluggy:connectToken')
-    },
-    trips: {
-      getAll: () => invoke('trips:getAll'),
-      create: (origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-        invoke('trips:create', origin, destination, startDate, endDate, budget, currency, status),
-      update: (id: number, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-        invoke('trips:update', id, origin, destination, startDate, endDate, budget, currency, status),
-      delete: (id: number) => invoke('trips:delete', id)
-    },
     // Central de Mensagens (server/chats/rpc.ts)
     chats: chatsApi(),
     memory: memoryApi(),
-    ent: entApi(),
+    ...apisDosModulos(),
     // Monitoramento de passagens (server/flights/rpc.ts)
     flightMon: {
       list: () => invoke('flightMon:list'),
@@ -568,45 +209,7 @@ export function createApi() {
       onChanged: (cb: (p: { monitorId: number | null; runId: number | null }) => void) =>
         subscribe('flights:updated', (p) => cb(p as { monitorId: number | null; runId: number | null }))
     },
-    tripDocs: {
-      get: (tripId: number) => invoke('tripDocs:get', tripId),
-      set: (tripId: number, item: string, checked: number) => invoke('tripDocs:set', tripId, item, checked)
-    },
     // IA library
-    skills: {
-      getAll: () => invoke('skills:getAll'),
-      create: (name: string, description: string | null, category: string | null, tags: string, content: string) =>
-        invoke('skills:create', name, description, category, tags, content),
-      update: (id: string, name: string, description: string | null, category: string | null, tags: string, content: string) =>
-        invoke('skills:update', id, name, description, category, tags, content),
-      delete: (id: string) => invoke('skills:delete', id),
-      toggleFavorite: (id: string) => invoke('skills:toggleFavorite', id),
-      export: (id: string) => exportFile('skills:exportFile', id),
-      import: async () => {
-        const obj = await pickJson<unknown>()
-        return obj ? invoke('skills:importData', obj) : null
-      }
-    },
-    agents: {
-      getAll: () => invoke('agents:getAll'),
-      create: (name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) =>
-        invoke('agents:create', name, description, role, systemPrompt, defaultSkillIds, tags, projectId),
-      update: (id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId: number | null) =>
-        invoke('agents:update', id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId),
-      delete: (id: string) => invoke('agents:delete', id),
-      toggleFavorite: (id: string) => invoke('agents:toggleFavorite', id),
-      export: (id: string) => exportFile('agents:exportFile', id),
-      import: async () => {
-        const obj = await pickJson<unknown>()
-        return obj ? invoke('agents:importData', obj) : null
-      }
-    },
-    executions: {
-      getAll: () => invoke('executions:getAll'),
-      create: (agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) =>
-        invoke('executions:create', agentId, skillIds, userPrompt, finalPrompt, response),
-      delete: (id: string) => invoke('executions:delete', id)
-    },
     links: linksApi(),
     estudos: estudosApi(),
     study: {
@@ -711,39 +314,10 @@ export function createApi() {
         subscribe('ai:done', (p) => cb(p as { runId: string; ok: boolean; output: string; error: string | null }))
     },
     // Skills/comandos do Claude Code criados por você (~/.claude*, <projeto>/.claude)
-    claudeSkills: {
-      list: (fresh?: boolean) => invoke<ClaudeSkillInfo[]>('claudeSkills:list', !!fresh),
-      read: (id: string) => invoke<{ info: ClaudeSkillInfo; content: string }>('claudeSkills:read', id),
-      save: (id: string, content: string) => invoke<ClaudeSkillInfo>('claudeSkills:save', id, content)
-    },
-    // Prompt Runner: conversas com o Claude CLI (server/aiconv)
+    claudeSkills: clienteDe(contratoClaudeSkills),
+    // Prompt Runner: conversas com o Claude CLI (server/aiconv; contrato em shared/promptRunnerContrato.ts)
     conv: {
-      list: (query?: ConvListQuery) => invoke<ConvListPage>('conv:list', query ?? {}),
-      get: (id: string, opts?: { limit?: number; sinceId?: number | null }) =>
-        invoke<{ conversation: AiConversation; turns: AiTurn[]; hasMoreTurns: boolean } | null>('conv:get', id, opts ?? {}),
-      olderTurns: (id: string, beforeId: number, limit?: number) => invoke<ConvTurnsPage>('conv:olderTurns', id, beforeId, limit),
-      create: (params: AiConversationPatch) => invoke<AiConversation>('conv:create', params),
-      update: (id: string, patch: AiConversationPatch) => invoke<AiConversation | null>('conv:update', id, patch),
-      delete: (id: string, removeWorktree?: boolean) => invoke<boolean>('conv:delete', id, !!removeWorktree),
-      send: (id: string, text: string, images?: AiImageInput[]) => invoke<boolean>('conv:send', id, text, images ?? []),
-      fork: (id: string) => invoke<AiConversation>('conv:fork', id),
-      changes: (id: string) => invoke<ConvChanges>('conv:changes', id),
-      fileDiff: (id: string, path: string, repo?: string | null) => invoke<ConvFileDiff>('conv:fileDiff', id, path, repo ?? null),
-      commit: (id: string, message: string, paths?: string[] | null, repo?: string | null) => invoke<string>('conv:commit', id, message, paths ?? null, repo ?? null),
-      discard: (id: string, path: string, repo?: string | null) => invoke<boolean>('conv:discard', id, path, repo ?? null),
-      pr: (id: string, repo?: string | null) => invoke<string>('conv:pr', id, repo ?? null),
-      suggestCommit: (id: string, repo?: string | null) => invoke<string>('conv:suggestCommit', id, repo ?? null),
-      removeWorktree: (id: string) => invoke<boolean>('conv:removeWorktree', id),
-      cancel: (id: string) => invoke<boolean>('conv:cancel', id),
-      markSeen: (id: string) => invoke<boolean>('conv:markSeen', id),
-      slashCommands: (id: string | null, projectId?: number | null) => invoke<SlashCommandInfo[]>('conv:slashCommands', id, projectId ?? null),
-      respond: (id: string, requestId: string, response: AiPromptResponse) => invoke<boolean>('conv:respond', id, requestId, response),
-      removeQueued: (id: string, index: number) => invoke<void>('conv:removeQueued', id, index),
-      usageLimits: (refresh?: boolean) => invoke<ClaudeUsageSnapshot>('conv:usageLimits', !!refresh),
-      terminalSessions: () => invoke<TerminalSession[]>('conv:terminalSessions'),
-      importTerminal: (sessionId: string, configDir?: string | null) => invoke<AiConversation>('conv:importTerminal', sessionId, configDir ?? null),
-      resync: (id: string) => invoke<{ updated: boolean }>('conv:resync', id),
-      terminalCommand: (id: string) => invoke<string | null>('conv:terminalCommand', id),
+      ...clienteDe(contratoConv),
       onUpdate: (cb: (u: AiConvUpdate) => void) => subscribe('conv:update', (p) => cb(p as AiConvUpdate)),
       /** A conexão de eventos voltou (ex.: servidor reiniciou): hora de recarregar. */
       onReconnect: (cb: () => void) => onReconnect(cb)

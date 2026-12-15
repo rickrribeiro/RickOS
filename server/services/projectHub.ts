@@ -1,31 +1,20 @@
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
-import {
-  getProjects,
-  getProject,
-  getProjectRepos,
-  getProjectNumbers,
-  getProjectMilestones,
-  getProjectCycles,
-  getGithubIssues,
-  getTodos,
-  getSetting,
-  setSetting,
-  patchProject,
-  addProjectEvent,
-  getProjectCycle,
-  setCycleChangelog,
-  DbProject,
-  DbProjectCycle
-} from '../database/queries'
-import { upsertRecurringBlock, deleteRecurringBlock } from './google'
+import { getSetting, setSetting } from '../configuracoes'
+import { getGithubIssues } from '../projetos/issues'
+import { getProjects, getProject, getProjectRepos, getProjectNumbers, getProjectMilestones, getProjectCycles, patchProject, addProjectEvent, getProjectCycle, setCycleChangelog, DbProject, DbProjectCycle } from '../projetos/repo'
+import { getTodos } from '../tarefas/publico'
+import { upsertRecurringBlock, deleteRecurringBlock } from '../calendario/publico'
 import { gitQuiet } from './gitscan'
 import { notify } from './notifications'
 import { repoTargets, repoTargetsFrom, localTargets, isWorkspace, RepoTarget } from './projectRepos'
 import { numberRoadmap } from '../../shared/roadmap'
 import { tt } from '../i18n'
 import { executarChamada } from '../ia/gateway'
+import { CaminhoRecusado, escreverArquivoContido, lerArquivoContido } from '../arquivosSeguros'
+import { pastaDoProjeto, traduzirRecusa } from '../projetos/caminhos'
+import { jaFeitoNoDia } from '../jobs'
 
 /**
  * Central de Projetos — visão consolidada de cada projeto: horas (timer), TODOs,
@@ -145,63 +134,112 @@ export async function projectCommits(projectId: number, limit = 30): Promise<Pro
 }
 
 // ── Roadmap (ROADMAP_RICKOS.md na raiz do projeto) ────────────────────────────
-function roadmapPath(p: DbProject): string | null {
-  if (!p.localPath) return null
-  return path.join(expandHome(p.localPath), ROADMAP_FILE)
+// A pasta é a do projeto cadastrado, resolvida de novo a cada uso (projetos/caminhos.ts); o arquivo é aberto uma
+// vez, conferido no descritor (regular, sem symlink, dentro da pasta) e lido/escrito por ele (arquivosSeguros.ts).
+const ROADMAP_MAX = 4 * 1024 * 1024
+
+/** Para a visão geral: existe um ROADMAP regular na pasta permitida do projeto? Nunca lança. */
+function temRoadmap(p: DbProject): boolean {
+  try {
+    const l = localDoRoadmap(p)
+    return !!l && fs.lstatSync(l.file).isFile()
+  } catch {
+    return false
+  }
+}
+
+interface LocalDoRoadmap {
+  pasta: string
+  file: string
+}
+
+/** null = projeto sem pasta ou pasta inexistente; pasta recusada lança (mensagem traduzida). */
+function localDoRoadmap(p: DbProject): LocalDoRoadmap | null {
+  if (!p.localPath?.trim()) return null
+  try {
+    const pasta = pastaDoProjeto(p.localPath)
+    return { pasta, file: path.join(pasta, ROADMAP_FILE) }
+  } catch (e) {
+    if (e instanceof CaminhoRecusado && e.motivo === 'inexistente') return null
+    throw traduzirRecusa(e)
+  }
+}
+
+/** Conteúdo do roadmap, ou null se o arquivo não existe. */
+function lerRoadmap(l: LocalDoRoadmap): string | null {
+  try {
+    return lerArquivoContido(l.pasta, l.file, ROADMAP_MAX)
+  } catch (e) {
+    if (e instanceof CaminhoRecusado && e.motivo === 'inexistente') return null
+    throw traduzirRecusa(e)
+  }
+}
+
+function gravarRoadmap(l: LocalDoRoadmap, content: string, criar: 'nunca' | 'so-novo'): void {
+  try {
+    escreverArquivoContido(l.pasta, l.file, content, criar, ROADMAP_MAX)
+  } catch (e) {
+    throw traduzirRecusa(e)
+  }
+}
+
+/** Roadmap existente do projeto (pasta e conteúdo), ou erro "não encontrado". */
+async function roadmapExistente(projectId: number): Promise<{ l: LocalDoRoadmap; content: string }> {
+  const p = await getProject(projectId)
+  const l = p ? localDoRoadmap(p) : null
+  const content = l ? lerRoadmap(l) : null
+  if (!l || content == null) throw new Error(tt('services.roadmapRickosMdNaoEncontrado'))
+  return { l, content }
 }
 
 export async function readRoadmap(projectId: number): Promise<{ path: string | null; exists: boolean; content: string }> {
   const p = await getProject(projectId)
-  const file = p ? roadmapPath(p) : null
-  if (!file || !fs.existsSync(file)) return { path: file, exists: false, content: '' }
-  return { path: file, exists: true, content: fs.readFileSync(file, 'utf8') }
+  const l = p ? localDoRoadmap(p) : null
+  if (!l) return { path: p?.localPath ? path.join(expandHome(p.localPath), ROADMAP_FILE) : null, exists: false, content: '' }
+  const content = lerRoadmap(l)
+  return content == null ? { path: l.file, exists: false, content: '' } : { path: l.file, exists: true, content }
 }
 
 /** Troca o marcador de um item ([ ] [x] [~] [-]) na linha indicada — confere o texto antes de gravar. */
 export async function setRoadmapItem(projectId: number, line: number, expected: string, mark: ' ' | 'x' | '~' | '-'): Promise<{ content: string }> {
-  const p = await getProject(projectId)
-  const file = p ? roadmapPath(p) : null
-  if (!file || !fs.existsSync(file)) throw new Error(tt('services.roadmapRickosMdNaoEncontrado'))
-  const lines = fs.readFileSync(file, 'utf8').split('\n')
+  const { l, content: atual } = await roadmapExistente(projectId)
+  const lines = atual.split('\n')
   const cur = lines[line]
   if (cur == null || !cur.includes(expected)) throw new Error(tt('services.oArquivoMudouRecarregueO'))
   lines[line] = cur.replace(/\[( |x|X|~|-)\]/, `[${mark}]`)
   const content = lines.join('\n')
-  fs.writeFileSync(file, content, 'utf8')
+  gravarRoadmap(l, content, 'nunca')
   return { content }
 }
 
 /** Grava `#N` nos itens sem número (maior número do arquivo + 1), sem renumerar os existentes. */
 export async function numberRoadmapFile(projectId: number): Promise<{ content: string; added: number }> {
-  const p = await getProject(projectId)
-  const file = p ? roadmapPath(p) : null
-  if (!file || !fs.existsSync(file)) throw new Error(tt('services.roadmapRickosMdNaoEncontrado'))
-  const r = numberRoadmap(fs.readFileSync(file, 'utf8'))
-  if (r.added) fs.writeFileSync(file, r.content, 'utf8')
+  const { l, content } = await roadmapExistente(projectId)
+  const r = numberRoadmap(content)
+  if (r.added) gravarRoadmap(l, r.content, 'nunca')
   return r
 }
 
 /** Troca o marcador de vários itens de uma vez (ex.: delegados → em andamento). Confere cada linha antes de gravar. */
 export async function setRoadmapItems(projectId: number, items: { line: number; expected: string }[], mark: ' ' | 'x' | '~' | '-'): Promise<{ content: string }> {
-  const p = await getProject(projectId)
-  const file = p ? roadmapPath(p) : null
-  if (!file || !fs.existsSync(file)) throw new Error(tt('services.roadmapRickosMdNaoEncontrado'))
-  const lines = fs.readFileSync(file, 'utf8').split('\n')
+  const { l, content: atual } = await roadmapExistente(projectId)
+  const lines = atual.split('\n')
   for (const it of items) {
     const cur = lines[it.line]
     if (cur == null || !cur.includes(it.expected)) throw new Error(tt('services.oArquivoMudouRecarregueO'))
   }
   for (const it of items) lines[it.line] = lines[it.line].replace(/\[( |x|X|~|-)\]/, `[${mark}]`)
   const content = lines.join('\n')
-  fs.writeFileSync(file, content, 'utf8')
+  gravarRoadmap(l, content, 'nunca')
   return { content }
 }
 
 export async function createRoadmapTemplate(projectId: number): Promise<{ content: string }> {
   const p = await getProject(projectId)
-  const file = p ? roadmapPath(p) : null
-  if (!p || !file) throw new Error(tt('services.definaOCaminhoLocalDo2'))
-  if (fs.existsSync(file)) return { content: fs.readFileSync(file, 'utf8') }
+  const l = p ? localDoRoadmap(p) : null
+  if (!p || !l) throw new Error(tt('services.definaOCaminhoLocalDo2'))
+  const existente = lerRoadmap(l)
+  if (existente != null) return { content: existente }
   const content = `# Roadmap — ${p.name}
 
 > Padrão RickOS. \`##\` = área/épico · \`###\` = funcionalidade · \`- [ ]\` = tarefa.
@@ -223,7 +261,7 @@ export async function createRoadmapTemplate(projectId: number): Promise<{ conten
 
 - [ ] #4 Ideia para depois
 `
-  fs.writeFileSync(file, content, 'utf8')
+  gravarRoadmap(l, content, 'so-novo')
   return { content }
 }
 
@@ -316,7 +354,6 @@ export async function projectsOverview(): Promise<ProjectOverview[]> {
     if (p.status === 'foco' && inFocus > focusLimit) alerts.push({ kind: 'foco_excedido', severity: 'baixa', text: tt('services.alert.focusExceeded', { n: inFocus, limit: focusLimit }) })
     if (!p.triagedAt && open) alerts.push({ kind: 'sem_triagem', severity: 'baixa', text: tt('services.alert.notTriaged') })
 
-    const file = p.localPath ? path.join(expandHome(p.localPath), ROADMAP_FILE) : null
 
     return {
       projectId: p.id,
@@ -336,7 +373,7 @@ export async function projectsOverview(): Promise<ProjectOverview[]> {
       idleDays,
       pulse: open ? pulseOf(idleDays) : 'parado',
       activeCycle,
-      hasRoadmap: !!file && fs.existsSync(file),
+      hasRoadmap: temRoadmap(p),
       alerts
     }
   })
@@ -348,7 +385,7 @@ export async function projectsOverview(): Promise<ProjectOverview[]> {
  */
 export async function checkProjectRadar(force = false): Promise<number> {
   const today = todayStr()
-  if (!force && (await getSetting('projects_radar_last')) === today) return 0
+  if (!force && jaFeitoNoDia(await getSetting('projects_radar_last'), today)) return 0
   await setSetting('projects_radar_last', today)
   const [projects, overview] = await Promise.all([getProjects(), projectsOverview()])
   const name = (id: number): string => projects.find((p) => p.id === id)?.name ?? `#${id}`

@@ -44,6 +44,7 @@ export const nav = {
   'nav.page.ai-agents': 'Agentes',
   'nav.page.ai-runner': 'Prompt Runner',
   'nav.page.ai-history': 'Historial',
+  'nav.page.decisoes': 'Decisiones',
   'nav.page.jarvis': 'Jarvis',
   'nav.page.settings': 'Configuración',
   'nav.page.links': 'Enlaces'

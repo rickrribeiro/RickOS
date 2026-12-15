@@ -225,3 +225,36 @@ describe('lançador: seleção do Node (determinística, compatível com launchd
     assert.equal(r.codigo, 0, r.saida)
   })
 })
+
+it('migrações por módulo: promover e rollback conferem o CONJUNTO do banco antes de trocar links (mesmo nível não basta)', () => {
+  // banco sintético de verdade no nível 54 com uma migração de módulo registrada
+  fs.rmSync(path.join(dados, 'timetracker.db'))
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+  const db = new DatabaseSync(path.join(dados, 'timetracker.db'))
+  db.exec("CREATE TABLE rickos_migracoes (chave TEXT PRIMARY KEY, checksum TEXT, ordem INTEGER); INSERT INTO rickos_migracoes VALUES ('a:0001-x', 'c-x', 1); PRAGMA user_version = 54")
+  db.close()
+  const comLista = (nome: string, migracoes: { chave: string; checksum: string; deps: string[] }[]): string => {
+    const r = release(nome, 54)
+    const info = JSON.parse(fs.readFileSync(path.join(r, 'build-info.json'), 'utf8'))
+    fs.writeFileSync(path.join(r, 'build-info.json'), JSON.stringify({ ...info, versaoLegada: 53, migracoes }))
+    return r
+  }
+  const X = { chave: 'a:0001-x', checksum: 'c-x', deps: [] }
+  const Y = { chave: 'b:0001-y', checksum: 'c-y', deps: [] }
+  const atualAntes = alvo('atual')
+  const outraLinha = comLista('outra-linha', [Y])
+  assert.match(rodar('promover.mjs', '--release', outraLinha).saida, /não é compatível com as migrações por módulo do banco: a:0001-x: aplicada no banco e desconhecida do release/)
+  assert.match(rodar('promover.mjs', '--release', comLista('alterada', [{ ...X, checksum: 'outro' }])).saida, /a:0001-x: alterada/)
+  assert.equal(alvo('atual'), atualAntes, 'nenhum link trocado')
+
+  const p1 = rodar('promover.mjs', '--release', comLista('linha-a-1', [X]))
+  assert.equal(p1.codigo, 0, p1.saida)
+  const p2 = rodar('promover.mjs', '--release', comLista('linha-a-2', [X, Y]))
+  assert.equal(p2.codigo, 0, p2.saida)
+  assert.equal(alvo('anterior'), 'linha-a-1')
+  // o anterior passa a ser de outra linha com o mesmo nível: o rollback percebe ANTES de trocar
+  comLista('linha-a-1', [Y])
+  assert.match(rodar('rollback.mjs').saida, /não abre as migrações por módulo do banco \(a:0001-x: aplicada no banco e desconhecida do release\).*--restaurar-banco/s)
+  assert.equal(alvo('atual'), 'linha-a-2')
+  assert.equal(alvo('anterior'), 'linha-a-1')
+})

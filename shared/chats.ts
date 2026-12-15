@@ -485,3 +485,21 @@ export interface OutgoingImageInput {
   fileName: string | null
 }
 export const MAX_SEND_IMAGE_BYTES = 15 * 1024 * 1024
+
+// ── antes em src/types (front) ──
+export interface Contact {
+  id: number
+  name: string
+  location: string | null
+  country: string | null
+  state: string | null
+  birthday: string | null
+  interests: string | null
+  context: string | null
+  lastContactAt: string | null
+  nextFollowUp: string | null
+  createdAt: string
+  /** Central de Mensagens: prioridade do relacionamento e VIP. */
+  priority?: 'alta' | 'normal' | 'baixa' | null
+  vip?: number | null
+}

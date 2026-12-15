@@ -1,6 +1,6 @@
-import { GitBranch, GitBranchDetails, GitBranchStatus } from '../../types'
+import type { GitBranch, GitBranchDetails, GitBranchStatus } from '../../../shared/projetos'
 import { useUIStore } from '../../store/uiStore'
-import { DRAFT_KEY } from '../ai/pages/PromptRunnerPage'
+import { DRAFT_KEY } from '../../../shared/aiConversations'
 import { t } from '../../i18n'
 
 export interface StatusDef {

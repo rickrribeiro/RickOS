@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { Category } from '../../../types'
+import type { Category } from '../../../../shared/financas'
 import { useFinanceStore } from '../store/financeStore'
 import { MonthNav } from '../components/MonthNav'
 import { formatMoney } from '../util'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 /** "Outros": destino padrão das importações (Open Finance/CSV); não pode ser excluída. */
 const FALLBACK_CATEGORY_ID = 6
@@ -47,7 +48,7 @@ function CategoryRow({
   function remove(): void {
     const extra = txCount > 0 ? '\n\n' + tr('finance.txFicaraoSemCategoria', { n: txCount }) : ''
     if (!confirm(tr('finance.excluirACategoria', { name: category.name, extra }))) return
-    removeCategory(category.id)
+    emSegundoPlano(removeCategory(category.id))
   }
 
   return (
@@ -115,7 +116,7 @@ export function BudgetPage(): React.ReactElement {
   const [color, setColor] = useState(PALETTE[0])
 
   useEffect(() => {
-    refresh()
+    emSegundoPlano(refresh())
   }, [])
 
   useEffect(() => {

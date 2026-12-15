@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { Project, ProjectCycle } from '../../../types'
+import type { Project, ProjectCycle } from '../../../../shared/projetos'
 import { localDateStr } from '../../../utils/dates'
 import { fmtDate } from '../lib/constants'
 import { t } from '../../../i18n'

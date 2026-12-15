@@ -1,4 +1,4 @@
-import { getCategories, getFinanceRules, getTransactions, DbTransaction } from '../database/queries'
+import { getCategories, getFinanceRules, getTransactions, DbTransaction } from '../financas/repo'
 import { matchFinanceRule } from '../../shared/finance'
 
 /** "Outros": categoria padrão das importações. Regras só recategorizam o que está aqui ou sem categoria. */

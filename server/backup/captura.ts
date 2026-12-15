@@ -13,7 +13,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { inventariar, linksExternos, type Item } from './inventario'
+import { inventariar, linksExternos } from './inventario'
 
 export const FORMATO_MANIFESTO = 1
 

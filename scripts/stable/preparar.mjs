@@ -44,14 +44,21 @@ try {
   rodar('npm', ['run', 'build:web'], { cwd: src })
   const pacote = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8'))
   const versao = pacote.version
-  const schema = Number(
-    rodar(process.execPath, ['--import', 'tsx', '-e', "import('./server/database/db').then((m) => console.log(m.VERSAO_ALVO))"], {
-      cwd: src,
-      capturar: true,
-      env: { ...process.env, RICKOS_ENV: 'development', RICKOS_DATA_DIR: path.join(tmp, 'sem-dados') }
-    }).split('\n').pop()
+  // nível de schema e o conjunto de migrações por módulo do build (promover/rollback conferem o conjunto do banco)
+  const lido = JSON.parse(
+    rodar(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        "Promise.all([import('./server/database/db'), import('./server/database/migracoesDeModulos')]).then(async ([d, m]) => { await d.prepararMigracoesDeModulos(); console.log(JSON.stringify({ schema: d.versaoAlvo(), versaoLegada: d.VERSAO_LEGADA, migracoes: m.migracoesDeModulos().map((x) => ({ chave: x.chave, checksum: x.checksum, deps: x.deps })) })) })"
+      ],
+      { cwd: src, capturar: true, env: { ...process.env, RICKOS_ENV: 'development', RICKOS_DATA_DIR: path.join(tmp, 'sem-dados') } }
+    ).split('\n').pop()
   )
-  if (!Number.isInteger(schema) || schema < 1) sair('não foi possível ler a versão de schema do build')
+  const { schema, versaoLegada, migracoes } = lido
+  if (!Number.isInteger(schema) || schema < 1 || schema !== versaoLegada + migracoes.length) sair('não foi possível ler a versão de schema do build')
 
   // 3. monta o release
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '')
@@ -65,7 +72,7 @@ try {
   fs.chmodSync(path.join(rel, 'bin', 'rickos-stable'), 0o755)
   rodar('npm', ['ci', '--omit=dev', ...npmFlags], { cwd: rel })
   // runtime do build: o lançador e o servidor recusam rodar este release com outro ABI (server/runtime.ts)
-  const info = { formato: 1, origem: 'release', versao, commit, construidoEm: new Date().toISOString(), schema, node: process.version, modules: process.versions.modules, sqlite: process.versions.sqlite ?? null, engines: pacote.engines?.node ?? null }
+  const info = { formato: 1, origem: 'release', versao, commit, construidoEm: new Date().toISOString(), schema, versaoLegada, migracoes, node: process.version, modules: process.versions.modules, sqlite: process.versions.sqlite ?? null, engines: pacote.engines?.node ?? null }
   fs.writeFileSync(path.join(rel, 'build-info.json'), JSON.stringify(info, null, 2) + '\n')
   // 4. checksums de tudo (para conferir depois que nada mudou) e somente leitura
   const linhas = []

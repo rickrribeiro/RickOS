@@ -1,7 +1,7 @@
-import { spawn } from 'child_process'
 import os from 'os'
 import type { ClaudeUsageAccount, ClaudeUsageLimit, ClaudeUsageSnapshot } from '../../shared/aiConversations'
-import { buildPath } from '../services/claude'
+import { ambienteDoAgente, ErroDeCli, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
+import { executarPrograma, FalhaDePrograma, iniciarPrograma } from '../processos'
 import { configLabel } from './claudeSkills'
 import { configDirs } from './transcripts'
 import { tt } from '../i18n'
@@ -87,30 +87,31 @@ export function parseUsageOutput(out: string, now = new Date()): ClaudeUsageLimi
   return limits
 }
 
-function runUsage(configDir: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const env: NodeJS.ProcessEnv = { ...process.env, PATH: buildPath(), RICKOS_CLAUDE_RUN: '1' }
-    if (configDir === `${os.homedir()}/.claude`) delete env.CLAUDE_CONFIG_DIR
-    else env.CLAUDE_CONFIG_DIR = configDir
-    const child = spawn('claude', ['-p', '/usage', '--no-session-persistence'], { cwd: os.tmpdir(), env, stdio: ['ignore', 'pipe', 'pipe'] })
-    let out = ''
-    let err = ''
-    const timer = setTimeout(() => {
-      child.kill('SIGTERM')
-      reject(new Error(tt('aiconv.oClaudeCliDemorouDemais')))
-    }, TIMEOUT_MS)
-    child.stdout.on('data', (b: Buffer) => (out += b.toString()))
-    child.stderr.on('data', (b: Buffer) => (err += b.toString()))
-    child.on('error', (e: NodeJS.ErrnoException) => {
-      clearTimeout(timer)
-      reject(new Error(e.code === 'ENOENT' ? tt('aiconv.claudeCliNaoEncontradoNo') : e.message))
-    })
-    child.on('close', (code) => {
-      clearTimeout(timer)
-      if (code === 0 || out.trim()) resolve(out)
-      else reject(new Error(err.trim().split('\n').pop() || tt('aiconv.claudeSaiuComCodigo', { code })))
-    })
-  })
+/** Resultado do `claude -p /usage`: stdout, stderr e código separados (código ≠ 0 não apaga o que veio no stdout). */
+export interface LeituraDeUso {
+  stdout: string
+  stderr: string
+  codigo: number
+}
+
+/** Mensagem de erro de uma leitura que não trouxe limites: última linha do stderr ou o código. */
+export const erroDaLeitura = (l: LeituraDeUso): string => l.stderr.trim().split('\n').pop() || tt('aiconv.claudeSaiuComCodigo', { code: l.codigo })
+
+/** Exportado para os testes (CLI falso). */
+export async function runUsage(configDir: string): Promise<LeituraDeUso> {
+  const prog = await resolverCli('claude', 'claude')
+  const config = configDir === `${os.homedir()}/.claude` ? null : pastaDeConfigDoClaude(configDir)
+  const env = ambienteDoAgente('claude', config ? { CLAUDE_CONFIG_DIR: config } : {})
+  try {
+    const { stdout, stderr } = await executarPrograma(prog.programa, ['-p', '/usage', '--no-session-persistence'], { cwd: os.tmpdir(), env, timeoutMs: TIMEOUT_MS })
+    return { stdout, stderr, codigo: 0 }
+  } catch (e) {
+    if (e instanceof FalhaDePrograma && e.tipo === 'timeout') throw new Error(tt('aiconv.oClaudeCliDemorouDemais'))
+    if (e instanceof FalhaDePrograma && e.tipo === 'nao-encontrado') throw new Error(tt('aiconv.claudeCliNaoEncontradoNo'))
+    // o CLI às vezes sai com código ≠ 0 e ainda escreve o /usage no stdout: quem decide é o parser, não o código
+    if (e instanceof FalhaDePrograma && e.tipo === 'codigo') return { stdout: e.stdout, stderr: e.stderr, codigo: e.codigo ?? 1 }
+    throw e
+  }
 }
 
 /** Última leitura com limites de cada conta (o `/usage` às vezes vem sem eles). */
@@ -122,14 +123,18 @@ async function fetchAccount(configDir: string): Promise<ClaudeUsageAccount> {
   const label = configLabel(configDir)
   try {
     let out = ''
+    let leitura: LeituraDeUso | null = null
     let limits: ClaudeUsageLimit[] = []
     // o CLI às vezes omite as linhas "Current …" (só traz "What's contributing…"): tenta de novo
     for (let i = 0; i <= RETRIES; i++) {
       if (i) await wait(1500)
-      out = await runUsage(configDir)
+      leitura = await runUsage(configDir)
+      out = leitura.stdout
       limits = parseUsageOutput(out)
       if (limits.length) break
     }
+    // código ≠ 0 sem nada aproveitável no stdout: é erro (antes da 6B.0 era assim; o stderr diz o motivo)
+    if (!limits.length && leitura && leitura.codigo !== 0 && !out.trim()) throw new Error(erroDaLeitura(leitura))
     if (limits.length) {
       lastGood.set(configDir, { limits, at: new Date().toISOString() })
       return { provider: 'claude', configDir, label, limits, raw: null, error: null }
@@ -191,61 +196,59 @@ export function codexLimits(res: CodexRateLimitsResult): ClaudeUsageLimit[] {
   return out
 }
 
-/** Sobe o `codex app-server`, pede os limites e encerra. null = Codex não instalado. */
-function readCodexRateLimits(): Promise<CodexRateLimitsResult | null> {
-  const env: NodeJS.ProcessEnv = { ...process.env, PATH: buildPath() }
-  const start = (viaShell: boolean): Promise<CodexRateLimitsResult | null> =>
-    new Promise((resolve, reject) => {
-      const shell = process.env.SHELL || '/bin/zsh'
-      const child = viaShell
-        ? spawn(shell, ['-ilc', 'codex app-server'], { cwd: os.tmpdir(), env, stdio: ['pipe', 'pipe', 'pipe'] })
-        : spawn('codex', ['app-server'], { cwd: os.tmpdir(), env, stdio: ['pipe', 'pipe', 'pipe'] })
-      let buf = ''
-      let err = ''
-      let done = false
-      const finish = (fn: () => void): void => {
-        if (done) return
-        done = true
-        clearTimeout(timer)
-        child.kill('SIGTERM')
-        fn()
-      }
-      const timer = setTimeout(() => finish(() => reject(new Error(tt('aiconv.oCodexDemorouDemaisPara')))), TIMEOUT_MS)
-      const send = (msg: unknown): void => {
-        child.stdin.write(JSON.stringify(msg) + '\n')
-      }
-      child.on('error', (e: NodeJS.ErrnoException) => finish(() => (e.code === 'ENOENT' ? resolve(null) : reject(e))))
-      child.stdin.on('error', () => undefined) // EPIPE se o processo já saiu
-      child.stderr.on('data', (b: Buffer) => (err += b.toString()))
-      child.on('close', (code) => {
-        // shell sem o comando: 127 = "command not found"
-        finish(() => (code === 127 ? resolve(null) : reject(new Error(err.trim().split('\n').pop() || tt('aiconv.codexSaiuComCodigo', { code })))))
-      })
-      child.stdout.on('data', (b: Buffer) => {
-        buf += b.toString()
-        let nl: number
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, nl).trim()
-          buf = buf.slice(nl + 1)
-          if (!line) continue
-          let msg: { id?: number; result?: unknown; error?: { message?: string } }
-          try {
-            msg = JSON.parse(line)
-          } catch {
-            continue
-          }
-          if (msg.id === 1) {
-            send({ method: 'initialized' })
-            send({ method: 'account/rateLimits/read', id: 2 })
-          } else if (msg.id === 2) {
-            finish(() => (msg.error ? reject(new Error(msg.error.message || tt('aiconv.erroDoCodex'))) : resolve(msg.result as CodexRateLimitsResult)))
-          }
-        }
-      })
-      send({ method: 'initialize', id: 1, params: { clientInfo: { name: 'rickos', title: 'rickOS', version: '1.0.0' } } })
+/** Sobe o `codex app-server` (sem shell, ambiente mínimo, grupo próprio), pede os limites e encerra. null = Codex não instalado. */
+async function readCodexRateLimits(): Promise<CodexRateLimitsResult | null> {
+  let prog: { programa: string; env: Record<string, string> }
+  try {
+    prog = await resolverCli('codex', 'codex')
+  } catch (e) {
+    if (e instanceof ErroDeCli && e.tipo === 'nao-encontrado') return null
+    throw e
+  }
+  let esgotou = false
+  const proc = await iniciarPrograma(prog.programa, ['app-server'], { cwd: os.tmpdir(), env: ambienteDoAgente('codex', prog.env), stdin: 'pipe', timeoutMs: TIMEOUT_MS, aoEsgotar: () => (esgotou = true) })
+  const child = proc.child
+  return new Promise((resolve, reject) => {
+    let buf = ''
+    let err = ''
+    let done = false
+    const finish = (fn: () => void): void => {
+      if (done) return
+      done = true
+      proc.encerrar()
+      fn()
+    }
+    const send = (msg: unknown): void => {
+      child.stdin?.write(JSON.stringify(msg) + '\n')
+    }
+    child.stdin?.on('error', () => undefined) // EPIPE se o processo já saiu
+    child.stderr?.on('data', (b: Buffer) => (err += b.toString()))
+    child.on('close', (code) => {
+      finish(() => reject(new Error(esgotou ? tt('aiconv.oCodexDemorouDemaisPara') : err.trim().split('\n').pop() || tt('aiconv.codexSaiuComCodigo', { code }))))
     })
-  // binário direto; se não estiver no PATH (app aberto pelo Finder, nvm), tenta pelo shell de login
-  return start(false).then((r) => (r === null ? start(true) : r))
+    child.stdout?.on('data', (b: Buffer) => {
+      buf += b.toString()
+      let nl: number
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim()
+        buf = buf.slice(nl + 1)
+        if (!line) continue
+        let msg: { id?: number; result?: unknown; error?: { message?: string } }
+        try {
+          msg = JSON.parse(line)
+        } catch {
+          continue
+        }
+        if (msg.id === 1) {
+          send({ method: 'initialized' })
+          send({ method: 'account/rateLimits/read', id: 2 })
+        } else if (msg.id === 2) {
+          finish(() => (msg.error ? reject(new Error(msg.error.message || tt('aiconv.erroDoCodex'))) : resolve(msg.result as CodexRateLimitsResult)))
+        }
+      }
+    })
+    send({ method: 'initialize', id: 1, params: { clientInfo: { name: 'rickos', title: 'rickOS', version: '1.0.0' } } })
+  })
 }
 
 async function fetchCodex(): Promise<ClaudeUsageAccount | null> {

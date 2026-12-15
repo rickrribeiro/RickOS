@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { StudyNode } from '../../../types'
+import type { StudyNode } from '../../../../shared/estudos'
 import type { SuggestionRow } from '../../../../shared/estudos'
 import { useStudyStore } from '../store/studyStore'
 import { t } from '../../../i18n'

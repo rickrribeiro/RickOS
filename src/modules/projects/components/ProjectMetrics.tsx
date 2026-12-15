@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useProjectStore } from '../store/projectStore'
 import { fmtMinutes } from '../lib/constants'
 import { t, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const RANGES = [
   { key: 30, label: t('projects.30Dias') },
@@ -19,7 +20,7 @@ export function ProjectMetrics({ projects }: { projects: Project[] }): React.Rea
   useEffect(() => {
     const to = new Date(Date.now() + 86400000).toISOString()
     const from = new Date(Date.now() - range * 86400000).toISOString()
-    window.api.projects.hours(from, to).then(setHours)
+    emSegundoPlano(window.api.projects.hours(from, to).then(setHours))
   }, [range])
 
   const months = useMemo(() => {

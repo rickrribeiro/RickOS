@@ -50,7 +50,7 @@ describe('restic real (repositório local temporário)', () => {
     const sqlite3 = (q: string): string => execFileSync('sqlite3', ['-readonly', path.join(dados, 'timetracker.db'), q], { encoding: 'utf8' }).trim()
     assert.equal(sqlite3('PRAGMA integrity_check'), 'ok')
     assert.equal(sqlite3("SELECT value FROM settings WHERE key = 'marca_restic_real'"), 'recente')
-    assert.equal(Number(sqlite3('PRAGMA user_version')), dbm.VERSAO_ALVO)
+    assert.equal(Number(sqlite3('PRAGMA user_version')), dbm.versaoAlvo())
     // e o rickOS abre a pasta restaurada como pasta de dados
     dbm.closeDb()
     const { setConfig } = await import('../config')

@@ -1,64 +1,61 @@
-import React, { useEffect, useCallback, useState } from 'react'
+import React, { useEffect, useCallback } from 'react'
+import { FalhasEmSegundoPlano } from './components/FalhasEmSegundoPlano'
 import { useUIStore } from './store/uiStore'
 import { useTaskStore } from './modules/timetracker/store/taskStore'
 import { useTagStore } from './modules/timetracker/store/tagStore'
 import { ActiveTask } from './modules/timetracker/components/ActiveTask/ActiveTask'
-import { TimelinePage } from './modules/timetracker/pages/TimelinePage'
-import { CalendarPage } from './modules/timetracker/pages/CalendarPage'
-import { TagsPage } from './modules/timetracker/pages/TagsPage'
-import { DashboardPage } from './modules/timetracker/pages/DashboardPage'
-import { TasksListPage } from './modules/timetracker/pages/TasksListPage'
-import { HomePage } from './modules/home/pages/HomePage'
-import { InboxPage } from './modules/inbox/pages/InboxPage'
-import { TodoPage } from './modules/todo/pages/TodoPage'
-import { BrainDumpPage } from './modules/braindump/pages/BrainDumpPage'
-import { GoalsPage } from './modules/goals/pages/GoalsPage'
-import { AutomationsPage } from './modules/automations/pages/AutomationsPage'
-import { CrmPage } from './modules/crm/pages/CrmPage'
-import { ChatsPage } from './modules/chats/pages/ChatsPage'
-import { StayFinderPage } from './modules/travel-stays/pages/StayFinderPage'
-import { EstudosDashboardPage } from './modules/estudos/pages/EstudosDashboardPage'
-import { TopicWorkspacePage } from './modules/estudos/pages/TopicWorkspacePage'
-import { RevisoesPage } from './modules/estudos/pages/RevisoesPage'
-import { TestarPage } from './modules/estudos/pages/TestarPage'
-import { ProjectsPage } from './modules/projects/pages/ProjectsPage'
-import { ProjectDetailPage } from './modules/projects/pages/ProjectDetailPage'
-import { FlightsDashboardPage } from './modules/flights/pages/FlightsDashboardPage'
-import { FlightMonitorPage } from './modules/flights/pages/FlightMonitorPage'
 import { useFlightStore } from './modules/flights/store/flightStore'
 import { SaveContextModal } from './modules/projects/components/SaveContextModal'
-import { IssuesPage } from './modules/projects/pages/IssuesPage'
-import { WorktreesPage } from './modules/projects/pages/WorktreesPage'
-import { HabitsPage } from './modules/habits/pages/HabitsPage'
-import { MemoryPage } from './modules/memory/pages/MemoryPage'
-import { EntretenimentoPage } from './modules/entretenimento/pages/EntretenimentoPage'
+import { paginasDosModulos } from './modulos'
 import { QuickCapture } from './modules/inbox/components/QuickCapture'
-import {
-  FinanceDashboardPage,
-  TransactionsPage,
-  BudgetPage,
-  FinanceRulesPage,
-  InvestmentsPage,
-  ReportsPage
-} from './modules/finance/pages'
-import { DestinationsPage, ItineraryPage } from './modules/travel/pages'
-import { SettingsPage } from './modules/settings/pages/SettingsPage'
-import { LinksPage } from './modules/links/pages/LinksPage'
-import { SkillsPage } from './modules/ai/pages/SkillsPage'
-import { AgentsPage } from './modules/ai/pages/AgentsPage'
-import { PromptRunnerPage } from './modules/ai/pages/PromptRunnerPage'
-import { RunnerNavBadge, RunnerWatcher } from './modules/ai/components/runner/RunnerAttention'
-import { HistoryPage } from './modules/ai/pages/HistoryPage'
-import { JarvisPage } from './modules/jarvis/pages/JarvisPage'
-import { Page } from './types'
+import { RunnerNavBadge, RunnerWatcher } from './modules/promptRunner/publico'
+import type { Page, PaginaLegada } from './types'
 import { NotificationBell, UnreadDot } from './components/NotificationBell'
 import { QUICK_NAV_KEYS, groupLabel, itemLabel, lastTab, quickNavTarget, rememberTab, tabGroupOf, visibleNavGroups } from './navigation'
 import { t } from './i18n'
 import { useModuleStore } from './store/moduleStore'
 import { useNavStyleStore } from './store/navStyleStore'
 import { Icon } from './icons/Icon'
+import { MolduraDaPagina, paginaPreguicosa } from './components/PaginaPreguicosa'
+import { emSegundoPlano } from './utils/segundoPlano'
 
-const PAGES: Record<Page, React.ComponentType> = {
+/** Páginas sob demanda: cada uma é um chunk baixado na primeira visita (docs/arquitetura/carregamento.md). */
+const TimelinePage = paginaPreguicosa(() => import('./modules/timetracker/pages/TimelinePage').then((m) => m.TimelinePage))
+const CalendarPage = paginaPreguicosa(() => import('./modules/timetracker/pages/CalendarPage').then((m) => m.CalendarPage))
+const TagsPage = paginaPreguicosa(() => import('./modules/timetracker/pages/TagsPage').then((m) => m.TagsPage))
+const DashboardPage = paginaPreguicosa(() => import('./modules/timetracker/pages/DashboardPage').then((m) => m.DashboardPage))
+const TasksListPage = paginaPreguicosa(() => import('./modules/timetracker/pages/TasksListPage').then((m) => m.TasksListPage))
+const HomePage = paginaPreguicosa(() => import('./modules/home/pages/HomePage').then((m) => m.HomePage))
+const InboxPage = paginaPreguicosa(() => import('./modules/inbox/pages/InboxPage').then((m) => m.InboxPage))
+const TodoPage = paginaPreguicosa(() => import('./modules/todo/pages/TodoPage').then((m) => m.TodoPage))
+const BrainDumpPage = paginaPreguicosa(() => import('./modules/braindump/pages/BrainDumpPage').then((m) => m.BrainDumpPage))
+const CrmPage = paginaPreguicosa(() => import('./modules/crm/pages/CrmPage').then((m) => m.CrmPage))
+const ChatsPage = paginaPreguicosa(() => import('./modules/chats/pages/ChatsPage').then((m) => m.ChatsPage))
+const StayFinderPage = paginaPreguicosa(() => import('./modules/travel-stays/pages/StayFinderPage').then((m) => m.StayFinderPage))
+const EstudosDashboardPage = paginaPreguicosa(() => import('./modules/estudos/pages/EstudosDashboardPage').then((m) => m.EstudosDashboardPage))
+const TopicWorkspacePage = paginaPreguicosa(() => import('./modules/estudos/pages/TopicWorkspacePage').then((m) => m.TopicWorkspacePage))
+const RevisoesPage = paginaPreguicosa(() => import('./modules/estudos/pages/RevisoesPage').then((m) => m.RevisoesPage))
+const TestarPage = paginaPreguicosa(() => import('./modules/estudos/pages/TestarPage').then((m) => m.TestarPage))
+const ProjectsPage = paginaPreguicosa(() => import('./modules/projects/pages/ProjectsPage').then((m) => m.ProjectsPage))
+const ProjectDetailPage = paginaPreguicosa(() => import('./modules/projects/pages/ProjectDetailPage').then((m) => m.ProjectDetailPage))
+const FlightsDashboardPage = paginaPreguicosa(() => import('./modules/flights/pages/FlightsDashboardPage').then((m) => m.FlightsDashboardPage))
+const FlightMonitorPage = paginaPreguicosa(() => import('./modules/flights/pages/FlightMonitorPage').then((m) => m.FlightMonitorPage))
+const IssuesPage = paginaPreguicosa(() => import('./modules/projects/pages/IssuesPage').then((m) => m.IssuesPage))
+const WorktreesPage = paginaPreguicosa(() => import('./modules/projects/pages/WorktreesPage').then((m) => m.WorktreesPage))
+const MemoryPage = paginaPreguicosa(() => import('./modules/memory/pages/MemoryPage').then((m) => m.MemoryPage))
+const SettingsPage = paginaPreguicosa(() => import('./modules/settings/pages/SettingsPage').then((m) => m.SettingsPage))
+const LinksPage = paginaPreguicosa(() => import('./modules/links/pages/LinksPage').then((m) => m.LinksPage))
+const JarvisPage = paginaPreguicosa(() => import('./modules/jarvis/pages/JarvisPage').then((m) => m.JarvisPage))
+const FinanceDashboardPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.FinanceDashboardPage))
+const TransactionsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.TransactionsPage))
+const BudgetPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.BudgetPage))
+const FinanceRulesPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.FinanceRulesPage))
+const InvestmentsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.InvestmentsPage))
+const ReportsPage = paginaPreguicosa(() => import('./modules/finance/pages').then((m) => m.ReportsPage))
+const DestinationsPage = paginaPreguicosa(() => import('./modules/travel/pages').then((m) => m.DestinationsPage))
+const ItineraryPage = paginaPreguicosa(() => import('./modules/travel/pages').then((m) => m.ItineraryPage))
+
+const PAGINAS_LEGADAS: Record<PaginaLegada, React.ComponentType> = {
   timeline: TimelinePage,
   calendar: CalendarPage,
   tasks: TasksListPage,
@@ -68,8 +65,6 @@ const PAGES: Record<Page, React.ComponentType> = {
   inbox: InboxPage,
   todo: TodoPage,
   braindump: BrainDumpPage,
-  goals: GoalsPage,
-  automations: AutomationsPage,
   crm: CrmPage,
   chats: ChatsPage,
   estudos: EstudosDashboardPage,
@@ -80,9 +75,7 @@ const PAGES: Record<Page, React.ComponentType> = {
   project: ProjectDetailPage,
   issues: IssuesPage,
   worktrees: WorktreesPage,
-  habits: HabitsPage,
   memory: MemoryPage,
-  entretenimento: EntretenimentoPage,
   'finance-dashboard': FinanceDashboardPage,
   transactions: TransactionsPage,
   budget: BudgetPage,
@@ -94,14 +87,13 @@ const PAGES: Record<Page, React.ComponentType> = {
   'flight-monitor': FlightMonitorPage,
   destinations: DestinationsPage,
   itinerary: ItineraryPage,
-  'ai-skills': SkillsPage,
-  'ai-agents': AgentsPage,
-  'ai-runner': PromptRunnerPage,
-  'ai-history': HistoryPage,
   jarvis: JarvisPage,
   settings: SettingsPage,
   links: LinksPage
 }
+
+/** Todas as páginas: as legadas acima + as dos módulos com manifesto (src/modulos). */
+const PAGES: Record<Page, React.ComponentType> = { ...PAGINAS_LEGADAS, ...paginasDosModulos() }
 
 const COLLAPSED_KEY = 'rickos:collapsedGroups'
 const SIDEBAR_HIDDEN_KEY = 'rickos:sidebarHidden'
@@ -175,8 +167,8 @@ export default function App(): React.ReactElement {
 
   useEffect(() => {
     void useModuleStore.getState().load()
-    refreshTags()
-    refreshActive()
+    emSegundoPlano(refreshTags())
+    emSegundoPlano(refreshActive())
   }, [])
 
   const handleKeyDown = useCallback(
@@ -184,7 +176,7 @@ export default function App(): React.ReactElement {
       // Ctrl+Space = stop active task (ignore the Ctrl+Shift+Space quick-capture combo)
       if (e.ctrlKey && !e.shiftKey && e.code === 'Space') {
         e.preventDefault()
-        if (activeTask) stopActiveTask()
+        if (activeTask) emSegundoPlano(stopActiveTask())
       }
       // Ctrl+1…9/0 = N-ésimo módulo da sidebar (de novo no mesmo módulo: próxima página dele)
       if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && QUICK_NAV_KEYS.includes(e.key)) {
@@ -280,6 +272,7 @@ export default function App(): React.ReactElement {
           </svg>
         </button>
       )}
+      <FalhasEmSegundoPlano />
       <button className="mobile-menu-btn" onClick={() => setNavOpen((v) => !v)} aria-label={t('shell.openMenu')}>
         ☰
         <UnreadDot />
@@ -420,7 +413,9 @@ export default function App(): React.ReactElement {
               ))}
             </div>
           )}
-          <PageComponent />
+          <MolduraDaPagina chave={currentPage}>
+            <PageComponent />
+          </MolduraDaPagina>
         </div>
       </main>
 

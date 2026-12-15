@@ -4,270 +4,62 @@ import os from 'os'
 import { join } from 'path'
 import fs from 'fs'
 import path from 'path'
-import { listSnapshots, arquivoDoSnapshot, backupDbFile, tamanhoDoBanco } from './database/db'
+import { listSnapshots, arquivoDoSnapshot, tamanhoDoBanco } from './database/db'
 import { sincronizarArquivo } from './database/sql'
 import { substituirBanco } from './database/substituicao'
 import { backupAgendadoSeDevido, definirAvisoDeFalha, executarBackup, lerConfig as lerConfigBackup, lerEstado as lerEstadoBackup } from './backup/servico'
-import {
-  getAllTags,
-  getAllTasks,
-  createTag,
-  updateTag,
-  deleteTag,
-  getTasksForRange,
-  getActiveTask,
-  createTask,
-  getStudyHoursByTopic,
-  updateTask,
-  stopTask,
-  deleteTask,
-  stopAllActiveTasks,
-  getDailyStats,
-  getTagStats,
-  updateDayConfig,
-  getTodos,
-  listTodos,
-  createTodo,
-  updateTodo,
-  deleteTodo,
-  getProjects,
-  createProject,
-  updateProject,
-  setProjectStage,
-  deleteProject,
-  getProjectRepos,
-  setProjectRepos,
-  getProjectMilestones,
-  createProjectMilestone,
-  toggleProjectMilestone,
-  deleteProjectMilestone,
-  getProject,
-  patchProject,
-  setProjectStatus,
-  completeNextAction,
-  getProjectEvents,
-  addProjectEvent,
-  updateProjectMilestone,
-  getProjectCycles,
-  createProjectCycle,
-  updateProjectCycle,
-  extendProjectCycle,
-  closeProjectCycle,
-  deleteProjectCycle,
-  getProjectNotes,
-  saveProjectNote,
-  deleteProjectNote,
-  linkTodosToProject,
-  setTodoMilestone,
-  setTagProject,
-  setTaskProject,
-  getProjectTasks,
-  getProjectHours,
-  getUnlinkedTagHours,
-  getDelegations,
-  getProjectCycle,
-  getHabits,
-  createHabit,
-  updateHabit,
-  deleteHabit,
-  getHabitEntries,
-  getHabitEntriesForRange,
-  getHabitCompletionsForDate,
-  toggleHabitEntry,
-  getSetting,
-  setSetting,
-  getAllSettings,
-  getGithubIssues,
-  createLocalIssue,
-  deleteGithubIssue,
-  getUpcomingEvents,
-  getEventsForRange,
-  createCalendarEvent,
-  deleteCalendarEvent,
-  getAccounts,
-  createAccount,
-  updateAccount,
-  deleteAccount,
-  getCategories,
-  createCategory,
-  updateCategory,
-  setCategoryFixedIncome,
-  deleteCategory,
-  getTransactions,
-  setTransactionIgnored,
-  setTransactionKind,
-  resetFinanceImportedData,
-  getAccountBalanceHistory,
-  getAccountReservedHistory,
-  setAccountReserved,
-  getInvestmentMovements,
-  setTransactionPaymentMethod,
-  setRecurringOverride,
-  getRecurringOverrides,
-  getFinanceRules,
-  createFinanceRule,
-  updateFinanceRule,
-  deleteFinanceRule,
-  moveFinanceRule,
-  setTransactionsCategory,
-  createTransaction,
-  updateTransaction,
-  deleteTransaction,
-  bulkInsertTransactions,
-  getBudgets,
-  setBudget,
-  getInvestments,
-  getInvestmentHistory,
-  createInvestment,
-  setInvestmentValue,
-  deleteInvestment,
-  closeInvestment,
-  renameInvestment,
-  setInvestmentGroup,
-  getInvestmentGroups,
-  createInvestmentGroup,
-  updateInvestmentGroup,
-  deleteInvestmentGroup,
-  moveInvestmentGroup,
-  getTrips,
-  createTrip,
-  updateTrip,
-  deleteTrip,
-  getTripDocuments,
-  setTripDocument,
-  getSkills,
-  createSkill,
-  updateSkill,
-  deleteSkill,
-  toggleSkillFavorite,
-  importSkill,
-  getAgents,
-  createAgent,
-  updateAgent,
-  deleteAgent,
-  toggleAgentFavorite,
-  importAgent,
-  getExecutions,
-  createExecution,
-  deleteExecution,
-  getStudyTopics,
-  createStudyTopic,
-  updateStudyTopic,
-  deleteStudyTopic,
-  getStudyNodes,
-  getAllStudyNodes,
-  getAllStudyNotes,
-  createStudyNode,
-  updateStudyNode,
-  deleteStudyNode,
-  moveStudyNode,
-  reorderStudyNode,
-  getStudyNote,
-  saveStudyNote,
-  getStudyFlashcards,
-  getDueFlashcards,
-  createStudyFlashcard,
-  updateStudyFlashcard,
-  deleteStudyFlashcard,
-  reviewStudyFlashcard,
-  getStudyReviewCountsByDay,
-  getStudyQuizAttempts,
-  createStudyQuizAttempt,
-  getStudyBundle,
-  importStudyBundle,
-  getGoals,
-  createGoal,
-  updateGoal,
-  deleteGoal,
-  getStayFavorites,
-  addStayFavorite,
-  removeStayFavorite,
-  getStayWatches,
-  addStayWatch,
-  updateStayWatchPrice,
-  removeStayWatch,
-  getStayPriceHistory,
-  addStayPricePoint,
-  getStaySearchHistory,
-  addStaySearchHistory,
-  getContacts,
-  createContact,
-  updateContact,
-  logContact,
-  deleteContact,
-  getRules,
-  createRule,
-  updateRule,
-  setRuleFired,
-  deleteRule,
-  getScheduledJobs,
-  createScheduledJob,
-  updateScheduledJob,
-  setJobRan,
-  deleteScheduledJob,
-  getAiUsage,
-  getNotifications,
-  getUnreadNotificationCount,
-  markNotificationRead,
-  markAllNotificationsRead,
-  deleteNotification,
-  clearNotifications,
-  getAiChamadas,
-  getAiChamada,
-  setAiChamadaModelo,
-  setAiChamadaMotor,
-  setAiChamadaPrompt
-} from './database/queries'
+import { getSetting, setSetting, getAllSettings } from './configuracoes'
+import { getAiUsage } from './ia/uso'
+import { registrarContrato } from './contratos'
+import { implementacaoDasNotificacoes } from './services/notificationsRpc'
+import { contratoNotifications } from '../shared/contratos/notificacoes'
+import { getAiChamadas, getAiChamada, setAiChamadaModelo, setAiChamadaMotor, setAiChamadaPrompt } from './ia/chamadas'
+import { getStayFavorites, addStayFavorite, removeStayFavorite, getStayWatches, addStayWatch, updateStayWatchPrice, removeStayWatch, getStayPriceHistory, addStayPricePoint, getStaySearchHistory, addStaySearchHistory } from './viagens/repo'
+import { getStudyTopics, createStudyTopic, updateStudyTopic, deleteStudyTopic, getStudyNodes, getAllStudyNodes, getAllStudyNotes, createStudyNode, updateStudyNode, deleteStudyNode, moveStudyNode, reorderStudyNode, getStudyNote, saveStudyNote, getStudyFlashcards, getDueFlashcards, createStudyFlashcard, updateStudyFlashcard, deleteStudyFlashcard, reviewStudyFlashcard, getStudyReviewCountsByDay, getStudyQuizAttempts, createStudyQuizAttempt, getStudyBundle, importStudyBundle } from './estudos/topicos'
+import { getProjects, getProjectRepos } from './projetos/repo'
+import { getAccountReservedHistory } from './financas/repo'
 import { setServerLocale, tt } from './i18n'
-import type { NotificationInput, NotificationScope, TodoListFilters } from './database/queries'
-import type { DbTransaction, DbSkill, DbAgent, StudyBundle, DbStayFavorite, DbStayWatch, DbStayPricePoint } from './database/queries'
-import { syncGithubIssues, createIssueViaClaude } from './services/github'
+import type { DbAiChamada } from './ia/chamadas'
+import { agenteESkills, registrarExecucao } from './agentes/publico'
+import type { DbStayFavorite, DbStayWatch, DbStayPricePoint } from './viagens/repo'
+import type { StudyBundle } from './estudos/topicos'
 import { beginGoogleConnect, awaitGoogleConnect, googleConnected, listGoogleAccounts, disconnectGoogle, disconnectGoogleAccount, syncGoogleCalendar } from './services/google'
-import { syncPluggy, syncPluggyInvestments, pluggyConfigured, createConnectToken, reclassifyInvestmentFlags } from './services/pluggy'
-import { categorizeNew, previewFinanceRules } from './services/financeRules'
-import { approveRuleSuggestion, isAnalyzingRules, listRuleSuggestions, rejectRuleSuggestion, suggestFinanceRules } from './services/financeRuleSuggestions'
-import { recomputeRecurring, recurringSuggestions } from './services/recurring'
+import { syncPluggyInvestments } from './services/pluggy'
+import { recomputeRecurring } from './services/recurring'
 import { reconcileRefunds } from './services/refunds'
-import { countsInTotals, firstBusinessDay, type TransactionKind } from '../shared/finance'
+import { firstBusinessDay } from '../shared/finance'
 import { registerFlightRpc } from './flights/rpc'
 import { registerChatRpc } from './chats/rpc'
 import { registerMemoryRpc } from './memory/rpc'
-import { registerEntretenimentoRpc } from './entretenimento/rpc'
-import { registerLinksRpc } from './links/rpc'
+import { modulosDoServidor } from './modulos'
 import { registerEstudosRpc } from './estudos/rpc'
 import { registerChatgptRpc } from './ia/chatgpt/rpc'
 import { memoryTick } from './memory/jobs'
 import { recoverConversations, registerAiConvRpc } from './aiconv/rpc'
 import { startChatsEngine, stopChatsEngine } from './chats/sync'
 import { schedulerTick as flightsTick, bootFlights } from './flights/runner'
-import { encodeSecret, decodeSecret, legacySecrets, SERVER_ONLY_KEYS } from './services/secrets'
-import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, setNewsCategories } from './services/news'
+import { encodeSecret, decodeSecret, SERVER_ONLY_KEYS } from './services/secrets'
+import { aoGravarConfiguracao, confirmadoLocalmente, confirmarLocal, PREFIXO_CONFIRMACAO } from './confirmacaoLocal'
+import { CaminhoRecusado } from './arquivosSeguros'
+import { pastaDoProjeto, traduzirRecusa } from './projetos/caminhos'
+import { chamadaRemota } from './seguranca'
+import { legacySecrets } from './configuracoes'
+import { GEMINI_KEY_SETTING, generateNewsDigest, getNewsConfig, getNewsState, markNewsRead, newsReadingEvidence, setNewsCategories } from './services/news'
+import { ligarEvidenciaDasNoticias } from './memory/integrations'
 import { broadcast } from './events'
-import { notify, notificationsChanged } from './services/notifications'
-import { suggestProjects, ignoreProjectSuggestion, restoreProjectSuggestions } from './services/projectScan'
-import { detectChildRepos, repoTargets, repoTargetsFrom, localTargets, isWorkspace, workspaceDuplicates, absorbIntoWorkspace } from './services/projectRepos'
-import { projectsOverview, projectCommits, readRoadmap, setRoadmapItem, createRoadmapTemplate, numberRoadmapFile, setRoadmapItems, checkProjectRadar, generateCycleChangelog, cycleCommits, setProjectSchedule } from './services/projectHub'
-import { claudeHookStatus, installClaudeHook, uninstallClaudeHook, handleClaudeSession, AUTO_WHERE_KEY, HOOK_MODEL_KEY } from './services/claudeHook'
-import type { SessionPayload } from './services/claudeHook'
-import { delegateNextAction, draftDelegationPrompt, cancelDelegation, reviewDelegation, discardDelegation, acceptDelegation, prDelegation, recoverDelegations } from './services/delegation'
-import type { ProjectStatusPayload } from './database/queries'
-import {
-  scanGit,
-  cachedScan,
-  branchDetails,
-  pruneWorktrees,
-  fetchRepo,
-  deleteMergedBranch,
-  createPullRequest,
-  openPath
-} from './services/gitscan'
+import { notify } from './services/notifications'
+import { repoTargets, repoTargetsFrom, localTargets, isWorkspace } from './services/projectRepos'
+import { checkProjectRadar } from './services/projectHub'
+import { recoverDelegations } from './services/delegation'
 import { getConfig } from './config'
-import { CONV_DEFAULT_EFFORT_KEY, CONV_DEFAULT_MODEL_KEY, convDefaultEffort, convDefaultModel } from '../shared/aiConversations'
+import { convDefaultEffort, convDefaultModel } from '../shared/aiConversations'
 import { promptContextoProjeto } from '../shared/prompts/projetos/contextoProjeto'
 import { definicao, type MotorIa } from '../shared/prompts/catalogo'
 import { motoresPermitidos } from '../shared/prompts/definicao'
-import { executarChamada, idValido, montarChamada, padroesCodex, resolverExecucao } from './ia/gateway'
+import { executarChamada, identidadeDoPrompt, idValido, montarChamada, padroesCodex, promptConfirmado, resolverExecucao } from './ia/gateway'
 import { EFFORTS_DO_MOTOR, modeloValido } from '../shared/prompts/motores'
+import { jaFeitoNoDia } from './jobs'
+import { registrarErro, registrarFalhaOperacional } from './erros/publico'
 
 /**
  * RPC registry: every `<ns>:<action>` channel the clients can call. The handlers
@@ -322,11 +114,12 @@ async function maybeDailyGoogleSync(): Promise<void> {
   if (now.getHours() < GOOGLE_SYNC_HOUR) return
   const today = now.toLocaleDateString('sv-SE') // YYYY-MM-DD local
   try {
-    if ((await getSetting('google_autosync_day')) === today) return
+    if (jaFeitoNoDia(await getSetting('google_autosync_day'), today)) return
     if (!(await googleConnected())) return
     await setSetting('google_autosync_day', today)
     await runGoogleSync()
   } catch (e) {
+    if (registrarFalhaOperacional(e)) registrarErro({ origem: 'integracao', modulo: 'calendario', operacao: 'google.sync', categoria: 'falha-de-integracao' }, e)
     await notify({
       title: tt('rpc.falhaAoSincronizarOGoogle'),
       body: e instanceof Error ? e.message : String(e),
@@ -369,7 +162,11 @@ async function maybeMonthlyInvestmentSync(): Promise<void> {
       page: 'investments'
     })
   } catch (e) {
+    if (registrarFalhaOperacional(e)) registrarErro({ origem: 'integracao', modulo: 'financas', operacao: 'pluggy.investimentos', categoria: 'falha-de-integracao' }, e)
+    // um aviso por indisponibilidade: as novas tentativas (a cada 6 h) só registram a hora; o sucesso zera
+    const jaAvisado = !!(await getSetting('pluggy_investments_autosync_error_at').catch(() => null))
     await setSetting('pluggy_investments_autosync_error_at', new Date().toISOString())
+    if (jaAvisado) return
     await notify({
       title: tt('rpc.falhaAoAtualizarInvestimentos'),
       body: e instanceof Error ? e.message : String(e),
@@ -416,8 +213,10 @@ const timersDoAgendador: NodeJS.Timeout[] = []
 const agendar = (fn: () => void, ms: number): void => void timersDoAgendador.push(setTimeout(() => emUnidade('tarefa do agendador', fn), ms))
 const repetir = (fn: () => void, ms: number): void => void timersDoAgendador.push(setInterval(() => emUnidade('tarefa do agendador', fn), ms))
 /** Para os motores de fundo (regras, agentes, sincronizações, mensagens). Chamado pelo encerramento do servidor. */
+const desligarJobsDosModulos: (() => void)[] = []
 export function stopScheduler(): void {
   for (const t of timersDoAgendador.splice(0)) clearTimeout(t)
+  for (const d of desligarJobsDosModulos.splice(0)) d()
   stopChatsEngine()
   schedulerStarted = false
 }
@@ -425,12 +224,8 @@ export function stopScheduler(): void {
 export function startScheduler(): void {
   if (schedulerStarted) return
   schedulerStarted = true
-  // Rules engine: evaluate every minute.
-  agendar(() => void evaluateRules(), 15000)
-  repetir(() => void evaluateRules(), 60 * 1000)
-  // Scheduled agents: check every 5 minutes (+ shortly after boot).
-  agendar(() => void runScheduledJobs(), 20000)
-  repetir(() => void runScheduledJobs(), 5 * 60 * 1000)
+  // jobs declarados nos manifestos dos módulos (server/modulos.ts): inclui regras e agentes agendados (automacoes)
+  for (const m of modulosDoServidor()) for (const j of m.jobs ?? []) desligarJobsDosModulos.push(j.iniciar())
   // Google Calendar: sync diário às 7h (checa a cada 5 min).
   agendar(() => void maybeDailyGoogleSync(), 10000)
   repetir(() => void maybeDailyGoogleSync(), 5 * 60 * 1000)
@@ -464,120 +259,11 @@ export function startScheduler(): void {
   repetir(() => void memoryTick().catch(() => undefined), 5 * 60 * 1000)
 }
 
-// ── IPC: Tags ─────────────────────────────────────────────────────────────────
-
-ipcMain.handle('tags:getAll', () => getAllTags())
-
-ipcMain.handle('tags:create', (_, name: string, color: string, isProductive: number) =>
-  createTag(name, color, isProductive)
-)
-
-ipcMain.handle('tags:update', (_, id: number, name: string, color: string, isProductive: number) =>
-  updateTag(id, name, color, isProductive)
-)
-
-ipcMain.handle('tags:delete', (_, id: number) => deleteTag(id))
-
-// ── IPC: Tasks ────────────────────────────────────────────────────────────────
-
-ipcMain.handle('tasks:getAll', () => getAllTasks())
-
-ipcMain.handle('tasks:getForRange', (_, startDate: string, endDate: string) =>
-  getTasksForRange(startDate, endDate)
-)
-
-ipcMain.handle('tasks:getActive', () => getActiveTask())
-
-ipcMain.handle('tasks:start', async (_, title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, studyNodeId?: number | null, projectId?: number | null) => {
-  const now = startTime || new Date().toISOString()
-  await stopAllActiveTasks(now)
-  return createTask(title, tagId, secondaryTagId, now, null, studyNodeId ?? null, projectId ?? null)
-})
-ipcMain.handle('tasks:setProject', (_, taskId: number, projectId: number | null) => setTaskProject(taskId, projectId))
-
-ipcMain.handle('tasks:stop', async (_, id: number, endTime?: string) => {
-  const now = endTime || new Date().toISOString()
-  await stopTask(id, now)
-})
-
-ipcMain.handle(
-  'tasks:update',
-  (_, id: number, title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, endTime: string | null) =>
-    updateTask(id, title, tagId, secondaryTagId, startTime, endTime)
-)
-
-ipcMain.handle('tasks:delete', (_, id: number) => deleteTask(id))
-
-ipcMain.handle(
-  'tasks:add',
-  (_, title: string, tagId: number | null, secondaryTagId: number | null, startTime: string, endTime: string | null, studyNodeId?: number | null) =>
-    createTask(title, tagId, secondaryTagId, startTime, endTime, studyNodeId ?? null)
-)
-
-ipcMain.handle('tasks:stopAll', (_, endTime: string) => stopAllActiveTasks(endTime))
-ipcMain.handle('tasks:studyHours', () => getStudyHoursByTopic())
-
-// ── IPC: Stats ────────────────────────────────────────────────────────────────
-
-ipcMain.handle('stats:daily', (_, startDate: string, endDate: string) =>
-  getDailyStats(startDate, endDate)
-)
-
-ipcMain.handle('stats:byTag', (_, startDate: string, endDate: string) =>
-  getTagStats(startDate, endDate)
-)
-
-ipcMain.handle('dayConfig:update', (_, date: string, isWorkDay: number) =>
-  updateDayConfig(date, isWorkDay)
-)
+// Time Tracker: contratos tags/tasks/stats/dayConfig registrados pelo módulo (server/timetracker/manifesto.ts).
 
 // ── IPC: Todos (Inbox + TODO) ───────────────────────────────────────────────
 
-ipcMain.handle('todos:getAll', (_, status?: string) => getTodos(status))
-ipcMain.handle('todos:list', (_, filters?: TodoListFilters) => listTodos(filters ?? {}))
-
-ipcMain.handle(
-  'todos:create',
-  (
-    _,
-    title: string,
-    notes: string | null,
-    status: string,
-    source: string,
-    priority: number,
-    dueDate: string | null,
-    projectId: number | null,
-    aiGenerated?: number,
-    recurrence?: string | null,
-    type?: string
-  ) => createTodo(title, notes, status, source, priority, dueDate, projectId, aiGenerated ?? 0, recurrence ?? null, type ?? 'projeto')
-)
-
-ipcMain.handle(
-  'todos:update',
-  (
-    _,
-    id: number,
-    title: string,
-    notes: string | null,
-    status: string,
-    priority: number,
-    dueDate: string | null,
-    projectId: number | null,
-    recurrence?: string | null,
-    type?: string
-  ) => updateTodo(id, title, notes, status, priority, dueDate, projectId, recurrence, type)
-)
-
-ipcMain.handle('todos:delete', (_, id: number) => deleteTodo(id))
-
-// ── IPC: Metas ────────────────────────────────────────────────────────────────
-ipcMain.handle('goals:getForMonth', (_, month: string) => getGoals(month))
-ipcMain.handle('goals:create', (_, month: string, title: string, kind: string, refId: number | null, target: number, unit: string | null) =>
-  createGoal(month, title, kind, refId, target, unit))
-ipcMain.handle('goals:update', (_, id: number, title: string, target: number, current: number, unit: string | null, done: number) =>
-  updateGoal(id, title, target, current, unit, done))
-ipcMain.handle('goals:delete', (_, id: number) => deleteGoal(id))
+// TODO e Inbox: contrato todos:* registrado pelo módulo tarefas (server/tarefas/manifesto.ts).
 
 // ── IPC: Travel Stay Finder ───────────────────────────────────────────────────
 ipcMain.handle('stays:favorites', () => getStayFavorites())
@@ -592,182 +278,13 @@ ipcMain.handle('stays:addPricePoint', (_, p: DbStayPricePoint) => addStayPricePo
 ipcMain.handle('stays:searchHistory', () => getStaySearchHistory())
 ipcMain.handle('stays:addSearchHistory', (_, filters: string) => addStaySearchHistory(filters))
 
-// ── IPC: CRM (contatos) ───────────────────────────────────────────────────────
-ipcMain.handle('contacts:getAll', () => getContacts())
-ipcMain.handle('contacts:create', (_, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, nextFollowUp: string | null) =>
-  createContact(name, location, country, state, birthday, interests, context, nextFollowUp))
-ipcMain.handle('contacts:update', (_, id: number, name: string, location: string | null, country: string | null, state: string | null, birthday: string | null, interests: string | null, context: string | null, lastContactAt: string | null, nextFollowUp: string | null) =>
-  updateContact(id, name, location, country, state, birthday, interests, context, lastContactAt, nextFollowUp))
-ipcMain.handle('contacts:log', (_, id: number) => logContact(id))
-ipcMain.handle('contacts:delete', (_, id: number) => deleteContact(id))
 
-// ── IPC: Automações (regras + agendador) ──────────────────────────────────────
-ipcMain.handle('rules:getAll', () => getRules())
-ipcMain.handle('rules:create', (_, type: string, params: string) => createRule(type, params))
-ipcMain.handle('rules:update', (_, id: number, enabled: number, params: string) => updateRule(id, enabled, params))
-ipcMain.handle('rules:delete', (_, id: number) => deleteRule(id))
-
-ipcMain.handle('jobs:getAll', () => getScheduledJobs())
-ipcMain.handle('jobs:create', (_, name: string, prompt: string, hour: number) => createScheduledJob(name, prompt, hour))
-ipcMain.handle('jobs:update', (_, id: number, name: string, prompt: string, hour: number, enabled: number) => updateScheduledJob(id, name, prompt, hour, enabled))
-ipcMain.handle('jobs:delete', (_, id: number) => deleteScheduledJob(id))
-
-// ── Automation engines (run while the app is open) ────────────────────────────
-function notifyNative(title: string, body: string, page?: string): void {
-  void notify({ title, body, source: 'automacao', page: page ?? null })
-}
+// Automações (regras + agentes agendados): módulo automacoes (server/automacoes/manifesto.ts).
 
 // ── Notificações (sino da sidebar) ────────────────────────────────────────────
-ipcMain.handle('notifications:list', (_, limit?: number) => getNotifications(limit ?? 100))
-ipcMain.handle('notifications:unreadCount', () => getUnreadNotificationCount())
-ipcMain.handle('notifications:create', (_, n: NotificationInput) => notify(n))
-ipcMain.handle('notifications:markRead', async (_, id: number, read?: boolean) => {
-  await markNotificationRead(id, read !== false)
-  notificationsChanged()
-})
-ipcMain.handle('notifications:markAllRead', async (_, scope?: NotificationScope) => {
-  await markAllNotificationsRead(scope)
-  notificationsChanged()
-})
-ipcMain.handle('notifications:delete', async (_, id: number) => {
-  await deleteNotification(id)
-  notificationsChanged()
-})
-ipcMain.handle('notifications:clear', async (_, onlyRead?: boolean, scope?: NotificationScope) => {
-  await clearNotifications(!!onlyRead, scope)
-  notificationsChanged()
-})
+// canais `notifications:*`: contrato em shared/contratos/notificacoes.ts (implementação: server/services/notificationsRpc.ts)
+registrarContrato((channel, fn) => ipcMain.handle(channel, fn), contratoNotifications, implementacaoDasNotificacoes())
 
-function todayRangeISO(): { start: string; end: string } {
-  const n = new Date()
-  return {
-    start: new Date(n.getFullYear(), n.getMonth(), n.getDate()).toISOString(),
-    end: new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).toISOString()
-  }
-}
-
-// Scheduled agents: run each enabled job once per day at/after its hour; output → Inbox.
-let runningJobs = false
-async function runScheduledJobs(): Promise<void> {
-  if (runningJobs) return
-  runningJobs = true
-  try {
-    const jobs = (await getScheduledJobs()).filter((j) => j.enabled)
-    const now = new Date()
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    for (const job of jobs) {
-      if (now.getHours() < job.hour) continue
-      const ranDay = job.lastRunAt ? job.lastRunAt.slice(0, 10) : ''
-      // lastRunAt is stored as local YYYY-MM-DD to compare against "today"
-      if (ranDay === todayStr) continue
-      await setJobRan(job.id, todayStr) // mark first to avoid double-run if it takes long
-      try {
-        const command = await resolveClaudeCommand()
-        const out = await executarChamada('automacoes.agendado', { prompt: job.prompt }, { claudeCommand: command, timeoutMs: 0, usage: { source: 'agendador' } })
-        const text = (out || '').trim()
-        if (text) {
-          await createTodo(`🤖 ${job.name}`, text.slice(0, 4000), 'inbox', 'agent', 1, null, null, 1)
-          broadcast('inbox:updated', { jobId: job.id })
-          void notify({ title: `🤖 ${job.name}`, body: tt('rpc.oAgenteAgendadoTerminouResultado'), source: 'agendador', page: 'inbox' })
-        }
-      } catch {
-        // leave it marked as run today; try again tomorrow
-      }
-    }
-  } finally {
-    runningJobs = false
-  }
-}
-
-let evaluatingRules = false
-async function evaluateRules(): Promise<void> {
-  if (evaluatingRules) return
-  evaluatingRules = true
-  try {
-    const rules = (await getRules()).filter((r) => r.enabled)
-    const now = Date.now()
-    for (const r of rules) {
-      let params: { minutes?: number; startHour?: number; endHour?: number; count?: number; percent?: number; days?: number } = {}
-      try {
-        params = JSON.parse(r.params)
-      } catch {
-        // ignore
-      }
-      const last = r.lastFiredAt ? new Date(r.lastFiredAt).getTime() : 0
-      try {
-        if (r.type === 'idle_productive') {
-          const minutes = params.minutes ?? 45
-          const startHour = params.startHour ?? 9
-          const endHour = params.endHour ?? 18
-          const h = new Date().getHours()
-          if (h < startHour || h >= endHour) continue
-          if (now - last < minutes * 60000) continue
-          const { start, end } = todayRangeISO()
-          const tasks = await getTasksForRange(start, end)
-          const productive = tasks.filter((t) => (t.tagIsProductive ?? 0) !== 0)
-          if (productive.some((t) => !t.endTime)) continue // productive task running now
-          let lastEnd = 0
-          for (const t of productive) {
-            const e = t.endTime ? new Date(t.endTime).getTime() : 0
-            if (e > lastEnd) lastEnd = e
-          }
-          const workStart = new Date()
-          workStart.setHours(startHour, 0, 0, 0)
-          const ref = lastEnd || workStart.getTime()
-          if (now - ref >= minutes * 60000) {
-            notifyNative('⏳ Hora de focar?', `Você está há ~${Math.round((now - ref) / 60000)}min sem tarefa produtiva.`, 'timeline')
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        } else if (r.type === 'due_flashcards') {
-          const count = params.count ?? 30
-          if (now - last < 6 * 3600 * 1000) continue
-          const due = await getDueFlashcards(new Date().toISOString())
-          if (due.length > count) {
-            notifyNative('🔁 Revisões acumulando', `${due.length} flashcards vencidos — hora de revisar.`, 'estudos-review')
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        } else if (r.type === 'stale_branches') {
-          const days = params.days ?? 3
-          if (now - last < 24 * 3600 * 1000) continue
-          const scan = await cachedScan(30 * 60 * 1000)
-          const lost = scan.branches.filter(
-            (b) => (b.status === 'risk' || b.status === 'forgotten') && (b.idleDays ?? 0) >= days
-          )
-          if (lost.length) {
-            const repos = [...new Set(lost.map((b) => b.repoName))]
-            notifyNative(
-              '🌿 Trabalho esquecido em branches',
-              `${lost.length} branch(es) parada(s) há ${days}+ dias com código não entregue: ${repos.slice(0, 4).join(', ')}${repos.length > 4 ? '…' : ''}`,
-              'worktrees'
-            )
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        } else if (r.type === 'budget_threshold') {
-          const percent = params.percent ?? 80
-          if (now - last < 24 * 3600 * 1000) continue
-          const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
-          const budgets = await getBudgets(month)
-          if (!budgets.length) continue
-          const txs = await getTransactions(month)
-          const spent: Record<number, number> = {}
-          for (const t of txs) if (t.type === 'expense' && t.categoryId != null && countsInTotals(t)) spent[t.categoryId] = (spent[t.categoryId] ?? 0) + t.amount
-          const crossed = budgets.filter((b) => b.categoryId != null && b.amount > 0 && ((spent[b.categoryId] ?? 0) / b.amount) * 100 > percent)
-          if (crossed.length) {
-            const cats = await getCategories()
-            const names = crossed.map((b) => cats.find((c) => c.id === b.categoryId)?.name ?? `#${b.categoryId}`)
-            await createTodo(`Revisar orçamento: ${names.join(', ')} passou de ${percent}%`, 'Gerado por regra automática', 'inbox', 'rule', 2, null, null, 1)
-            notifyNative('💸 Orçamento estourando', `${names.join(', ')} passou de ${percent}%.`, 'budget')
-            await setRuleFired(r.id, new Date().toISOString())
-          }
-        }
-      } catch {
-        // ignore this rule's error, keep evaluating others
-      }
-    }
-  } finally {
-    evaluatingRules = false
-  }
-}
 
 // OCR/extração de imagem para o Inbox: salva a imagem num arquivo temporário e pede
 // ao Claude local (multimodal, via ferramenta Read) para extrair um JSON estruturado.
@@ -798,183 +315,17 @@ ipcMain.handle('inbox:ocr', async (_, base64: string, ext: string) => {
   }
 })
 
-// ── IPC: Projects ─────────────────────────────────────────────────────────────
-
-ipcMain.handle('projects:getAll', () => getProjects())
-
-ipcMain.handle(
-  'projects:create',
-  (_, name: string, description: string | null, githubRepoUrl: string | null, color: string, claudeCommand: string | null, localPath?: string | null, stage?: string, businessModel?: string | null, pricing?: string | null, audience?: string | null) =>
-    createProject(name, description, githubRepoUrl, color, claudeCommand, localPath ?? null, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null)
-)
-
-ipcMain.handle(
-  'projects:update',
-  (
-    _,
-    id: number,
-    name: string,
-    description: string | null,
-    githubRepoUrl: string | null,
-    color: string,
-    archived: number,
-    claudeCommand: string | null,
-    localPath?: string | null,
-    stage?: string,
-    businessModel?: string | null,
-    pricing?: string | null,
-    audience?: string | null
-  ) => updateProject(id, name, description, githubRepoUrl, color, archived, claudeCommand, localPath ?? null, stage ?? 'ideia', businessModel ?? null, pricing ?? null, audience ?? null)
-)
-
-ipcMain.handle('projects:setStage', (_, id: number, stage: string) => setProjectStage(id, stage))
-ipcMain.handle('projects:delete', (_, id: number) => deleteProject(id))
-// Sugestões: pastas da pasta de projetos do computador (padrão ~/Projects) ainda não cadastradas.
-ipcMain.handle('projects:suggestions', () => suggestProjects())
-ipcMain.handle('projects:ignoreSuggestion', (_, dir: string) => ignoreProjectSuggestion(dir))
-ipcMain.handle('projects:restoreSuggestions', () => restoreProjectSuggestions())
-// Projeto workspace: repositórios dentro da pasta raiz (front, back, infra…).
-ipcMain.handle('projects:repos', (_, projectId?: number) => getProjectRepos(projectId))
-ipcMain.handle('projects:setRepos', (_, projectId: number, repos: { name: string; path: string; githubRepoUrl: string | null }[]) =>
-  setProjectRepos(
-    projectId,
-    (repos ?? [])
-      .map((r) => ({ name: String(r.name ?? '').trim(), path: String(r.path ?? '').trim(), githubRepoUrl: r.githubRepoUrl?.trim() || null }))
-      .filter((r) => r.path)
-      .map((r) => ({ ...r, name: r.name || r.path.split('/').pop() || r.path }))
-  )
-)
-ipcMain.handle('projects:detectRepos', (_, localPath: string) => detectChildRepos(localPath))
-// Projetos cadastrados à parte que são repos deste workspace → incorporar (você confirma na tela).
-ipcMain.handle('projects:workspaceDuplicates', (_, projectId: number) => workspaceDuplicates(projectId))
-ipcMain.handle('projects:absorb', async (_, targetId: number, sourceId: number) => {
-  await absorbIntoWorkspace(targetId, sourceId)
-  projectsChanged(targetId)
-  return true
-})
-
-ipcMain.handle('milestones:getAll', () => getProjectMilestones())
-ipcMain.handle('milestones:create', (_, projectId: number, title: string, targetDate: string | null) => createProjectMilestone(projectId, title, targetDate))
-ipcMain.handle('milestones:toggle', (_, id: number, done: number) => toggleProjectMilestone(id, done))
-ipcMain.handle('milestones:delete', (_, id: number) => deleteProjectMilestone(id))
-ipcMain.handle('milestones:update', (_, id: number, title: string, targetDate: string | null, cycleId: number | null, description: string | null) =>
-  updateProjectMilestone(id, title, targetDate, cycleId, description)
-)
-
-// ── IPC: Central de Projetos ──────────────────────────────────────────────────
-const projectsChanged = (id?: number): void => broadcast('projects:updated', { id: id ?? null })
-ipcMain.handle('projects:get', (_, id: number) => getProject(id))
-ipcMain.handle('projects:patch', async (_, id: number, fields: Record<string, string | number | null>) => {
-  const p = await patchProject(id, fields, { linkTodo: true })
-  projectsChanged(id)
-  return p
-})
-ipcMain.handle('projects:setStatus', async (_, id: number, status: string, payload?: ProjectStatusPayload) => {
-  const p = await setProjectStatus(id, status, payload ?? {})
-  projectsChanged(id)
-  return p
-})
-ipcMain.handle('projects:completeNextAction', async (_, id: number, next: string | null, size?: string | null, todoId?: number | null) => {
-  const p = await completeNextAction(id, next, size ?? null, todoId ?? null)
-  projectsChanged(id)
-  return p
-})
-ipcMain.handle('projects:overview', () => projectsOverview())
-ipcMain.handle('projects:events', (_, projectId?: number | null, limit?: number) => getProjectEvents(projectId ?? null, limit ?? 200))
-ipcMain.handle('projects:addEvent', async (_, projectId: number, kind: string, text: string | null) => {
-  await addProjectEvent(projectId, kind, text)
-  projectsChanged(projectId)
-})
-ipcMain.handle('projects:commits', (_, projectId: number, limit?: number) => projectCommits(projectId, limit ?? 30))
-ipcMain.handle('projects:tasks', (_, projectId: number, limit?: number) => getProjectTasks(projectId, limit ?? 100))
-ipcMain.handle('projects:hours', (_, from: string, to: string) => getProjectHours(from, to))
-ipcMain.handle('projects:unlinkedTags', () => getUnlinkedTagHours())
-ipcMain.handle('projects:linkTodos', (_, todoIds: number[], projectId: number | null, milestoneId?: number | null) => linkTodosToProject(todoIds, projectId, milestoneId ?? null))
-ipcMain.handle('projects:setTodoMilestone', (_, todoId: number, milestoneId: number | null) => setTodoMilestone(todoId, milestoneId))
-ipcMain.handle('projects:linkTag', (_, tagId: number, projectId: number | null) => setTagProject(tagId, projectId))
-ipcMain.handle('projects:roadmap', (_, projectId: number) => readRoadmap(projectId))
-ipcMain.handle('projects:roadmapSet', (_, projectId: number, line: number, expected: string, mark: ' ' | 'x' | '~' | '-') => setRoadmapItem(projectId, line, expected, mark))
-ipcMain.handle('projects:roadmapCreate', (_, projectId: number) => createRoadmapTemplate(projectId))
-ipcMain.handle('projects:roadmapSetMany', (_, projectId: number, items: { line: number; expected: string }[], mark: ' ' | 'x' | '~' | '-') =>
-  setRoadmapItems(projectId, items, mark)
-)
-ipcMain.handle('projects:roadmapNumber', (_, projectId: number) => numberRoadmapFile(projectId))
-ipcMain.handle('projects:radarCheck', () => checkProjectRadar(true))
-ipcMain.handle('cycles:getAll', (_, projectId?: number | null) => getProjectCycles(projectId ?? null))
-ipcMain.handle('cycles:create', (_, projectId: number, name: string, goal: string | null, startDate: string, dueDate: string | null) => createProjectCycle(projectId, name, goal, startDate, dueDate))
-ipcMain.handle('cycles:update', (_, id: number, name: string, goal: string | null, dueDate: string | null) => updateProjectCycle(id, name, goal, dueDate))
-ipcMain.handle('cycles:extend', (_, id: number, newDueDate: string, reason: string | null) => extendProjectCycle(id, newDueDate, reason))
-ipcMain.handle('cycles:close', async (_, id: number, status: 'concluido' | 'cancelado', retrospective: string | null) => {
-  await closeProjectCycle(id, status, retrospective)
-  // sempre deixa um changelog (agrupado pelos commits) — a versão com IA é opcional
-  const c = await getProjectCycle(id)
-  if (status === 'concluido' && c && !c.changelog) await generateCycleChangelog(id, false).catch(() => undefined)
-})
-ipcMain.handle('cycles:changelog', (_, id: number, useAi: boolean) => generateCycleChangelog(id, !!useAi))
-ipcMain.handle('cycles:commits', (_, id: number) => cycleCommits(id))
-ipcMain.handle('projects:setSchedule', async (_, projectId: number, days: number[], start: string | null, minutes: number | null, syncCalendar: boolean) => {
-  const r = await setProjectSchedule(projectId, days, start, minutes, !!syncCalendar)
-  projectsChanged(projectId)
-  return r
-})
-// Hook do Claude Code ("onde parei" automático)
-ipcMain.handle('projects:claudeSession', (_, payload: SessionPayload) => handleClaudeSession(payload))
-ipcMain.handle('projects:hookStatus', () => claudeHookStatus())
-ipcMain.handle('projects:hookInstall', () => installClaudeHook())
-ipcMain.handle('projects:hookUninstall', () => uninstallClaudeHook())
-ipcMain.handle('projects:hookConfig', async (_, enabled: boolean, model: string | null) => {
-  await setSetting(AUTO_WHERE_KEY, enabled ? '1' : '0')
-  if (model != null) await setSetting(HOOK_MODEL_KEY, model.trim())
-  return claudeHookStatus()
-})
-// Delegar a próxima ação ao Claude (worktree isolado)
-ipcMain.handle('delegations:getAll', (_, projectId?: number | null) => getDelegations(projectId ?? null))
-ipcMain.handle('delegations:start', (_, projectId: number, action: string | null, instructions: string | null) => delegateNextAction(projectId, action, instructions))
-ipcMain.handle('delegations:draftPrompt', (_, projectId: number, action: string | null, instructions: string | null) =>
-  draftDelegationPrompt(projectId, action, instructions)
-)
-ipcMain.handle('delegations:cancel', (_, id: number) => cancelDelegation(id))
-ipcMain.handle('delegations:review', (_, id: number) => reviewDelegation(id))
-ipcMain.handle('delegations:discard', (_, id: number) => discardDelegation(id))
-ipcMain.handle('delegations:accept', (_, id: number) => acceptDelegation(id))
-ipcMain.handle('delegations:pr', (_, id: number) => prDelegation(id))
-ipcMain.handle('cycles:delete', (_, id: number) => deleteProjectCycle(id))
-ipcMain.handle('projectNotes:getAll', (_, projectId: number) => getProjectNotes(projectId))
-ipcMain.handle('projectNotes:save', (_, note: { id?: number | null; projectId: number; kind: string; title: string; body: string | null; url: string | null; pinned?: number }) => saveProjectNote(note))
-ipcMain.handle('projectNotes:delete', (_, id: number) => deleteProjectNote(id))
-
-// ── IPC: Habits ───────────────────────────────────────────────────────────────
-
-ipcMain.handle('habits:getAll', () => getHabits())
-
-ipcMain.handle('habits:create', (_, name: string, frequency: string, target: number) =>
-  createHabit(name, frequency, target)
-)
-
-ipcMain.handle(
-  'habits:update',
-  (_, id: number, name: string, frequency: string, target: number, active: number) =>
-    updateHabit(id, name, frequency, target, active)
-)
-
-ipcMain.handle('habits:delete', (_, id: number) => deleteHabit(id))
-
-ipcMain.handle('habits:getEntries', (_, date: string) => getHabitEntries(date))
-
-ipcMain.handle('habits:getEntriesRange', (_, startDate: string, endDate: string) =>
-  getHabitEntriesForRange(startDate, endDate)
-)
-
-ipcMain.handle('habits:toggleEntry', (_, habitId: number, date: string, completed: number) =>
-  toggleHabitEntry(habitId, date, completed)
-)
-ipcMain.handle('habits:completionsForDate', (_, date: string) => getHabitCompletionsForDate(date))
+// ── Projetos: projects/milestones/cycles/delegations/projectNotes/github/git registrados pelo módulo
+// (server/projetos/manifesto.ts; contratos em shared/projetosContrato.ts).
 
 // ── IPC: Settings ───────────────────────────────────────────────────────────
 // Sensitive values (tokens) are encrypted at rest via safeStorage — see services/secrets.
 
-ipcMain.handle('settings:get', async (_, key: string) => (SERVER_ONLY_KEYS.has(key) ? null : decodeSecret(await getSetting(key))))
-ipcMain.handle('settings:set', (_, key: string, value: string) => {
+const somenteServidor = (key: string): boolean => SERVER_ONLY_KEYS.has(key) || key.startsWith(PREFIXO_CONFIRMACAO)
+ipcMain.handle('settings:get', async (_, key: string) => (somenteServidor(key) ? null : decodeSecret(await getSetting(key))))
+ipcMain.handle('settings:set', async (_, key: string, value: string) => {
+  // efeito indireto (comando do agente, ferramentas sem perguntar, raízes do scan): só deste computador (6B.0)
+  await aoGravarConfiguracao(String(key), String(value ?? ''))
   if (key === 'language') setServerLocale(value)
   return setSetting(key, encodeSecret(key, value))
 })
@@ -982,7 +333,7 @@ ipcMain.handle('settings:legacySecrets', () => legacySecrets())
 ipcMain.handle('settings:getAll', async () => {
   const all = await getAllSettings()
   for (const k of Object.keys(all)) {
-    if (SERVER_ONLY_KEYS.has(k)) delete all[k]
+    if (somenteServidor(k)) delete all[k]
     else all[k] = decodeSecret(all[k]) ?? ''
   }
   return all
@@ -1002,41 +353,6 @@ ipcMain.handle('news:generate', (_, targetDate: string, tzOffsetMin: number, onl
   generateNewsDigest(targetDate, Number(tzOffsetMin), Array.isArray(only) ? only.map(String) : undefined)
 )
 
-// ── IPC: GitHub ───────────────────────────────────────────────────────────────
-
-ipcMain.handle('github:getIssues', () => getGithubIssues())
-ipcMain.handle('github:sync', () => syncGithubIssues(true))
-ipcMain.handle('github:createLocal', (_, repo: string, title: string, body: string | null) =>
-  createLocalIssue(repo, title, body)
-)
-ipcMain.handle('github:deleteIssue', (_, id: number) => deleteGithubIssue(id))
-ipcMain.handle('github:createOnGithub', (_, id: number) => createIssueViaClaude(id))
-
-// ── IPC: Git (worktrees & branches) ─────────────────────────────────────────
-ipcMain.handle('git:scan', (_, opts?: { prs?: boolean; refreshPrs?: boolean }) => scanGit(opts ?? {}))
-ipcMain.handle('git:summary', () => cachedScan(10 * 60 * 1000))
-ipcMain.handle('git:details', (_, repoPath: string, branch: string | null, worktreePath: string | null) =>
-  branchDetails(repoPath, branch, worktreePath))
-ipcMain.handle('git:prune', (_, repoPath: string) => pruneWorktrees(repoPath))
-ipcMain.handle('git:fetch', (_, repoPath: string) => fetchRepo(repoPath))
-ipcMain.handle('git:deleteBranch', (_, repoPath: string, branch: string) => deleteMergedBranch(repoPath, branch))
-ipcMain.handle('git:createPr', (_, repoPath: string, branch: string) => createPullRequest(repoPath, branch))
-ipcMain.handle('git:openPath', (_, target: string, app: 'vscode' | 'finder' | 'terminal') => openPath(target, app))
-
-// ── IPC: Calendar ─────────────────────────────────────────────────────────────
-
-ipcMain.handle('calendar:upcoming', (_, fromISO: string, limit: number) =>
-  getUpcomingEvents(fromISO, limit)
-)
-ipcMain.handle('calendar:range', (_, startISO: string, endISO: string) =>
-  getEventsForRange(startISO, endISO)
-)
-ipcMain.handle(
-  'calendar:create',
-  (_, title: string, startTime: string, endTime: string | null, location: string | null) =>
-    createCalendarEvent(title, startTime, endTime, location)
-)
-ipcMain.handle('calendar:delete', (_, id: number) => deleteCalendarEvent(id))
 
 // ── IPC: Google Calendar ──────────────────────────────────────────────────────
 
@@ -1048,117 +364,12 @@ ipcMain.handle('google:disconnect', () => disconnectGoogle())
 ipcMain.handle('google:disconnectAccount', (_, email: string) => disconnectGoogleAccount(email))
 ipcMain.handle('google:sync', () => runGoogleSync())
 
-// ── IPC: Finance ──────────────────────────────────────────────────────────────
+// Finanças e Open Finance: contratos accounts/categories/transactions/finance/financeRules/budgets/investments/
+// investmentGroups/pluggy registrados pelo módulo (server/financas/manifesto.ts).
 
-ipcMain.handle('accounts:getAll', () => getAccounts())
-ipcMain.handle('accounts:create', (_, name: string, currency: string, balance: number) => createAccount(name, currency, balance))
-ipcMain.handle('accounts:update', (_, id: number, name: string, currency: string, balance: number) => updateAccount(id, name, currency, balance))
-ipcMain.handle('accounts:delete', (_, id: number) => deleteAccount(id))
 
-ipcMain.handle('categories:getAll', () => getCategories())
-ipcMain.handle('categories:create', (_, name: string, type: string, color: string) => createCategory(name, type, color))
-ipcMain.handle('categories:update', (_, id: number, name: string, color: string) => updateCategory(id, name, color))
-ipcMain.handle('categories:setFixedIncome', (_, id: number, fixed: boolean) => setCategoryFixedIncome(id, fixed))
-ipcMain.handle('categories:delete', (_, id: number) => deleteCategory(id))
-
-ipcMain.handle('transactions:getAll', (_, month?: string) => getTransactions(month))
-/** Depois de mexer em transações, recalcula a recorrência (sem travar a resposta em caso de erro). */
-async function afterTxChange<T>(r: T): Promise<T> {
-  await reconcileRefunds().catch((e) => console.error('[estornos]', e))
-  await recomputeRecurring().catch((e) => console.error('[recorrência]', e))
-  return r
-}
-ipcMain.handle('transactions:create', async (_, accountId: number | null, categoryId: number | null, amount: number, currency: string, type: string, description: string | null, date: string) =>
-  afterTxChange(await createTransaction(accountId, categoryId, amount, currency, type, description, date))
-)
-ipcMain.handle('transactions:update', async (_, id: number, accountId: number | null, categoryId: number | null, amount: number, currency: string, type: string, description: string | null, date: string) =>
-  afterTxChange(await updateTransaction(id, accountId, categoryId, amount, currency, type, description, date))
-)
-ipcMain.handle('transactions:delete', async (_, id: number) => afterTxChange(await deleteTransaction(id)))
-ipcMain.handle('transactions:recurringOverrides', () => getRecurringOverrides())
-ipcMain.handle('transactions:recurringSuggestions', () => recurringSuggestions())
-ipcMain.handle('transactions:setRecurring', async (_, key: string, recurring: boolean | null) => {
-  await setRecurringOverride(key, recurring)
-  return recomputeRecurring()
-})
-ipcMain.handle('transactions:setIgnored', async (_, id: number, reason: string | null) => afterTxChange(await setTransactionIgnored(id, reason)))
-ipcMain.handle('transactions:setPaymentMethod', (_, id: number, method: string | null) => setTransactionPaymentMethod(id, method))
-ipcMain.handle('transactions:setKind', async (_, id: number, kind: TransactionKind) => afterTxChange(await setTransactionKind(id, kind)))
-ipcMain.handle('transactions:bulk', async (_, rows: Omit<DbTransaction, 'id'>[]) => afterTxChange(await bulkInsertTransactions(await categorizeNew(rows))))
-
-/** Manutenção: backup completo do banco e depois zera transações, investimentos e contas. */
-ipcMain.handle('finance:resetImportedData', async () => {
-  const backup = backupDbFile('timetracker.backup-pre-reset-financas')
-  if (!backup) throw new Error(tt('rpc.bancoNaoCarregadoNadaFoi'))
-  const removed = await resetFinanceImportedData() // transação: já gravada ao retornar
-  return { backup, removed }
-})
-
-ipcMain.handle('financeRules:getAll', () => getFinanceRules())
-ipcMain.handle('financeRules:create', (_, categoryId: number, keywords: string) => createFinanceRule(categoryId, keywords))
-ipcMain.handle('financeRules:update', (_, id: number, categoryId: number, keywords: string, active: boolean) =>
-  updateFinanceRule(id, categoryId, keywords, active)
-)
-ipcMain.handle('financeRules:delete', (_, id: number) => deleteFinanceRule(id))
-ipcMain.handle('financeRules:move', (_, id: number, dir: -1 | 1) => moveFinanceRule(id, dir))
-ipcMain.handle('financeRules:preview', (_, month?: string) => previewFinanceRules(month))
-ipcMain.handle('financeRules:apply', (_, changes: { id: number; categoryId: number }[]) => setTransactionsCategory(changes))
-ipcMain.handle('financeRules:suggestions', () => listRuleSuggestions())
-ipcMain.handle('financeRules:analyzing', () => isAnalyzingRules())
-ipcMain.handle('financeRules:suggest', (_, month?: string) => suggestFinanceRules(month))
-ipcMain.handle('financeRules:approveSuggestion', (_, id: number, categoryId: number, keywords: string) => approveRuleSuggestion(id, categoryId, keywords))
-ipcMain.handle('financeRules:rejectSuggestion', (_, id: number) => rejectRuleSuggestion(id))
-
-ipcMain.handle('budgets:getForMonth', (_, month: string) => getBudgets(month))
-ipcMain.handle('budgets:set', (_, categoryId: number, month: string, amount: number) => setBudget(categoryId, month, amount))
-
-ipcMain.handle('investments:getAll', () => getInvestments())
-ipcMain.handle('investments:history', () => getInvestmentHistory())
-ipcMain.handle('investments:create', (_, name: string, type: string | null, amount: number, currency: string, month?: string, groupKey?: string | null) =>
-  createInvestment(name, type, amount, currency, month, groupKey)
-)
-ipcMain.handle('investments:setGroup', (_, id: number, groupKey: string | null) => setInvestmentGroup(id, groupKey))
-ipcMain.handle('investmentGroups:getAll', () => getInvestmentGroups())
-ipcMain.handle('investmentGroups:create', (_, label: string, icon: string) => createInvestmentGroup(label, icon))
-ipcMain.handle('investmentGroups:update', (_, key: string, label: string, icon: string) => updateInvestmentGroup(key, label, icon))
-ipcMain.handle('investmentGroups:delete', (_, key: string) => deleteInvestmentGroup(key))
-ipcMain.handle('investmentGroups:move', (_, key: string, dir: -1 | 1) => moveInvestmentGroup(key, dir))
-ipcMain.handle('investments:setValue', (_, investmentId: number, month: string, amount: number) => setInvestmentValue(investmentId, month, amount))
-ipcMain.handle('investments:delete', (_, id: number) => deleteInvestment(id))
-ipcMain.handle('investments:close', (_, id: number, month: string) => closeInvestment(id, month))
-ipcMain.handle('investments:movements', () => getInvestmentMovements())
-ipcMain.handle('investments:rename', (_, id: number, name: string) => renameInvestment(id, name))
-
-// ── IPC: Open Finance (Pluggy) ────────────────────────────────────────────────
-
-ipcMain.handle('pluggy:sync', async (_, month?: string) => {
-  const r = await syncPluggy(month)
-  await setSetting('pluggy_last_sync', new Date().toISOString())
-  return afterTxChange(r)
-})
-ipcMain.handle('pluggy:status', () => pluggyConfigured())
-ipcMain.handle('accounts:balanceHistory', () => getAccountBalanceHistory())
-ipcMain.handle('accounts:reservedHistory', () => getAccountReservedHistory())
-ipcMain.handle('accounts:setReserved', (_, accountId: number, month: string, amount: number) => setAccountReserved(accountId, month, amount))
-/** Manutenção: recalcula a marcação de investimento das transações importadas com o detector atual. */
-ipcMain.handle('pluggy:reclassifyInvestments', async () => afterTxChange(await reclassifyInvestmentFlags()))
-ipcMain.handle('pluggy:syncInvestments', async () => {
-  const r = await syncPluggyInvestments()
-  await setSetting('pluggy_investments_last_sync', new Date().toISOString())
-  return r
-})
-ipcMain.handle('pluggy:connectToken', () => createConnectToken())
-
-// ── IPC: Travel ───────────────────────────────────────────────────────────────
-
-ipcMain.handle('trips:getAll', () => getTrips())
-ipcMain.handle('trips:create', (_, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-  createTrip(origin, destination, startDate, endDate, budget, currency, status)
-)
-ipcMain.handle('trips:update', (_, id: number, origin: string | null, destination: string, startDate: string | null, endDate: string | null, budget: number | null, currency: string, status: string) =>
-  updateTrip(id, origin, destination, startDate, endDate, budget, currency, status)
-)
-ipcMain.handle('trips:delete', (_, id: number) => deleteTrip(id))
+// CRM (contacts), Calendário (calendar) e Viagens (trips, tripDocs): contratos dos módulos mensagens, calendario e
+// viagens (server/*/manifesto.ts).
 
 // Monitoramento de passagens: canais `flightMon:*` (server/flights/rpc.ts).
 registerFlightRpc((channel, fn) => ipcMain.handle(channel, fn))
@@ -1168,47 +379,16 @@ registerChatRpc((channel, fn) => ipcMain.handle(channel, fn))
 
 // Memória Pessoal: canais `memory:*` (server/memory/rpc.ts).
 registerMemoryRpc((channel, fn) => ipcMain.handle(channel, fn))
-// Entretenimento: canais `ent:*` (server/entretenimento/rpc.ts).
-registerEntretenimentoRpc((channel, fn) => ipcMain.handle(channel, fn))
+// Módulos com manifesto (server/modulos.ts): contratos e handlers de cada um.
+for (const m of modulosDoServidor()) m.registrarRpc?.((channel, fn) => ipcMain.handle(channel, fn))
 registerEstudosRpc((channel, fn) => ipcMain.handle(channel, fn))
 registerChatgptRpc((channel, fn) => ipcMain.handle(channel, fn))
 
-ipcMain.handle('tripDocs:get', (_, tripId: number) => getTripDocuments(tripId))
-ipcMain.handle('tripDocs:set', (_, tripId: number, item: string, checked: number) =>
-  setTripDocument(tripId, item, checked)
-)
 
-// ── IPC: IA library (skills / agents / executions) ────────────────────────────
+// IA library (skills / agents / executions): módulo agentes (server/agentes/manifesto.ts).
 
-ipcMain.handle('skills:getAll', () => getSkills())
-ipcMain.handle('skills:create', (_, name: string, description: string | null, category: string | null, tags: string, content: string) =>
-  createSkill(name, description, category, tags, content)
-)
-ipcMain.handle('skills:update', (_, id: string, name: string, description: string | null, category: string | null, tags: string, content: string) =>
-  updateSkill(id, name, description, category, tags, content)
-)
-ipcMain.handle('skills:delete', (_, id: string) => deleteSkill(id))
-ipcMain.handle('skills:toggleFavorite', (_, id: string) => toggleSkillFavorite(id))
 
-ipcMain.handle('agents:getAll', () => getAgents())
-ipcMain.handle('agents:create', (_, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId?: number | null) =>
-  createAgent(name, description, role, systemPrompt, defaultSkillIds, tags, projectId ?? null)
-)
-ipcMain.handle('agents:update', (_, id: string, name: string, description: string | null, role: string | null, systemPrompt: string, defaultSkillIds: string, tags: string, projectId?: number | null) =>
-  updateAgent(id, name, description, role, systemPrompt, defaultSkillIds, tags, projectId ?? null)
-)
-ipcMain.handle('agents:delete', (_, id: string) => deleteAgent(id))
-ipcMain.handle('agents:toggleFavorite', (_, id: string) => toggleAgentFavorite(id))
-
-ipcMain.handle('executions:getAll', () => getExecutions())
-ipcMain.handle('executions:create', (_, agentId: string | null, skillIds: string, userPrompt: string, finalPrompt: string, response: string | null) =>
-  createExecution(agentId, skillIds, userPrompt, finalPrompt, response)
-)
-ipcMain.handle('executions:delete', (_, id: string) => deleteExecution(id))
-
-// ── IPC: Links ────────────────────────────────────────────────────────────────
-// Links V2: canais `links:*` (server/links/rpc.ts), inclusive os seis legados, que passam pelo repositório V2.
-registerLinksRpc((channel, fn) => ipcMain.handle(channel, fn))
+// Links V2: canais `links:*` registrados pelo módulo links (server/links/manifesto.ts).
 
 // ── IPC: Estudos (Learning OS) ────────────────────────────────────────────────
 ipcMain.handle('study:topics', () => getStudyTopics())
@@ -1329,25 +509,6 @@ ipcMain.handle('study:exportFolderFiles', async (_, topicId: number): Promise<{ 
   return { folder: studySlug(bundle.topic.name), files }
 })
 
-ipcMain.handle('skills:exportFile', async (_, id: string): Promise<ExportFile | null> => {
-  const skill = (await getSkills()).find((s) => s.id === id)
-  if (!skill) return null
-  return { name: `${skill.name}.skill.json`, mime: 'application/json', content: JSON.stringify(skill, null, 2) }
-})
-ipcMain.handle('skills:importData', async (_, obj: Partial<DbSkill> & { name?: string }) => {
-  if (!obj || !obj.name) return null
-  return importSkill(obj as Partial<DbSkill> & { name: string })
-})
-
-ipcMain.handle('agents:exportFile', async (_, id: string): Promise<ExportFile | null> => {
-  const agent = (await getAgents()).find((a) => a.id === id)
-  if (!agent) return null
-  return { name: `${agent.name}.agent.json`, mime: 'application/json', content: JSON.stringify(agent, null, 2) }
-})
-ipcMain.handle('agents:importData', async (_, obj: Partial<DbAgent> & { name?: string }) => {
-  if (!obj || !obj.name) return null
-  return importAgent(obj as Partial<DbAgent> & { name: string })
-})
 
 // ── IPC: AI (Claude CLI) ──────────────────────────────────────────────────────
 
@@ -1361,11 +522,30 @@ async function resolveClaudeCommand(projectId?: number): Promise<string> {
   return (await getSetting('claude_command')) || 'claude'
 }
 
+// Memória Pessoal: a produção de sugestões a partir das Notícias lê a evidência pelo módulo Notícias (sem ciclo).
+ligarEvidenciaDasNoticias(newsReadingEvidence)
+
+
 /** The project's local path (cwd for the CLI), if configured. */
+/**
+ * Pasta do projeto onde um agente roda: canônica e conferida a cada uso (`pastaDoProjeto`); pasta que não existe mais
+ * = sem pasta (como antes); pasta recusada = erro, nunca o diretório padrão no lugar.
+ */
 async function resolveProjectCwd(projectId?: number | null): Promise<string | undefined> {
   if (projectId == null) return undefined
   const p = (await getProjects()).find((x) => x.id === projectId)
-  return p?.localPath && p.localPath.trim() ? p.localPath.trim() : undefined
+  if (!p?.localPath?.trim()) return undefined
+  try {
+    return pastaDoProjeto(p.localPath)
+  } catch (e) {
+    if (e instanceof CaminhoRecusado && e.motivo === 'inexistente') return undefined
+    throw traduzirRecusa(e)
+  }
+}
+
+/** Chamada remota que faz um agente rodar na pasta de um projeto: a pasta tem de ter sido confirmada neste computador. */
+async function exigirPastaConfirmadaSeRemota(cwd: string | undefined): Promise<void> {
+  if (cwd && chamadaRemota() && !(await confirmadoLocalmente('pasta-remota', cwd))) throw new Error(tt('services.pastaRemotaNaoConfirmada'))
 }
 
 /** Repositórios do projeto workspace (null = projeto de 1 repo). */
@@ -1382,8 +562,10 @@ async function workspaceRepoDirs(projectId?: number | null): Promise<{ name: str
 // everything else). Default lets it run gh/git and touch files; override via setting.
 const DEFAULT_ALLOWED_TOOLS = 'Bash(gh:*) Bash(git:*) Read Write Edit Glob Grep'
 
+/** Ferramentas liberadas sem perguntar: o valor salvo só vale se foi confirmado neste computador (senão, o padrão). */
 async function resolveAllowedToolsArgs(): Promise<string[]> {
-  const tools = ((await getSetting('claude_allowed_tools')) || DEFAULT_ALLOWED_TOOLS).trim()
+  const salvo = ((await getSetting('claude_allowed_tools')) || '').trim()
+  const tools = salvo && (await confirmadoLocalmente('ferramentas-permitidas', salvo)) ? salvo : DEFAULT_ALLOWED_TOOLS
   return tools ? ['--allowedTools', tools] : []
 }
 
@@ -1426,13 +608,22 @@ ipcMain.handle('ai:executar', async (_, chamada: string, params: unknown, opts?:
 })
 
 // ── Catálogo de chamadas de IA (Configurações → IA) ──
-ipcMain.handle('iaChamadas:listar', () => getAiChamadas())
-/** Prompt sobrescrito. Texto igual ao padrão (ou vazio) = volta a usar o padrão naquele campo. */
+/** Linha + se o prompt sobrescrito vale (gravado neste computador); o que não vale aparece marcado na tela. */
+const comConfirmacao = async (row: DbAiChamada | null): Promise<(DbAiChamada & { promptConfirmado: boolean }) | null> =>
+  row ? { ...row, promptConfirmado: await promptConfirmado(row) } : null
+ipcMain.handle('iaChamadas:listar', async () => Promise.all((await getAiChamadas()).map(comConfirmacao)))
+/**
+ * Prompt sobrescrito. Texto igual ao padrão (ou vazio) = volta a usar o padrão naquele campo. Gravar um prompt próprio
+ * exige chamada deste computador (6C.0: ele manda no agente local); voltar ao padrão vale de qualquer cliente.
+ */
 ipcMain.handle('iaChamadas:salvarPrompt', async (_, id: string, template: string | null, sistema: string | null) => {
   const d = definicao(idValido(id))
   const limpo = (v: string | null, padrao: string | undefined): string | null => (v == null || !v.trim() || v === padrao ? null : v)
-  await setAiChamadaPrompt(d.id, limpo(template, d.template), limpo(sistema, d.sistema))
-  return getAiChamada(d.id)
+  const t = limpo(template, d.template)
+  const s = limpo(sistema, d.sistema)
+  if (t != null || s != null) await confirmarLocal('prompt-sobrescrito', identidadeDoPrompt(d.id, t, s))
+  await setAiChamadaPrompt(d.id, t, s)
+  return comConfirmacao(await getAiChamada(d.id))
 })
 /** Motor da chamada; o padrão (ou null) volta a seguir o padrão do catálogo. */
 ipcMain.handle('iaChamadas:salvarMotor', async (_, id: string, motor: string | null) => {
@@ -1506,7 +697,14 @@ ipcMain.handle('ai:start', async (_, params: AiStartParams) => {
   const promptPreview = (params.userPrompt || montado.prompt).replace(/\s+/g, ' ').trim().slice(0, 120)
   const command = await resolveClaudeCommand(params.projectId ?? undefined)
   const context = await buildProjectContext(params.projectId)
-  const cwd = await resolveProjectCwd(params.projectId)
+  let cwd: string | undefined
+  try {
+    cwd = await resolveProjectCwd(params.projectId)
+    await exigirPastaConfirmadaSeRemota(cwd)
+  } catch (e) {
+    aiRuns.delete(runId)
+    throw e
+  }
   const agentic = params.permission === 'execute'
   const extraArgs = agentic ? [] : await resolveAllowedToolsArgs()
 
@@ -1535,7 +733,7 @@ ipcMain.handle('ai:start', async (_, params: AiStartParams) => {
       run.output = result
       if (params.save !== false) {
         try {
-          await createExecution(params.agentId ?? null, params.skillIds ?? '[]', params.userPrompt ?? '', montado.prompt, result)
+          await registrarExecucao(params.agentId ?? null, params.skillIds ?? '[]', params.userPrompt ?? '', montado.prompt, result)
         } catch {
           // saving is best-effort
         }
@@ -1574,12 +772,11 @@ registerAiConvRpc((channel, fn) => ipcMain.handle(channel, fn), {
   projectWorkspaceRepos: (projectId) => workspaceRepoDirs(projectId),
   allowedToolsArgs: () => resolveAllowedToolsArgs(),
   systemPrompt: async (c) => {
-    const agente = c.agentId ? (await getAgents()).find((a) => a.id === c.agentId) ?? null : null
-    const all = c.skillIds.length ? await getSkills() : []
+    const { agente, skills } = await agenteESkills(c.agentId, c.skillIds)
     const m = await montarChamada('promptRunner.conversa', {
       contextoProjeto: await buildProjectContext(c.projectId),
       agente,
-      skills: c.skillIds.map((id) => all.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x),
+      skills,
       mensagem: ''
     })
     return m.sistema ?? ''

@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { ChatAccount, ChatsConfig, ChatsStatus, ChatTemplate } from '../../../../shared/chats'
 import { networkInfo, PROVIDERS_INFO } from '../../../../shared/chats'
-import type { AgentDetails } from '../../chats/api'
-import { StatusBadge } from '../../chats/components/StatusBadge'
+import { StatusBadge, type AgentDetails } from '../../chats/publico'
 import '../../chats/chats.css'
 import { t as tr, getLocale } from '../../../i18n'
 

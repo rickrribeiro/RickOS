@@ -125,6 +125,19 @@ describe('segurança HTTP · negativos', () => {
     assert.equal((await req({ path: '/api/export/db' })).status, 401)
     assert.equal((await req({ path: '/api/estudos/anexo/x.png' })).status, 401)
     assert.equal((await req({ path: '/api/chats/asset?t=x' })).status, 401)
+    assert.equal((await req({ path: '/api/ent/capa/0123456789abcdef01234567.png' })).status, 401, 'rota de manifesto de módulo também passa pela guarda')
+    // autenticado, a rota declarada no manifesto do Entretenimento serve a capa (arquivo sintético)
+    const { pastaCapas } = await import('../entretenimento/capas')
+    fs.writeFileSync(path.join(pastaCapas(), '0123456789abcdef01234567.png'), Buffer.from('89504e470d0a1a0a', 'hex'))
+    const capa = await req({ path: '/api/ent/capa/0123456789abcdef01234567.png', headers: bearer() })
+    assert.equal(capa.status, 200)
+    assert.equal(capa.headers['content-type'], 'image/png')
+    assert.equal(capa.headers['content-security-policy'], "default-src 'none'")
+    // argumento recusado pelo contrato: 400 (erro do cliente), com a mensagem; canal inexistente: 404
+    const invalido = await rpc('ent:obter', bearer(), ['x'])
+    assert.equal(invalido.status, 400)
+    assert.match(invalido.body, /ent:obter/)
+    assert.equal((await rpc('ent:naoExiste', bearer(), [])).status, 404)
   })
 
   it('token inválido, token em query string e sessão expirada → 401 (e a chave nunca vai para o log)', async () => {
@@ -231,6 +244,53 @@ describe('segurança HTTP · negativos', () => {
     const c = String(s.headers['set-cookie']).split(';')[0]
     assert.equal((await req({ method: 'DELETE', path: '/api/session', headers: { cookie: c, origin: BASE } })).status, 200)
     assert.equal((await rpc('settings:get', { cookie: c, origin: BASE })).status, 401)
+  })
+})
+
+describe('segurança HTTP · credencial restrita do hook (6A.2)', () => {
+  it('token do hook só abre projects:claudeSession; em qualquer outra rota 403; rotacionar e revogar invalidam', async () => {
+    const arq = seg.arquivoTokenDoHook()
+    const comHook = (t: string): Record<string, string> => ({ authorization: `Bearer ${t}` })
+    // chave geral copiada no hook.key (formato antigo) não é token do hook: continua sendo só a chave geral
+    fs.mkdirSync(path.dirname(arq), { recursive: true })
+    fs.writeFileSync(arq, srv.chave + '\n', { mode: 0o600 })
+    assert.equal(seg.tokenDoHook(), null)
+    seg.emitirTokenDoHook()
+    const t1 = fs.readFileSync(arq, 'utf8').trim()
+    assert.notEqual(t1, srv.chave)
+    const ok = await rpc('projects:claudeSession', comHook(t1), [{ cwd: '/pasta-sintetica-inexistente' }])
+    assert.equal(ok.status, 200)
+    assert.equal(JSON.parse(ok.body).result.accepted, false)
+    for (const canal of ['projects:getAll', 'projects:hookUninstall', 'settings:getAll', 'app:exportDb']) assert.equal((await rpc(canal, comHook(t1), [])).status, 403, canal)
+    assert.equal((await req({ path: '/api/events', headers: comHook(t1), ateBytes: 1 })).status, 403)
+    assert.equal((await req({ method: 'POST', path: '/api/session', headers: { 'content-type': 'application/json', origin: BASE }, body: JSON.stringify({ chave: t1 }) })).status, 401, 'não abre sessão de navegador')
+    const h = JSON.parse((await req({ path: '/api/health', headers: comHook(t1) })).body) as Record<string, unknown>
+    assert.ok(!('build' in h), 'health não trata o hook como cliente autenticado')
+    seg.emitirTokenDoHook()
+    assert.equal((await rpc('projects:claudeSession', comHook(t1), [{ cwd: '/x' }])).status, 401, 'token anterior caiu na rotação')
+    const t2 = fs.readFileSync(arq, 'utf8').trim()
+    seg.revogarTokenDoHook()
+    assert.equal((await rpc('projects:claudeSession', comHook(t2), [{ cwd: '/x' }])).status, 401, 'revogado')
+  })
+})
+
+describe('segurança HTTP · credenciais de observação e de agente (6B.9)', () => {
+  it('cada token abre só as rotas da sua finalidade; um não vale pelo outro; nenhum responde decisão nem administra', async () => {
+    const com = (t: string): Record<string, string> => ({ authorization: `Bearer ${t}` })
+    seg.emitirToken('observacao')
+    seg.emitirToken('agente')
+    const obs = fs.readFileSync(seg.arquivoDoToken('observacao'), 'utf8').trim()
+    const ag = fs.readFileSync(seg.arquivoDoToken('agente'), 'utf8').trim()
+    assert.notEqual(obs, ag)
+    // fora do escopo: 403 na guarda, antes de qualquer handler
+    for (const canal of ['decisoes:solicitar', 'decisoes:responder', 'decisoes:listar', 'projects:getAll', 'conv:send', 'settings:set', 'app:exportDb', 'projects:claudeSession']) assert.equal((await rpc(canal, com(obs), [])).status, 403, `observação: ${canal}`)
+    for (const canal of ['decisoes:evento', 'decisoes:hook', 'decisoes:resultado', 'decisoes:responder', 'decisoes:listar', 'decisoes:encerrar', 'conv:respond', 'projects:getAll', 'settings:set']) assert.equal((await rpc(canal, com(ag), [])).status, 403, `agente: ${canal}`)
+    assert.equal((await req({ path: '/api/events', headers: com(ag), ateBytes: 1 })).status, 403, 'agente não assina eventos')
+    // dentro do escopo: passa da guarda (o handler decide o resto)
+    for (const [t, canal] of [[obs, 'decisoes:evento'], [ag, 'decisoes:consultar']] as const) assert.notEqual((await rpc(canal, com(t), [])).status, 403, canal)
+    seg.revogarToken('agente')
+    assert.equal((await rpc('decisoes:consultar', com(ag), [])).status, 401, 'revogado')
+    seg.revogarToken('observacao')
   })
 })
 

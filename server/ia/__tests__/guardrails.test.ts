@@ -42,14 +42,15 @@ const TRANSPORTE = new Set([
   'server/aiconv/usageLimits.ts', // abre o Codex/Claude só para LER limites de uso; não envia prompt
   'server/services/news.ts', // SDK do Gemini (schema de resposta); prompt e modelo vêm do gateway
   'server/ia/motores/gemini.ts', // motor Gemini com Google Search (Radar do Entretenimento); prompt e modelo vêm do gateway. Incluído com autorização do usuário em 2026-11-30
-  'src/modules/projects/lib/ai.ts' // runJson / runText → ai:executar
+  'src/api/ia.ts' // executarJson / executarTexto → ai:executar (era src/modules/projects/lib/ai.ts, que agora só delega)
 ])
 
 /** Arquivo → chamadas do catálogo que ele dispara (cada id tem que aparecer no arquivo). */
 const MANIFESTO: Record<string, IdChamadaIa[]> = {
   'src/modules/jarvis/pages/JarvisPage.tsx': ['assistente.livre', 'assistente.priorizar', 'assistente.revisarInbox', 'assistente.planejarSemana', 'assistente.roteiroViagem', 'assistente.resumoSemanal', 'assistente.checklistViagem'],
   // + canais genéricos ai:start / ai:executar / iaChamadas:montar, que executam as chamadas do front
-  'server/rpc.ts': ['automacoes.agendado', 'inbox.ocr', 'promptRunner.conversa'],
+  'server/rpc.ts': ['inbox.ocr', 'promptRunner.conversa'],
+  'server/automacoes/agendados.ts': ['automacoes.agendado'],
   'server/aiconv/rpc.ts': ['promptRunner.mensagemCommit'],
   'src/modules/home/components/DailyStandup.tsx': ['home.briefing'],
   'src/modules/home/components/WeeklyReview.tsx': ['home.revisaoSemanal'],

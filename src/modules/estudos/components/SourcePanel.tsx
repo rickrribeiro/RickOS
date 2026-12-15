@@ -3,6 +3,7 @@ import type { ImportPreviewItem, SourceRow } from '../../../../shared/estudos'
 import { useStudyStore } from '../store/studyStore'
 import { renderMarkdown } from '../markdown'
 import { t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 async function sha256(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -63,7 +64,7 @@ export function SourcePanel({ autoAdd }: { autoAdd?: boolean }): React.ReactElem
   }
 
   useEffect(() => {
-    load()
+    emSegundoPlano(load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopicId, selectedNodeId])
 
@@ -81,7 +82,7 @@ export function SourcePanel({ autoAdd }: { autoAdd?: boolean }): React.ReactElem
   // restaura a rolagem salva ao abrir uma fonte
   useEffect(() => {
     if (!open || activeTopicId == null) return
-    window.api.estudos.checkpoint(activeTopicId, open.nodeId, 'source', open.id).then((cp) => {
+    emSegundoPlano(window.api.estudos.checkpoint(activeTopicId, open.nodeId, 'source', open.id).then((cp) => {
       try {
         const pos = cp?.position ? JSON.parse(cp.position) : null
         if (pos?.scroll != null && viewer.current) {
@@ -89,7 +90,7 @@ export function SourcePanel({ autoAdd }: { autoAdd?: boolean }): React.ReactElem
           requestAnimationFrame(() => (el.scrollTop = pos.scroll * (el.scrollHeight - el.clientHeight)))
         }
       } catch { /* posição antiga inválida */ }
-    })
+    }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId])
 
@@ -99,7 +100,7 @@ export function SourcePanel({ autoAdd }: { autoAdd?: boolean }): React.ReactElem
     const ratio = el.scrollHeight > el.clientHeight ? el.scrollTop / (el.scrollHeight - el.clientHeight) : 0
     if (scrollTimer.current) clearTimeout(scrollTimer.current)
     scrollTimer.current = setTimeout(() => {
-      window.api.estudos.saveCheckpoint({ topicId: activeTopicId, nodeId: open.nodeId, target: 'source', refId: open.id, position: JSON.stringify({ scroll: Math.round(ratio * 1000) / 1000 }) })
+      emSegundoPlano(window.api.estudos.saveCheckpoint({ topicId: activeTopicId, nodeId: open.nodeId, target: 'source', refId: open.id, position: JSON.stringify({ scroll: Math.round(ratio * 1000) / 1000 }) }))
     }, 700)
   }
 
@@ -238,7 +239,7 @@ export function SourcePanel({ autoAdd }: { autoAdd?: boolean }): React.ReactElem
             <strong>{open.title}</strong>
             {open.locator && <span className="project-chip">📍 {open.locator}</span>}
             {open.url && (
-              <a href={open.url} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); window.api.app.openExternal(open.url!) }}>
+              <a href={open.url} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); emSegundoPlano(window.api.app.openExternal(open.url!)) }}>
                 {t('est.abrirLink')}
               </a>
             )}

@@ -101,7 +101,7 @@ describe('substituição segura', () => {
       'schema futuro',
       async () => {
         const b = await candidato('x')
-        b.writeUInt32BE(dbm.VERSAO_ALVO + 1, 60)
+        b.writeUInt32BE(dbm.versaoAlvo() + 1, 60)
         return b
       },
       /mais novo/
@@ -135,8 +135,8 @@ describe('substituição segura', () => {
     assert.equal(r.ok, true, JSON.stringify(r))
     if (!r.ok) return
     assert.deepEqual(r.relatorio.orfaos, { 'filho→pai': 1 })
-    assert.equal((await dbm.getDb()).exec('PRAGMA user_version')[0].values[0][0], dbm.VERSAO_ALVO)
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v10-v${dbm.VERSAO_ALVO}-`)))
+    assert.equal((await dbm.getDb()).exec('PRAGMA user_version')[0].values[0][0], dbm.versaoAlvo())
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v10-v${dbm.versaoAlvo()}-`)))
     assert.equal(await marcaAtual(), 'legado')
   })
 

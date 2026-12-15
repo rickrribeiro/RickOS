@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { GitScan } from '../../../types'
+import type { GitScan } from '../../../../shared/projetos'
 
 interface GitState {
   scan: GitScan | null

@@ -1,4 +1,4 @@
-import { ProviderStayResult, StayResult, SearchInput } from './types'
+import { StayResult, SearchInput } from './types'
 
 /** Great-circle distance in km. */
 export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {

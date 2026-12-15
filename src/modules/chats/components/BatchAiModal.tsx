@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { AiStyle, AiSuggestResult, ChatMessage, ChatSummary } from '../../../../shared/chats'
 import { AI_STYLE_LABELS, networkInfo } from '../../../../shared/chats'
 import { openChat, useChatsStore } from '../store/chatsStore'
-import { ConfirmSend } from './ChatView'
+import { ConfirmSend } from './ConfirmSend'
 import { t as tr } from '../../../i18n'
 
 interface Row {

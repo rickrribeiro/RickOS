@@ -1,23 +1,29 @@
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import {
-  getProject,
-  getSetting,
-  getDelegation,
-  getDelegations,
-  createDelegation,
-  updateDelegation,
-  addProjectEvent,
-  DbProjectDelegation
-} from '../database/queries'
+import { getSetting } from '../configuracoes'
+import { getProject, getDelegation, getDelegations, createDelegation, updateDelegation, addProjectEvent, DbProjectDelegation } from '../projetos/repo'
 import { gitQuiet, scanGit, createPullRequest } from './gitscan'
 import { notify } from './notifications'
 import { broadcast } from '../events'
 import { repoTargets, localTargets, isWorkspace } from './projectRepos'
-import { createWorkspaceWorktree, readWorkspaceManifest, removeWorkspaceWorktree } from '../aiconv/git'
+import { createWorkspaceWorktree, readWorkspaceManifest, removeWorkspaceWorktree } from '../aiconv/publico'
 import { tt } from '../i18n'
-import { executarChamada } from '../ia/gateway'
+import { valorPrivilegiadoAutorizado } from '../confirmacaoLocal'
+import { CaminhoRecusado, comCaminhoTraduzido, pastaDoProjeto, traduzirRecusa } from '../projetos/caminhos'
+import { executarChamada, resolverExecucao } from '../ia/gateway'
+import { emitirTelemetria } from '../ia/telemetria'
+
+/** Telemetria da delegação (Central de Decisões): sessão gerenciada `delegacao-<id>`; só tipo, projeto, tarefa. */
+async function observarDelegacao(d: { id: number; projectId: number; action: string; worktreePath: string }, tipos: string[]): Promise<void> {
+  try {
+    const { motor: m } = await resolverExecucao('projetos.delegacao')
+    const motor = m === 'claude-code' ? 'claude' : m === 'codex' ? 'codex' : null
+    if (!motor) return
+    for (const tipo of tipos) emitirTelemetria({ fonte: 'delegacao', motor, sessao: `delegacao-${d.id}`, tipo, origem: 'gerenciada', delegacaoId: d.id, projeto: d.projectId, workspace: d.worktreePath, tarefa: d.action.slice(0, 200) })
+  } catch {
+    // observar nunca atrapalha a delegação
+  }
+}
 
 /**
  * "🤖 Delegar": a próxima ação do projeto é executada pelo Claude num worktree
@@ -26,10 +32,6 @@ import { executarChamada } from '../ia/gateway'
  */
 
 const kills = new Map<number, () => void>()
-
-function expandHome(p: string): string {
-  return p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p
-}
 
 function slugify(s: string): string {
   return (
@@ -54,10 +56,32 @@ const changed = (projectId: number): void => {
   broadcast('delegations:updated', { projectId })
 }
 
+/**
+ * Tempo máximo de uma delegação (setting `projects_delegation_timeout_min`, minutos; padrão 120; 0 = sem limite, só se
+ * gravado neste computador). Esgotado, o
+ * grupo de processos do agente é morto (`iniciarPrograma`) e a delegação vira erro; o worktree fica para revisão.
+ * No desligamento do servidor, `encerrarProgramasAtivos` encerra o grupo e a próxima inicialização marca o erro.
+ */
+export const TIMEOUT_PADRAO_DELEGACAO_MIN = 120
+export async function tempoMaximoDaDelegacao(): Promise<number> {
+  const bruto = (await getSetting('projects_delegation_timeout_min'))?.trim()
+  // "sem limite" (0) só vale se foi gravado neste computador (6C.0); valor antigo vindo de fora usa o padrão
+  if (bruto && !(await valorPrivilegiadoAutorizado('projects_delegation_timeout_min', bruto))) {
+    console.warn('[delegação] "sem limite" não foi confirmado neste computador: usando o tempo padrão')
+    return TIMEOUT_PADRAO_DELEGACAO_MIN * 60_000
+  }
+  const v = bruto ? Number(bruto) : NaN
+  const min = Number.isFinite(v) && v >= 0 ? v : TIMEOUT_PADRAO_DELEGACAO_MIN
+  return Math.round(Math.min(min, 24 * 60) * 60_000)
+}
+
 /** Ao subir o servidor: execuções interrompidas não voltam sozinhas. */
 export async function recoverDelegations(): Promise<void> {
   for (const d of await getDelegations(null)) {
-    if (d.status === 'rodando') await updateDelegation(d.id, { status: 'erro', error: 'O servidor reiniciou durante a execução.', finishedAt: new Date().toISOString() })
+    if (d.status === 'rodando') {
+      await updateDelegation(d.id, { status: 'erro', error: 'O servidor reiniciou durante a execução.', finishedAt: new Date().toISOString() })
+      await observarDelegacao(d, ['turno.interrompido', 'sessao.fim'])
+    }
   }
 }
 
@@ -67,7 +91,8 @@ export async function delegateNextAction(projectId: number, action: string | nul
   const task = (action ?? p.nextAction ?? '').trim()
   if (!task) throw new Error(tt('services.definaAProximaAcaoAntes'))
   if (!p.localPath) throw new Error(tt('services.definaOCaminhoLocalDo'))
-  const repo = path.resolve(expandHome(p.localPath))
+  // pasta resolvida de novo (canônica) e conferida antes de qualquer git ou worktree (projetos/caminhos.ts)
+  const repo = comCaminhoTraduzido(() => pastaDoProjeto(p.localPath))
   const targets = await repoTargets(p)
   const workspace = isWorkspace(targets)
 
@@ -101,6 +126,7 @@ export async function delegateNextAction(projectId: number, action: string | nul
   const d = await createDelegation({ projectId, action: task, instructions: instructions?.trim() || null, repoPath: top, branch, worktreePath: wtDir, baseRef: workspace ? null : base })
   await addProjectEvent(projectId, 'delegacao', `🤖 Delegada ao Claude: ${task} (${branch})`)
   changed(projectId)
+  await observarDelegacao(d, ['sessao.inicio', 'turno.inicio'])
 
   const params = {
     projeto: p,
@@ -120,14 +146,15 @@ export async function delegateNextAction(projectId: number, action: string | nul
     ferramentas: 'agentic',
     permissionMode: 'acceptEdits',
     claudeArgs: ['--allowedTools', allowed.join(',')],
-    timeoutMs: 0,
+    timeoutMs: await tempoMaximoDaDelegacao(),
     usage: { source: 'delegacao', projectId },
     registerChild: (kill) => kills.set(d.id, kill)
   })
     .then(async (out) => {
       kills.delete(d.id)
       const cur = await getDelegation(d.id)
-      if (cur?.status === 'cancelada') return
+      if (cur?.status === 'cancelada') return void (await observarDelegacao(d, ['turno.interrompido', 'sessao.fim']))
+      await observarDelegacao(d, ['turno.fim', 'sessao.fim'])
       await updateDelegation(d.id, { status: 'pronta', output: out, finishedAt: new Date().toISOString() })
       await addProjectEvent(projectId, 'delegacao', `🤖 Delegação pronta para revisão: ${task}`)
       void notify({ title: tt('services.delegacaoPronta', { name: p.name }), body: task, source: 'ia', page: 'projects' })
@@ -136,7 +163,8 @@ export async function delegateNextAction(projectId: number, action: string | nul
     .catch(async (e) => {
       kills.delete(d.id)
       const cur = await getDelegation(d.id)
-      if (cur?.status === 'cancelada') return
+      if (cur?.status === 'cancelada') return void (await observarDelegacao(d, ['turno.interrompido', 'sessao.fim']))
+      await observarDelegacao(d, ['turno.falhou', 'sessao.fim'])
       await updateDelegation(d.id, { status: 'erro', error: e instanceof Error ? e.message : String(e), finishedAt: new Date().toISOString() })
       void notify({ title: tt('services.delegacaoFalhou', { name: p.name }), body: task, source: 'ia', page: 'projects' })
       changed(projectId)
@@ -155,8 +183,13 @@ export async function draftDelegationPrompt(projectId: number, action: string | 
   if (!p) throw new Error('Projeto não encontrado')
   const task = (action ?? p.nextAction ?? '').trim()
   if (!task) throw new Error('Defina a tarefa antes de montar o prompt.')
-  const dir = p.localPath ? path.resolve(expandHome(p.localPath)) : null
-  const cwd = dir && fs.existsSync(dir) ? dir : undefined
+  let cwd: string | undefined
+  try {
+    cwd = p.localPath ? pastaDoProjeto(p.localPath) : undefined
+  } catch (e) {
+    // pasta que não existe mais: monta o prompt sem pasta (como antes); pasta recusada: erro
+    if (!(e instanceof CaminhoRecusado && e.motivo === 'inexistente')) throw traduzirRecusa(e)
+  }
 
   const params = { projeto: p, tarefa: task, instrucoes: instructions, pasta: cwd ?? null }
 

@@ -113,10 +113,13 @@ export async function executarPrompt(p: PedidoBruto): Promise<Bruto> {
     return { status: 'seco', erro: null, bruta: '', efetivo, metricas: { ...metricas, observacao: 'execução seca: nada foi enviado ao modelo' }, arquivos }
   }
 
-  const q = await import('../../database/queries')
+  const q = { ...(await import('../../configuracoes')), ...(await import('../../ia/chamadas')) }
   const { executarChamada } = await import('../../ia/gateway')
   const captura = fs.mkdtempSync(path.join(dataDir, 'captura-'))
   await q.setSetting('codex_command', WRAPPER)
+  // execução local do laboratório (banco temporário): o wrapper de captura é confirmado aqui, como faria o usuário
+  // ao salvar o comando neste computador (server/confirmacaoLocal.ts); o ambiente RICKOS_LAB_* chega ao wrapper
+  await (await import('../../confirmacaoLocal')).confirmarLocal('comando-de-agente', WRAPPER)
   await q.setAiChamadaMotor('estudos.laboratorio', p.motor)
   process.env.RICKOS_LAB_CAPTURA = captura
   process.env.RICKOS_LAB_REAL = real

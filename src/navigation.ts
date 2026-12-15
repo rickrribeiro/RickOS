@@ -1,6 +1,8 @@
 import { Page } from './types'
 import { IconKey } from './icons/packs'
 import { t, type MessageKey } from './i18n'
+import { navegacaoDosModulos } from './modulos'
+import { encaixarNavegacao } from '../shared/modulos/registro'
 
 /** Sidebar: grupos (módulos) e páginas. Cada grupo pode ser ocultado em Configurações → Módulos. */
 export interface NavItem {
@@ -18,7 +20,7 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+const GRUPOS_BASE: NavGroup[] = [
   { key: '', labelKey: null, items: [{ id: 'home', labelKey: 'nav.page.home', icon: 'home' }] },
   {
     key: 'Time Tracker',
@@ -39,10 +41,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'inbox', labelKey: 'nav.page.inbox', icon: 'inbox' },
       { id: 'todo', labelKey: 'nav.page.todo', icon: 'todo' },
-      { id: 'braindump', labelKey: 'nav.page.braindump', icon: 'braindump' },
-      { id: 'goals', labelKey: 'nav.page.goals', icon: 'goals' },
-      { id: 'habits', labelKey: 'nav.page.habits', icon: 'habits' },
-      { id: 'automations', labelKey: 'nav.page.automations', icon: 'automations' }
+      { id: 'braindump', labelKey: 'nav.page.braindump', icon: 'braindump' }
     ]
   },
   {
@@ -50,8 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: 'nav.group.personal',
     groupIcon: 'personal',
     items: [
-      { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' },
-      { id: 'entretenimento', labelKey: 'nav.page.entretenimento', icon: 'entertainment' }
+      { id: 'memory', labelKey: 'nav.page.memory', icon: 'memory' }
     ]
   },
   {
@@ -112,17 +110,21 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'IA',
     labelKey: 'nav.group.ai',
     groupIcon: 'ai',
-    items: [
-      { id: 'ai-skills', labelKey: 'nav.page.ai-skills', icon: 'skills' },
-      { id: 'ai-agents', labelKey: 'nav.page.ai-agents', icon: 'agents' },
-      { id: 'ai-runner', labelKey: 'nav.page.ai-runner', icon: 'runner' },
-      { id: 'ai-history', labelKey: 'nav.page.ai-history', icon: 'history' }
-    ]
+    items: [] // Agentes (agentes) e Prompt Runner (promptRunner) vêm dos manifestos
   },
   { key: '', labelKey: null, items: [{ id: 'jarvis', labelKey: 'nav.page.jarvis', icon: 'jarvis' }] },
   { key: '', labelKey: null, items: [{ id: 'settings', labelKey: 'nav.page.settings', icon: 'settings' }] },
   { key: '', labelKey: null, items: [{ id: 'links', labelKey: 'nav.page.links', icon: 'links' }] }
 ]
+
+/**
+ * Sidebar final: os grupos acima + os itens declarados nos manifestos dos módulos (src/modulos), cada um no seu
+ * grupo, depois de `depoisDe`, antes de `antesDe` ou no fim. Grupo ou âncora inexistente: erro no carregamento (não some calado).
+ */
+export const NAV_GROUPS: NavGroup[] = encaixarNavegacao(
+  GRUPOS_BASE,
+  navegacaoDosModulos().map((n) => ({ grupo: n.grupo, depoisDe: n.depoisDe, antesDe: n.antesDe, item: { id: n.pagina as Page, labelKey: n.labelKey, icon: n.icon } }))
+)
 
 /** Chave estável do grupo (a `key`, ou o id da página para itens soltos). */
 export function groupKey(g: NavGroup): string {

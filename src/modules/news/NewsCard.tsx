@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import type { NewsDigest, NewsState } from '../../../shared/news'
 import { localDateStr } from '../../utils/dates'
-import { openExternal } from '../../api/createApi'
+import { openExternal } from '../links/publico'
 import './news.css'
-import { openSettings } from '../settings/tabs'
+import { openSettings } from '../../store/settingsTabs'
 import { t as tr, getLocale } from '../../i18n'
 
 const fmtWhen = (iso: string): string =>

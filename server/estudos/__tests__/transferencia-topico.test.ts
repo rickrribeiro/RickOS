@@ -16,12 +16,11 @@ process.env.RICKOS_PLANEJAMENTO_HIERARQUICO = '1'
 let sql: typeof import('../sql')
 let bundle: typeof import('../bundle')
 let transf: typeof import('../transferencia')
-let dbm: typeof import('../../database/db')
 before(async () => {
   sql = await import('../sql')
   bundle = await import('../bundle')
   transf = await import('../transferencia')
-  dbm = await import('../../database/db')
+  await import('../../database/db')
 })
 
 async function topicoComPlano(nome: string, uid: string): Promise<number> {
@@ -58,7 +57,7 @@ describe('transferência de tópico com planejamento por fases', () => {
     const t = (await sql.read((db) => sql.one<{ id: number }>(db, "SELECT id FROM study_topics WHERE uid = 'aaaa000000000001'")))!.id
     const a = dadosDe((await bundle.exportAll({ topicos: [t] })).files)
     // simula a outra instância: o tópico some daqui e ids ficam ocupados por outro conteúdo
-    const q = await import('../../database/queries')
+    const q = await import('../topicos')
     await q.deleteStudyTopic(t)
     // a outra instância já usa os mesmos ids (tópico, plano, partes, execução): a importação precisa remapear
     await sql.tx((db) => {

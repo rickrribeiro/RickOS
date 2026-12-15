@@ -1,0 +1,1 @@
+../../../server/entretenimento/CLAUDE.md

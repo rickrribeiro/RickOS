@@ -10,7 +10,7 @@ import { isolateDb } from './helpers'
  * preservando notas e cartões, artefatos com ponteiro único, eventos idempotentes e
  * exportação/importação sem referências penduradas. Tudo em banco temporário.
  */
-const dir = isolateDb('estudos-v2-dados')
+isolateDb('estudos-v2-dados')
 const RAIZ = path.resolve(__dirname, '../../..')
 /** Caminho pessoal fictício (montado, para não parecer um caminho real no repositório). */
 const HOME_FICTICIO = ['', 'Users', 'alguem'].join('/')
@@ -37,6 +37,9 @@ const perfil = (): import('../v2/recortes').PerfilV2 => ({
 before(async () => {
   dbm = await import('../../database/db')
   sql = await import('../sql')
+  const { usarMigracoesDeModulos } = await import('../../database/migracoesDeModulos')
+  // um v47 real nunca teve migração de módulo: a fixture nasce sem elas (registro e objetos), e o teste abre com as reais
+  usarMigracoesDeModulos([])
   // 1) banco completo atual → 2) rebaixado para o v47 (sem as tabelas e colunas da migração 48) com dados v1
   const db = await dbm.getDb()
   // simula um banco legado: tabelas removidas sem a checagem de FK (procedimento de reconstrução do SQLite)
@@ -49,6 +52,8 @@ before(async () => {
   db.run("INSERT INTO study_notes (topicId, nodeId, content, updatedAt) VALUES (1, 1, 'nota v1', '2026-01-01T00:00:00Z')")
   db.run('PRAGMA user_version = 47')
   dbm.closeDb() // grava e fecha (sql.js: arquivo inteiro; nativo: checkpoint); o arquivo fica como banco legado
+  usarMigracoesDeModulos(null)
+  await dbm.prepararMigracoesDeModulos()
   repo = await import('../v2/repo')
   id = await import('../v2/identidade')
   bundle = await import('../bundle')
@@ -196,7 +201,7 @@ describe('v2 · exportação e importação (ida e volta)', () => {
     assert.ok(!JSON.stringify(dados.tables.study_v2_runs).includes(HOME_FICTICIO), 'execução sanitizada')
     assert.ok(!('prompt' in (dados.tables.study_v2_runs[0] as object)))
     const antes = { v: dados.tables.study_v2_curricula.length, a: dados.tables.study_v2_artifacts.length, e: dados.tables.study_v2_events.length }
-    const { deleteStudyTopic } = await import('../../database/queries')
+    const { deleteStudyTopic } = await import('../topicos')
     await deleteStudyTopic(topicId)
     for (const t of ['study_v2_curricula', 'study_v2_events', 'study_v2_runs', 'study_v2_artifacts']) assert.equal(await um(`SELECT 1 FROM ${t} WHERE topicId = ?`, [topicId]), null, `apagar o tópico limpa ${t}`)
     const novo = await bundle.restoreTopic(dados)

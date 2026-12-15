@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Todo, TodoListFilters, TodoListResult } from '../../../types'
+import type { StatusDeTarefa, Todo, TodoListFilters, TodoListResult } from '../../../../shared/tarefas'
 
 /** Tamanho da página de concluídas no TODO ("ver mais" carrega mais esse tanto). */
 export const DONE_PAGE = 15
@@ -17,7 +17,7 @@ interface TodoState {
   loadMoreDone: () => Promise<void>
   closeList: () => void
   capture: (title: string, notes?: string | null) => Promise<void>
-  create: (title: string, status?: string, type?: string) => Promise<void>
+  create: (title: string, status?: StatusDeTarefa, type?: string) => Promise<void>
   setStatus: (id: number, status: string) => Promise<void>
   update: (todo: Todo) => Promise<void>
   remove: (id: number) => Promise<void>

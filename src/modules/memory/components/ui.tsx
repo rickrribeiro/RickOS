@@ -3,6 +3,7 @@ import type { MemoryCategory, MemoryStatus, MemoryType, PersonalMemory, Reliabil
 import { RELIABILITY_LABEL, SENSITIVITY_LABEL, STATUS_LABEL, TYPE_LABEL } from '../../../../shared/memory'
 import type { JobView } from '../api'
 import { t as tr, getLocale } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 export function fmtDate(iso: string | null | undefined, withTime = false): string {
   if (!iso) return '—'
@@ -140,10 +141,10 @@ export function useJob(onDone?: (j: JobView) => void): { job: JobView | null; tr
       }
     }
     const off = window.api.memory.onJob((p) => {
-      if (p.id === idRef.current) window.api.memory.job(p.id).then((j) => j && finish(j))
+      if (p.id === idRef.current) emSegundoPlano(window.api.memory.job(p.id).then((j) => j && finish(j)))
     })
     const t = setInterval(() => {
-      if (idRef.current) window.api.memory.job(idRef.current).then((j) => j && finish(j))
+      if (idRef.current) emSegundoPlano(window.api.memory.job(idRef.current).then((j) => j && finish(j)))
     }, 4000)
     return () => {
       off()
@@ -155,7 +156,7 @@ export function useJob(onDone?: (j: JobView) => void): { job: JobView | null; tr
     track: (id: number) => {
       idRef.current = id
       setJob({ id, kind: '', status: 'running', attempts: 0, error: null, stats: {}, createdAt: '', startedAt: null, finishedAt: null })
-      window.api.memory.job(id).then((j) => j && setJob(j))
+      emSegundoPlano(window.api.memory.job(id).then((j) => j && setJob(j)))
     },
     clear: () => setJob(null)
   }

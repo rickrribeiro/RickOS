@@ -337,7 +337,7 @@ describe('central de mensagens (mock)', () => {
 
   it('pessoas: vincular existente, criar a partir da conversa e várias redes', async () => {
     await call('chats:syncNow', true)
-    const joaoContact = await queries.createContact('João Silva', null, null, null, null, null, null, null)
+    const joaoContact = await (await import('../contatos')).createContact('João Silva', null, null, null, null, null, null, null)
     const wa = await byRemote('wa-joao')
     const sugg = await call<{ contactId: number }[]>('chats:suggestContacts', wa.id)
     assert.equal(sugg[0]?.contactId, joaoContact.id) // sugere, mas não vincula sozinho
@@ -551,7 +551,7 @@ describe('central de mensagens (mock)', () => {
 
   it('trocar de provedor preserva a organização (reconciliação por identificador exato)', async () => {
     await call('chats:syncNow', true)
-    const contact = await queries.createContact('João Silva', null, null, null, null, null, null, null)
+    const contact = await (await import('../contatos')).createContact('João Silva', null, null, null, null, null, null, null)
     const tag = await call<{ id: number }>('chats:saveLabel', null, 'Amigos', '#123456')
     const old = await byRemote('wa-joao')
     await call('chats:link', [old.id], contact.id)
@@ -648,5 +648,30 @@ describe('IA (somente mensagens selecionadas)', () => {
     assert.ok(r.error)
     assert.equal(called, false)
     ai.setAiEngine(null)
+  })
+})
+
+describe('avisos de menção/VIP (Fase 7E)', () => {
+  beforeEach(freshMock)
+
+  it('a mesma mensagem não é avisada de novo depois de um reinício do servidor', async () => {
+    await call('chats:syncNow', true)
+    await queries.setSetting('chats_notify_mentions', '1')
+    const db = await (await import('../../database/db')).getDb()
+    const avisos = (): number => Number(db.exec("SELECT COUNT(*) FROM notifications WHERE source = 'mensagens'")[0]?.values[0][0] ?? 0)
+    const fam = await byRemote('wa-familia')
+    const antes = avisos()
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 1)
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 1, 'mesmo processo: não repete')
+    sync.resetEngineForTests() // reinício: estado em memória zerado
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 1, 'depois do reinício: não repete')
+    // controle: sem o registro gravado, avisaria de novo (é ele que deduplica)
+    db.run("DELETE FROM settings WHERE key = 'chats_avisos_last'")
+    sync.resetEngineForTests()
+    await sync.notifyImportant([fam.id])
+    assert.equal(avisos(), antes + 2)
   })
 })

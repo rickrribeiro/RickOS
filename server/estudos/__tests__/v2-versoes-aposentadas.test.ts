@@ -183,7 +183,7 @@ describe('dados de versões aposentadas', () => {
     const { files } = await bundle.exportAll()
     const uid = (await sql.read((db) => sql.one<{ uid: string }>(db, 'SELECT uid FROM study_topics WHERE id = ?', [t.topicId])))!.uid
     const dados = JSON.parse(String(files.find((f) => f.path.endsWith('/dados.json') && String(f.content).includes(uid))!.content)) as import('../bundle').TopicData
-    const { deleteStudyTopic } = await import('../../database/queries')
+    const { deleteStudyTopic } = await import('../topicos')
     await deleteStudyTopic(t.topicId)
     const novo = await bundle.restoreTopic(dados)
     assert.ok(novo)

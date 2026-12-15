@@ -1,9 +1,12 @@
 export const common = {
+  'common.iaNaoDevolveuJson': 'La IA no devolvió JSON.',
+  'common.jsonIncompleto': 'JSON incompleto en la respuesta de la IA.',
   'common.save': 'Guardar',
   'common.cancel': 'Cancelar',
   'common.delete': 'Eliminar',
   'common.edit': 'Editar',
   'common.close': 'Cerrar',
+  'common.falhaEmSegundoPlano': 'Algo falló en segundo plano:',
   'common.add': 'Añadir',
   'common.create': 'Crear',
   'common.search': 'Buscar',

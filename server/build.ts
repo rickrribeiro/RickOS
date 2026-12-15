@@ -14,7 +14,7 @@ export interface InfoBuild {
   versao: string
   commit: string | null
   construidoEm: string | null
-  /** Versão de schema que o build suporta (VERSAO_ALVO quando o release foi gerado). */
+  /** Versão de schema que o build suporta (versaoAlvo() quando o release foi gerado: VERSAO_LEGADA + migrações de módulo). */
   schema: number | null
   /** Node do build (process.version) e ABI (process.versions.modules); null em checkout ou release antigo. */
   node: string | null

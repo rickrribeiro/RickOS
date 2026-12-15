@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { Trip } from '../../../types'
+import type { Trip } from '../../../../shared/viagens'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const CHECKLIST = [
   'Passaporte',
@@ -26,11 +27,11 @@ export function TripDocuments({ trips }: { trips: Trip[] }): React.ReactElement 
       setChecked({})
       return
     }
-    window.api.tripDocs.get(tripId).then((docs) => {
+    emSegundoPlano(window.api.tripDocs.get(tripId).then((docs) => {
       const map: Record<string, boolean> = {}
       for (const d of docs) map[d.item] = d.checked === 1
       setChecked(map)
-    })
+    }))
   }, [tripId])
 
   async function toggle(item: string): Promise<void> {

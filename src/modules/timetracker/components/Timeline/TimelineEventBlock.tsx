@@ -1,5 +1,5 @@
 import React from 'react'
-import { CalendarEvent } from '@/types'
+import type { CalendarEvent } from '../../../calendar/publico'
 import { getLocale } from '../../../../i18n'
 
 function toMinutes(date: Date, base: Date): number {

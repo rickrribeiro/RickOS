@@ -163,7 +163,6 @@ function perfilTerraform(): import('../v2/recortes').PerfilV2 {
 }
 
 let fluxo: typeof import('../v2/fluxo')
-let ex: typeof import('../v2/executor')
 let sql: typeof import('../sql')
 let proximo: Cur | null = null
 const prompts: { prompt: string }[] = []
@@ -184,7 +183,7 @@ before(async () => {
     }
   }))
   fluxo = await import('../v2/fluxo')
-  ex = await import('../v2/executor')
+  await import('../v2/executor')
   sql = await import('../sql')
 })
 

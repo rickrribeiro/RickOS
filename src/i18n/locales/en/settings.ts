@@ -431,6 +431,8 @@ export const settings = {
   'settings.iaChamada.links.enriquecer': 'Summarize links (summary, concepts and keywords)',
   'settings.iaChamada.links.relacionar': 'Find related links with AI',
   'settings.iaPrompt.personalizado': '✏️ Customized',
+  'settings.iaPrompt.naoConfirmado': '⚠️ Ignored',
+  'settings.iaPrompt.naoConfirmadoDica': 'This custom prompt was not saved on this computer (it came from another device or predates the rule). AI uses the default until you save it again here.',
   'settings.iaPrompt.editar': 'Edit prompt',
   'settings.iaPrompt.salvar': 'Save prompt',
   'settings.iaPrompt.cancelar': 'Cancel',

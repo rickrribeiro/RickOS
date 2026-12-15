@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'async_hooks'
 import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
@@ -230,11 +231,92 @@ const PUBLICAS = [/^\/api\/health$/, /^\/api\/session$/, /^\/api\/google\/callba
 /** O agente do Beeper autentica com a chave própria dele (X-RickOS-Agent-Key), em agentRelay. */
 const AGENTE = /^\/api\/chats\/agent\//
 
-export type Credencial = 'cookie' | 'bearer' | null
+export type Credencial = 'cookie' | 'bearer' | TokenDeFinalidade | null
+
+// ── credenciais de finalidade restrita ──────────────────────────────────────────
+// Tokens próprios (≠ chave de acesso), um arquivo 0600 por finalidade em `<dados>/hooks/`, lidos pelos scripts em
+// tempo de execução. Cada um vale SÓ para as rotas da sua finalidade; em qualquer outra, 403. Arquivo com a chave
+// geral (formato antigo) ou curto demais não vale.
+//   hook        o SessionEnd do Claude ("onde parei"): projects:claudeSession
+//   observacao  hooks e fontes de telemetria da Central de Decisões: registrar eventos e resultados (Fase 6B.9).
+//               Não executa processo, não aprova ferramenta, não toca worktree, não lê decisões
+//   agente      agentes pedindo decisão: solicitar, consultar a resposta do PRÓPRIO pedido (ticket) e cancelar o
+//               próprio pendente. Nunca responde decisão nem faz operação de administração
+// Limite declarado: separa erro de agente, não um processo com leitura do disco (que pode ler a chave geral).
+
+export type TokenDeFinalidade = 'hook' | 'observacao' | 'agente'
+const rotasDe = (canais: string[]): ReadonlySet<string> => new Set(canais.map((c) => `POST /api/rpc/${c}`))
+export const ROTAS_POR_FINALIDADE: Readonly<Record<TokenDeFinalidade, ReadonlySet<string>>> = {
+  hook: rotasDe(['projects:claudeSession']),
+  observacao: rotasDe(['decisoes:evento', 'decisoes:hook', 'decisoes:resultado']),
+  agente: rotasDe(['decisoes:solicitar', 'decisoes:consultar', 'decisoes:cancelar'])
+}
+/** Rotas que o token do hook pode chamar (método + caminho exato). */
+export const ROTAS_DO_HOOK: ReadonlySet<string> = ROTAS_POR_FINALIDADE.hook
+const ARQUIVOS: Record<TokenDeFinalidade, string> = { hook: 'hook.key', observacao: 'observacao.key', agente: 'agente.key' }
+export const arquivoDoToken = (f: TokenDeFinalidade): string => path.join(dataDir(), 'hooks', ARQUIVOS[f])
+export const arquivoTokenDoHook = (): string => arquivoDoToken('hook')
+
+const tokensCache = new Map<TokenDeFinalidade, { mtimeMs: number; valor: string | null }>()
+
+/** Token vigente da finalidade (null: não emitido, curto demais ou igual à chave geral). */
+export function tokenDe(f: TokenDeFinalidade): string | null {
+  const arq = arquivoDoToken(f)
+  let mtimeMs: number
+  try {
+    mtimeMs = fs.statSync(arq).mtimeMs
+  } catch {
+    tokensCache.delete(f)
+    return null
+  }
+  const c = tokensCache.get(f)
+  if (c?.mtimeMs === mtimeMs) return c.valor
+  let v: string | null = null
+  try {
+    v = fs.readFileSync(arq, 'utf8').trim()
+  } catch {
+    v = null
+  }
+  if (!v || v.length < 32 || iguais(v, chaveDeAcesso())) v = null
+  tokensCache.set(f, { mtimeMs, valor: v })
+  return v
+}
+
+/** Emite (ou rotaciona) o token da finalidade. O anterior deixa de valer na hora. */
+export function emitirToken(f: TokenDeFinalidade): void {
+  const arq = arquivoDoToken(f)
+  fs.mkdirSync(path.dirname(arq), { recursive: true, mode: 0o700 })
+  const tmp = `${arq}.${process.pid}.tmp`
+  fs.writeFileSync(tmp, crypto.randomBytes(32).toString('base64url') + '\n', { mode: 0o600 })
+  fs.renameSync(tmp, arq)
+  fs.chmodSync(arq, 0o600)
+  tokensCache.delete(f)
+}
+
+/** Revoga o token da finalidade (apaga o arquivo). */
+export function revogarToken(f: TokenDeFinalidade): void {
+  try {
+    fs.unlinkSync(arquivoDoToken(f))
+  } catch {
+    /* já não existia */
+  }
+  tokensCache.delete(f)
+}
+
+export const tokenDoHook = (): string | null => tokenDe('hook')
+export const emitirTokenDoHook = (): void => emitirToken('hook')
+export const revogarTokenDoHook = (): void => revogarToken('hook')
 
 export function credencialDe(req: FastifyRequest): Credencial {
   const h = req.headers.authorization ?? ''
-  if (h.startsWith('Bearer ') && iguais(h.slice(7), chaveDeAcesso())) return 'bearer'
+  if (h.startsWith('Bearer ')) {
+    const dado = h.slice(7)
+    if (iguais(dado, chaveDeAcesso())) return 'bearer'
+    for (const f of ['hook', 'observacao', 'agente'] as const) {
+      const t = tokenDe(f)
+      if (t && iguais(dado, t)) return f
+    }
+  }
   if (sessaoValida(cookieDaRequisicao(req))) return 'cookie'
   return null
 }
@@ -283,6 +365,7 @@ export async function guarda(req: FastifyRequest, reply: FastifyReply): Promise<
   if (AGENTE.test(url)) return
   const cred = credencialDe(req)
   if (!cred) return negar(reply, 401, 'sem credencial')
+  if (cred !== 'cookie' && cred !== 'bearer' && !ROTAS_POR_FINALIDADE[cred].has(`${req.method} ${url.split('?')[0]}`)) return negar(reply, 403, `escopo do token (${cred})`)
   if (cred === 'cookie') {
     if (!METODOS_SEGUROS.has(req.method)) {
       // CSRF: navegador sempre manda Origin em POST; sem ele (ou fora da allowlist) não altera nada
@@ -295,7 +378,10 @@ export async function guarda(req: FastifyRequest, reply: FastifyReply): Promise<
 }
 
 /** Para respostas que precisam saber se a requisição vem de um cliente autenticado (ex.: health). */
-export const autenticado = (req: FastifyRequest): boolean => credencialDe(req) !== null
+export const autenticado = (req: FastifyRequest): boolean => {
+  const c = credencialDe(req)
+  return c === 'cookie' || c === 'bearer'
+}
 
 /**
  * Operações destrutivas (substituem ou apagam dados em bloco): só pedidas do PRÓPRIO computador do servidor.
@@ -315,4 +401,29 @@ export function requisicaoLocal(req: { socket: { remoteAddress?: string }; heade
   const ip = req.socket.remoteAddress ?? ''
   const loopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'
   return loopback && !CABECALHOS_DE_PROXY.some((h) => req.headers[h] !== undefined)
+}
+
+// ── Origem da chamada RPC (Fase 6B.0) ──────────────────────────────────────────────────────────────────────────────
+/**
+ * Contexto da requisição HTTP em curso: `local` = veio deste computador (`requisicaoLocal`). Fora de uma requisição
+ * (agendador, boot, testes que chamam `callRpc` direto) não há cliente remoto, e `chamadaRemota()` é falso.
+ * Serve às políticas POR CAMPO (o canal é remoto, mas um campo dele não pode vir de fora: `bypassPermissions`,
+ * comando do agente, pastas que viram execução); o canal inteiro só local continua sendo `visibilidade: 'local'`.
+ */
+const origemDaChamada = new AsyncLocalStorage<{ local: boolean; credencial: Credencial | undefined }>()
+/** `credencial` undefined = chamada interna (agendador, testes, código do próprio servidor). */
+export const comOrigem = <T>(local: boolean, f: () => T, credencial?: Credencial): T => origemDaChamada.run({ local, credencial }, f)
+export const chamadaRemota = (): boolean => origemDaChamada.getStore()?.local === false
+/** Credencial da requisição em curso; undefined fora de requisição HTTP (chamada interna). */
+export const credencialDaChamada = (): Credencial | undefined => origemDaChamada.getStore()?.credencial
+
+/** Recusa de política por origem: o servidor responde 403 com a mensagem traduzida de "só neste computador". */
+export class OperacaoSoLocal extends Error {
+  constructor(public readonly oque: string) {
+    super(`operação só local: ${oque}`)
+    this.name = 'OperacaoSoLocal'
+  }
+}
+export function exigirChamadaLocal(oque: string): void {
+  if (chamadaRemota()) throw new OperacaoSoLocal(oque)
 }

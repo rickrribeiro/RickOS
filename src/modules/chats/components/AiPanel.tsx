@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { AiStyle, AiSuggestion, AiSummary, ChatMessage, ChatSummary, ChatTemplate } from '../../../../shared/chats'
 import { AI_STYLE_LABELS } from '../../../../shared/chats'
-import { ConfirmSend } from './ChatView'
+import { ConfirmSend } from './ConfirmSend'
 import { t as tr } from '../../../i18n'
 
 const LANGS = [

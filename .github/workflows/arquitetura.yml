@@ -1,0 +1,28 @@
+# Verificações baratas e sem segredos em cada PR: typecheck dos dois projetos, testes de arquitetura/guardrails e
+# ratchet das baselines contra a base da PR. A suíte completa continua local (precisa de macOS para parte dos
+# testes de persistência e roda sobre dados sintéticos em pasta temporária).
+name: arquitetura
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc -p tsconfig.node.json --noEmit
+      - run: npx tsc -p tsconfig.web.json --noEmit
+      - run: npx tsx --test --import ./server/__tests__/isolamento.ts server/__tests__/arquitetura-*.test.ts server/__tests__/migracoes-lista.test.ts server/ia/__tests__/guardrails.test.ts
+      - run: npx tsx scripts/arquitetura/ratchet.ts origin/${{ github.base_ref }}
+      - run: node scripts/checar-privacidade.mjs --range origin/${{ github.base_ref }}..HEAD

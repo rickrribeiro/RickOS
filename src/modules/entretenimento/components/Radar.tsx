@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { ObraResumo } from '../../../../shared/entretenimento'
 import type { ConsultaRadar, EscopoRadar, NovidadeRadar, PlanoRadar } from '../../../../shared/entretenimentoRadar'
-import { openExternal } from '../../../api/createApi'
 import { fmtDateTime, t } from '../../../i18n'
 import { novoReqId, resumoDaObra, rotuloTipo, textoData, textoLancamento } from '../lib/rotulos'
 import { useUIStore } from '../../../store/uiStore'
@@ -9,6 +8,7 @@ import { useEntStore } from '../store/entStore'
 import { useRadarStore } from '../store/radarStore'
 import { BotaoPasso } from './Itens'
 import { Capa, Confirmar, Modal } from './ui'
+import { abrirFora } from '../lib/abrirFora'
 
 /**
  * Botão que dispara o Gemini (o ÚNICO caminho para a IA no módulo). Mostra antes quantas obras e
@@ -69,7 +69,7 @@ function Fontes({ urls }: { urls: string[] }): React.ReactElement | null {
   return (
     <span className="ent-radar-fontes">
       {urls.slice(0, 3).map((u, i) => (
-        <button key={u} type="button" className="ent-link" onClick={(e) => (e.stopPropagation(), openExternal(u))} title={u}>
+        <button key={u} type="button" className="ent-link" onClick={(e) => (e.stopPropagation(), abrirFora(u))} title={u}>
           {t('ent.radar.fonte', { n: i + 1 })} ↗
         </button>
       ))}
@@ -339,7 +339,7 @@ export function Radar({ onAbrirObra }: { onAbrirObra: (id: number) => void }): R
           <h4>{t('ent.radar.fontesConsulta')}</h4>
           <div className="ent-radar-fontes-lista">
             {fontes.slice(0, 12).map((f, i) => (
-              <button key={`${f.uri}${i}`} type="button" className="ent-link" onClick={() => openExternal(f.uri)}>
+              <button key={`${f.uri}${i}`} type="button" className="ent-link" onClick={() => abrirFora(f.uri)}>
                 {f.titulo || f.uri} ↗
               </button>
             ))}

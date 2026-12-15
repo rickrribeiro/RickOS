@@ -1,4 +1,4 @@
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { formatMessage, type TParams } from '../../shared/i18n'
 import { ptBR, type ServerKey, type ServerMessages } from './locales/pt-BR'
 import { en } from './locales/en'

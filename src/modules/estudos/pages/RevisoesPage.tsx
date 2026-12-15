@@ -5,6 +5,7 @@ import type { CategoryRow, LibraryTopic, Rating, ReviewItem } from '../../../../
 import { clozeHide, clozeReveal, matchesAnswer } from '../../../../shared/estudos'
 import { ReviewHeatmap } from '../components/ReviewHeatmap'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const RATINGS: { key: Rating; label: string; cls: string }[] = [
   { key: 'again', label: tr('estudos.again'), cls: 'btn-danger' },
@@ -76,17 +77,17 @@ export function RevisoesPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    Promise.all([window.api.estudos.library(), window.api.estudos.categories()]).then(([l, c]) => {
+    emSegundoPlano(Promise.all([window.api.estudos.library(), window.api.estudos.categories()]).then(([l, c]) => {
       setTopics(l)
       setCats(c)
-    })
+    }))
   }, [])
 
   useEffect(() => {
     try {
       localStorage.setItem(FILTER_KEY, JSON.stringify(filter))
     } catch { /* sem storage */ }
-    load()
+    emSegundoPlano(load())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, escopo])
 

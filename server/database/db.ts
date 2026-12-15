@@ -6,14 +6,14 @@ import crypto from 'crypto'
 import os from 'os'
 import { SCHEMA } from './schema'
 import { seedAiLibrary } from './aiSeeds'
-import { detectPaymentMethod, INVESTMENT_GROUPS } from '../../shared/finance'
 import { DDL_PLANEJAMENTO, exigirIntegridadeParaPlanejamento, marcarPlanejamento, planejamentoHabilitado } from './schemaPlanejamento'
-import { migrarLinksV2, migrarLinksV2Importacao, migrarLinksV2Rotina } from '../links/migracao'
 import { endurecerPermissoes } from '../permissoes'
 import type { BancoSql } from './bancoSql'
 import { adquirirTrava, arquivoCanonico, detemTrava, exigirTrava, liberarTrava } from './trava'
 import { exigirPastaNaoSincronizada } from './pastaSincronizada'
 import * as nativo from './nativo'
+import { aplicarMigracoesDeModulos, migracoesDeModulos, passoDeMigracaoLegada, prepararMigracoesDeModulos } from './migracoesDeModulos'
+import { registrarErro } from '../erros/registro'
 
 /** sql.js (em memória, arquivo inteiro a cada gravação) ou node:sqlite (nativo, WAL). Ver motorDoBanco(). */
 export type MotorBanco = 'sqljs' | 'nativo'
@@ -446,37 +446,12 @@ const MIGRATIONS: Migration[] = [
   {
     version: 31,
     label: 'Transações: forma de pagamento (preenche as existentes pela descrição)',
-    run: (db) => {
-      try { db.run('ALTER TABLE transactions ADD COLUMN paymentMethod TEXT;') } catch { /* exists */ }
-      try {
-        const sel = db.prepare('SELECT id, description FROM transactions WHERE paymentMethod IS NULL')
-        const rows: { id: number; description: string | null }[] = []
-        while (sel.step()) rows.push(sel.getAsObject() as unknown as { id: number; description: string | null })
-        sel.free()
-        const upd = db.prepare('UPDATE transactions SET paymentMethod = ? WHERE id = ?')
-        for (const r of rows) {
-          const pm = detectPaymentMethod(r.description)
-          if (pm) upd.run([pm, r.id])
-        }
-        upd.free()
-      } catch { /* tabela ausente */ }
-    }
+    run: (db) => passoDeMigracaoLegada(31)(db)
   },
   {
     version: 32,
     label: 'Transações: desfaz "depósito" detectado em nome de loja (regra mais estrita)',
-    run: (db) => {
-      try {
-        const sel = db.prepare("SELECT id, description FROM transactions WHERE paymentMethod = 'deposito' AND externalId IS NULL")
-        const ids: number[] = []
-        while (sel.step()) {
-          const r = sel.getAsObject() as unknown as { id: number; description: string | null }
-          if (detectPaymentMethod(r.description) !== 'deposito') ids.push(r.id)
-        }
-        sel.free()
-        for (const id of ids) db.run('UPDATE transactions SET paymentMethod = NULL WHERE id = ?', [id])
-      } catch { /* tabela ausente */ }
-    }
+    run: (db) => passoDeMigracaoLegada(32)(db)
   },
   {
     version: 33,
@@ -565,25 +540,7 @@ const MIGRATIONS: Migration[] = [
   {
     version: 41,
     label: 'Investimentos: grupos dinâmicos (padrão + criados pelo usuário) e grupo escolhido por investimento',
-    run: (db) => {
-      try {
-        db.run(`CREATE TABLE IF NOT EXISTS investment_groups (
-          key TEXT PRIMARY KEY,
-          label TEXT NOT NULL,
-          icon TEXT NOT NULL DEFAULT '📦',
-          sortOrder INTEGER NOT NULL DEFAULT 0,
-          builtin INTEGER NOT NULL DEFAULT 0
-        );`)
-      } catch { /* exists */ }
-      INVESTMENT_GROUPS.forEach((g, i) => {
-        const stmt = db.prepare('INSERT OR IGNORE INTO investment_groups (key, label, icon, sortOrder, builtin) VALUES (?, ?, ?, ?, 1)')
-        stmt.run([g.id, g.label, g.icon, g.id === 'outros' ? 1000 : (i + 1) * 10])
-        stmt.free()
-      })
-      try {
-        db.run('ALTER TABLE investments ADD COLUMN groupKey TEXT')
-      } catch { /* exists */ }
-    }
+    run: (db) => passoDeMigracaoLegada(41)(db)
   },
   {
     version: 42,
@@ -715,18 +672,19 @@ const MIGRATIONS: Migration[] = [
   {
     version: 50,
     label: 'Links V2: finalidade, arquivamento, metadados, busca e tags reutilizáveis (LK-102)',
-    // Aditiva, num SAVEPOINT; erro inesperado propaga (nada de try/catch genérico). Ver server/links/migracao.ts.
-    run: (db) => migrarLinksV2(db)
+    // Aditiva, num SAVEPOINT; erro inesperado propaga (nada de try/catch genérico). Código: server/links/migracao.ts,
+    // entregue pelo manifesto do módulo links (passosDeMigracaoLegada), para o banco não importar o domínio.
+    run: (db) => passoDeMigracaoLegada(50)(db)
   },
   {
     version: 51,
     label: 'Links V2: origem das importações (importId, originGroup) (LK-303)',
-    run: (db) => migrarLinksV2Importacao(db)
+    run: (db) => passoDeMigracaoLegada(51)(db)
   },
   {
     version: 52,
     label: 'Links V2: recorrência, consumo e fila prioritária (L4)',
-    run: (db) => migrarLinksV2Rotina(db)
+    run: (db) => passoDeMigracaoLegada(52)(db)
   },
   {
     version: 53,
@@ -843,6 +801,8 @@ async function carregarSql(): Promise<SqlJsStatic> {
 function aplicarSchema(database: BancoSql, integridade = integridadeReferencial()): void {
   database.run(SCHEMA)
   runMigrations(database)
+  // migrações por módulo (manifestos; server/database/migracoesDeModulos.ts): nada pendente = nada muda
+  aplicarMigracoesDeModulos(database, VERSAO_LEGADA, migracoesDeModulos())
   // tabelas do planejamento por fases: só com a flag (e com a cópia pré-migração)
   exigirIntegridadeParaPlanejamento(integridade)
   if (planejamentoHabilitado()) database.run(DDL_PLANEJAMENTO)
@@ -866,6 +826,7 @@ const lerMarca = (database: BancoSql, chave: string): boolean => {
 const gravarMarca = (database: BancoSql, chave: string): void => void database.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [chave, '1'])
 
 async function openDb(): Promise<unknown> {
+  await prepararMigracoesDeModulos() // antes de tudo: a compatibilidade depende do nível de schema deste build
   // caminho canônico: um link simbólico para a pasta ou para o arquivo dá a mesma trava e o mesmo destino
   dbPath = arquivoCanonico(dbFilePath())
   const motor = motorDoBanco()
@@ -921,6 +882,7 @@ function abrirComTrava(SQL: SqlJsStatic): Database {
   if (mudanca) {
     const copia = backupAntesDaMigracao(dbPath, mudanca)
     console.log(`[rickOS] schema ${mudanca.de}->${mudanca.para}${mudanca.objetosNovos.length ? ` (+${mudanca.objetosNovos.length} objeto(s))` : ''}; cópia anterior em ${copia}`)
+    avisarFimDaReversaoDeMotor(mudanca, copia)
   }
   seedFinanceCategories(fresh)
   seedAiLibrary(fresh)
@@ -1006,6 +968,7 @@ function abrirNativoComTrava(): BancoSql {
     if (mudanca) {
       const copia = backupAntesDaMigracao(dbPath, mudanca, d)
       console.log(`[rickOS] schema ${mudanca.de}->${mudanca.para}${mudanca.objetosNovos.length ? ` (+${mudanca.objetosNovos.length} objeto(s))` : ''}; cópia anterior em ${copia}`)
+      avisarFimDaReversaoDeMotor(mudanca, copia)
     }
     if (existia && String(valorPragma(d, 'PRAGMA journal_mode')).toLowerCase() !== 'wal') {
       const copia = path.join(path.dirname(dbPath), `pre-conversao-nativo-${carimboLocal()}-${crypto.randomBytes(3).toString('hex')}.db`)
@@ -1073,6 +1036,7 @@ export const pragmasDoBanco = (): Record<string, unknown> | null => (nativa ? na
  * desfeita e apaga a cópia. Serve para ver o conjunto exato antes de abrir. Vale para banco do sql.js e do nativo.
  */
 export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSchema | null> {
+  await prepararMigracoesDeModulos()
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-previsao-'))
   try {
     const copia = path.join(pasta, 'previsao.db')
@@ -1109,7 +1073,21 @@ export async function previsaoDeMigracao(arquivo: string): Promise<MudancaDeSche
 // SCHEMA) grava antes `pre-migracao-v<de>-v<para>-<data>.db` ao lado do arquivo. Até 2026-11-30 isso
 // também exigia RICKOS_AUTORIZAR_MIGRACAO (guarda fail-closed); a exigência foi removida a pedido.
 
-export const VERSAO_ALVO = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
+/**
+ * Última migração CENTRAL (MIGRATIONS, congeladas: migração nova vai para o manifesto do módulo). É o nível que o
+ * 341ee46 (degrau 1 da reversão de motor) abre.
+ */
+export const VERSAO_LEGADA = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 0)
+
+/**
+ * Nível de schema deste build: VERSAO_LEGADA + migrações de módulo declaradas nos manifestos. Exige
+ * `prepararMigracoesDeModulos()` (a abertura do banco já chama). Sem migração de módulo: igual a VERSAO_LEGADA.
+ */
+export function versaoAlvo(): number {
+  return VERSAO_LEGADA + migracoesDeModulos().length
+}
+
+export { prepararMigracoesDeModulos }
 /** Versões declaradas em MIGRATIONS, na ordem do array (o teste de invariantes confere que são 1..N, sem lacunas). */
 export const VERSOES_MIGRACOES: readonly number[] = MIGRATIONS.map((m) => m.version)
 
@@ -1128,6 +1106,16 @@ export function mudancaDeSchema(antes: { versao: number; objetos: string[] }, de
   const objetosNovos = depois.objetos.filter((o) => !antes.objetos.includes(o))
   if (depois.versao === antes.versao && !objetosNovos.length) return null
   return { de: antes.versao, para: depois.versao, objetosNovos }
+}
+
+/**
+ * A primeira migração por módulo leva o banco acima de VERSAO_LEGADA: a partir daí o 341ee46 (e a reversão de motor
+ * com --schema-maximo 53) recusa este arquivo. O caminho de volta é a cópia pré-migração (runbook:
+ * docs/operacao/migracoes-por-modulo.md).
+ */
+function avisarFimDaReversaoDeMotor(m: MudancaDeSchema, copia: string): void {
+  if (m.de <= VERSAO_LEGADA && m.para > VERSAO_LEGADA)
+    console.warn(`[rickOS] AVISO: primeira migração por módulo neste banco (v${m.de} -> v${m.para}). Builds até o nível v${VERSAO_LEGADA}, inclusive a reversão de motor para o sql.js (341ee46), passam a recusar este arquivo. Para voltar: ${copia}`)
 }
 
 function backupAntesDaMigracao(arquivo: string, m: MudancaDeSchema, d?: nativo.DatabaseSync): string {
@@ -1167,11 +1155,12 @@ export class ErroDeCompatibilidade extends Error {
 }
 
 export function exigirCompatibilidade(c: Cabecalho, amb: string, autorizacao = process.env.RICKOS_AUTORIZAR_MIGRACAO ?? ''): void {
+  const alvo = versaoAlvo()
   if (c.situacao === 'vazio') throw new ErroDeCompatibilidade('O arquivo do banco está vazio (0 bytes): recusado para não substituí-lo por um banco novo.')
   if (c.situacao === 'invalido' || c.versao === null) throw new ErroDeCompatibilidade('O arquivo do banco não é um banco SQLite válido.')
-  if (c.versao > VERSAO_ALVO) throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao}, mais novo que o deste build (v${VERSAO_ALVO}). Use um build compatível (o mais novo) ou restaure um backup compatível.`)
-  if (amb === 'stable' && c.versao < VERSAO_ALVO && autorizacao !== `v${c.versao}-v${VERSAO_ALVO}`)
-    throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao} e este build migraria para v${VERSAO_ALVO}. No Stable a migração só roda pelo fluxo de promoção, depois do backup pré-atualização (RICKOS_AUTORIZAR_MIGRACAO=v${c.versao}-v${VERSAO_ALVO}).`)
+  if (c.versao > alvo) throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao}, mais novo que o deste build (v${alvo}). Use um build compatível (o mais novo) ou restaure um backup compatível.`)
+  if (amb === 'stable' && c.versao < alvo && autorizacao !== `v${c.versao}-v${alvo}`)
+    throw new ErroDeCompatibilidade(`O banco está no schema v${c.versao} e este build migraria para v${alvo}. No Stable a migração só roda pelo fluxo de promoção, depois do backup pré-atualização (RICKOS_AUTORIZAR_MIGRACAO=v${c.versao}-v${alvo}).`)
 }
 
 /** Absolute path of the live database file. */
@@ -1302,6 +1291,7 @@ export function falhaNativa(e: unknown, momento: MomentoNativo): unknown {
         : 'a transação foi desfeita; nada desta operação foi gravado'
   falhaPersistencia = `${nativo.nomeDoErro(e)} (${momento}): ${efeito}`
   console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+  registrarErro({ origem: 'backend', modulo: 'banco', operacao: `persistencia.${momento}`, categoria: 'persistencia' }, e)
   return erroDePersistencia()
 }
 
@@ -1343,6 +1333,7 @@ export function exigirGravavel(): void {
   } catch (e) {
     falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, '')
     console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+    registrarErro({ origem: 'backend', modulo: 'banco', operacao: 'persistencia.gravar', categoria: 'persistencia' }, e)
     throw erroDePersistencia()
   }
 }
@@ -1467,6 +1458,7 @@ function salvarProtegido(database: Database, arquivo: string): void {
   } catch (e) {
     falhaPersistencia = (e instanceof Error ? e.message : String(e)).replace(/^\[rickOS\] /, '')
     console.error(`[rickOS] PERSISTÊNCIA INTERROMPIDA: ${falhaPersistencia}`)
+    registrarErro({ origem: 'backend', modulo: 'banco', operacao: 'persistencia.gravar', categoria: 'persistencia' }, e)
     throw erroDePersistencia()
   }
 }
@@ -1583,7 +1575,11 @@ export function closeDb(): void {
 /** Backup avulso do banco inteiro em `<dataDir>/<prefixo>-<data-hora>.db` (fora da rotação de snapshots). */
 export function backupDbFile(prefix: string): string | null {
   if (!dbPath) return null
-  const target = path.join(dataDir(), `${prefix}-${carimboLocal()}.db`)
+  // carimbo com precisão de segundo: dois backups no mesmo segundo ganham sufixo (-2, -3…). Antes, o segundo
+  // falhava no nativo (cópia recusada: já existe) e, no sql.js, sobrescrevia o primeiro.
+  const carimbo = carimboLocal()
+  let target = path.join(dataDir(), `${prefix}-${carimbo}.db`)
+  for (let i = 2; fs.existsSync(target); i++) target = path.join(dataDir(), `${prefix}-${carimbo}-${i}.db`)
   if (nativa) {
     exigirSemFalha()
     nativo.copiaConsistente(nativa, target)

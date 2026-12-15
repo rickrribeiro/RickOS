@@ -765,3 +765,68 @@ export interface RecalibracaoView {
   intactos: number
   aberturaMd: string
 }
+
+// ── antes em src/types (front) ──
+export interface StudyTopic {
+  id: number
+  name: string
+  category: string | null
+  status: string // studying | planned | paused | completed
+  targetDate: string | null
+  priority: number
+  color: string
+  createdAt: string
+}
+
+export interface StudyNode {
+  id: number
+  topicId: number
+  parentId: number | null
+  title: string
+  description: string | null
+  status: string // todo | doing | done
+  orderIndex: number
+  estimatedHours: number | null
+  completedAt: string | null
+  createdAt: string
+}
+
+export interface StudyNote {
+  id: number
+  topicId: number
+  nodeId: number | null
+  content: string
+  updatedAt: string
+}
+
+export interface StudyFlashcard {
+  id: number
+  topicId: number
+  nodeId: number | null
+  front: string
+  back: string
+  easeFactor: number
+  intervalDays: number
+  repetitions: number
+  nextReviewAt: string | null
+  lastReviewedAt: string | null
+  createdAt: string
+}
+
+export interface StudyBundle {
+  topic: StudyTopic
+  nodes: StudyNode[]
+  notes: StudyNote[]
+  flashcards: StudyFlashcard[]
+}
+
+export interface StudyQuizAttempt {
+  id: number
+  topicId: number
+  score: number
+  total: number
+  durationMs: number | null
+  createdAt: string
+}
+
+export type StudyIoResult = { ok: boolean; topicId?: number; message?: string; error?: string }

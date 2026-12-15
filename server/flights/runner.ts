@@ -1,6 +1,6 @@
 import type { FlightMonitor, NormalizedOffer, RunInfo } from '../../shared/flights'
 import { formatMoney } from '../../shared/flights'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { broadcast } from '../events'
 import { decodeSecret } from '../services/secrets'
 import { notify } from '../services/notifications'

@@ -18,7 +18,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { alvoDe, ambienteStable, apontar, argumentos, executar, fixarNode, infoDoRelease, lerInstalacao, nodeDaInstalacao, problemaDoNode, registrar, sair, schemaDoBanco, servidorAtivo, verificarSubindo } from './comum.mjs'
+import { alvoDe, ambienteStable, apontar, argumentos, executar, fixarNode, infoDoRelease, lerInstalacao, migracoesDoBanco, nodeDaInstalacao, problemaDoNode, problemasDoConjunto, registrar, sair, schemaDoBanco, servidorAtivo, verificarSubindo } from './comum.mjs'
 import { spawnSync } from 'node:child_process'
 
 executar(async () => {
@@ -43,6 +43,9 @@ executar(async () => {
   if (marcador?.ambiente !== 'stable') sair('a pasta de dados não está marcada como Stable (ver docs/operacao/stable.md, adotar-stable)')
   const schemaBanco = schemaDoBanco(c.dataDir)
   if (schemaBanco !== null && schemaBanco > info.schema) sair(`o banco está no schema ${schemaBanco}, mais novo que o release (${info.schema}): promover voltaria a versão`)
+  // o conjunto de migrações por módulo do banco tem de ser aberto pelo release (antes de trocar qualquer link)
+  const conjunto = problemasDoConjunto(migracoesDoBanco(path.join(c.dataDir, 'timetracker.db'), info.versaoLegada), info)
+  if (conjunto.length) sair(`o release não é compatível com as migrações por módulo do banco: ${conjunto.join('; ')}`)
   const migracao = schemaBanco !== null && schemaBanco < info.schema ? `v${schemaBanco}-v${info.schema}` : null
   if (migracao && o['autorizar-migracao'] !== migracao) sair(`este release migra o banco ${migracao.replace('-', ' → ')}; autorize com --autorizar-migracao ${migracao}`)
   const atual = alvoDe(path.join(inst, 'atual'))

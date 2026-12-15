@@ -27,6 +27,13 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      // páginas sob demanda (src/components/PaginaPreguicosa.tsx): stores e helpers pequenos compartilhados entre
+      // páginas viravam chunks de centenas de bytes; abaixo de 10 kB o Rollup os junta a um vizinho quando isso não
+      // muda a ordem de execução (menos requisições). manualChunks por módulo foi descartado: puxava código comum
+      // para os chunks de página e o principal passava a importá-los já no início.
+      output: { experimentalMinChunkSize: 10_000 }
+    }
   }
 })

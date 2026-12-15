@@ -687,8 +687,6 @@ export const projects = {
   'projects.nadaRegistrado': 'Nada registrado.',
   'projects.sessoesNoTimer': 'Sessões no timer',
   'projects.semSessoesUseTrabalharNisso': 'Sem sessões. Use “▶ Trabalhar nisso”.',
-  'projects.iaNaoDevolveuJson': 'A IA não devolveu JSON.',
-  'projects.jsonIncompleto': 'JSON incompleto na resposta da IA.',
   'projects.age.months': '{count} mês|{count} meses',
   'projects.age.years': '{count} ano|{count} anos',
   'projects.ago.today': 'hoje',

@@ -9,6 +9,8 @@ import { estudos } from './estudos'
 import { chatgpt } from './chatgpt'
 import { entretenimento } from './entretenimento'
 import { links } from './links'
+import { decisoes } from './decisoes'
+import { automacoes } from './automacoes'
 import { rpc } from './rpc'
 
 export const es: ServerMessages = {
@@ -22,5 +24,7 @@ export const es: ServerMessages = {
   ...estudos,
   ...chatgpt,
   ...entretenimento,
-  ...links
+  ...links,
+  ...decisoes,
+  ...automacoes
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { StudyTopic, StudyNode, StudyNote, StudyFlashcard } from '../../../types'
+import type { StudyTopic, StudyNode, StudyNote, StudyFlashcard } from '../../../../shared/estudos'
 import type { CheckpointTarget, TopicRow } from '../../../../shared/estudos'
 import { schedule, Rating } from '../srs'
 

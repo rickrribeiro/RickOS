@@ -1,7 +1,8 @@
 import http from 'http'
 import crypto from 'crypto'
 import fs from 'fs'
-import { getSetting, setSetting, replaceGoogleEvents } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
+import { replaceGoogleEvents } from '../calendario/repo'
 import { decodeSecret, encodeSecret } from './secrets'
 import { tt } from '../i18n'
 

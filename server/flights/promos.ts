@@ -1,6 +1,6 @@
 import type { FlightMonitor, PromoFeedView, PromoPost } from '../../shared/flights'
 import { REGIONS } from '../../shared/flights'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { notify } from '../services/notifications'
 import { broadcast } from '../events'
 import { countryName, expandSet } from './geo'

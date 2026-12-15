@@ -4,7 +4,8 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { dataDir } from '../config'
-import { getSetting, recordAiUsage } from '../database/queries'
+import { getSetting } from '../configuracoes'
+import { recordAiUsage } from '../ia/uso'
 import { broadcast } from '../events'
 import { executarChamada } from '../ia/gateway'
 import { todayLocal } from './dates'
@@ -16,6 +17,7 @@ import * as repo from './repo'
 import { configErrors } from './validate'
 import { scoredOffers } from './views'
 import { tt } from '../i18n'
+import { valorPrivilegiadoAutorizado } from '../confirmacaoLocal'
 import { passagensSkyscanner } from '../../shared/prompts/passagens/consultaSkyscanner'
 
 /**
@@ -343,6 +345,15 @@ export function stopAssisted(): void {
 }
 
 /**
+ * Busca assistida ligada? O valor '1' prepara o Claude dirigindo o Chrome logado do usuário: só vale se foi gravado
+ * NESTE computador (6C.0). Valor antigo gravado de fora conta como desligado até ser salvo de novo aqui.
+ */
+export async function chromeAssistidoLigado(ler: (k: string) => Promise<string | null>): Promise<boolean> {
+  const v = await ler('flights_chrome_assisted')
+  return v === '1' && (await valorPrivilegiadoAutorizado('flights_chrome_assisted', v))
+}
+
+/**
  * Dispara a busca no Chrome (assíncrona) e devolve na hora as combinações aceitas.
  * Roda em sessões de até PER_SESSION combinações, uma depois da outra. Cada combinação é
  * gravada assim que o Claude a lê (linhas RESULT no streaming) — a tela atualiza em tempo
@@ -350,7 +361,7 @@ export function stopAssisted(): void {
  * se o usuário cancelar.
  */
 export async function startSkyscanner(monitorId: number, picks: SkyPick[] | number): Promise<AssistedStart> {
-  if ((await getSetting('flights_chrome_assisted')) !== '1') throw new Error(tt('flights.ativeSkyscannerViaClaudeChrome'))
+  if (!(await chromeAssistidoLigado(getSetting))) throw new Error(tt('flights.ativeSkyscannerViaClaudeChrome'))
   if (busy) throw new Error(tt('flights.jaHaUmaBuscaNo'))
   const m = await repo.getMonitor(monitorId)
   if (!m) throw new Error(tt('flights.monitoramentoNaoEncontrado'))

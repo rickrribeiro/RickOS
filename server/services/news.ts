@@ -4,15 +4,15 @@
  * (cada busca nova sobrescreve) nas settings `news_digest` / `news_categories`.
  *
  * Memória Pessoal (caso de uso `news.digest`, aprovado em 2026-11-25 — docs/memoria/integracoes.md):
- * • consome: `newsDigestContext` (memory/integrations.ts) entra no prompt do Gemini para priorizar;
+ * • consome: `newsDigestContext` (memory/publico.ts → integrations.ts) entra no prompt do Gemini para priorizar;
  * • produz: as notícias abertas em "Ler mais" ficam em `news_reads` e viram evidência do canal
  *   `memory:produceNews`, só quando o usuário clica em "Sugerir memórias".
  */
 import { GoogleGenAI, Type } from '@google/genai'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { decodeSecret } from './secrets'
 import { broadcast } from '../events'
-import { newsDigestContext } from '../memory/integrations'
+import { newsDigestContext } from '../memory/publico'
 import {
   NEWS_DEFAULT_CATEGORIES,
   type NewsCategoryDigest,

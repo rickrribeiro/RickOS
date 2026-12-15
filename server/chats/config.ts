@@ -1,6 +1,6 @@
 import type { ChatsConfig, PriorityWeights } from '../../shared/chats'
 import { DEFAULT_PRIORITY_WEIGHTS } from '../../shared/chats'
-import { getAllSettings, setSettings } from '../database/queries'
+import { getAllSettings, setSettings } from '../configuracoes'
 import { decodeSecret, encodeSecret } from '../services/secrets'
 import { validateBeeperUrl } from './transport'
 import { tt } from '../i18n'

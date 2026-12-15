@@ -23,7 +23,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { ambiente, dataDir } from '../config'
 import { decodeSecret } from '../services/secrets'
-import { avaliarCabecalho, bloquearBanco, dbFilePath, escreverAtomico, fecharMantendoTrava, getDb, recarregarDoArquivo, VERSAO_ALVO } from './db'
+import { avaliarCabecalho, bloquearBanco, dbFilePath, escreverAtomico, fecharMantendoTrava, getDb, prepararMigracoesDeModulos, recarregarDoArquivo, versaoAlvo } from './db'
 import * as nativo from './nativo'
 import { arquivoCanonico } from './trava'
 
@@ -49,6 +49,7 @@ const carimbo = (): string => new Date().toISOString().replace(/[-:]/g, '').repl
 
 /** Validação do candidato (bytes), sem efeito colateral: trabalha numa cópia temporária. `erro` presente = recusado. */
 export async function validarCandidato(bytes: Uint8Array): Promise<{ relatorio: RelatorioCandidato; erro: string | null }> {
+  await prepararMigracoesDeModulos()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-candidato-'))
   try {
     const arq = path.join(dir, 'candidato.db')
@@ -71,8 +72,8 @@ function validarArquivoCandidato(arq: string, bytes: Uint8Array): { relatorio: R
   const cab = avaliarCabecalho(bytes)
   if (cab.situacao !== 'ok') return { relatorio: rel, erro: 'o arquivo não é um banco SQLite' }
   rel.versao = cab.versao
-  if (cab.versao! > VERSAO_ALVO) return { relatorio: rel, erro: `schema v${cab.versao}, mais novo que o deste build (v${VERSAO_ALVO})` }
-  if (ambiente() === 'stable' && cab.versao! < VERSAO_ALVO) return { relatorio: rel, erro: `schema v${cab.versao}: no Stable só se importa um banco já na versão v${VERSAO_ALVO} (migração é pelo fluxo de promoção)` }
+  if (cab.versao! > versaoAlvo()) return { relatorio: rel, erro: `schema v${cab.versao}, mais novo que o deste build (v${versaoAlvo()})` }
+  if (ambiente() === 'stable' && cab.versao! < versaoAlvo()) return { relatorio: rel, erro: `schema v${cab.versao}: no Stable só se importa um banco já na versão v${versaoAlvo()} (migração é pelo fluxo de promoção)` }
   let d: nativo.DatabaseSync | null = null
   try {
     try {
@@ -170,7 +171,7 @@ export async function substituirBanco(candidato: Uint8Array, motivo: 'importacao
       talvezFalhe('reabertura')
       const db = await getDb()
       const v = db.exec('PRAGMA user_version')[0]?.values?.[0]?.[0]
-      if (typeof v !== 'number' || v > VERSAO_ALVO) throw new Error(`versão após reabrir: ${String(v)}`)
+      if (typeof v !== 'number' || v > versaoAlvo()) throw new Error(`versão após reabrir: ${String(v)}`)
       return { ok: true, copiaAnterior, relatorio }
     } catch (e) {
       // 15. volta o estado anterior (cópia conferida) de forma atômica e reabre

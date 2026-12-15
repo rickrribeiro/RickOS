@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTaskStore } from '../../store/taskStore'
 import { useTagStore } from '../../store/tagStore'
 import { t as tr } from '../../../../i18n'
+import { emSegundoPlano } from '../../../../utils/segundoPlano'
 
 const STATE_KEY = 'rickos:pomodoro'
 const IDLE_TAG_ID = 1 // seeded default/Idle tag
@@ -30,7 +31,7 @@ function notify(title: string, body: string): void {
   try {
     if (typeof Notification === 'undefined') return
     if (Notification.permission === 'granted') new Notification(title, { body })
-    else if (Notification.permission !== 'denied') Notification.requestPermission().then((p) => p === 'granted' && new Notification(title, { body }))
+    else if (Notification.permission !== 'denied') emSegundoPlano(Notification.requestPermission().then((p) => p === 'granted' && new Notification(title, { body })))
   } catch {
     // ignore
   }
@@ -68,8 +69,8 @@ export function PomodoroWidget(): React.ReactElement {
 
   // load durations from settings
   useEffect(() => {
-    window.api.settings.get('pomodoro_work_minutes').then((v) => { const n = parseInt(v || ''); if (n > 0) setWorkMin(n) })
-    window.api.settings.get('pomodoro_break_minutes').then((v) => { const n = parseInt(v || ''); if (n > 0) setBreakMin(n) })
+    emSegundoPlano(window.api.settings.get('pomodoro_work_minutes').then((v) => { const n = parseInt(v || ''); if (n > 0) setWorkMin(n) }))
+    emSegundoPlano(window.api.settings.get('pomodoro_break_minutes').then((v) => { const n = parseInt(v || ''); if (n > 0) setBreakMin(n) }))
   }, [])
 
   // persist state

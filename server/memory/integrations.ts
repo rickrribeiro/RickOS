@@ -2,7 +2,6 @@ import { extractFromText } from './agent'
 import { getMemoryContext, type MemoryContext } from './context'
 import { startManualJob } from './jobs'
 import { MemoryError } from './repo'
-import { newsReadingEvidence } from '../services/news'
 import type { PedidoBriefing } from '../../shared/briefingEstudo'
 import { ampliarBriefing, buscarBriefing } from './studyBriefing'
 
@@ -64,6 +63,20 @@ function pedidoBriefing(p: unknown): PedidoBriefing {
   return { nome: q(o.nome, 200), tipoEstudo: tipo, idiomaAlvo: tipo === 'idioma' ? q(o.idiomaAlvo, 60) || null : null, pedido: q(o.pedido, 1500), objetivo: q(o.objetivo, 1500) }
 }
 
+/**
+ * Fonte da evidência de leitura das Notícias para `memory:produceNews`. Notícias consome a Memória
+ * (`newsDigestContext`); para a Memória não importar Notícias de volta (ciclo), quem compõe o servidor
+ * (server/rpc.ts) liga a fonte no boot. Sem fonte ligada, o canal falha alto em vez de produzir vazio.
+ */
+let fonteDasNoticias: (() => Promise<string>) | null = null
+export function ligarEvidenciaDasNoticias(fonte: (() => Promise<string>) | null): void {
+  fonteDasNoticias = fonte
+}
+function evidenciaDasNoticias(): Promise<string> {
+  if (!fonteDasNoticias) return Promise.reject(new Error('[rickOS] memória: fonte de evidência das Notícias não ligada (server/rpc.ts)'))
+  return fonteDasNoticias()
+}
+
 export function registerMemoryIntegrations(handle: Handle): void {
   // ── Consumers ──
   handle('memory:ctxTripItinerary', (_e, destination?: string) =>
@@ -81,6 +94,6 @@ export function registerMemoryIntegrations(handle: Handle): void {
 
   // ── Producers (só por botão, só texto escrito pelo usuário) ──
   handle('memory:produceWeeklyReview', (_e, text: string) => produce('home.weekly_review', text, `revisao-semanal#${new Date().toISOString().slice(0, 10)}`))
-  handle('memory:produceNews', async () => produce('news.digest', await newsReadingEvidence(), `noticias#${new Date().toISOString().slice(0, 10)}`))
+  handle('memory:produceNews', async () => produce('news.digest', await evidenciaDasNoticias(), `noticias#${new Date().toISOString().slice(0, 10)}`))
   handle('memory:produceBraindump', (_e, text: string) => produce('braindump.extract', text, `braindump#${new Date().toISOString().slice(0, 10)}`))
 }

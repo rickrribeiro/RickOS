@@ -1,7 +1,7 @@
 import type { AiSuggestRequest, AiSuggestResult, ChatFilter, ChatPreset, ChatPriority, ManualReplyState, OutgoingImageInput } from '../../shared/chats'
 import { networkInfo } from '../../shared/chats'
 import { broadcast } from '../events'
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { agentDetails, rotateAgentKey } from './agentRelay'
 import * as ai from './ai'
 import type { ConfigPatch } from './config'

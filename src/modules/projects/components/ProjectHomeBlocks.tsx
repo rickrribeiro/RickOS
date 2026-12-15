@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { Project } from '../../../types'
+import type { Project } from '../../../../shared/projetos'
 import { useUIStore } from '../../../store/uiStore'
 import { useProjectStore } from '../store/projectStore'
 import { NextActionModal } from './NextActionModal'
@@ -7,6 +7,7 @@ import { PULSE, TODAY_FOCUS_KEY, isClosed, isProjectDay, sizeDef } from '../lib/
 import { timeAgo, localDateStr } from '../../../utils/dates'
 import '../projects-hub.css'
 import { t, weekdayNames } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 interface TodayItem {
   projectId: number
@@ -34,14 +35,14 @@ export function ProjectHomeBlocks(): React.ReactElement | null {
 
   useEffect(() => {
     void refreshAll()
-    window.api.settings.get(TODAY_FOCUS_KEY).then((raw) => {
+    emSegundoPlano(window.api.settings.get(TODAY_FOCUS_KEY).then((raw) => {
       try {
         const v = JSON.parse(raw || 'null') as TodayFocus | null
         if (v && v.date === todayStr) setToday(v)
       } catch {
         // valor inválido → começa vazio
       }
-    })
+    }))
     const off = window.api.projects.onChanged(() => void refreshAll())
     return off
   }, [])

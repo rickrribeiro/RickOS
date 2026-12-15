@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import type { AlertEvent, CalendarDay, HistoryPoint, HistoryView, MonitorSummary, PlanView, PromoFeedView } from '../../../../shared/flights'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { formatMoney } from '../../../../shared/flights'
 import { errMsg } from '../store/flightStore'
 import { rel } from './ui'

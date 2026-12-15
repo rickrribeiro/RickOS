@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Transaction } from '../../../types'
+import type { Transaction } from '../../../../shared/financas'
 import { useFinanceStore } from '../store/financeStore'
 import { transactionKind, PAYMENT_METHODS, recurringKey, type TransactionKind } from '../../../../shared/finance'
 import { t } from '../../../i18n'

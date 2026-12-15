@@ -1,4 +1,4 @@
-import { PluggySyncResult } from '../../types'
+import type { PluggySyncResult } from '../../../shared/financas'
 import { formatMoney } from './util'
 import { t as tr } from '../../i18n'
 

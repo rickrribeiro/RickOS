@@ -1,7 +1,7 @@
 import React from 'react'
 import type { PersonNetwork } from '../../../../shared/chats'
 import { networkInfo, peerLink } from '../../../../shared/chats'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { openChat } from '../store/chatsStore'
 import '../chats.css'
 import { t } from '../../../i18n'

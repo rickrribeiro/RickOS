@@ -3,8 +3,9 @@ import { CATALOGO_IA, exemploMontado, type ChamadaIa, type ConfigIa, type IdCham
 import { motoresPermitidos, padraoDoMotor, variaveisDoTemplate } from '../../../../shared/prompts/definicao'
 import { EFFORTS_DO_MOTOR, MODELOS_SUGERIDOS } from '../../../../shared/prompts/motores'
 import { CONV_EFFORTS } from '../../../../shared/aiConversations'
-import type { AiChamadaConfig } from '../../../types'
+import type { AiChamadaConfig } from '../../../../shared/ia'
 import { t as tr, type MessageKey } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const MOTORES: Record<MotorIa, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini', chatgpt: 'ChatGPT (plano)' }
 
@@ -261,9 +262,9 @@ export function AiCallsModal({ onClose }: { onClose: () => void }): React.ReactE
       )
     ]
     let alive = true
-    Promise.all(keys.map((k) => window.api.settings.get(k).then((v) => [k, v ?? ''] as const, () => [k, ''] as const))).then((pairs) => {
+    emSegundoPlano(Promise.all(keys.map((k) => window.api.settings.get(k).then((v) => [k, v ?? ''] as const, () => [k, ''] as const))).then((pairs) => {
       if (alive) setSaved(Object.fromEntries(pairs))
-    })
+    }))
     window.api.iaChamadas.padroesMotores().then(
       (r) => alive && setCodex(r.codex),
       () => undefined
@@ -409,6 +410,11 @@ export function AiCallsModal({ onClose }: { onClose: () => void }): React.ReactE
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                       <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{nomeChamada(c.id)}</div>
                       {custom && <span style={{ ...badge, borderColor: 'var(--accent)', color: 'var(--accent)' }}>{tr('settings.iaPrompt.personalizado')}</span>}
+                      {custom && cfg?.promptConfirmado === false && (
+                        <span style={{ ...badge, borderColor: 'var(--warning)', color: 'var(--warning)' }} title={tr('settings.iaPrompt.naoConfirmadoDica')}>
+                          {tr('settings.iaPrompt.naoConfirmado')}
+                        </span>
+                      )}
                       <span style={badge} title={tr('settings.motor')}>{MOTORES[exec.motor]}</span>
                       <span style={badge} title={`${tr('settings.modelo')} · ${modelo.origem}`}>{tr('settings.modelo')}: {modelo.valor}</span>
                       <span style={badge} title={`${tr('settings.effort')}${effort.origem ? ` · ${effort.origem}` : ''}`}>{tr('settings.effort')}: {effort.valor}</span>

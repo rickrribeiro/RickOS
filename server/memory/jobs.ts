@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../database/queries'
+import { getSetting, setSetting } from '../configuracoes'
 import { broadcast } from '../events'
 import { notify } from '../services/notifications'
 import { AiBudgetError } from './ai'
@@ -128,21 +128,54 @@ async function maybeNotify(title: string, body: string): Promise<void> {
 }
 
 /**
+ * Jobs sem chamada de IA, seguros para repetir depois de uma queda (só manutenção local idempotente). Qualquer outro
+ * tipo pode ter chamado a IA paga sem registrar o resultado: fica com resultado desconhecido (Fase 6E).
+ */
+const SEGUROS_PARA_REPETIR = new Set(['housekeeping'])
+const DESCONHECIDO = 'interrompido durante chamada de IA: resultado desconhecido; sem nova tentativa automática'
+
+/**
  * Depois de uma queda (kill, falta de energia, fail-stop) um job fica em 'running' e um lote de eventos em
- * 'processing' para sempre: a reivindicação foi confirmada, o desfecho não. Volta para retentativa o que ESTE
- * processo não está executando (o conjunto `running` é só deste processo; a trava garante um processo por banco).
+ * 'processing' para sempre: a reivindicação foi confirmada, o desfecho não. O que ESTE processo não está executando
+ * (o conjunto `running` é só deste processo; a trava garante um processo por banco):
+ *  - job seguro (`SEGUROS_PARA_REPETIR`): volta para retentativa, como antes;
+ *  - job que chama IA: 'failed' terminal (maxAttempts = attempts), o mesmo período não roda de novo sozinho; a nova
+ *    tentativa é explícita (Analisar / Consolidar agora / o período seguinte);
+ *  - lote de eventos: 'failed' com o motivo; volta à fila só por `retentarEventosInterrompidos` (pedido do usuário).
+ * Cada linha muda uma vez: o boot seguinte não encontra nada.
  */
 export async function reconciliarInterrompidos(): Promise<{ jobs: number; eventos: number }> {
   const emExecucao = [...running]
   const loteRodando = emExecucao.some((k) => k.startsWith('agent_batch:'))
+  const fora = `dedupeKey NOT IN (${emExecucao.map(() => '?').join(',') || "''"})`
+  const seguros = [...SEGUROS_PARA_REPETIR]
+  const emSeguros = `kind IN (${seguros.map(() => '?').join(',')})`
   return tx((c) => ({
-    jobs: exec(
-      c,
-      `UPDATE memory_jobs SET status='failed', error=?, finishedAt=?, runAfter=? WHERE status='running' AND dedupeKey NOT IN (${emExecucao.map(() => '?').join(',') || "''"})`,
-      ['interrompido: o servidor parou durante a execução', nowIso(), nowIso(), ...emExecucao]
-    ),
-    eventos: loteRodando ? 0 : exec(c, "UPDATE memory_events SET status=CASE WHEN attempts >= 3 THEN 'failed' ELSE 'retry' END WHERE status='processing'")
+    jobs:
+      exec(c, `UPDATE memory_jobs SET status='failed', error=?, finishedAt=?, runAfter=? WHERE status='running' AND ${emSeguros} AND ${fora}`, [
+        'interrompido: o servidor parou durante a execução',
+        nowIso(),
+        nowIso(),
+        ...seguros,
+        ...emExecucao
+      ]) +
+      exec(c, `UPDATE memory_jobs SET status='failed', error=?, finishedAt=?, maxAttempts=attempts WHERE status='running' AND NOT ${emSeguros} AND ${fora}`, [
+        DESCONHECIDO,
+        nowIso(),
+        ...seguros,
+        ...emExecucao
+      ]),
+    eventos: loteRodando ? 0 : exec(c, "UPDATE memory_events SET status='failed', error=? WHERE status='processing'", [DESCONHECIDO])
   }))
+}
+
+/** Nova tentativa explícita (pedido do usuário) dos lotes interrompidos com resultado desconhecido. Devolve quantos voltaram. */
+export async function retentarEventosInterrompidos(): Promise<number> {
+  const n = await tx((c) =>
+    exec(c, "UPDATE memory_events SET status='retry', error=NULL, attempts=MIN(attempts, 2) WHERE ownerId = ? AND status='failed' AND error = ?", [currentOwner(), DESCONHECIDO])
+  )
+  if (n) broadcast('memory:updated', { kind: 'retry' })
+  return n
 }
 
 let ticking = false

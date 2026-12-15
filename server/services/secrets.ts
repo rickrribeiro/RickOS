@@ -2,13 +2,13 @@ import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { dataDir } from '../config'
-import { getSetting, setSetting } from '../database/queries'
 
 /**
  * Setting keys encrypted at rest. The server runs without Electron, so instead of
  * the OS keychain (safeStorage) it uses AES-256-GCM with a random key stored in
  * `<dataDir>/secret.key` (chmod 600). Values encrypted by the old Electron build
  * carry the `enc:` prefix and are converted once by `migrateLegacySecrets`.
+ * Base do servidor: só cifra/decifra (não toca no banco; `legacySecrets` está em server/configuracoes.ts).
  */
 export const SENSITIVE_KEYS = new Set([
   'github_token',
@@ -31,7 +31,8 @@ export const SENSITIVE_KEYS = new Set([
  */
 export const SERVER_ONLY_KEYS = new Set(['chats_beeper_token', 'chats_agent_key', 'gemini_api_key'])
 const AES_PREFIX = 'aes:'
-const LEGACY_PREFIX = 'enc:'
+/** Prefixo dos valores cifrados pelo build antigo do Electron (keychain do sistema). */
+export const LEGACY_PREFIX = 'enc:'
 
 let cachedKey: Buffer | null = null
 
@@ -86,18 +87,4 @@ export function decodeSecret(value: string | null): string | null {
   }
   if (value.startsWith(LEGACY_PREFIX)) return '' // old keychain value not migrated yet
   return value
-}
-
-/**
- * Values still encrypted by the old Electron build (`enc:` + OS keychain), as
- * `{ key: base64 }`. Only the desktop app can decrypt them (safeStorage); it then
- * saves the plaintext back through `settings:set`, which re-encrypts with AES.
- */
-export async function legacySecrets(): Promise<Record<string, string>> {
-  const out: Record<string, string> = {}
-  for (const key of SENSITIVE_KEYS) {
-    const v = await getSetting(key)
-    if (v && v.startsWith(LEGACY_PREFIX)) out[key] = v.slice(LEGACY_PREFIX.length)
-  }
-  return out
 }

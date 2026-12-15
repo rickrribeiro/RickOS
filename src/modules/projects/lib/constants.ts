@@ -1,4 +1,4 @@
-import type { NextActionSize, Project, ProjectArea, ProjectOverview, ProjectStatus } from '../../../types'
+import type { NextActionSize, Project, ProjectArea, ProjectOverview, ProjectStatus } from '../../../../shared/projetos'
 import { t, getLocale, weekdayNames } from '../../../i18n'
 
 /** Situação = onde o projeto está na minha atenção. Independe do estágio (maturidade). */

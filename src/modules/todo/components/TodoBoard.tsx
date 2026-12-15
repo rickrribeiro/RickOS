@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Todo } from '../../../types'
+import type { Todo } from '../../../../shared/tarefas'
 import { STATUSES, STATUS_LABELS, TodoStatus, dueMeta, priorityDef, todoTypeDef } from '../constants'
 import { t as tr } from '../../../i18n'
 

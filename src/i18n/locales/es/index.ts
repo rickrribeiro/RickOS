@@ -10,6 +10,7 @@ import { inbox } from './inbox'
 import { habits } from './habits'
 import { memory } from './memory'
 import { entretenimento } from './entretenimento'
+import { decisoes } from './decisoes'
 import { links } from './links'
 import { todo } from './todo'
 import { braindump } from './braindump'
@@ -42,6 +43,7 @@ export const es: Messages = {
   ...habits,
   ...memory,
   ...entretenimento,
+  ...decisoes,
   ...links,
   ...todo,
   ...braindump,

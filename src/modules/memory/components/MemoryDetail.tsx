@@ -5,6 +5,7 @@ import { useMemoryStore } from '../store/memoryStore'
 import { MemoryEditor } from './MemoryEditor'
 import { CategoryLabel, Modal, SensChip, StatusChip, TypeChip, errMsg, fmtDate, useMemoryRefresh } from './ui'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const CHANGE_LABEL: Record<string, string> = {
   create: tr('memory.criada'),
@@ -228,7 +229,7 @@ function RelationPicker({ from, onClose, onDone }: { from: PersonalMemory; onClo
   const [err, setErr] = useState('')
   useEffect(() => {
     const t = setTimeout(() => {
-      window.api.memory.list({ q, limit: 20 }).then((p) => setItems(p.items.filter((m) => m.id !== from.id)))
+      emSegundoPlano(window.api.memory.list({ q, limit: 20 }).then((p) => setItems(p.items.filter((m) => m.id !== from.id))))
     }, 200)
     return () => clearTimeout(t)
   }, [q, from.id])

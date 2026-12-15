@@ -1,6 +1,6 @@
 import type { ExportBundle, MemoryType, PersonalMemory, RelationKind, Sensitivity } from '../../shared/memory'
 import { MEMORY_STATUSES, MEMORY_TYPES, RELATION_KINDS, TYPE_LABEL, normText } from '../../shared/memory'
-import { getSetting } from '../database/queries'
+import { getSetting } from '../configuracoes'
 import { extractFromText, type RunStats } from './agent'
 import { resolveProduce } from './policy'
 import {

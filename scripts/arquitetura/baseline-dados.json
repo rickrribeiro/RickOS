@@ -1,0 +1,6 @@
+[
+ "escrita-em-tabela-alheia | server/estudos/git.ts#link -> settings (plataforma:servidor)",
+ "escrita-em-tabela-alheia | server/estudos/git.ts#saveState -> settings (plataforma:servidor)",
+ "escrita-em-tabela-alheia | server/estudos/git.ts#unlink -> settings (plataforma:servidor)",
+ "escrita-em-tabela-alheia | server/estudos/repo.ts#setSetting -> settings (plataforma:servidor)"
+]

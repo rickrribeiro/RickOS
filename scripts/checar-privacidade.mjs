@@ -52,7 +52,8 @@ const SEGREDOS = [
   [/\b(?:api[_-]?key|secret|password|senha|token)\s*[:=]\s*['"][A-Za-z0-9+/_\-]{20,}['"]/i, 'credencial literal']
 ]
 // Caminho absoluto de home com nome real (placeholders óbvios passam).
-const HOME = /(?:\/Users|\/home)\/(?!(?:<[^>]+>|\$\{?USER\}?|\$HOME|usuario|seu-usuario|you|user|me|x|runner)\b)[A-Za-z0-9._-]+\//
+// O caminho começa a palavra ("src/modules/home/…" não é pasta pessoal).
+const HOME = /(?<![\w.-])(?:\/Users|\/home)\/(?!(?:<[^>]+>|\$\{?USER\}?|\$HOME|usuario|seu-usuario|you|user|me|x|runner)\b)[A-Za-z0-9._-]+\//
 const EMAIL = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b/g
 const EMAIL_OK = /@(?:([a-z0-9-]+\.)*example\.(com|org|net)|([a-z0-9-]+\.)*(test|invalid|localhost|example)|users\.noreply\.github\.com|anthropic\.com)$/i
 const IP_PRIVADO = /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})\b/

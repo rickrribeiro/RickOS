@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useHabitStore } from '../store/habitStore'
 import { t, getLocale, weekdayNames } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const WEEKDAYS = weekdayNames()
 
@@ -35,9 +36,9 @@ export function HabitStats(): React.ReactElement {
   useEffect(() => {
     const start = `${monthKey}-01`
     const end = `${monthKey}-${String(daysInMonth).padStart(2, '0')}`
-    window.api.habits.getEntriesRange(start, end).then((entries) => {
+    emSegundoPlano(window.api.habits.getEntriesRange(start, end).then((entries) => {
       setDone(new Set(entries.filter((e) => e.completed === 1).map((e) => `${e.habitId}|${e.date}`)))
-    })
+    }))
   }, [monthKey, daysInMonth])
 
   const dateStr = (d: number): string => `${monthKey}-${String(d).padStart(2, '0')}`

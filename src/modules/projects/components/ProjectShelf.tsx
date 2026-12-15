@@ -1,11 +1,11 @@
 import React, { useState } from 'react'
-import type { Project, ProjectStatus } from '../../../types'
+import type { Project, ProjectStatus } from '../../../../shared/projetos'
 import { useUIStore } from '../../../store/uiStore'
 import { useProjectStore } from '../store/projectStore'
 import { fmtDate, fmtMinutes } from '../lib/constants'
-import { renderMarkdown } from '../../estudos/markdown'
+import { renderMarkdown } from '../../../components/markdown'
 import { ChangelogModal } from './ChangelogModal'
-import type { ProjectCycle } from '../../../types'
+import type { ProjectCycle } from '../../../../shared/projetos'
 import { t } from '../../../i18n'
 
 /** Estante: projetos concluídos/encerrados e ciclos fechados — o histórico do que terminou. */

@@ -1,4 +1,4 @@
-import { getTransactions, getRecurringOverrides, setTransactionsRecurring } from '../database/queries'
+import { getTransactions, getRecurringOverrides, setTransactionsRecurring } from '../financas/repo'
 import { detectRecurringIds, recurringKey } from '../../shared/finance'
 
 /**

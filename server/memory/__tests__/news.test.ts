@@ -92,6 +92,10 @@ describe('Resumo de Notícias × Memória Pessoal (news.digest)', () => {
     integ.registerMemoryIntegrations((ch, fn) => channels.set(ch, fn))
     const produce = (): Promise<number> => Promise.resolve(channels.get('memory:produceNews')!(null)) as Promise<number>
 
+    // a fonte é ligada pela composição do servidor (server/rpc.ts); sem ela, erro explícito
+    integ.ligarEvidenciaDasNoticias(null)
+    await assert.rejects(produce(), /fonte de evidência das Notícias não ligada/)
+    integ.ligarEvidenciaDasNoticias(news.newsReadingEvidence)
     await assert.rejects(produce(), /Ler mais/)
 
     await queries.setSetting('news_digest', JSON.stringify(DIGEST))

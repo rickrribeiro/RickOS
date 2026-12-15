@@ -13,7 +13,7 @@ isolateDb('estudos-etapa4')
 let repo: typeof import('../repo')
 let tutor: typeof import('../tutor')
 let material: typeof import('../material')
-let q: typeof import('../../database/queries')
+let q: typeof import('../topicos')
 let motores: typeof import('../../ia/motores')
 let chamadas: { prompt: string; modelo?: string; effort?: string }[] = []
 let fila: (string | Error | Promise<string>)[] = []
@@ -22,7 +22,7 @@ before(async () => {
   repo = await import('../repo')
   tutor = await import('../tutor')
   material = await import('../material')
-  q = await import('../../database/queries')
+  q = await import('../topicos')
   motores = await import('../../ia/motores')
   motores.definirMotorDeTeste((motor) => ({
     id: motor,

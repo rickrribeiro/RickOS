@@ -13,6 +13,7 @@ import { habits } from './habits'
 import { automations } from './automations'
 import { memory } from './memory'
 import { entretenimento } from './entretenimento'
+import { decisoes } from './decisoes'
 import { links } from './links'
 import { crm } from './crm'
 import { chats } from './chats'
@@ -46,6 +47,7 @@ export const ptBR = {
   ...automations,
   ...memory,
   ...entretenimento,
+  ...decisoes,
   ...links,
   ...crm,
   ...chats,

@@ -104,7 +104,7 @@ describe('briefing acompanha cada aula', () => {
     const a = await aprovar(t.id, PEDIDO_JOGO, MASTERCLASS_BACKEND)
     const segundoPedido = 'repense só a parte de persistência: quero comparar Postgres e Redis para o estado da partida'
     const b = await aprovar(t.id, segundoPedido, { ...MASTERCLASS_BACKEND, partes: [{ titulo: 'Persistência', porque: 'p', modulos: [{ ...MASTERCLASS_BACKEND.partes[0].modulos[0], titulo: 'Postgres vs Redis' }] }] })
-    const { getStudyNodes } = await import('../../database/queries')
+    const { getStudyNodes } = await import('../topicos')
     const nodes = await getStudyNodes(t.id)
     const autoridade = nodes.find((n) => n.title === 'Autoridade: servidor, host ou relay')!
     const redis = nodes.find((n) => n.title === 'Postgres vs Redis')!

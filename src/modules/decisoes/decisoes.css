@@ -1,0 +1,46 @@
+/* Central de Decisões: só variáveis de tema (skins clássica e devlytics, escuro e claro). */
+.dec-sub { font-size: 13px; color: var(--text-secondary); max-width: 720px; }
+.dec-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 12px 0 16px; overflow-x: auto; }
+.dec-abas button { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 12px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; font: inherit; }
+.dec-abas button.active { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+.dec-contagem { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--bg-tertiary); color: var(--text-secondary); }
+.dec-estado { padding: 24px 0; color: var(--text-secondary); }
+.dec-lista { display: flex; flex-direction: column; gap: 12px; }
+.dec-cartao { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--bg-secondary); display: flex; flex-direction: column; gap: 8px; }
+.dec-cartao.bloqueante { border-left: 3px solid var(--accent); }
+.dec-cartao-topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dec-tipo { font-weight: 600; font-size: 13px; }
+.dec-selo { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-secondary); }
+.dec-selo.forte, .dec-selo.estado-aguardando-decisao, .dec-selo.validacao-falhou, .dec-selo.integracao-recusado, .dec-selo.integracao-conflito, .dec-selo.estado-falhou { border-color: var(--accent); color: var(--text-primary); }
+.dec-origem { font-size: 12px; color: var(--text-secondary); }
+/* Texto do agente: puro, quebra preservada, sem interpretação. */
+.dec-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dec-pergunta { font-size: 15px; font-weight: 600; }
+.dec-aviso { font-size: 11px; color: var(--text-muted, var(--text-secondary)); }
+.dec-campo { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.dec-rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+.dec-alternativas { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.dec-alternativas li { display: flex; flex-direction: column; }
+.dec-consequencia { font-size: 12px; color: var(--text-secondary); padding-left: 22px; }
+.dec-texto.escolhida { font-weight: 600; color: var(--accent); }
+.dec-resposta { border-left: 2px solid var(--accent); padding-left: 8px; }
+.dec-linha { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); }
+.dec-linha time { color: var(--text-primary); margin-left: 4px; }
+.dec-responder textarea { width: 100%; resize: vertical; }
+.dec-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dec-dica { font-size: 12px; color: var(--text-secondary); }
+.dec-erro { font-size: 12px; color: var(--danger, var(--accent)); }
+.dec-tabela-rolagem { overflow-x: auto; }
+.dec-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dec-tabela th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dec-tabela td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.dec-cred { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.dec-cred h3 { font-size: 15px; }
+.dec-trecho { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-tertiary); }
+.dec-trecho-topo { display: flex; justify-content: space-between; align-items: center; }
+.dec-trecho pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 600px) {
+  .dec-cartao { padding: 12px; }
+  .dec-tabela { font-size: 12px; }
+}

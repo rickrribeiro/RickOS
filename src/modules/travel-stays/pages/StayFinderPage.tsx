@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useStayStore } from '../store/stayStore'
 import { StayMap } from '../components/StayMap'
 import {
@@ -6,15 +6,15 @@ import {
   ACCOMMODATION_LABELS,
   Amenity,
   AMENITY_LABELS,
-  ProviderName,
   StayResult,
   StayWatch,
   StayPricePoint
 } from '../types'
 import { SortMode } from '../services/searchStays'
-import { formatMoney } from '../../finance/util'
-import { renderMarkdown } from '../../estudos/markdown'
+import { formatMoney } from '../../finance/publico'
+import { renderMarkdown } from '../../../components/markdown'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const CURRENCIES = ['BRL', 'JPY', 'USD', 'EUR']
 const SORTS: { key: SortMode; label: string }[] = [
@@ -130,10 +130,10 @@ export function StayFinderPage(): React.ReactElement {
   const [watchHist, setWatchHist] = useState<Record<string, StayPricePoint[]>>({})
 
   useEffect(() => {
-    store.refreshFavorites()
-    store.refreshWatches()
-    window.api.settings.get('travel_profile').then((p) => setProfile(p ?? ''))
-    window.api.stays.searchHistory().then(setHistory)
+    emSegundoPlano(store.refreshFavorites())
+    emSegundoPlano(store.refreshWatches())
+    emSegundoPlano(window.api.settings.get('travel_profile').then((p) => setProfile(p ?? '')))
+    emSegundoPlano(window.api.stays.searchHistory().then(setHistory))
     const offChunk = window.api.ai.onChunk((rid, t) => {
       if (rid && rid === aiRun.current) setAiOut((o) => o + t)
     })
@@ -150,7 +150,6 @@ export function StayFinderPage(): React.ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const best = results[0]
 
   async function runAi(): Promise<void> {
     if (!results.length) return

@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { after, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import initSqlJs from 'sql.js'
 import * as dbm from '../database/db'
 import { setConfig } from '../config'
@@ -40,6 +40,7 @@ async function tentarAbrir(bytes: Buffer): Promise<{ arq: string; dir: string; e
 }
 
 describe('cabeçalho do arquivo', () => {
+  before(() => dbm.prepararMigracoesDeModulos())
   it('reconhece vazio, inválido, truncado e lê user_version', async () => {
     assert.deepEqual(dbm.avaliarCabecalho(Buffer.alloc(0)), { situacao: 'vazio', versao: null })
     assert.equal(dbm.avaliarCabecalho(Buffer.from('não é sqlite'.repeat(20))).situacao, 'invalido')
@@ -50,14 +51,14 @@ describe('cabeçalho do arquivo', () => {
 
 describe('abertura recusa sem alterar nada', () => {
   const casos: [string, () => Promise<Buffer>, RegExp][] = [
-    ['schema mais novo', () => bancoNaVersao(dbm.VERSAO_ALVO + 1), /mais novo que o deste build/],
+    ['schema mais novo', () => bancoNaVersao(dbm.versaoAlvo() + 1), /mais novo que o deste build/],
     ['arquivo vazio', async () => Buffer.alloc(0), /vazio \(0 bytes\)/],
     ['não é SQLite', async () => Buffer.from('lixo '.repeat(500)), /não é um banco SQLite/],
     ['truncado', async () => (await bancoNaVersao(10)).subarray(0, 50), /não é um banco SQLite/],
     [
       'páginas corrompidas',
       async () => {
-        const b = await bancoNaVersao(dbm.VERSAO_ALVO)
+        const b = await bancoNaVersao(dbm.versaoAlvo())
         b.fill(0xa5, 4096, 4096 + 600) // estraga a 2ª página inteira (o cabeçalho do arquivo fica intacto)
         return b
       },
@@ -80,19 +81,23 @@ describe('abertura recusa sem alterar nada', () => {
 
 describe('versões aceitas', () => {
   it('banco na versão atual abre; banco antigo migra em Development (com cópia pré-migração)', async () => {
-    assert.equal((await tentarAbrir(await bancoNaVersao(dbm.VERSAO_ALVO))).erro, null)
+    // o nível atual só existe com o registro das migrações de módulo: o banco "atual" é o que este build deixou
+    const legado = await tentarAbrir(await bancoNaVersao(dbm.VERSAO_LEGADA))
+    assert.equal(legado.erro, null)
+    dbm.closeDb()
+    assert.equal((await tentarAbrir(fs.readFileSync(legado.arq))).erro, null)
     const { erro, dir } = await tentarAbrir(await bancoNaVersao(0))
     assert.equal(erro, null)
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v0-v${dbm.VERSAO_ALVO}-`)))
+    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith(`pre-migracao-v0-v${dbm.versaoAlvo()}-`)))
   })
 
   it('Stable: schema antigo só com a autorização exata do fluxo de promoção', () => {
-    const antigo = { situacao: 'ok' as const, versao: dbm.VERSAO_ALVO - 1 }
-    const aut = `v${dbm.VERSAO_ALVO - 1}-v${dbm.VERSAO_ALVO}`
+    const antigo = { situacao: 'ok' as const, versao: dbm.versaoAlvo() - 1 }
+    const aut = `v${dbm.versaoAlvo() - 1}-v${dbm.versaoAlvo()}`
     assert.throws(() => dbm.exigirCompatibilidade(antigo, 'stable', ''), /fluxo de promoção/)
     assert.throws(() => dbm.exigirCompatibilidade(antigo, 'stable', 'v1-v2'), /fluxo de promoção/)
     dbm.exigirCompatibilidade(antigo, 'stable', aut)
-    dbm.exigirCompatibilidade({ situacao: 'ok', versao: dbm.VERSAO_ALVO }, 'stable', '')
-    assert.throws(() => dbm.exigirCompatibilidade({ situacao: 'ok', versao: dbm.VERSAO_ALVO + 1 }, 'stable', aut), /mais novo/)
+    dbm.exigirCompatibilidade({ situacao: 'ok', versao: dbm.versaoAlvo() }, 'stable', '')
+    assert.throws(() => dbm.exigirCompatibilidade({ situacao: 'ok', versao: dbm.versaoAlvo() + 1 }, 'stable', aut), /mais novo/)
   })
 })

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { ExportDbResult } from '../types'
 import { openExternal } from '../api/createApi'
 import { fmtNumber, t } from '../i18n'
+import { emSegundoPlano } from '../utils/segundoPlano'
 
 /** Bytes → B, KB, MB ou GB (base 1024). */
 function formatBytes(bytes: number): string {
@@ -28,13 +29,13 @@ export function ExportDbModal({ onClose }: { onClose: () => void }): React.React
   }, [])
 
   useEffect(() => {
-    window.api.google
+    emSegundoPlano(window.api.google
       .accounts()
       .catch(() => [] as string[])
       .then((a) => {
         setAccounts(a)
         setEmail(a[0] ?? '')
-      })
+      }))
   }, [])
 
   useEffect(() => {

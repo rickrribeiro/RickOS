@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useUIStore } from '../../../store/uiStore'
 import type { ContinueAction, LibraryGroup, LibraryTopic, TimeOption, TopicRow, TopicStatus } from '../../../../shared/estudos'
-import type { StudyTopicHours } from '../../../types'
+import type { StudyTopicHours } from '../../../../shared/timetracker'
 import { useStudyStore } from '../store/studyStore'
 import { TopicEditor, TOPIC_STATUS_LABEL } from '../components/TopicEditor'
 import { NovoEstudoV2 } from '../v2/NovoEstudoV2'
@@ -11,6 +11,7 @@ import { RepoPanel, SyncButton } from '../components/RepoPanel'
 import { IaSettings } from '../components/IaSettings'
 import { ModeloImportModal, escolherModelo } from '../components/ModeloRoadmap'
 import { t as tr } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 const GROUPS: LibraryGroup[] = ['ativos', 'futuros', 'antigos']
 const GROUP_KEY = 'rickos:studyGroup'
@@ -83,20 +84,20 @@ export function EstudosDashboardPage(): React.ReactElement {
   }
 
   useEffect(() => {
-    load()
-    window.api.tasks.studyHours().then(setHours)
+    emSegundoPlano(load())
+    emSegundoPlano(window.api.tasks.studyHours().then(setHours))
     return window.api.estudos.onUpdated(() => load())
   }, [])
 
   useEffect(() => {
     if (minutes == null) return setTime(null)
-    window.api.estudos
+    emSegundoPlano(window.api.estudos
       .timeOptions(minutes, {
         category: timeFilter.category || null,
         language: timeFilter.language || null,
         topicId: timeFilter.topicId ? Number(timeFilter.topicId) : null
       })
-      .then(setTime)
+      .then(setTime))
   }, [minutes, timeFilter, lib])
 
   function pickGroup(g: LibraryGroup): void {
@@ -371,7 +372,7 @@ export function EstudosDashboardPage(): React.ReactElement {
       )}
 
       {iaOpen && <IaSettings onClose={() => setIaOpen(false)} />}
-      {repoOpen && <RepoPanel onClose={() => { setRepoOpen(false); load() }} />}
+      {repoOpen && <RepoPanel onClose={() => { setRepoOpen(false); emSegundoPlano(load()) }} />}
       {escolhendoModo && (
         <EscolhaModoEstudo
           onClose={() => setEscolhendoModo(false)}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ProjectSuggestion, ProjectSuggestionsResult } from '../../../types'
+import type { ProjectSuggestion, ProjectSuggestionsResult } from '../../../../shared/projetos'
 import '../suggestions.css'
 import { t as tr } from '../../../i18n'
 

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { EstadoChatgpt, MetaExecucaoChatgpt, ModeloChatgpt } from '../../../../shared/chatgpt'
-import { openExternal } from '../../../api/createApi'
+import { openExternal } from '../../links/publico'
 import { fmtNumber, t } from '../../../i18n'
+import { emSegundoPlano } from '../../../utils/segundoPlano'
 
 type Run = MetaExecucaoChatgpt & { texto: string }
 
@@ -35,8 +36,8 @@ export function ChatgptSection(): React.ReactElement {
   const [avisoVisto, setAvisoVisto] = useState(lerAviso)
 
   useEffect(() => {
-    window.api.chatgpt.estado().then(setEstado)
-    window.api.chatgpt.execucoes().then(setRuns)
+    emSegundoPlano(window.api.chatgpt.estado().then(setEstado))
+    emSegundoPlano(window.api.chatgpt.execucoes().then(setRuns))
     const a = window.api.chatgpt.onEstado(setEstado)
     const b = window.api.chatgpt.onRun((r) => setRuns((xs) => [r, ...xs.filter((x) => x.runId !== r.runId)]))
     const c = window.api.chatgpt.onDelta((d) => setRuns((xs) => xs.map((x) => (x.runId === d.runId ? { ...x, texto: x.texto + d.texto } : x))))

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { GithubIssue } from '../../../types'
+import type { GithubIssue } from '../../../../shared/projetos'
 
 export type BoardColumn = 'backlog' | 'in-progress' | 'blocked' | 'done'
 
