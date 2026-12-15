@@ -74,7 +74,7 @@ export async function deleteTag(id: number): Promise<void> {
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
 const TASK_WITH_TAG_SQL = `
-  SELECT t.id, t.title, t.tagId, t.secondaryTagId, t.startTime, t.endTime, t.studyNodeId,
+  SELECT t.id, t.title, t.tagId, t.secondaryTagId, t.startTime, t.endTime, t.studyNodeId, t.isAutonomousAI,
          COALESCE(t.projectId, tg.projectId) as projectId, pj.name as projectName, pj.color as projectColor,
          tg.name as tagName, tg.color as tagColor, tg.isProductive as tagIsProductive,
          stg.name as secondaryTagName, stg.color as secondaryTagColor,
@@ -146,7 +146,7 @@ export async function createTask(
     projectId
   ])
   const id = lastInsertId(db)
-  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId }
+  return { id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI: 0 }
 }
 
 /** Fusão de projetos (Projetos, na transação dela): tarefas cronometradas e tags do projeto `de` passam a `para`. */
@@ -177,7 +177,7 @@ export async function startTask(
       studyNodeId,
       projectId
     ])
-    return { id: lastInsertId(db), title, tagId, secondaryTagId, startTime, endTime: null, studyNodeId, projectId }
+    return { id: lastInsertId(db), title, tagId, secondaryTagId, startTime, endTime: null, studyNodeId, projectId, isAutonomousAI: 0 }
   })
 }
 
@@ -212,7 +212,7 @@ export async function updateTask(
     [title, tagId, secondaryTagId, startTime, endTime, id]
   )
   // studyNodeId e projectId ficam como estavam (o UPDATE não os toca) e voltam no retorno, que é um Task completo
-  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId FROM tasks WHERE id = ?', [id])!
+  return getOne<DbTask>(db, 'SELECT id, title, tagId, secondaryTagId, startTime, endTime, studyNodeId, projectId, isAutonomousAI FROM tasks WHERE id = ?', [id])!
 }
 
 export async function stopTask(id: number, endTime: string): Promise<void> {

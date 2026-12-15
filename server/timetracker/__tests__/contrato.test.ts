@@ -77,7 +77,8 @@ describe('time tracker · contrato', () => {
       startTime: '2026-02-04T09:30:00.000Z',
       endTime: '2026-02-04T10:00:00.000Z',
       studyNodeId: null,
-      projectId: p.id
+      projectId: p.id,
+      isAutonomousAI: 0
     })
   })
 })

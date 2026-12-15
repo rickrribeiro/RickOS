@@ -19,6 +19,8 @@ export interface Task {
   endTime: string | null
   studyNodeId: number | null
   projectId?: number | null
+  /** Modo de execução do intervalo: 1 = IA rodando sozinha (usuário afastado), 0 = trabalho ativo (padrão). */
+  isAutonomousAI: number
 }
 
 export interface TaskWithTag extends Task {

@@ -75,6 +75,22 @@
     "linhas": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
+  "dec_decisoes": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dec_eventos": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dec_resultados": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dec_sessoes": {
+    "linhas": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
   "ent_ai_queries": {
     "linhas": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -501,7 +517,7 @@
   },
   "tasks": {
     "linhas": 1,
-    "sha256": "e24a9ca67081092a15120c9a99b597a4dd6768c821563e2377eff7f9761dbfdd"
+    "sha256": "0438d2a159ba1a6df4616a9522d7266e45738c85e7d58eedf919f387a0a4706d"
   },
   "todos": {
     "linhas": 1,
