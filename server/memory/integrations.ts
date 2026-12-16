@@ -57,6 +57,19 @@ export function newsDigestContext(category: string, headlines: string[]): Promis
   return consume('news.digest', q(`notícias interesses ${category} ${headlines.join(' ')}`), 'priorizar as notícias do dia pelos interesses do usuário')
 }
 
+/**
+ * Radar IA & Tech (`news.radar`, só consumo, aprovado em 2026-12-16): chamado no SERVIDOR por
+ * `services/news.ts`. A consulta são as novidades mais bem pontuadas; o bloco vai ao prompt do
+ * Gemini e os títulos das memórias pontuam os candidatos localmente. Não há canal de produção.
+ */
+export function newsRadarContext(titles: string[]): Promise<ConsumerBlock> {
+  return consume(
+    'news.radar',
+    q(`tecnologias ferramentas projetos objetivos profissionais desenvolvimento ${titles.join(' ')}`),
+    'personalizar o radar de novidades de IA e tecnologia: o que o usuário usa, constrói e quer aprender'
+  )
+}
+
 function pedidoBriefing(p: unknown): PedidoBriefing {
   const o = (p ?? {}) as Record<string, unknown>
   const tipo = o.tipoEstudo === 'idioma' || o.tipoEstudo === 'outro' ? o.tipoEstudo : 'engenharia'

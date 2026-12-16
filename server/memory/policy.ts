@@ -201,6 +201,18 @@ export const MEMORY_POLICIES: readonly MemoryPolicy[] = deepFreeze([
     produce: { categories: ['interesses', 'objetivos', 'profissional', 'aprendizados'], maxSensitivity: 'NORMAL', maxSuggestionsPerRun: 5 }
   },
   {
+    // Aprovado em 2026-12-16 (SÓ consumir). O bloco SAI do app: vai ao Gemini (Google), nunca às
+    // fontes de busca. O radar não produz memórias nem registra cliques como evidência.
+    useCase: 'news.radar',
+    label: 'Radar IA & Tech',
+    module: 'home',
+    purpose: 'Personalizar a seleção, a classificação e as sugestões práticas do Radar IA & Tech (tecnologias, projetos, objetivos e ferramentas do usuário).',
+    internal: false,
+    approved: true,
+    consume: { categories: ['interesses', 'objetivos', 'profissional', 'aprendizados'], maxSensitivity: 'NORMAL', maxTokens: 500, maxItems: 14, instructions: false },
+    produce: false
+  },
+  {
     // Exceção explícita e localizada (aprovada pelo usuário em 2026-11-28): a memória só ajuda a
     // PREENCHER o briefing de um estudo guiado; nada vai às chamadas pedagógicas. O que o usuário
     // aprovar vira texto do perfil do estudo, que segue os contratos existentes.
