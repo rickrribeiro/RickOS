@@ -125,6 +125,8 @@ export interface DesktopBridge {
   notify: (title: string, body: string) => void
   /** Open a URL in the system browser. */
   openExternal: (url: string) => void
+  /** Selo do ícone do app (Dock no macOS); texto vazio limpa. */
+  setBadge?: (text: string) => void
   /** Captura de abas do Safari (Links, LK-308): só no app desktop do macOS. */
   safari?: {
     estado: () => Promise<ResultadoSafari<{ rodando: boolean; janelas: JanelaSafari[] }>>

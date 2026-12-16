@@ -18,6 +18,7 @@ const desktop = {
   },
   notify: (title: string, body: string) => ipcRenderer.send('desktop:notify', title, body),
   openExternal: (url: string) => ipcRenderer.send('desktop:openExternal', url),
+  setBadge: (text: string) => ipcRenderer.send('desktop:setBadge', text),
   /** Captura de abas do Safari (LK-308): só no app desktop do macOS (na web não existe). */
   safari:
     process.platform === 'darwin'

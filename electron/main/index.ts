@@ -137,6 +137,17 @@ ipcMain.on('desktop:notify', (e, title: unknown, body: unknown) => {
 ipcMain.on('desktop:openExternal', (e, url: unknown) => {
   if (daInterface(e)) abrirFora(url)
 })
+// Selo do ícone do app (Dock no macOS). Fora do macOS só há contador numérico: usa o número do texto, se houver.
+ipcMain.on('desktop:setBadge', (e, text: unknown) => {
+  if (!daInterface(e) || typeof text !== 'string') return
+  const selo = text.slice(0, 8)
+  try {
+    if (process.platform === 'darwin') app.dock?.setBadge(selo)
+    else app.setBadgeCount(Number.parseInt(selo.replace(/\D/g, ''), 10) || 0)
+  } catch {
+    // ignore
+  }
+})
 
 // Qualquer conteúdo web do app: sem <webview>, sem janelas novas (links vão para o navegador do sistema).
 app.on('web-contents-created', (_e, contents) => {
