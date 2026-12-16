@@ -25,5 +25,6 @@ it('importar server/index não abre o banco (recuperações de boot só em start
     assert.ok(!fs.existsSync(path.join(dir, 'timetracker.db')), 'nenhum arquivo de banco criado')
   } finally {
     process.off('unhandledRejection', h)
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 })
