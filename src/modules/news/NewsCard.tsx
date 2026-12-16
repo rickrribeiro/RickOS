@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import type { NewsDigest, NewsState } from '../../../shared/news'
+import { NEWS_RADAR_ID, type NewsDigest, type NewsState } from '../../../shared/news'
 import { localDateStr } from '../../utils/dates'
 import { openExternal } from '../links/publico'
 import './news.css'
 import { openSettings } from '../../store/settingsTabs'
 import { t as tr, getLocale } from '../../i18n'
+import { RadarSection } from './RadarSection'
+import { emSegundoPlano } from '../../utils/segundoPlano'
+
+/** Nome exibido da categoria (o radar é reservado e traduzido). */
+const catLabel = (c: string): string => (c === NEWS_RADAR_ID ? tr('misc.radar.nome') : c)
 
 const fmtWhen = (iso: string): string =>
   new Date(iso).toLocaleString(getLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -154,7 +159,7 @@ function NewsModal({
 
   async function addCategory(): Promise<void> {
     const name = newCat.trim()
-    if (!name) return
+    if (!name || name === NEWS_RADAR_ID) return
     if (config.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
       setNewCat('')
       return
@@ -185,15 +190,18 @@ function NewsModal({
   const groups = digest
     ? digest.categories.filter((g) => selected === '__all' || g.categoria === selected)
     : []
-  // Categorias a refazer: as que falharam + as cadastradas depois da última busca.
-  const pending = digest
-    ? config.categories.filter((c) => {
-        const g = digest.categories.find((x) => x.categoria === c)
-        return !g || !!g.error
-      })
-    : []
+  const hasRadar = config.categories.includes(NEWS_RADAR_ID)
+  const showRadar = hasRadar && (selected === '__all' || selected === NEWS_RADAR_ID)
+  // Categorias a refazer: as que falharam + as cadastradas depois da última busca (o radar conta à parte).
+  const pending = config.categories.filter((c) => {
+    if (c === NEWS_RADAR_ID) return !!digest && (!state.radar || !!state.radar.error)
+    if (!digest) return false
+    const g = digest.categories.find((x) => x.categoria === c)
+    return !g || !!g.error
+  })
   const fullBusy = busy && !retrying
   const countOf = (cat: string): number | null => {
+    if (cat === NEWS_RADAR_ID) return state.radar ? state.radar.itens.length : null
     const g = digest?.categories.find((x) => x.categoria === cat)
     return g ? g.topics.length : null
   }
@@ -221,11 +229,11 @@ function NewsModal({
                 onClick={() => setSelected(c)}
                 role="button"
               >
-                {c}
+                {catLabel(c)}
                 {n != null && <span className="news-pill-count">{n}</span>}
                 <button
                   className="news-pill-x"
-                  title={tr('misc.removerCategoria', { c })}
+                  title={tr('misc.removerCategoria', { c: catLabel(c) })}
                   disabled={busy}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -255,6 +263,16 @@ function NewsModal({
           <button type="submit" className="btn btn-secondary btn-sm" disabled={!newCat.trim()}>
             {tr('misc.adicionar')}
           </button>
+          {!hasRadar && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              title={tr('misc.radar.adicionarTitulo')}
+              onClick={() => emSegundoPlano(saveCategories([...config.categories, NEWS_RADAR_ID]))}
+            >
+              {tr('misc.radar.adicionar')}
+            </button>
+          )}
         </form>
 
         {(noKeyWarn || !config.hasGeminiKey) && (
@@ -277,7 +295,7 @@ function NewsModal({
               className="btn btn-secondary btn-sm"
               onClick={() => generate(pending)}
               disabled={busy}
-              title={tr('misc.refazSoORestoDo', { p0: pending.join(', ') })}
+              title={tr('misc.refazSoORestoDo', { p0: pending.map(catLabel).join(', ') })}
             >
               {retrying ? tr('misc.refazendo') : tr('misc.refazerSoAsQueFalharam', { count: pending.length })}
             </button>
@@ -306,7 +324,15 @@ function NewsModal({
               {tr('misc.coletandoOGoogleNoticiasE')}
             </div>
           )}
-          {!fullBusy && !digest && (
+          {!fullBusy && showRadar && (
+            <RadarSection
+              radar={state.radar}
+              busy={busy}
+              updating={!!retrying?.includes(NEWS_RADAR_ID)}
+              onRefresh={() => generate([NEWS_RADAR_ID])}
+            />
+          )}
+          {!fullBusy && !digest && selected !== NEWS_RADAR_ID && (
             <div className="empty-hint" style={{ padding: 24 }}>
               {tr('misc.cliqueEm')} <strong>{tr('misc.buscarNoticiasDiaAnterior2')}</strong> {tr('misc.paraGerarOPrimeiroResumo')}
             </div>
@@ -353,7 +379,7 @@ function NewsModal({
                 ))}
               </div>
             ))}
-          {!fullBusy && digest && selected !== '__all' && groups.length === 0 && (
+          {!fullBusy && digest && selected !== '__all' && selected !== NEWS_RADAR_ID && groups.length === 0 && (
             <div className="empty-hint" style={{ padding: 24 }}>
               {retrying?.includes(selected) ? (
                 tr('misc.buscandoEstaCategoria')

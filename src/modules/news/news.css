@@ -178,9 +178,112 @@
   font-weight: 600;
 }
 
+/* 🚀 Radar IA & Tech */
+.radar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.radar-refresh {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.radar-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: -4px 0 8px;
+}
+.radar-destaque {
+  border: 1px solid var(--success);
+  border-radius: var(--radius-md, 8px);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--success-dim, transparent);
+}
+.radar-destaque-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--success);
+  margin-bottom: 4px;
+}
+.radar-item {
+  padding: 10px 0 10px 10px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+}
+.radar-item:last-of-type {
+  border-bottom: none;
+}
+.radar-rec-agora {
+  border-left-color: var(--success);
+}
+.radar-rec-acompanhar {
+  border-left-color: var(--warning);
+}
+.radar-rec-explorar {
+  border-left-color: var(--accent);
+}
+.radar-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+.radar-rec {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.radar-temas {
+  font-size: 11px;
+  color: var(--accent);
+  margin-top: 2px;
+}
+.radar-linha {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.radar-original {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.radar-detalhes > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.radar-foot {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.radar-metricas {
+  overflow-wrap: anywhere;
+}
+.radar-fontes {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.radar-fontes > summary {
+  cursor: pointer;
+}
+
 @media (max-width: 640px) {
   .news-modal {
     width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
+  }
+  .news-add {
+    flex-wrap: wrap;
+  }
+  .radar-item {
+    padding-left: 8px;
   }
 }
