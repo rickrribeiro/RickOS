@@ -7,31 +7,44 @@
  * • consome: `newsDigestContext` (memory/publico.ts → integrations.ts) entra no prompt do Gemini para priorizar;
  * • produz: as notícias abertas em "Ler mais" ficam em `news_reads` e viram evidência do canal
  *   `memory:produceNews`, só quando o usuário clica em "Sugerir memórias".
+ *
+ * 🚀 Radar IA & Tech: categoria reservada (`NEWS_RADAR_ID`) com janela própria de 7 dias, guardada à
+ * parte em `news_radar`. Coleta/ranking/validação em `newsRadar.ts`; aqui só a chamada ao Gemini
+ * (`noticias.radar`) e a persistência. Memória: caso de uso `news.radar`, SÓ consumo (2026-12-16);
+ * o radar não registra cliques nem entra na evidência de `memory:produceNews`.
  */
 import { GoogleGenAI, Type } from '@google/genai'
 import { getSetting, setSetting } from '../configuracoes'
 import { decodeSecret } from './secrets'
 import { broadcast } from '../events'
-import { newsDigestContext } from '../memory/publico'
+import { newsDigestContext, newsRadarContext } from '../memory/publico'
 import {
   NEWS_DEFAULT_CATEGORIES,
+  NEWS_RADAR_ID,
   type NewsCategoryDigest,
   type NewsConfig,
   type NewsDigest,
   type NewsRadar,
   type NewsState,
-  type NewsTopic
+  type NewsTopic,
+  RADAR_RECOMENDACOES,
+  RADAR_TIPOS
 } from '../../shared/news'
 import { tt } from '../i18n'
 import { MODELO_NOTICIAS } from '../../shared/prompts/noticias/resumoCategoria'
 import { montarChamada } from '../ia/gateway'
 import { rssItems, xmlTag } from './rss'
+import { chaveUrl, montarRadar } from './newsRadar'
 
 export const GEMINI_KEY_SETTING = 'gemini_api_key'
 const CATEGORIES_SETTING = 'news_categories'
 const DIGEST_SETTING = 'news_digest'
 /** Último Radar IA & Tech: guardado à parte do resumo (janela própria; atualiza sozinho). */
 const RADAR_SETTING = 'news_radar'
+/** Radar já oferecido uma vez às listas de categorias salvas antes dele (depois disso, remover vale). */
+const RADAR_SEEDED_SETTING = 'news_radar_seeded'
+/** URLs mostradas pelo radar nos últimos dias: caem no ranking de outro dia (não somem). */
+const RADAR_SEEN_SETTING = 'news_radar_vistos'
 /** Notícias abertas em "Ler mais" (últimas MAX_READS), evidência para sugerir memórias. */
 const READS_SETTING = 'news_reads'
 const MAX_READS = 60
@@ -59,14 +72,23 @@ async function geminiKey(): Promise<string | null> {
 
 export async function getNewsCategories(): Promise<string[]> {
   const raw = await getSetting(CATEGORIES_SETTING)
-  if (!raw) return [...NEWS_DEFAULT_CATEGORIES]
+  if (!raw) return [...NEWS_DEFAULT_CATEGORIES, NEWS_RADAR_ID]
   try {
     const list = JSON.parse(raw)
-    if (Array.isArray(list)) return list.filter((c): c is string => typeof c === 'string' && !!c.trim())
+    if (Array.isArray(list)) {
+      const clean = list.filter((c): c is string => typeof c === 'string' && !!c.trim())
+      // lista salva antes do radar: ele entra uma vez; se o usuário remover, continua removido
+      if (!(await getSetting(RADAR_SEEDED_SETTING))) {
+        if (!clean.includes(NEWS_RADAR_ID)) clean.push(NEWS_RADAR_ID)
+        await setSetting(CATEGORIES_SETTING, JSON.stringify(clean))
+        await setSetting(RADAR_SEEDED_SETTING, '1')
+      }
+      return clean
+    }
   } catch {
     // setting corrompida: volta ao padrão
   }
-  return [...NEWS_DEFAULT_CATEGORIES]
+  return [...NEWS_DEFAULT_CATEGORIES, NEWS_RADAR_ID]
 }
 
 export async function setNewsCategories(list: string[]): Promise<string[]> {
@@ -79,6 +101,7 @@ export async function setNewsCategories(list: string[]): Promise<string[]> {
     clean.push(name)
   }
   await setSetting(CATEGORIES_SETTING, JSON.stringify(clean))
+  await setSetting(RADAR_SEEDED_SETTING, '1')
   broadcast('news:updated', { kind: 'categories' })
   return clean
 }
@@ -152,7 +175,8 @@ export async function markNewsRead(url: string): Promise<number> {
 
 /** Texto-evidência para `memory:produceNews`: categorias personalizadas + notícias que o usuário abriu. */
 export async function newsReadingEvidence(): Promise<string> {
-  const custom = (await getNewsCategories()).filter((c) => !NEWS_DEFAULT_CATEGORIES.includes(c))
+  // o radar não é evidência de interesse (decisão do usuário, 2026-12-16)
+  const custom = (await getNewsCategories()).filter((c) => !NEWS_DEFAULT_CATEGORIES.includes(c) && c !== NEWS_RADAR_ID)
   const reads = await getReads()
   if (!reads.length && !custom.length) {
     throw new Error(tt('services.abraAlgumasNoticiasEmLer'))
@@ -289,9 +313,101 @@ async function summarize(
   return out.slice(0, MAX_TOPICS_PER_CATEGORY)
 }
 
+// ─── 🚀 Radar IA & Tech ───────────────────────────────────────────────────────
+
+const RADAR_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    itens: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          indice: { type: Type.INTEGER, description: 'Número [n] da novidade na lista enviada' },
+          tipo: { type: Type.STRING, enum: [...RADAR_TIPOS] },
+          recomendacao: { type: Type.STRING, enum: [...RADAR_RECOMENDACOES] },
+          titulo: { type: Type.STRING },
+          temas: { type: Type.ARRAY, items: { type: Type.STRING } },
+          resumo: { type: Type.STRING },
+          por_que_importa: { type: Type.STRING },
+          como_aproveitar: { type: Type.STRING },
+          experimento: { type: Type.STRING },
+          justificativa: { type: Type.STRING }
+        },
+        required: ['indice', 'tipo', 'recomendacao', 'titulo', 'temas', 'resumo', 'por_que_importa', 'como_aproveitar', 'experimento', 'justificativa'],
+        propertyOrdering: ['indice', 'tipo', 'recomendacao', 'titulo', 'temas', 'resumo', 'por_que_importa', 'como_aproveitar', 'experimento', 'justificativa']
+      }
+    }
+  },
+  required: ['itens']
+}
+
+interface Visto {
+  k: string
+  d: string
+}
+
+async function getVistos(): Promise<Visto[]> {
+  try {
+    const list = JSON.parse((await getSetting(RADAR_SEEN_SETTING)) || '[]')
+    return Array.isArray(list) ? list.filter((v): v is Visto => typeof v?.k === 'string' && typeof v?.d === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Atualiza o radar e o SALVA (`news_radar`). Falhou: mantém os itens da última atualização boa e
+ * grava só o erro, para o modal mostrar "falhou · tentar de novo" sem perder o que havia.
+ */
+async function gerarRadar(ai: GoogleGenAI, gemini: <T>(fn: () => Promise<T>) => Promise<T>, tzOffsetMin: number): Promise<void> {
+  const agora = new Date()
+  const hoje = localDay(agora, tzOffsetMin)
+  const anterior = await getNewsRadar()
+  let modelo = MODEL
+  try {
+    const vistos = await getVistos()
+    const radar = await montarRadar({
+      agora,
+      tzOffsetMin,
+      buscar: (url, init) => fetch(url, init),
+      model: MODEL,
+      vistos: new Set(vistos.filter((v) => v.d !== hoje).map((v) => v.k)),
+      memoria: async (titulos) => {
+        const c = await newsRadarContext(titulos)
+        return c.allowed && c.block ? { block: c.block, titulos: c.items.map((i) => i.title) } : { block: '', titulos: [] }
+      },
+      executarIa: async (params) => {
+        // prompt (padrão ou sobrescrito) e modelo vêm do gateway; o Gemini é chamado aqui pelo schema de resposta
+        const chamada = await montarChamada('noticias.radar', params)
+        modelo = chamada.modelo || MODEL
+        const res = await gemini(() =>
+          withRetry(() =>
+            ai.models.generateContent({
+              model: modelo,
+              contents: chamada.prompt,
+              config: { responseMimeType: 'application/json', responseSchema: RADAR_SCHEMA, temperature: 0.4 }
+            })
+          )
+        )
+        return res.text ?? ''
+      }
+    })
+    await setSetting(RADAR_SETTING, JSON.stringify({ ...radar, model: modelo }))
+    const novos = radar.itens.map((it) => ({ k: chaveUrl(it.links[0]?.url ?? ''), d: hoje }))
+    const limite = localDay(new Date(agora.getTime() - 8 * 86_400_000), tzOffsetMin)
+    const mantidos = vistos.filter((v) => v.d >= limite && !novos.some((n) => n.k === v.k))
+    await setSetting(RADAR_SEEN_SETTING, JSON.stringify([...novos, ...mantidos].slice(0, 300)))
+  } catch (e) {
+    const error = friendlyError(e)
+    const base: NewsRadar = anterior ?? { generatedAt: agora.toISOString(), desde: agora.toISOString(), model: modelo, itens: [], destaque: null, coletados: 0, candidatos: 0, fontes: [] }
+    await setSetting(RADAR_SETTING, JSON.stringify({ ...base, error }))
+  }
+}
+
 // ─── Busca completa ───────────────────────────────────────────────────────────
 
-let running: Promise<NewsDigest> | null = null
+let running: Promise<NewsDigest | null> | null = null
 /** O que está rodando agora e o erro da última busca: entram no `news:state` para o card/modal acompanharem a busca em segundo plano. */
 let runInfo: NewsState['generating'] = null
 let lastError: string | null = null
@@ -338,7 +454,7 @@ function limiter(limit: number): <T>(fn: () => Promise<T>) => Promise<T> {
  * `targetDate`/`tzOffsetMin` vêm do cliente (o "ontem" é o do usuário, não o do servidor).
  * `only`: refaz só essas categorias (ex.: as que falharam) e mantém o resto do resumo salvo.
  */
-export function generateNewsDigest(targetDate: string, tzOffsetMin: number, only?: string[]): Promise<NewsDigest> {
+export function generateNewsDigest(targetDate: string, tzOffsetMin: number, only?: string[]): Promise<NewsDigest | null> {
   if (running) return running
   runInfo = { only: Array.isArray(only) && only.length ? only : null, startedAt: new Date().toISOString() }
   lastError = null
@@ -352,17 +468,21 @@ export function generateNewsDigest(targetDate: string, tzOffsetMin: number, only
 
     const previous = await getNewsDigest()
     const partial = Array.isArray(only) && only.length > 0
-    if (partial && previous?.targetDate !== targetDate) throw new Error('O resumo salvo é de outro dia: busque todas as categorias de novo.')
     const targets = partial ? categories.filter((c) => only!.includes(c)) : categories
     if (!targets.length) throw new Error('Nenhuma das categorias pedidas está cadastrada.')
+    // o radar tem janela própria: atualizar só ele não depende do dia do resumo salvo
+    const withRadar = targets.includes(NEWS_RADAR_ID)
+    const regular = targets.filter((c) => c !== NEWS_RADAR_ID)
+    if (partial && regular.length && previous?.targetDate !== targetDate) throw new Error('O resumo salvo é de outro dia: busque todas as categorias de novo.')
 
     // A SDK 3.x usa `v1` por padrão; JSON mode (`responseSchema`) só existe na `v1beta`.
     const ai = new GoogleGenAI({ apiKey: key, apiVersion: 'v1beta' })
     const offset = Number.isFinite(tzOffsetMin) ? tzOffsetMin : 0
     const gemini = limiter(GEMINI_CONCURRENCY)
+    const radar = withRadar ? gerarRadar(ai, gemini, offset) : Promise.resolve()
 
     const fresh = await Promise.all(
-      targets.map(async (categoria): Promise<NewsCategoryDigest> => {
+      regular.map(async (categoria): Promise<NewsCategoryDigest> => {
         let items: FeedItem[] = []
         try {
           items = await collect(categoria, targetDate, offset)
@@ -375,13 +495,15 @@ export function generateNewsDigest(targetDate: string, tzOffsetMin: number, only
         }
       })
     )
+    await radar
+    if (!regular.length) return previous
     // Busca completa que falhou inteira não apaga o resumo anterior.
     if (!partial && fresh.every((r) => r.error)) throw new Error(fresh[0].error)
 
     const byName = new Map<string, NewsCategoryDigest>()
     if (partial) for (const c of previous!.categories) byName.set(c.categoria, c)
     for (const c of fresh) byName.set(c.categoria, c)
-    const merged = categories.map((c) => byName.get(c)).filter((c): c is NewsCategoryDigest => !!c)
+    const merged = categories.filter((c) => c !== NEWS_RADAR_ID).map((c) => byName.get(c)).filter((c): c is NewsCategoryDigest => !!c)
 
     const digest: NewsDigest = { generatedAt: new Date().toISOString(), targetDate, model: MODEL, categories: merged }
     await setSetting(DIGEST_SETTING, JSON.stringify(digest))

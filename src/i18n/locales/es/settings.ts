@@ -426,6 +426,7 @@ export const settings = {
   'settings.iaChamada.crm.retomarContato': 'Retomar contacto',
   'settings.iaChamada.financas.sugerirRegras': 'Sugerir reglas de categorización',
   'settings.iaChamada.noticias.resumo': 'Resumen diario de noticias',
+  'settings.iaChamada.noticias.radar': 'Radar IA & Tech (novedades de IA, agentes, ingeniería y juegos)',
   'settings.iaChamada.entretenimento.radar': 'Radar de novedades (episodios, capítulos, continuaciones)',
   'settings.iaChamada.links.classificar': 'Sugerir clasificación de enlaces (finalidad, categoría, etiquetas)',
   'settings.iaChamada.links.enriquecer': 'Resumir enlaces (resumen, conceptos y palabras clave)',

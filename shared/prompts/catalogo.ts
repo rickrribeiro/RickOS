@@ -49,6 +49,7 @@ import { memoriaBriefingEstudo } from './memoria/briefingEstudo'
 import { mensagensResumo } from './mensagens/resumo'
 import { mensagensSugerir } from './mensagens/sugerirRespostas'
 import { noticiasResumo } from './noticias/resumoCategoria'
+import { noticiasRadar } from './noticias/radar'
 import { entretenimentoRadar } from './entretenimento/radar'
 import { linksClassificar } from './links/classificar'
 import { linksEnriquecer } from './links/enriquecer'
@@ -145,6 +146,7 @@ export const DEFINICOES = {
   'crm.retomarContato': crmRetomarContato,
   'financas.sugerirRegras': financasSugerirRegras,
   'noticias.resumo': noticiasResumo,
+  'noticias.radar': noticiasRadar,
   'entretenimento.radar': entretenimentoRadar,
   'links.classificar': linksClassificar,
   'links.enriquecer': linksEnriquecer,

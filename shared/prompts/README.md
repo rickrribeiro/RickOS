@@ -95,6 +95,7 @@ Produção mantém **uma versão vigente por finalidade**; candidatas são desen
 | `resumo.ts` | Resumir trecho da conversa | `server/chats/ai.ts` |
 | **noticias/** | | |
 | `resumoCategoria.ts` | Resumo diário de notícias por categoria (Gemini)* | `server/services/news.ts` |
+| `radar.ts` | 🚀 Radar IA & Tech: escolhe e analisa novidades por índice (Gemini)* | `server/services/news.ts` |
 | **passagens/** | | |
 | `criarMonitor.ts` | Pedido em linguagem natural → configuração do monitor | `server/flights/ai.ts` |
 | `importarAlerta.ts` | Texto de alerta/e-mail → ofertas | `server/flights/ai.ts` |
