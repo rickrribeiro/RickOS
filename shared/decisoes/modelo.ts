@@ -125,12 +125,16 @@ export interface EstadoObservado {
 export const ESTADO_INICIAL: EstadoObservado = { estado: 'desconhecido', estadoEm: null, subagentesAtivos: 0 }
 
 const TERMINAIS_DE_TURNO: ReadonlySet<EstadoDaSessao> = new Set(['falhou', 'interrompida'])
+/** Turno aberto: a sessão que termina aqui foi cortada no meio (Ctrl+C no `-p`/`exec`, processo morto). */
+const TURNO_ABERTO: ReadonlySet<EstadoDaSessao> = new Set(['executando', 'aguardando-interacao'])
 
 /**
  * Aplica um evento (já deduplicado) ao estado. Puro e determinístico:
  *   - evento atrasado (mais antigo que o último aplicado) não muda o estado (contagens de subagente, sim);
  *   - fim de turno deixa a sessão OCIOSA, não concluída;
  *   - fim de sessão depois de falha/interrupção preserva a falha/interrupção (interromper não vira sucesso);
+ *   - fim de sessão com turno aberto vira interrupção: Claude Code (`-p`) e Codex (`exec`) cortados por sinal
+ *     mandam só `SessionEnd`, sem `Stop` (payload real, 2026-12-16);
  *   - tipo desconhecido não muda nada.
  */
 export function aplicarEvento(atual: EstadoObservado, ev: Pick<EnvelopeDeEvento, 'tipo' | 'em'>): { estado: EstadoObservado; mudou: boolean; atrasado: boolean } {
@@ -162,7 +166,7 @@ function proximoEstado(atual: EstadoDaSessao, tipo: string): EstadoDaSessao | nu
     case 'turno.interrompido':
       return 'interrompida'
     case 'sessao.fim':
-      return TERMINAIS_DE_TURNO.has(atual) ? atual : 'concluida'
+      return TERMINAIS_DE_TURNO.has(atual) ? atual : TURNO_ABERTO.has(atual) ? 'interrompida' : 'concluida'
     default:
       return null
   }

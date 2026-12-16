@@ -1,8 +1,8 @@
 /**
  * Telemetria de agentes: vocabulário NEUTRO de plataforma (motores, fontes, origens, tipos de evento) e o adaptador
  * do `codex exec --json`, usados pela plataforma de IA (server/ia/telemetria.ts, motores/codex.ts) e pela Central de
- * Decisões (shared/decisoes/). Sem regra de domínio. Proveniência dos mapeamentos: DERIVADOS DA DOCUMENTAÇÃO, NÃO
- * VALIDADOS (scripts/decisoes/capturar-payloads.mjs).
+ * Decisões (shared/decisoes/). Sem regra de domínio. Proveniência do `codex exec --json`: thread.started, turn.started
+ * e turn.completed conferidos com a saída real (Codex CLI 0.177, 2026-12-16); turn.failed/error, só pela documentação.
  */
 
 export const MOTORES = ['claude', 'codex'] as const
@@ -45,6 +45,7 @@ export interface MapeamentoDeEvento {
 }
 
 const naoValidado = (tipo: TipoDeEvento): MapeamentoDeEvento => ({ tipo, validado: false })
+const validado = (tipo: TipoDeEvento): MapeamentoDeEvento => ({ tipo, validado: true })
 
 /**
  * `codex exec --json` (execuções gerenciadas): uma linha JSONL por evento. Só o TIPO e o id da thread são lidos;
@@ -55,11 +56,11 @@ export function eventoDoCodexExec(linha: unknown): (MapeamentoDeEvento & { threa
   const e = linha as { type?: unknown; thread_id?: unknown }
   switch (e.type) {
     case 'thread.started':
-      return typeof e.thread_id === 'string' ? { ...naoValidado('sessao.inicio'), thread: e.thread_id } : naoValidado('sessao.inicio')
+      return typeof e.thread_id === 'string' ? { ...validado('sessao.inicio'), thread: e.thread_id } : validado('sessao.inicio')
     case 'turn.started':
-      return naoValidado('turno.inicio')
+      return validado('turno.inicio')
     case 'turn.completed':
-      return naoValidado('turno.fim')
+      return validado('turno.fim')
     case 'turn.failed':
     case 'error':
       return naoValidado('turno.falhou')
