@@ -136,6 +136,12 @@ describe('arquitetura · manifestos e registro de módulos', () => {
     assert.deepEqual(navegacaoInvalida(ler('src/navigation.ts'), manifestos), [])
   })
 
+  it('Automações fica no grupo IA, uma vez só (saiu de Organização; a página continua `automations`)', () => {
+    const itens = noDisco('src/modules').flatMap((f) => [...ler(f).matchAll(/\{ grupo: '([^']+)', pagina: 'automations'/g)].map((m) => m[1]))
+    assert.deepEqual(itens, ['IA'])
+    assert.ok(!/id: 'automations'/.test(ler('src/navigation.ts')), 'Automações não entra na sidebar base')
+  })
+
   it('a checagem de navegação pega grupo e âncora inexistentes (e aceita âncora de outro manifesto)', () => {
     const nav = "{ key: 'G', items: [{ id: 'a' }] }"
     const m = {
