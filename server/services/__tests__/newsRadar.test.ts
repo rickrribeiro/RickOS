@@ -183,6 +183,22 @@ describe('Radar IA & Tech: normalização e pré-filtro', () => {
     assert.equal(r[0].publicadoEm, horasAtras(30), 'data = publicação mais antiga')
   })
 
+  it('variantes do mesmo modelo (GGUF, uncensored) viram um item só', () => {
+    const base = { descricao: '', tipoFonte: 'modelo' as const, _ordem: 0, publicadoEm: horasAtras(5), ativoEm: horasAtras(5), metricas: [], fontes: ['Hugging Face'] }
+    const r = deduplicar([
+      { ...base, titulo: 'acme-lab/Nimbus-2.1-Flash-30B', url: 'https://huggingface.co/acme-lab/Nimbus-2.1-Flash-30B', links: [{ tipo: 'huggingface', url: 'https://huggingface.co/acme-lab/Nimbus-2.1-Flash-30B' }] },
+      { ...base, titulo: 'quant-co/Nimbus-2.1-Flash-30B-GGUF', url: 'https://huggingface.co/quant-co/Nimbus-2.1-Flash-30B-GGUF', links: [{ tipo: 'huggingface', url: 'https://huggingface.co/quant-co/Nimbus-2.1-Flash-30B-GGUF' }] }
+    ])
+    assert.equal(r.length, 1)
+    assert.equal(r[0].titulo, 'acme-lab/Nimbus-2.1-Flash-30B')
+  })
+
+  it('história de cliente em blog oficial ("How Empresa uses…") cai no ranking', () => {
+    const caso = pontuar(cand('How Examplecorp uses agents to review code', { tipoFonte: 'oficial' }), AGORA, [], new Set())
+    const novo = pontuar(cand('Introducing an agents SDK to review code', { tipoFonte: 'oficial' }), AGORA, [], new Set())
+    assert.ok(caso.pontos < novo.pontos)
+  })
+
   it('pontua tema e recência acima de finanças; já visto cai; memória sobe', () => {
     const agente = pontuar(cand('New MCP server for coding agents'), AGORA, [], new Set())
     const grana = pontuar(cand('AI startup raises funding round'), AGORA, [], new Set())

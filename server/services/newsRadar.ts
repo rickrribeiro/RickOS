@@ -320,7 +320,13 @@ export function chaveUrl(url: string): string {
 
 const VAZIAS = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'for', 'to', 'in', 'on', 'with', 'is', 'are', 'by', 'from', 'your', 'new', 'de', 'da', 'do', 'e', 'o', 'os', 'as', 'um', 'uma', 'para', 'com', 'em', 'no', 'na'])
 
+/** Sufixos de variantes do mesmo modelo (quantização, formato, versão sem filtro). */
+const VARIANTES = /^(gguf|awq|gptq|mlx|exl2|onnx|fp8|fp16|bf16|int4|int8|\d+bit|q\d\w*|uncensored|abliterated|gsq|rco|instruct|it)$/
+
 function palavras(titulo: string): Set<string> {
+  // "dono/nome" (GitHub, Hugging Face): compara só o nome, sem o dono e sem sufixos de variante
+  const repo = titulo.match(/^[\w.-]+\/([\w.-]+)$/)
+  if (repo) return new Set(repo[1].toLowerCase().split(/[-_]+/).filter((w) => w && !VARIANTES.test(w)))
   return new Set(
     titulo
       .toLowerCase()
@@ -383,6 +389,9 @@ const TEMAS: { id: string; peso: number; re: RegExp }[] = [
 /** Assuntos sem aplicação técnica (finanças, política, processos, boatos): caem bastante no ranking. */
 const RUIDO = /\b(raises?|raised|funding|series [a-e]|valuation|ipo|stocks?|shares|earnings|revenue|lawsuits?|sues|sued|court|layoffs?|acqui(res|red|sition)|rumou?rs?|leak(ed|s)?|congress|senate|regulat\w*|investimento|a[cç][oõ]es|processo judicial|demiss\w*)\b/i
 
+/** "How Empresa uses/turns/keeps…": história de cliente em blog oficial, quase sempre marketing. */
+const CASO_DE_CLIENTE = /^[Hh]ow [A-Z][\w&.'-]*(?: [A-Z][\w&.'-]*){0,2} (?:uses?|used|turns?|lets|keeps|helps|built|builds|scales?|cut|cuts|saves?|is using|accelerates?)\b/
+
 const TRACAO: Record<RadarMetrica['tipo'], number> = { pontos: 1500, estrelas: 8000, curtidas: 2000, downloads: 1_000_000, comentarios: 1000 }
 const CONFIABILIDADE: Record<TipoFonte, number> = { oficial: 1, modelo: 0.8, comunidade: 0.7, repositorio: 0.6, imprensa: 0.55 }
 
@@ -405,8 +414,8 @@ function tracaoDe(c: Candidato): number {
     t = Math.max(t, Math.min(1, Math.log10(m.valor + 1) / Math.log10(TRACAO[m.tipo])))
   }
   // fontes oficiais não publicam métrica; mais de uma fonte falando do mesmo assunto também é tração
-  if (c.tipoFonte === 'oficial') t = Math.max(t, 0.5)
-  return Math.min(1, t + 0.15 * (c.fontes.length - 1))
+  if (c.tipoFonte === 'oficial') t = Math.max(t, 0.35)
+  return Math.min(1, t + 0.25 * (c.fontes.length - 1))
 }
 
 /** Termos (≥ 5 letras) das memórias usadas, para pontuar sem IA o que combina com o usuário. */
@@ -423,8 +432,9 @@ export function pontuar(c: Candidato, agora: Date, termos: string[], vistos: Set
   const horas = (agora.getTime() - new Date(c.ativoEm).getTime()) / 3_600_000
   const baixo = texto.toLowerCase()
   const memoria = Math.min(0.3, termos.filter((w) => baixo.includes(w)).length * 0.15)
-  let pontos = 0.3 * relevancia + 0.25 * recencia(horas) + 0.25 * tracao + 0.1 * CONFIABILIDADE[c.tipoFonte] + memoria
+  let pontos = 0.25 * relevancia + 0.25 * recencia(horas) + 0.35 * tracao + 0.1 * CONFIABILIDADE[c.tipoFonte] + memoria
   if (RUIDO.test(texto)) pontos *= 0.4
+  else if (CASO_DE_CLIENTE.test(c.titulo)) pontos *= 0.7
   if (vistos.has(c.chave)) pontos *= 0.5
   return { ...c, pontos, relevancia, tracao }
 }
