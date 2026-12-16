@@ -27,8 +27,28 @@ export type MotorCli = 'claude' | 'codex'
 /** Lugares comuns dos CLIs além do PATH do processo (apps de interface gráfica herdam um PATH curto). */
 export function buildPath(): string {
   const home = os.homedir()
-  const extra = ['/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', path.join(home, '.claude', 'local'), path.join(home, '.npm-global', 'bin'), path.join(home, '.local', 'bin')]
+  const extra = ['/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', path.join(home, '.claude', 'local'), path.join(home, '.npm-global', 'bin'), path.join(home, '.local', 'bin'), ...binsDoNvm(home)]
   return [process.env.PATH || '', ...extra].join(path.delimiter)
+}
+
+/**
+ * `bin/` de cada Node do nvm, da versão mais nova para a mais antiga. O Stable roda por LaunchAgent, sem o PATH do
+ * terminal: um CLI instalado com `npm i -g` (o `codex`, por exemplo) só fica nessas pastas.
+ */
+function binsDoNvm(home: string): string[] {
+  const base = path.join(process.env.NVM_DIR || path.join(home, '.nvm'), 'versions', 'node')
+  let versoes: string[]
+  try {
+    versoes = fs.readdirSync(base).filter((v) => /^v\d+\.\d+\.\d+$/.test(v))
+  } catch {
+    return []
+  }
+  const num = (v: string): number[] => v.slice(1).split('.').map(Number)
+  versoes.sort((a, b) => {
+    const [x, y] = [num(a), num(b)]
+    return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]
+  })
+  return versoes.map((v) => path.join(base, v, 'bin'))
 }
 
 export class ErroDeCli extends Error {
