@@ -2,6 +2,7 @@ import fs from 'fs'
 import { recordAiUsage } from '../ia/uso'
 import { tt } from '../i18n'
 import { ambienteDoAgente, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
+import { exigirIaLigada } from '../ia/interruptor'
 import { FalhaDePrograma, iniciarPrograma } from '../processos'
 
 const TIMEOUT_MS = 120_000
@@ -295,6 +296,7 @@ async function attempt(prog: { programa: string; env: Record<string, string> }, 
  */
 export async function runClaude(prompt: string, command = 'claude', opts: RunOptions = {}): Promise<string> {
   if (!prompt.trim()) throw new Error('Prompt vazio.')
+  await exigirIaLigada()
   const prog = await resolverCli('claude', command)
 
   if (opts.usage && !opts.onUsage) {

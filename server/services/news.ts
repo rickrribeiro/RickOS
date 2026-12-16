@@ -33,6 +33,7 @@ import {
 import { tt } from '../i18n'
 import { MODELO_NOTICIAS } from '../../shared/prompts/noticias/resumoCategoria'
 import { montarChamada } from '../ia/gateway'
+import { exigirIaLigada } from '../ia/interruptor'
 import { rssItems, xmlTag } from './rss'
 import { chaveUrl, montarRadar } from './newsRadar'
 
@@ -476,6 +477,7 @@ export function generateNewsDigest(targetDate: string, tzOffsetMin: number, only
     if (partial && regular.length && previous?.targetDate !== targetDate) throw new Error('O resumo salvo é de outro dia: busque todas as categorias de novo.')
 
     // A SDK 3.x usa `v1` por padrão; JSON mode (`responseSchema`) só existe na `v1beta`.
+    await exigirIaLigada()
     const ai = new GoogleGenAI({ apiKey: key, apiVersion: 'v1beta' })
     const offset = Number.isFinite(tzOffsetMin) ? tzOffsetMin : 0
     const gemini = limiter(GEMINI_CONCURRENCY)

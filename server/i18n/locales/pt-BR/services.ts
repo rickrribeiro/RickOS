@@ -91,6 +91,7 @@ export const services = {
   'services.alert.notTriaged': 'Ainda não passou pela triagem',
   'services.comandoNaoConfirmado': "O comando \"{comando}\" não foi confirmado neste computador. Abra Configurações → IA (ou o projeto/conversa) NO COMPUTADOR onde o rickOS roda e salve o comando de novo; um valor gravado de fora não é usado.",
   'services.comandoRecusado': "Comando \"{comando}\" recusado: use o nome de um executável (ex.: claude, codex) ou o caminho absoluto de um executável seu, fora da pasta de dados do rickOS.",
+  'services.iaDesligada': "A IA está desligada (Configurações → IA → Interruptor global). Ligue-a para usar este recurso.",
   'services.comandoNaoEncontrado': "Comando \"{comando}\" não encontrado. Sem shell interativo, aliases não são resolvidos: use o executável (claude/codex) e, para outra conta do Claude, a pasta ~/.claude-<nome> (o comando claude-<nome> passa a usá-la).",
   'services.pastaDeConfigRecusada': "Pasta de configuração do Claude recusada: use ~/.claude ou ~/.claude-<nome>, existente e sua.",
   'services.ferramentasNaoConfirmadas': "As ferramentas liberadas sem perguntar não foram confirmadas neste computador; usando o padrão. Salve-as de novo em Configurações → IA neste computador.",

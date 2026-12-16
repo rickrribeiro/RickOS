@@ -10,6 +10,7 @@ import { escritasIndependentes } from '../database/autocommit'
 import { emitirTelemetria } from '../ia/telemetria'
 import { usageFromResult, type ResultEvent } from '../services/claude'
 import { ambienteDoAgente, pastaDeConfigDoClaude, resolverCli } from '../ia/cliDoAgente'
+import { exigirIaLigada } from '../ia/interruptor'
 import { confirmadoLocalmente } from '../confirmacaoLocal'
 import { chamadaRemota } from '../seguranca'
 import { FalhaDePrograma, iniciarPrograma, type ProcessoIniciado } from '../processos'
@@ -415,6 +416,7 @@ async function startTurn(conversationId: string, message: AiQueuedMessage): Prom
       ...(conv.forkFrom && !conv.sessionId ? ['--resume', conv.forkFrom, '--fork-session'] : conv.sessionId ? ['--resume', conv.sessionId] : []),
       ...(system.trim() ? ['--append-system-prompt', system] : [])
     ]
+    await exigirIaLigada()
     const prog = await resolverCli('claude', command)
     const config = isDefaultConfigDir(conv.configDir) ? prog.env.CLAUDE_CONFIG_DIR : pastaDeConfigDoClaude(conv.configDir)
     const env = ambienteDoAgente('claude', config ? { ...prog.env, CLAUDE_CONFIG_DIR: config } : prog.env)

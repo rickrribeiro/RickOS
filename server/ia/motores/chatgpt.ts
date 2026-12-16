@@ -3,6 +3,7 @@ import { recordAiUsage } from '../uso'
 import { tt } from '../../i18n'
 import { API, http_, tokenDeAcesso } from '../chatgpt/conta'
 import type { MotorExecutor } from './tipos'
+import { exigirIaLigada } from '../interruptor'
 
 /**
  * Motor ChatGPT: inferência DIRETA na Responses API (`POST https://api.openai.com/v1/responses`)
@@ -146,6 +147,7 @@ const CAMPOS_DE_CONTEUDO = new Set(['output', 'output_text', 'instructions', 'in
 export const motorChatgpt: MotorExecutor = {
   id: 'chatgpt',
   async executar(req) {
+    await exigirIaLigada()
     if (!req.modelo) throw new Error(tt('chatgpt.escolhaModelo'))
     const token = await tokenDeAcesso()
     const ctrl = new AbortController()

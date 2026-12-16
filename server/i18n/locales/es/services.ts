@@ -91,6 +91,7 @@ export const services = {
   'services.configureOItemIdDo2': 'Configura el Item ID de Pluggy en Configuración.',
   'services.comandoNaoConfirmado': "El comando \"{comando}\" no fue confirmado en este equipo. Abre Configuración → IA (o el proyecto/conversación) EN EL EQUIPO donde corre rickOS y guarda el comando de nuevo; un valor escrito desde fuera no se usa.",
   'services.comandoRecusado': "Comando \"{comando}\" rechazado: usa el nombre de un ejecutable (p. ej. claude, codex) o la ruta absoluta de un ejecutable tuyo, fuera de la carpeta de datos de rickOS.",
+  'services.iaDesligada': "La IA está desactivada (Configuración → IA → Interruptor global). Actívala para usar esta función.",
   'services.comandoNaoEncontrado': "Comando \"{comando}\" no encontrado. Sin shell interactivo, los alias no se resuelven: usa el ejecutable (claude/codex) y, para otra cuenta de Claude, la carpeta ~/.claude-<nombre> (el comando claude-<nombre> la usa).",
   'services.pastaDeConfigRecusada': "Carpeta de configuración de Claude rechazada: usa ~/.claude o ~/.claude-<nombre>, existente y tuya.",
   'services.ferramentasNaoConfirmadas': "Las herramientas permitidas sin preguntar no fueron confirmadas en este equipo; se usa el valor por defecto. Guárdalas de nuevo en Configuración → IA en este equipo.",

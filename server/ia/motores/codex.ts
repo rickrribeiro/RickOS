@@ -4,6 +4,7 @@ import path from 'path'
 import { getSetting } from '../../configuracoes'
 import { recordAiUsage } from '../uso'
 import { ambienteDoAgente, ErroDeCli, resolverCli } from '../cliDoAgente'
+import { exigirIaLigada } from '../interruptor'
 import { executarPrograma, FalhaDePrograma, iniciarPrograma } from '../../processos'
 import type { ExecucaoIa, MotorExecutor } from './tipos'
 import { eventoDoCodexExec } from '../../../shared/telemetriaDeAgentes'
@@ -18,6 +19,7 @@ import { emitirTelemetria } from '../telemetria'
 export const motorCodex: MotorExecutor = {
   id: 'codex',
   async executar(req: ExecucaoIa): Promise<string> {
+    await exigirIaLigada()
     const bin = ((await getSetting('codex_command')) || 'codex').trim()
     const prog = await resolverCli('codex', bin)
     const sandbox = req.ferramentas === 'agentic' ? 'workspace-write' : 'read-only'

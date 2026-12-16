@@ -5,7 +5,8 @@
  *  - cancelamento (AbortError, ABORT_ERR);
  *  - rede indisponível ou instável (ENOTFOUND, ECONNREFUSED, ETIMEDOUT, ECONNRESET, EAI_AGAIN, `fetch failed`
  *    causado por um desses): é a condição offline normal, e a saúde da integração já a mostra;
- *  - recusa de contrato, de operação só local e de caminho (o cliente mandou algo inválido).
+ *  - recusa de contrato, de operação só local e de caminho (o cliente mandou algo inválido);
+ *  - IA desligada no interruptor global (server/ia/interruptor.ts): é escolha do usuário.
  *
  * Nos canais RPC, `Error` simples também não: é como os handlers devolvem validação e regra de negócio ao usuário
  * (`throw new Error(tt(...))`). Ficam as falhas com cara de defeito: TypeError, RangeError, ReferenceError,
@@ -14,7 +15,7 @@
  */
 
 const REDE = new Set(['ENOTFOUND', 'ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ENETDOWN', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT'])
-const RECUSAS = new Set(['ErroDeContrato', 'OperacaoSoLocal', 'CaminhoRecusado'])
+const RECUSAS = new Set(['ErroDeContrato', 'OperacaoSoLocal', 'CaminhoRecusado', 'IaDesligada'])
 
 const codigo = (e: unknown): string | undefined => {
   const c = (e as { code?: unknown } | null)?.code

@@ -91,6 +91,7 @@ export const services = {
   'services.configureOItemIdDo2': 'Set the Pluggy Item ID in Settings.',
   'services.comandoNaoConfirmado': "The command \"{comando}\" was not confirmed on this computer. Open Settings → AI (or the project/conversation) ON THE COMPUTER running rickOS and save the command again; a value written from elsewhere is not used.",
   'services.comandoRecusado': "Command \"{comando}\" refused: use an executable name (e.g. claude, codex) or the absolute path of an executable you own, outside the rickOS data folder.",
+  'services.iaDesligada': "AI is turned off (Settings → AI → Global switch). Turn it on to use this feature.",
   'services.comandoNaoEncontrado': "Command \"{comando}\" not found. Without an interactive shell, aliases are not resolved: use the executable (claude/codex) and, for another Claude account, the ~/.claude-<name> folder (the claude-<name> command uses it).",
   'services.pastaDeConfigRecusada': "Claude configuration folder refused: use ~/.claude or ~/.claude-<name>, existing and yours.",
   'services.ferramentasNaoConfirmadas': "The tools allowed without asking were not confirmed on this computer; using the default. Save them again in Settings → AI on this computer.",

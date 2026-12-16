@@ -10,6 +10,7 @@
  * referências das fontes (ressalva contratual documentada e aceita pelo usuário).
  */
 import { ApiError, GoogleGenAI } from '@google/genai'
+import { exigirIaLigada } from '../interruptor'
 
 export interface FonteGrounding {
   uri: string
@@ -125,6 +126,7 @@ export async function gerarComBusca(
   opts: { chave: string | null; modelo: string; prompt: string; schema?: unknown; maxSaida?: number; timeoutMs?: number },
   cliente?: ClienteGemini
 ): Promise<ResultadoGemini> {
+  if (!cliente) await exigirIaLigada()
   if (!cliente && !opts.chave) throw new ErroGemini('sem_chave', 'sem chave')
   const c = cliente ?? clienteGemini(opts.chave!)
   const ctrl = new AbortController()
