@@ -3,6 +3,7 @@ import { escritasIndependentes } from '../database/autocommit'
 import { broadcast } from '../events'
 import { tt } from '../i18n'
 import { executarChamada } from '../ia/gateway'
+import { iaDesligada } from '../ia/interruptor'
 import { notify } from '../services/notifications'
 import { criarNoInbox } from './inbox'
 import { getScheduledJobs, marcarAgendado, recuperarInterrompidos, reivindicarAgendado } from './repo'
@@ -75,6 +76,8 @@ async function executarReivindicado(job: ScheduledJob, p: PortasDasAutomacoes, e
 
 /** Uma passada do job: roda os agendamentos ligados cuja hora local já chegou e que ainda não rodaram hoje. */
 export async function rodarAgendados(p: PortasDasAutomacoes, executar: ExecutorDoAgendado = executorPadrao, agora: Date = new Date()): Promise<void> {
+  // IA desligada (Configurações → IA): não reivindica nada; religada, roda a do dia atual, como execução perdida
+  if (await iaDesligada()) return
   const jobs = (await getScheduledJobs()).filter((j) => j.enabled)
   const hoje = diaLocal(agora)
   for (const job of jobs) {
@@ -96,9 +99,10 @@ export async function executarAgendadoAgora(
   id: number,
   p: PortasDasAutomacoes,
   executar: ExecutorDoAgendado = executorPadrao
-): Promise<{ ok: true } | { ok: false; motivo: 'inexistente' | 'em-execucao' }> {
+): Promise<{ ok: true } | { ok: false; motivo: 'inexistente' | 'em-execucao' | 'ia-desligada' }> {
   const job = (await getScheduledJobs()).find((j) => j.id === id)
   if (!job) return { ok: false, motivo: 'inexistente' }
+  if (await iaDesligada()) return { ok: false, motivo: 'ia-desligada' }
   const agora = new Date()
   if (!(await reivindicarAgendado(id, diaLocal(agora), agora.toISOString(), true))) return { ok: false, motivo: 'em-execucao' }
   void independentes(() => executarReivindicado(job, p, executar, () => new Date())).catch((e) => console.error('[automacoes.agendados] rodar agora', e instanceof Error ? e.message : e))

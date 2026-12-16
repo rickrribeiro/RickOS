@@ -156,6 +156,27 @@ describe('automações · ciclo de vida dos jobs (manifesto)', () => {
 })
 
 describe('automações · agentes agendados (executor falso)', () => {
+  it('IA desligada no interruptor global: nada é reivindicado nem executado; religada, roda a do dia', async () => {
+    const repo = await import('../repo')
+    const { setSetting } = await import('../../configuracoes')
+    const { rodarAgendados, executarAgendadoAgora } = await import('../agendados')
+    const j = await repo.createScheduledJob('Com IA desligada', 'prompt do interruptor', 8)
+    const chamadas: string[] = []
+    const executar = async (prompt: string): Promise<string> => {
+      chamadas.push(prompt)
+      return ''
+    }
+    await setSetting('ia_desligada', '1')
+    await rodarAgendados(portasFalsas(), executar, new Date(2026, 2, 3, 9, 0))
+    assert.deepEqual(await executarAgendadoAgora(j.id, portasFalsas(), executar), { ok: false, motivo: 'ia-desligada' })
+    assert.deepEqual(chamadas, [])
+    assert.equal((await repo.getScheduledJobs()).find((x) => x.id === j.id)?.lastRunAt ?? null, null, 'o dia não foi reivindicado')
+    await setSetting('ia_desligada', '0')
+    await rodarAgendados(portasFalsas(), executar, new Date(2026, 2, 3, 9, 0))
+    assert.deepEqual(chamadas, ['prompt do interruptor'])
+    await repo.updateScheduledJob(j.id, 'Com IA desligada', 'prompt do interruptor', 8, 0)
+  })
+
   it('roda uma vez por dia a partir da hora: marca antes, manda a resposta ao Inbox; vazio não cria item', async () => {
     const repo = await import('../repo')
     const { rodarAgendados } = await import('../agendados')

@@ -121,6 +121,7 @@ export function AutomationsPage(): React.ReactElement {
     if (!window.confirm(t('automations.rodarAgoraConfirma', { nome: j.name }))) return
     const r = await window.api.jobs.runNow(j.id)
     if (!r.ok && r.motivo === 'em-execucao') window.alert(t('automations.jaEmExecucao'))
+    if (!r.ok && r.motivo === 'ia-desligada') window.alert(t('automations.iaDesligada'))
     await refresh()
   }
 

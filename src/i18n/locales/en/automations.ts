@@ -32,6 +32,7 @@ export const automations = {
   'automations.rodarAgora': "Run now",
   'automations.rodarAgoraConfirma': "Run \"{nome}\" now? It is an AI call (with cost) and runs even if it already ran today.",
   'automations.jaEmExecucao': "This schedule is already running.",
+  'automations.iaDesligada': 'AI is turned off (Settings → AI). Scheduled agents only run with it on; rules keep working.',
   'automations.estadoReivindicado': "starting",
   'automations.estadoEmExecucao': "running",
   'automations.estadoSucesso': "ok",

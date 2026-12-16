@@ -32,7 +32,7 @@ export const contratoJobs = definirContrato('jobs', {
   runNow: canal({
     tipo: 'comando',
     args: [v.id()],
-    retorno: retorno<{ ok: true } | { ok: false; motivo: 'inexistente' | 'em-execucao' }>(),
+    retorno: retorno<{ ok: true } | { ok: false; motivo: 'inexistente' | 'em-execucao' | 'ia-desligada' }>(),
     agente: execucaoDeIa,
     descricao: 'Nova tentativa pedida pelo usuário: roda o agendamento agora (chamada de IA paga), mesmo que hoje já tenha rodado; nunca ao lado de uma execução em curso. Responde ao reivindicar; o desfecho chega por jobs:updated.'
   }),

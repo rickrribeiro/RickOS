@@ -32,6 +32,7 @@ export const automations = {
   'automations.rodarAgora': "Rodar agora",
   'automations.rodarAgoraConfirma': "Rodar \"{nome}\" agora? É uma chamada de IA (com custo) e roda mesmo que hoje já tenha rodado.",
   'automations.jaEmExecucao': "Este agendamento já está em execução.",
+  'automations.iaDesligada': 'A IA está desligada (Configurações → IA). Os agentes agendados só rodam com ela ligada; as regras continuam funcionando.',
   'automations.estadoReivindicado': "iniciando",
   'automations.estadoEmExecucao': "em execução",
   'automations.estadoSucesso': "ok",
