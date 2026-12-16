@@ -277,7 +277,7 @@ describe('Radar no banco (Gemini simulado)', () => {
     const q = await repo.criarObra({ titulo: 'Chainsaw Man', tipo: 'manga', status: 'quero' })
     const c = mock(() => ({ obras: [] }))
     radar.definirClienteGemini(c)
-    assert.deepEqual(await radar.planoRadar({ tipo: 'todas' }), { obras: 2, chamadas: 1, modelo: 'gemini-2.5-flash' })
+    assert.deepEqual(await radar.planoRadar({ tipo: 'todas' }), { obras: 2, chamadas: 1, modelo: 'gemini-3.5-flash-lite' })
     await verificar()
     assert.match(c.prompts[0], new RegExp(`\\[${a.id}\\] Frieren`))
     assert.match(c.prompts[0], new RegExp(`\\[${q.id}\\] Chainsaw Man`))

@@ -11,7 +11,8 @@ import { definirChamada, ex } from '../definicao'
  * Padrão escolhido pelo teste real de 2026-11-30 (o 2.5-flash-lite não usou as fontes e errou o
  * formato; o 3.x não tem busca no plano gratuito). Trocar = setting `ent_radar_modelo`.
  */
-export const MODELO_RADAR = 'gemini-2.5-flash'
+// o gemini-2.5-flash deixou de aceitar chaves novas (404 "no longer available to new users", 2026-12-16)
+export const MODELO_RADAR = 'gemini-3.5-flash-lite'
 /** Setting que sobrescreve o modelo (sem mudar código). */
 export const SETTING_MODELO_RADAR = 'ent_radar_modelo'
 /** Busca + JSON Schema juntos só nos Gemini 3+; nos 2.x o JSON é pedido pelo prompt (o template já descreve o formato). */
