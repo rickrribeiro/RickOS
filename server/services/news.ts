@@ -18,16 +18,20 @@ import {
   type NewsCategoryDigest,
   type NewsConfig,
   type NewsDigest,
+  type NewsRadar,
   type NewsState,
   type NewsTopic
 } from '../../shared/news'
 import { tt } from '../i18n'
 import { MODELO_NOTICIAS } from '../../shared/prompts/noticias/resumoCategoria'
 import { montarChamada } from '../ia/gateway'
+import { rssItems, xmlTag } from './rss'
 
 export const GEMINI_KEY_SETTING = 'gemini_api_key'
 const CATEGORIES_SETTING = 'news_categories'
 const DIGEST_SETTING = 'news_digest'
+/** Último Radar IA & Tech: guardado à parte do resumo (janela própria; atualiza sozinho). */
+const RADAR_SETTING = 'news_radar'
 /** Notícias abertas em "Ler mais" (últimas MAX_READS), evidência para sugerir memórias. */
 const READS_SETTING = 'news_reads'
 const MAX_READS = 60
@@ -93,10 +97,22 @@ export async function getNewsDigest(): Promise<NewsDigest | null> {
   }
 }
 
+export async function getNewsRadar(): Promise<NewsRadar | null> {
+  const raw = await getSetting(RADAR_SETTING)
+  if (!raw) return null
+  try {
+    const r = JSON.parse(raw) as NewsRadar
+    return r && Array.isArray(r.itens) ? r : null
+  } catch {
+    return null
+  }
+}
+
 export async function getNewsState(): Promise<NewsState> {
   return {
     config: await getNewsConfig(),
     digest: await getNewsDigest(),
+    radar: await getNewsRadar(),
     readsCount: (await getReads()).length,
     generating: runInfo,
     lastError
@@ -159,32 +175,15 @@ interface FeedItem {
   source: string
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
-
-function decodeXml(s: string): string {
-  return s
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m)
-    .trim()
-}
-
-function tag(block: string, name: string): string {
-  const m = block.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`, 'i'))
-  return m ? decodeXml(m[1]) : ''
-}
-
 export function parseRss(xml: string): FeedItem[] {
   const items: FeedItem[] = []
-  for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
-    const block = m[1]
-    const source = tag(block, 'source')
-    let title = tag(block, 'title')
+  for (const block of rssItems(xml)) {
+    const source = xmlTag(block, 'source')
+    let title = xmlTag(block, 'title')
     // O Google News anexa " - Veículo" ao título
     if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3))
-    const link = tag(block, 'link')
-    if (title && link) items.push({ title, link, pubDate: tag(block, 'pubDate'), source })
+    const link = xmlTag(block, 'link')
+    if (title && link) items.push({ title, link, pubDate: xmlTag(block, 'pubDate'), source })
   }
   return items
 }
