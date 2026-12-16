@@ -153,6 +153,12 @@ Configuração (uma vez). No Stable, `B` abaixo é
 2. **No seu terminal** (o token do Google fica em `~/.config/rclone/rclone.conf` e não deve passar por agente):
    `rclone config create rickos-gdrive drive scope=drive.file`. O navegador abre o login do Google. Com
    `drive.file`, o rclone só enxerga os arquivos que ele mesmo criou.
+   Se o Google responder `Error 403: rate_limit_exceeded`, o cliente OAuth compartilhado do rclone esgotou a cota.
+   Crie o seu ([rclone.org/drive/#making-your-own-client-id](https://rclone.org/drive/#making-your-own-client-id)):
+   projeto no Google Cloud, Google Drive API ativada, tela de consentimento "Externo" **publicada em produção**
+   (em teste, o token expira em 7 dias; `drive.file` não exige verificação) e um cliente "App para computador".
+   Depois rode `rclone config` (interativo, para o segredo não ficar no histórico do shell) e informe
+   `client_id`, `client_secret` e o escopo `drive.file`.
 3. `B remoto-configurar rclone:rickos-gdrive:rickos-restic`.
 4. `B remoto-inicializar`. Cria o repositório remoto com os parâmetros de fragmentação do local, para deduplicar.
 5. `B remoto-copiar`. A primeira cópia leva todos os snapshots; as seguintes, só os novos.
