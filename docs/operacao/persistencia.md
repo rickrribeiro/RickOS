@@ -156,6 +156,18 @@ para ele. **Critérios de remoção:** release nativo no Stable há 30 dias sem 
 persistência aberto → remover o ramo sql.js de `db.ts`/`sql.ts`, os testes marcados "só no sql.js", `test:sqljs` e,
 se os testes de conversão passarem a usar fixtures sintéticas geradas uma vez, a dependência.
 
+**Quando avaliar:** o Stable roda o motor nativo desde o primeiro release instalado (2026-12-15), então a avaliação
+pode ser feita **a partir de 2027-01-14**. Evidências exigidas, todas de uso real e sem abrir os dados:
+
+1. `<inst>/historico.log` sem `rollback` de motor nem `motor-banco reverter` no período;
+2. `/api/health` do Stable com `persistencia: ok` (e nenhum fail-stop registrado em `logs/erros`, conferido por
+   `/analisar-logs`, que o usuário roda);
+3. nenhuma issue aberta de persistência no repositório;
+4. backups com sucesso no período e uma prova de restauração recente (`verificar-restauracao` ou `remoto-provar`)
+   com `integrity_check` ok.
+
+Faltando qualquer uma, a contagem dos 30 dias recomeça depois da correção.
+
 ### Conversão e rollback de motor
 
 `scripts/motor-banco.ts` (`converter`, `reverter --schema-maximo N`, `verificar`); lógica e passos em
