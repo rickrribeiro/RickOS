@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { t } from '../../../i18n'
+import { MODELO_NOTICIAS } from '../../../../shared/prompts/noticias/resumoCategoria'
 
 /** Configurações → Resumo de Notícias: chave do Google Gemini (criptografada, nunca volta ao front). */
 export function NewsSection(): React.ReactElement {
@@ -25,7 +26,7 @@ export function NewsSection(): React.ReactElement {
         {hasKey && <span style={{ color: 'var(--success)', fontSize: 12 }}>{t('settings.configurado')}</span>}
       </div>
       <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '6px 0 12px' }}>
-        {t('settings.oCard')} <strong>{t('settings.resumoDeNoticias')}</strong> {t('settings.doDashboardBuscaAsManchetes')} <code>gemini-2.5-flash</code>{t('settings.gereUmaChaveEm')}{' '}
+        {t('settings.oCard')} <strong>{t('settings.resumoDeNoticias')}</strong> {t('settings.doDashboardBuscaAsManchetes')} <code>{MODELO_NOTICIAS}</code>{t('settings.gereUmaChaveEm')}{' '}
         <strong>{t('settings.aistudioGoogleComGetApi')}</strong>{t('settings.ficaCriptografadaNoBancoDo')}
       </p>
       <div className="editor-field">

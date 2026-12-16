@@ -6,7 +6,8 @@ import { EX_MEMORIA } from '../exemplos'
  * em server/services/news.ts). Recebe Memória Pessoal (integração #8 aprovada) só para desempate.
  * Usado em: server/services/news.ts (`summarize`).
  */
-export const MODELO_NOTICIAS = 'gemini-2.5-flash'
+// o gemini-2.5-flash deixou de aceitar chaves novas (404 "no longer available to new users", 2026-12-16)
+export const MODELO_NOTICIAS = 'gemini-3.5-flash-lite'
 
 export const noticiasResumo = definirChamada<{
   data: string
