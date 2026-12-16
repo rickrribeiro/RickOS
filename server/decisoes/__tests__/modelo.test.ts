@@ -55,6 +55,9 @@ describe('estado observado', () => {
   it('interrupção e falha não viram sucesso quando a sessão termina', () => {
     assert.equal(aplicar([['turno.inicio', 'T1'], ['turno.interrompido', 'T2'], ['sessao.fim', 'T3']]).estado, 'interrompida')
     assert.equal(aplicar([['turno.inicio', 'T1'], ['turno.falhou', 'T2'], ['sessao.fim', 'T3']]).estado, 'falhou')
+    // cortada no meio do turno (sinal no -p/exec): só SessionEnd, sem Stop
+    assert.equal(aplicar([['sessao.inicio', 'T1'], ['turno.inicio', 'T2'], ['sessao.fim', 'T3']]).estado, 'interrompida')
+    assert.equal(aplicar([['turno.inicio', 'T1'], ['interacao.pedida', 'T2'], ['sessao.fim', 'T3']]).estado, 'interrompida')
   })
   it('evento atrasado não sobrescreve estado mais novo; fora de ordem converge ao mais recente', () => {
     const e = aplicar([['turno.inicio', '2026-01-01T10:00:02Z'], ['turno.fim', '2026-01-01T10:00:05Z']])
@@ -106,7 +109,7 @@ describe('pedido e resposta de decisão', () => {
   })
 })
 
-describe('adaptadores (derivados da documentação, não validados)', () => {
+describe('adaptadores', () => {
   it('payload de hook: só campos permitidos saem; prompt, mensagem, ferramenta e transcript ficam', () => {
     const p = filtrarPayloadDeHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: 'segredo', transcript_path: '/x', tool_input: { a: 1 }, message: 'm', last_assistant_message: 'r' })
     assert.deepEqual(Object.keys(p).sort(), ['hook_event_name', 'session_id'])
@@ -120,10 +123,13 @@ describe('adaptadores (derivados da documentação, não validados)', () => {
     assert.equal(eventoDoHook('claude', { hook_event_name: 'Notification', notification_type: 'idle_prompt' }), null)
     assert.equal(eventoDoHook('claude', { hook_event_name: 'WorktreeCreate' }), null, 'WorktreeCreate nunca é usado')
     assert.equal(eventoDoHook('claude', {}), null)
-    assert.equal(eventoDoHook('claude', { hook_event_name: 'SessionStart' })?.validado, false)
+    assert.equal(eventoDoHook('claude', { hook_event_name: 'SessionStart' })?.validado, true, 'visto em payload real')
+    assert.equal(eventoDoHook('claude', { hook_event_name: 'StopFailure' })?.validado, false, 'só pela documentação')
+    assert.equal(eventoDoHook('codex', { hook_event_name: 'PermissionRequest' })?.validado, false, 'só pela documentação')
   })
   it('Codex exec --json: só tipo e thread; item.* ignorado', () => {
-    assert.deepEqual(eventoDoCodexExec({ type: 'thread.started', thread_id: 'th-1' }), { tipo: 'sessao.inicio', validado: false, thread: 'th-1' })
+    assert.deepEqual(eventoDoCodexExec({ type: 'thread.started', thread_id: 'th-1' }), { tipo: 'sessao.inicio', validado: true, thread: 'th-1' })
+    assert.equal(eventoDoCodexExec({ type: 'turn.failed' })?.validado, false)
     assert.equal(eventoDoCodexExec({ type: 'turn.failed', error: { message: 'x' } })?.tipo, 'turno.falhou')
     assert.equal(eventoDoCodexExec({ type: 'item.completed', item: { text: 'conteúdo' } }), null)
     assert.equal(eventoDoCodexExec('lixo'), null)

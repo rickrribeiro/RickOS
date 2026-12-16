@@ -2,13 +2,17 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 
 /**
  * Caracterização dos canais `agents:*`, `skills:*` e `executions:*` (Piloto B da Fase 4): o comportamento atual,
  * visto pelo canal RPC que os clientes usam. Tem de passar igual antes e depois da extração do módulo.
  */
 process.env.RICKOS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rickos-agentes-carac-'))
+after(async () => {
+  ;(await import('../../database/db')).closeDb()
+  fs.rmSync(process.env.RICKOS_DATA_DIR!, { recursive: true, force: true })
+})
 
 type Rpc = (canal: string, ...args: unknown[]) => Promise<any> // eslint-disable-line @typescript-eslint/no-explicit-any
 const sem = <T extends object>(o: T, ...k: string[]): Partial<T> => Object.fromEntries(Object.entries(o).filter(([c]) => !k.includes(c))) as Partial<T>

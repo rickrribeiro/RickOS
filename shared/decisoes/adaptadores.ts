@@ -6,9 +6,11 @@ export { eventoDoCodexExec, type MapeamentoDeEvento } from '../telemetriaDeAgent
  * Adaptadores de fornecedor → tipo neutro de evento (Fase 6B.4 e 6B.5). Puros e tolerantes: campo ausente ou
  * desconhecido nunca derruba; evento desconhecido vira `null` (ignorado, sem mudar estado).
  *
- * PROVENIÊNCIA: todo mapeamento abaixo é DERIVADO DA DOCUMENTAÇÃO PÚBLICA, NÃO VALIDADO com payload real. Os
- * fixtures dos testes também. A validação empírica é feita pelo usuário com `scripts/decisoes/capturar-payloads.mjs`
- * (repositório temporário, hooks de projeto, saída sanitizada); até lá, cada evento tem `validado: false`.
+ * PROVENIÊNCIA: `validado: true` = evento conferido com payload REAL capturado por `scripts/decisoes/capturar-payloads.mjs`
+ * (repositório temporário sintético, hooks de projeto, saída sanitizada; Claude Code 2.x interativo e `-p`, Codex CLI
+ * 0.177 `exec`, 2026-12-15/16). `validado: false` = derivado da documentação pública, ainda não observado: StopFailure
+ * no Claude; PermissionRequest e subagentes no Codex. As chaves reais de cada evento estão no teste
+ * server/decisoes/__tests__/payloadsReais.test.ts.
  */
 
 /**
@@ -32,26 +34,28 @@ export function filtrarPayloadDeHook(bruto: unknown): PayloadDeHook {
 }
 
 const naoValidado = (tipo: TipoDeEvento): MapeamentoDeEvento => ({ tipo, validado: false })
+const validado = (tipo: TipoDeEvento): MapeamentoDeEvento => ({ tipo, validado: true })
 
 /** Hooks do Claude Code (docs: hooks reference). Notification só vira "aguardando interação" quando pede permissão/entrada. */
 const CLAUDE: Record<string, (p: PayloadDeHook) => MapeamentoDeEvento | null> = {
-  SessionStart: () => naoValidado('sessao.inicio'),
-  SessionEnd: () => naoValidado('sessao.fim'),
-  UserPromptSubmit: () => naoValidado('turno.inicio'),
-  Stop: () => naoValidado('turno.fim'),
+  SessionStart: () => validado('sessao.inicio'),
+  SessionEnd: () => validado('sessao.fim'),
+  UserPromptSubmit: () => validado('turno.inicio'),
+  Stop: () => validado('turno.fim'),
   StopFailure: () => naoValidado('turno.falhou'),
-  Interrupt: () => naoValidado('turno.interrompido'),
-  SubagentStart: () => naoValidado('subagente.inicio'),
-  SubagentStop: () => naoValidado('subagente.fim'),
-  Notification: (p) => (p.notification_type === 'permission_prompt' || p.notification_type === 'elicitation_dialog' ? naoValidado('interacao.pedida') : null)
+  Interrupt: () => validado('turno.interrompido'),
+  SubagentStart: () => validado('subagente.inicio'),
+  SubagentStop: () => validado('subagente.fim'),
+  // permission_prompt visto em payload real; elicitation_dialog, só pela documentação
+  Notification: (p) => (p.notification_type === 'permission_prompt' ? validado('interacao.pedida') : p.notification_type === 'elicitation_dialog' ? naoValidado('interacao.pedida') : null)
 }
 
 /** Hooks do Codex (docs: hooks; exigem revisão de confiança nativa em /hooks, que o rickOS nunca força). */
 const CODEX: Record<string, (p: PayloadDeHook) => MapeamentoDeEvento | null> = {
-  SessionStart: () => naoValidado('sessao.inicio'),
-  SessionEnd: () => naoValidado('sessao.fim'),
-  UserPromptSubmit: () => naoValidado('turno.inicio'),
-  Stop: () => naoValidado('turno.fim'),
+  SessionStart: () => validado('sessao.inicio'),
+  SessionEnd: () => validado('sessao.fim'),
+  UserPromptSubmit: () => validado('turno.inicio'),
+  Stop: () => validado('turno.fim'),
   PermissionRequest: () => naoValidado('interacao.pedida'),
   SubagentStart: () => naoValidado('subagente.inicio'),
   SubagentStop: () => naoValidado('subagente.fim')

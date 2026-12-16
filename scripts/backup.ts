@@ -8,6 +8,12 @@
  *   npm run backup -- retencao                        # aplica a política de retenção configurada
  *   npm run backup -- verificar-restauracao <pasta>   # confere uma pasta restaurada pelo `restic restore`
  *
+ * Cópia fora do Mac (docs/operacao/backup.md, "Backup remoto"). Nenhum destes abre o banco:
+ *   npm run backup -- remoto-configurar <repositorio>   # grava remoto.repositorio no config.json (ex.: rclone:x:rickos-restic)
+ *   npm run backup -- remoto-inicializar                # cria o repositório remoto com os parâmetros do local
+ *   npm run backup -- remoto-copiar                     # copia os snapshots que faltam (local → remoto)
+ *   npm run backup -- remoto-provar                     # restaura o mais recente do REMOTO num temporário, confere e apaga
+ *
  * `executar` abre o banco (pega a trava de escritor): com um servidor rodando sobre a mesma pasta, recusa —
  * use o botão/RPC `backup:executar` do servidor nesse caso. No Stable, rode o bundle do release
  * (node dist-server/backup.js), nunca o checkout. Pasta de dados: RICKOS_ENV/RICKOS_DATA_DIR (server/ambiente.ts).
@@ -63,6 +69,37 @@ async function main(): Promise<number> {
     console.log(`${cmd}: ok`)
     return 0
   }
+  if (cmd === 'remoto-configurar') {
+    const repo = resto[0]
+    if (!repo || /[\0\n\r]/.test(repo)) throw new Error('informe o repositório remoto (ex.: rclone:<remote>:rickos-restic)')
+    const fs = await import('node:fs')
+    const path = await import('node:path')
+    const arq = path.join(dataDir(), 'backup', 'config.json')
+    if (!servico.lerConfig()) throw new Error('backup/config.json ausente: configure o backup local antes')
+    const bruto = JSON.parse(fs.readFileSync(arq, 'utf8')) as Record<string, unknown>
+    bruto.remoto = { ...((bruto.remoto as object | undefined) ?? {}), ativo: true, repositorio: repo }
+    const tmp = `${arq}.tmp-${process.pid}`
+    fs.writeFileSync(tmp, JSON.stringify(bruto, null, 2) + '\n', { mode: 0o600 })
+    fs.renameSync(tmp, arq)
+    console.log('remoto-configurar: ok (cópia remota ativa)')
+    return 0
+  }
+  if (cmd === 'remoto-inicializar' || cmd === 'remoto-copiar' || cmd === 'remoto-provar') {
+    const c = servico.lerConfig()
+    if (!c) throw new Error('backup/config.json ausente')
+    if (cmd === 'remoto-inicializar') {
+      const restic = await import('../server/backup/restic')
+      await restic.inicializarCopia(c.restic, servico.resticRemoto(c))
+      console.log('remoto-inicializar: ok')
+      return 0
+    }
+    const op = await servico.comTravaDeBackup(() => (cmd === 'remoto-copiar' ? servico.copiarRemoto(c) : servico.provarRemoto(c)))
+    const s = Math.round(op.duracaoMs / 1000)
+    if (!op.ok) console.log(`${cmd}: FALHOU em ${s} s: ${op.erro}`)
+    else if (cmd === 'remoto-copiar') console.log(`remoto-copiar: ok em ${s} s; snapshot mais recente no remoto: ${op.snapshot}`)
+    else console.log(`RESTAURAÇÃO REMOTA ÍNTEGRA em ${s} s: snapshot ${op.snapshot}, ${op.arquivos} arquivo(s), schema ${op.schema} (pasta temporária já apagada)`)
+    return op.ok ? 0 : 1
+  }
   if (cmd === 'verificar-restauracao') {
     const pasta = resto[0]
     if (!pasta) throw new Error('informe a pasta restaurada')
@@ -71,7 +108,7 @@ async function main(): Promise<number> {
     console.log(r.ok ? `RESTAURAÇÃO ÍNTEGRA: ${r.manifesto?.componentes.length} arquivo(s), schema ${r.manifesto?.schema}` : `FALHOU:\n${r.problemas.map((p) => `  ${p}`).join('\n')}`)
     return r.ok ? 0 : 1
   }
-  console.error('uso: npm run backup -- inventario|executar|estado|inicializar|retencao|verificar-restauracao')
+  console.error('uso: npm run backup -- inventario|executar|estado|inicializar|retencao|verificar-restauracao|remoto-configurar|remoto-inicializar|remoto-copiar|remoto-provar')
   return 2
 }
 

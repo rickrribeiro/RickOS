@@ -20,8 +20,8 @@ import { ambiente, dataDir } from '../config'
 import { capturarBancoPara } from '../database/db'
 import { conexao } from '../database/sql'
 import { adquirirTrava, liberarTrava } from '../database/trava'
-import { capturar, type Manifesto } from './captura'
-import { aplicarRetencao, enviar, ErroRestic, snapshots, verificar, type ConfigRestic, type Retencao } from './restic'
+import { capturar, verificarRestaurado, type Manifesto } from './captura'
+import { aplicarRetencao, copiar, enviar, ErroRestic, restaurar, snapshots, verificar, type ConfigRestic, type FonteDaSenha, type Retencao } from './restic'
 
 export interface ConfigBackup {
   formato: 1
@@ -35,6 +35,12 @@ export interface ConfigBackup {
   aceitarLinksExternos?: boolean
   /** Roda `restic check` depois de cada backup (estrutura do repositório). */
   verificarAposBackup?: boolean
+  /**
+   * Cópia fora do Mac (ex.: `rclone:<remote>:rickos-restic`): depois de cada backup agendado ou manual, os snapshots
+   * que faltam vão do repositório local para este por `restic copy`. Senha: a do local, se omitida. Sem retenção
+   * no remoto (nada é apagado lá); falha na cópia não invalida o backup local.
+   */
+  remoto?: { ativo: boolean; repositorio: string; senha?: FonteDaSenha }
 }
 
 export interface Tentativa {
@@ -49,9 +55,23 @@ export interface Tentativa {
   avisos?: string[]
 }
 
+export interface OperacaoRemota {
+  quando: string
+  ok: boolean
+  duracaoMs: number
+  snapshot?: string
+  arquivos?: number
+  schema?: number | null
+  erro?: string
+}
+
 export interface EstadoBackup {
   ultimaTentativa: Tentativa | null
   ultimoSucesso: Tentativa | null
+  /** Última cópia para o repositório remoto. */
+  ultimaCopiaRemota?: OperacaoRemota | null
+  /** Última restauração de teste a partir do remoto (`provarRemoto`). */
+  ultimaProvaRemota?: OperacaoRemota | null
 }
 
 export type MotivoBackup = 'manual' | 'agendado' | 'pre-atualizacao' | 'pre-operacao'
@@ -83,6 +103,10 @@ function gravarEstado(t: Tentativa): EstadoBackup {
   const e = lerEstado()
   e.ultimaTentativa = t
   if (t.ok) e.ultimoSucesso = t
+  return gravar(e)
+}
+
+function gravar(e: EstadoBackup): EstadoBackup {
   fs.mkdirSync(pastaBackup(), { recursive: true, mode: 0o700 })
   const tmp = `${arqEstado()}.tmp-${process.pid}`
   fs.writeFileSync(tmp, JSON.stringify(e, null, 2), { mode: 0o600 })
@@ -94,6 +118,7 @@ function gravarEstado(t: Tentativa): EstadoBackup {
 function erroSeguro(e: unknown, c: ConfigBackup | null): string {
   let m = e instanceof Error ? e.message : String(e)
   if (c) m = m.split(c.restic.repositorio).join('<REPOSITORIO>')
+  if (c?.remoto?.repositorio) m = m.split(c.remoto.repositorio).join('<REMOTO>')
   m = m.split(dataDir()).join('<DADOS>').split(os.homedir()).join('~')
   return m.replace(/^\[rickOS\] /, '').slice(0, 500)
 }
@@ -176,6 +201,11 @@ export async function executarBackup(motivo: MotivoBackup, opts: { config?: Conf
     }
     const t: Tentativa = { quando, motivo, ok: true, duracaoMs: Date.now() - inicio, bloqueioMs: manifesto.bloqueioMs, snapshot: resumo.snapshotId.slice(0, 8), arquivos: resumo.arquivosProcessados, avisos }
     gravarEstado(t)
+    // pré-atualização/pré-operação não esperam a rede: o próximo backup agendado leva esses snapshots junto
+    if (config.remoto?.ativo && (motivo === 'agendado' || motivo === 'manual')) {
+      const c = await copiarRemoto(config, `id:${id}`)
+      if (!c.ok) avisarFalhaRemota(quando, c, config)
+    }
     return { tentativa: t, manifesto }
   } catch (e) {
     return falha(e instanceof ErroRestic ? e : e)
@@ -183,6 +213,92 @@ export async function executarBackup(motivo: MotivoBackup, opts: { config?: Conf
     if (staging) fs.rmSync(staging, { recursive: true, force: true })
     if (travado) liberarTrava(trava)
     emExecucao = false
+  }
+}
+
+// ── Cópia remota ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Configuração do restic para o repositório remoto (senha do local, se não houver uma própria). */
+export function resticRemoto(c: ConfigBackup): ConfigRestic {
+  if (!c.remoto?.repositorio) throw new Error('backup remoto não configurado (remoto.repositorio em backup/config.json)')
+  return { ...c.restic, repositorio: c.remoto.repositorio, senha: c.remoto.senha ?? c.restic.senha }
+}
+
+function registrarRemoto(campo: 'ultimaCopiaRemota' | 'ultimaProvaRemota', op: OperacaoRemota): OperacaoRemota {
+  try {
+    const e = lerEstado()
+    e[campo] = op
+    gravar(e)
+  } catch {
+    /* sem estado gravável: o resultado ainda é devolvido */
+  }
+  return op
+}
+
+function avisarFalhaRemota(quando: string, op: OperacaoRemota, c: ConfigBackup): void {
+  console.error(`[rickOS] cópia remota do backup falhou: ${op.erro}`)
+  try {
+    aoFalhar?.({ quando, motivo: 'copia-remota', ok: false, duracaoMs: op.duracaoMs, erro: `cópia remota: ${op.erro ?? erroSeguro('falha', c)}` })
+  } catch {
+    /* aviso nunca derruba o backup */
+  }
+}
+
+/**
+ * Copia para o remoto os snapshots que faltam e confirma lá o snapshot `exigir` (tag `id:<id>`), quando dado. Quem
+ * chama segura a trava de execução (executarBackup) ou a pega aqui (CLI). Nunca lança.
+ */
+export async function copiarRemoto(c: ConfigBackup, exigir?: string): Promise<OperacaoRemota> {
+  const inicio = Date.now()
+  const quando = new Date().toISOString()
+  try {
+    const remoto = resticRemoto(c)
+    await copiar(c.restic, remoto)
+    if (exigir && (await snapshots(remoto, [exigir])).length !== 1) throw new Error('o snapshot copiado não aparece no repositório remoto')
+    const lista = await snapshots(remoto, ['rickos'])
+    const ultimo = lista.sort((a, b) => a.time.localeCompare(b.time)).at(-1)
+    return registrarRemoto('ultimaCopiaRemota', { quando, ok: true, duracaoMs: Date.now() - inicio, snapshot: ultimo?.short_id ?? ultimo?.id.slice(0, 8) })
+  } catch (e) {
+    return registrarRemoto('ultimaCopiaRemota', { quando, ok: false, duracaoMs: Date.now() - inicio, erro: erroSeguro(e, c) })
+  }
+}
+
+/**
+ * Prova de recuperação a partir do REMOTO: restaura o snapshot mais recente numa pasta temporária 700 (fora da pasta
+ * de dados), confere manifesto, SHA-256, integridade e schema (verificarRestaurado) e apaga a pasta. Devolve só
+ * contagens e o resultado: nada do conteúdo restaurado sai daqui. Nunca lança.
+ */
+export async function provarRemoto(c: ConfigBackup): Promise<OperacaoRemota> {
+  const inicio = Date.now()
+  const quando = new Date().toISOString()
+  const alvo = fs.mkdtempSync(path.join(c.staging || os.tmpdir(), 'rickos-prova-remota-'))
+  try {
+    fs.chmodSync(alvo, 0o700)
+    const remoto = resticRemoto(c)
+    const ultimo = (await snapshots(remoto, ['rickos'])).sort((a, b) => a.time.localeCompare(b.time)).at(-1)
+    if (!ultimo) throw new Error('o repositório remoto não tem snapshots do rickOS')
+    await restaurar(remoto, ultimo.id, alvo)
+    const m = fs.readdirSync(alvo, { recursive: true }).map(String).find((p) => path.basename(p) === 'MANIFESTO.json')
+    if (!m) throw new Error('a restauração não trouxe o MANIFESTO.json')
+    const v = await verificarRestaurado(path.join(alvo, path.dirname(m)))
+    if (!v.ok) throw new Error(`restauração com problemas: ${v.problemas.length} (${v.problemas.slice(0, 3).join('; ')})`)
+    return registrarRemoto('ultimaProvaRemota', { quando, ok: true, duracaoMs: Date.now() - inicio, snapshot: ultimo.short_id ?? ultimo.id.slice(0, 8), arquivos: v.manifesto?.componentes.length, schema: v.manifesto?.schema })
+  } catch (e) {
+    return registrarRemoto('ultimaProvaRemota', { quando, ok: false, duracaoMs: Date.now() - inicio, erro: erroSeguro(e, c) })
+  } finally {
+    fs.rmSync(alvo, { recursive: true, force: true })
+  }
+}
+
+/** Para o CLI: a mesma trava de execução do backup (nada de copiar enquanto outro processo faz backup). */
+export async function comTravaDeBackup<T>(fn: () => Promise<T>): Promise<T> {
+  fs.mkdirSync(pastaBackup(), { recursive: true, mode: 0o700 })
+  const trava = path.join(pastaBackup(), 'execucao')
+  adquirirTrava(trava)
+  try {
+    return await fn()
+  } finally {
+    liberarTrava(trava)
   }
 }
 

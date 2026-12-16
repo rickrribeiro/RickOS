@@ -1,7 +1,7 @@
 /**
  * Integração mínima com o restic (criptografia, deduplicação, retenção e verificação são dele; nada de
  * primitivas próprias). Só o que o rickOS usa: version, init (explícito), backup, snapshots, check, restore,
- * forget.
+ * forget e copy (cópia para o repositório remoto, ver servico.ts).
  *
  * Senha: NUNCA em argumentos nem em RESTIC_PASSWORD. Duas fontes: um arquivo 600 (RESTIC_PASSWORD_FILE) ou um
  * comando (RESTIC_PASSWORD_COMMAND), por exemplo o Keychain do macOS:
@@ -35,17 +35,30 @@ export class ErroRestic extends Error {
 
 const SEGURO = /^[\w.@ -]+$/
 
-/** Variáveis de ambiente do processo restic: só o necessário (nada do ambiente do servidor vaza). */
-export function ambienteRestic(c: ConfigRestic): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '', RESTIC_REPOSITORY: c.repositorio, RESTIC_PROGRESS_FPS: '0' }
-  if (c.senha.tipo === 'arquivo') {
-    const st = fs.statSync(c.senha.caminho)
+/** Variáveis da senha (RESTIC_PASSWORD_* ou, com prefixo FROM_, as do repositório de origem de um copy/init). */
+function senhaNoAmbiente(env: NodeJS.ProcessEnv, senha: FonteDaSenha, prefixo: '' | 'FROM_'): void {
+  if (senha.tipo === 'arquivo') {
+    const st = fs.statSync(senha.caminho)
     if ((st.mode & 0o077) !== 0) throw new ErroRestic('o arquivo da senha do backup está acessível a outros usuários (use chmod 600)', null, 'senha')
-    env.RESTIC_PASSWORD_FILE = c.senha.caminho
+    env[`RESTIC_${prefixo}PASSWORD_FILE`] = senha.caminho
   } else {
-    if (!SEGURO.test(c.senha.servico) || !SEGURO.test(c.senha.conta)) throw new ErroRestic('serviço/conta do Keychain com caracteres não permitidos', null, 'senha')
+    if (!SEGURO.test(senha.servico) || !SEGURO.test(senha.conta)) throw new ErroRestic('serviço/conta do Keychain com caracteres não permitidos', null, 'senha')
     // o restic divide o comando em argumentos (sem shell): valores validados acima
-    env.RESTIC_PASSWORD_COMMAND = `/usr/bin/security find-generic-password -s ${c.senha.servico} -a ${c.senha.conta} -w`
+    env[`RESTIC_${prefixo}PASSWORD_COMMAND`] = `/usr/bin/security find-generic-password -s ${senha.servico} -a ${senha.conta} -w`
+  }
+}
+
+/**
+ * Variáveis de ambiente do processo restic: só o necessário (nada do ambiente do servidor vaza). `origem`: o
+ * repositório de onde um `copy`/`init --copy-chunker-params` lê (RESTIC_FROM_*). PATH e HOME seguem porque um
+ * repositório `rclone:` precisa do executável do rclone e da configuração dele (~/.config/rclone).
+ */
+export function ambienteRestic(c: ConfigRestic, origem?: ConfigRestic): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '', RESTIC_REPOSITORY: c.repositorio, RESTIC_PROGRESS_FPS: '0' }
+  senhaNoAmbiente(env, c.senha, '')
+  if (origem) {
+    env.RESTIC_FROM_REPOSITORY = origem.repositorio
+    senhaNoAmbiente(env, origem.senha, 'FROM_')
   }
   return env
 }
@@ -71,8 +84,8 @@ export interface SaidaRestic {
 }
 
 /** Roda o restic com a configuração dada. Lança ErroRestic (mensagem já sanitizada) se o código de saída ≠ 0. */
-export function restic(c: ConfigRestic, args: string[], opts: { cwd?: string } = {}): Promise<SaidaRestic> {
-  const env = ambienteRestic(c)
+export function restic(c: ConfigRestic, args: string[], opts: { cwd?: string; origem?: ConfigRestic } = {}): Promise<SaidaRestic> {
+  const env = ambienteRestic(c, opts.origem)
   return new Promise((resolve, reject) => {
     let stdout = ''
     let stderr = ''
@@ -97,7 +110,7 @@ export function restic(c: ConfigRestic, args: string[], opts: { cwd?: string } =
     filho.on('close', (codigo) => {
       clearTimeout(limite)
       if (codigo === 0) resolve({ stdout, stderr })
-      else reject(new ErroRestic(`restic ${args[0]} falhou (código ${codigo}): ${sanitizar(stderr, c)}`, codigo, classificar(stderr, codigo)))
+      else reject(new ErroRestic(`restic ${args[0]} falhou (código ${codigo}): ${sanitizar(opts.origem ? sanitizar(stderr, opts.origem) : stderr, c)}`, codigo, classificar(stderr, codigo)))
     })
   })
 }
@@ -118,6 +131,19 @@ export async function versao(c: ConfigRestic): Promise<string> {
 /** Inicializa um repositório NOVO (operação explícita; o backup nunca inicializa sozinho). */
 export async function inicializar(c: ConfigRestic): Promise<void> {
   await restic(c, ['init'])
+}
+
+/**
+ * Inicializa o repositório REMOTO com os parâmetros de fragmentação do local (`--copy-chunker-params`): sem isso o
+ * `copy` funciona, mas não deduplica entre os dois e reenvia tudo.
+ */
+export async function inicializarCopia(origem: ConfigRestic, destino: ConfigRestic): Promise<void> {
+  await restic(destino, ['init', '--copy-chunker-params'], { origem })
+}
+
+/** Copia para `destino` os snapshots `rickos` de `origem` que ainda não estão lá (o restic pula os já copiados). */
+export async function copiar(origem: ConfigRestic, destino: ConfigRestic): Promise<void> {
+  await restic(destino, ['copy', '--tag', 'rickos'], { origem })
 }
 
 export async function snapshots(c: ConfigRestic, tags: string[] = []): Promise<SnapshotRestic[]> {

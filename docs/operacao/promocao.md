@@ -167,11 +167,29 @@ O agente não acessa `<dados>`. Você roda com `!`:
 O agente só roda `publicar`, que cria a issue no repositório do `origin` e só depois do seu OK ao texto. Detalhes em
 `erros-em-runtime.md`.
 
-## 9. Central de Decisões: payloads reais (pendente)
+## 9. Central de Decisões: payloads reais
 
-Os adaptadores foram validados **só com fixtures sintéticos** derivados da documentação pública
-(`validado: false` em `shared/decisoes/adaptadores.ts`). O formato real do Claude Code e do Codex ainda não foi
-conferido.
+**Homologado em 2026-12-16** com sessões e conteúdo sintéticos (Claude Code interativo e `-p`, Codex CLI 0.177
+`exec`), servidor Development isolado e hooks de projeto instalados pelo botão de Projetos, ao lado dos hooks
+globais do ai-memory (os dois rodam; nada foi substituído). Conferido:
+
+* **Formato:** as chaves reais de cada evento estão em `server/decisoes/__tests__/payloadsReais.test.ts`; o filtro
+  deixa passar só os campos permitidos (prompt, resposta, mensagem e transcript ficam no processo do agente).
+* **Sessão:** `session_id` estável; `--resume` (Claude) e `exec resume` (Codex) continuam a mesma sessão
+  (`SessionStart source=resume`). O Codex manda `turn_id` por turno; o Claude, não.
+* **Início e fim:** `SessionStart` → `UserPromptSubmit` → `Stop` (turno) → `SessionEnd` (`prompt_input_exit` no
+  `/exit`, `other` no fim do `-p`/`exec`). Esc no modo interativo do Claude dispara `Interrupt` (`source=user`).
+* **Interrupção por sinal:** Ctrl+C no `claude -p` ou no `codex exec` manda só `SessionEnd`, sem `Stop`. O
+  redutor passou a tratar fim de sessão com turno aberto como `interrompida` (antes virava `concluida`).
+* **Deduplicação:** o mesmo payload em até 2 s conta uma vez; `PreToolUse`/`PostToolUse` chegam e são ignorados.
+* **Decisões:** pedido pela CLI, token de agente recusado ao responder, resposta da pessoa, `aguardar` recebe a
+  resposta; resultado por commit registrado e idempotente; `decisoes:update` sai no SSE a cada mudança.
+
+Continuam só pela documentação (`validado: false`): `StopFailure` e `Notification elicitation_dialog` no Claude;
+`PermissionRequest` e subagentes no Codex. O Codex só roda hooks de projeto depois da sua revisão em `/hooks`
+(o `--trust` do `exec` confia na configuração, não nos hooks).
+
+Para repetir a captura (versão nova de um fornecedor):
 
 1. `node <co>/scripts/decisoes/capturar-payloads.mjs preparar --motor ambos`. Cria um repositório **temporário**
    sintético com hooks de projeto.
@@ -184,7 +202,7 @@ conferido.
    O Codex pede a sua revisão de confiança dos hooks.
 3. `node <co>/scripts/decisoes/capturar-payloads.mjs resumo <pasta>`. Gera `resumo-sanitizado.json`: só eventos,
    chaves e formas, nunca valores.
-4. Leia o resumo. Só ele pode ser compartilhado com o agente para virar fixture e marcar `validado: true`.
+4. Leia o resumo. Só ele pode ser compartilhado com o agente para atualizar `payloadsReais.test.ts` e `validado`.
 5. `node <co>/scripts/decisoes/capturar-payloads.mjs limpar <pasta>`.
 
 Não use um projeto real nem prompts com dados seus: a gravação é sanitizada na origem, mas o repositório da
