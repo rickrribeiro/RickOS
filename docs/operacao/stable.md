@@ -44,6 +44,7 @@ Outras garantias, valem nos dois ambientes:
   atual    -> releases/…        o que roda
   anterior -> releases/…        para o rollback
   node     -> <executável Node>  o runtime do Stable (fixado por promover/runtime.mjs)
+  runtime/node-<versão>/bin/node  cópia privada do Node (recomendada; ver "Runtime Node")
   historico.log                 promoções, verificações e rollbacks
 ```
 
@@ -95,7 +96,22 @@ O servidor usa o SQLite embutido no Node (`node:sqlite`), então a versão do No
   o release atual e troca o link de forma atômica. O `promover.mjs --node <caminho>` faz o mesmo junto da
   promoção; promoção e rollback sempre verificam o release com esse Node.
 
-Instalação limpa de um Node estável fora do nvm (recomendada para o LaunchAgent; qualquer uma serve):
+**Recomendado: cópia privada dentro da instalação.** O executável do Node no macOS é autocontido (só bibliotecas do
+sistema) e assinado; uma cópia em `<inst>/runtime/` não muda com `nvm install/uninstall` nem com `brew upgrade`.
+Trocar de Node passa a ser uma decisão explícita: copie a versão nova ao lado e refixe.
+
+```bash
+V=$(<node 24 compatível> -p process.version)
+mkdir -p <inst>/runtime/node-$V/bin && cp -p <node 24 compatível> <inst>/runtime/node-$V/bin/node
+chmod 555 <inst>/runtime/node-$V/bin/node && codesign --verify --strict <inst>/runtime/node-$V/bin/node
+node scripts/stable/runtime.mjs --instalacao <inst> --node <inst>/runtime/node-$V/bin/node
+# vale no próximo início: launchctl bootout/bootstrap do com.rickos.stable (roteiro em promocao.md)
+```
+
+Não apague `<inst>/runtime/node-*` antigos enquanto um release em `releases/` depender deles para rollback (o
+rollback revalida o Node fixado contra o release de destino).
+
+Outras origens (qualquer uma serve):
 
 ```bash
 # opção 1: Homebrew            brew install node@24  → /opt/homebrew/opt/node@24/bin/node
