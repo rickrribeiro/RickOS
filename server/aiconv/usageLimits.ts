@@ -73,9 +73,14 @@ export function parseResetTime(text: string, now = new Date()): string | null {
 export function parseUsageOutput(out: string, now = new Date()): ClaudeUsageLimit[] {
   const limits: ClaudeUsageLimit[] = []
   for (const line of out.split('\n')) {
-    const m = /^\s*Current (session|week)(?:\s*\(([^)]+)\))?\s*:\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(.+?))?\s*$/i.exec(line)
+    // depois do "used" vêm trechos separados por "·" ("2h 47m of 5h", "day 6 of 7", "resets …"): só o "resets" importa
+    const m = /^\s*Current (session|week)(?:\s*\(([^)]+)\))?\s*:\s*(\d+(?:\.\d+)?)%\s*used\b(.*)$/i.exec(line)
     if (!m) continue
-    const resetsText = m[4]?.trim() || null
+    const resets = m[4]
+      .split('·')
+      .map((s) => s.trim())
+      .find((s) => /^resets\s+/i.test(s))
+    const resetsText = resets?.replace(/^resets\s+/i, '').trim() || null
     limits.push({
       kind: m[1].toLowerCase() === 'session' ? 'session' : 'week',
       scope: m[2]?.trim() || null,
