@@ -726,6 +726,21 @@ export function SettingsPage(): React.ReactElement {
           {tab === 'ia' && (
             <>
               <div className="chart-section" style={{ maxWidth: 560, marginTop: 16 }}>
+                <div className="chart-title">{tr('settings.iaInterruptorTitulo')}</div>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, marginTop: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={values['ia_desligada'] !== '1'}
+                    onChange={(e) => emSegundoPlano(set('ia_desligada', e.target.checked ? '0' : '1'))}
+                    style={{ marginTop: 3 }}
+                  />
+                  <span>
+                    {tr('settings.iaInterruptorLigada')}
+                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)' }}>{tr('settings.iaInterruptorDesc')}</span>
+                  </span>
+                </label>
+              </div>
+              <div className="chart-section" style={{ maxWidth: 560, marginTop: 16 }}>
                 <div className="chart-title">{tr('settings.inteligenciaArtificial')}</div>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '6px 0 12px' }}>
                   {tr('settings.iaCardDesc')}
