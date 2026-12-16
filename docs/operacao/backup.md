@@ -134,9 +134,49 @@ Para aplicar a retenção à mão: `npm run backup -- retencao`.
 2. **Mensal:** `restic -r <REPO> check --read-data-subset 10%`, que lê os dados de verdade.
 3. **Trimestral:** um exercício de recuperação completo, seguindo o runbook abaixo.
 
+## Backup remoto (fora do Mac)
+
+O repositório local continua sendo o principal. Com `remoto` no `config.json`, depois de cada backup agendado ou
+manual bem-sucedido o rickOS roda `restic copy`: os snapshots que ainda não estão no remoto vão para lá, já
+criptografados pelo restic (o destino só vê blocos cifrados). Os snapshots `pre-atualizacao`/`pre-operacao` não
+esperam a rede e seguem no próximo backup agendado. Uma falha na cópia vira aviso e notificação, e o backup local
+continua valendo. **Não há retenção no remoto:** nada é apagado lá (a deduplicação mantém o crescimento pequeno).
+Ligar a retenção remota é uma decisão sua.
+
+Destino usado: Google Drive pelo [rclone](https://rclone.org/drive/), sem o app do Google Drive e sem
+espelhamento local. A senha é a mesma do repositório local (o mesmo item do Keychain).
+
+Configuração (uma vez). No Stable, `B` abaixo é
+`RICKOS_ENV=stable RICKOS_DATA_DIR="<dados>" ~/rickOS-stable/node ~/rickOS-stable/atual/dist-server/backup.js`:
+
+1. `brew install rclone`.
+2. **No seu terminal** (o token do Google fica em `~/.config/rclone/rclone.conf` e não deve passar por agente):
+   `rclone config create rickos-gdrive drive scope=drive.file`. O navegador abre o login do Google. Com
+   `drive.file`, o rclone só enxerga os arquivos que ele mesmo criou.
+3. `B remoto-configurar rclone:rickos-gdrive:rickos-restic`.
+4. `B remoto-inicializar`. Cria o repositório remoto com os parâmetros de fragmentação do local, para deduplicar.
+5. `B remoto-copiar`. A primeira cópia leva todos os snapshots; as seguintes, só os novos.
+6. `B remoto-provar`. Restaura o snapshot mais recente **do remoto** numa pasta temporária 700, confere
+   manifesto, SHA-256, `integrity_check` e schema, apaga a pasta e imprime só o resultado. Repita a cada trimestre.
+
+`B estado` mostra `ultimaCopiaRemota` e `ultimaProvaRemota`.
+
+### Perda total do Mac
+
+Guarde fora do Mac, sob seu controle:
+
+1. a **senha do backup** (gerenciador de senhas e uma cópia offline, por exemplo impressa);
+2. o acesso à **conta Google** (com os códigos de recuperação da verificação em duas etapas);
+3. o nome do repositório: `rickos-restic`, na raiz do Drive.
+
+Num Mac novo: `brew install restic rclone`; `rclone config create rickos-ler drive scope=drive.readonly` (leitura
+de todo o Drive, o que funciona mesmo que o cliente OAuth seja outro); depois siga o runbook abaixo com
+`<REPO> = rclone:rickos-ler:rickos-restic`. Sem o rclone, baixe a pasta `rickos-restic` pelo drive.google.com e use
+`<REPO> = <pasta baixada>`.
+
 ## Recuperação numa máquina nova (runbook)
 
-Você precisa do repositório (disco ou destino remoto) e da senha do gerenciador de senhas. O rickOS não é
+Você precisa do repositório (disco, ou o remoto da seção anterior) e da senha do gerenciador de senhas. O rickOS não é
 necessário para os passos 1–5.
 
 1. Instale o restic (e o `sqlite3`, que já vem no macOS).

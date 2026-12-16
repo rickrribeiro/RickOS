@@ -10,8 +10,8 @@ import { execFileSync } from 'node:child_process'
 import { after, describe, it } from 'node:test'
 import * as dbm from '../database/db'
 import { verificarRestaurado } from '../backup/captura'
-import { inicializar, restaurar, snapshots, verificar, versao, aplicarRetencao, type ConfigRestic } from '../backup/restic'
-import { executarBackup } from '../backup/servico'
+import { inicializar, inicializarCopia, restaurar, snapshots, verificar, versao, aplicarRetencao, type ConfigRestic } from '../backup/restic'
+import { copiarRemoto, executarBackup, lerEstado, provarRemoto, resticRemoto, type ConfigBackup } from '../backup/servico'
 import { montarInstalacao } from './fixtures/instalacao-sintetica'
 
 const BIN = process.env.RICKOS_TESTE_RESTIC
@@ -63,5 +63,39 @@ describe('restic real (repositório local temporário)', () => {
     await assert.rejects(snapshots({ ...restic, senha: { tipo: 'arquivo', caminho: errada } }), (e: Error & { tipo?: string }) => e.tipo === 'senha')
     await aplicarRetencao(restic, { diarios: 7, semanais: 4, mensais: 12 })
     assert.equal((await snapshots(restic, ['rickos'])).length, 1)
+  })
+
+  it('cópia remota: init com os parâmetros do local → copy → backup novo copiado junto → prova a partir do remoto', { skip: !BIN && 'defina RICKOS_TESTE_RESTIC=<executável> para rodar' }, async () => {
+    dbm.closeDb()
+    await montarInstalacao(path.join(base, 'instalacao-remota'))
+    const senha = path.join(base, 'senha-remota')
+    fs.writeFileSync(senha, crypto.randomBytes(24).toString('base64'), { mode: 0o600 })
+    const restic: ConfigRestic = { binario: BIN!, repositorio: path.join(base, 'repo-local'), senha: { tipo: 'arquivo', caminho: senha }, limiteMs: 120_000 }
+    const staging = path.join(base, 'staging-remoto')
+    fs.mkdirSync(staging, { mode: 0o700 })
+    // o "remoto" é outra pasta local: o restic trata rclone:/sftp:/s3: pela mesma interface
+    const config: ConfigBackup = { formato: 1, ativo: true, restic, intervaloHoras: 0, retencao: { diarios: 7, semanais: 4, mensais: 12, automatica: false }, staging, remoto: { ativo: true, repositorio: path.join(base, 'repo-remoto') } }
+    await inicializar(restic)
+    assert.equal((await executarBackup('pre-operacao', { config })).tentativa.ok, true)
+    assert.equal(lerEstado().ultimaCopiaRemota ?? null, null, 'pré-operação não espera a rede')
+    await inicializarCopia(restic, resticRemoto(config))
+    const c = await copiarRemoto(config)
+    assert.equal(c.ok, true, c.erro)
+    assert.equal((await snapshots(resticRemoto(config), ['rickos'])).length, 1)
+    const r = await executarBackup('manual', { config })
+    assert.equal(r.tentativa.ok, true, r.tentativa.erro)
+    assert.equal(lerEstado().ultimaCopiaRemota?.ok, true)
+    assert.equal((await snapshots(resticRemoto(config), ['rickos'])).length, 2)
+    const p = await provarRemoto(config)
+    assert.equal(p.ok, true, p.erro)
+    assert.equal(p.schema, dbm.versaoAlvo())
+    assert.ok(!fs.readdirSync(staging).some((n) => n.startsWith('rickos-prova-remota-')), 'a pasta da prova é apagada')
+    // remoto fora do ar: o backup local continua valendo, a cópia falha registrada e sem o caminho do repositório
+    const fora: ConfigBackup = { ...config, remoto: { ativo: true, repositorio: path.join(base, 'remoto-inexistente') } }
+    const r2 = await executarBackup('manual', { config: fora })
+    assert.equal(r2.tentativa.ok, true)
+    const e = lerEstado().ultimaCopiaRemota
+    assert.equal(e?.ok, false)
+    assert.ok(e?.erro && !e.erro.includes(base), e?.erro)
   })
 })
