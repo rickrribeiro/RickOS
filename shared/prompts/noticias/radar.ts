@@ -1,5 +1,4 @@
 import { definirChamada, ex } from '../definicao'
-import { EX_MEMORIA } from '../exemplos'
 import { MODELO_NOTICIAS } from './resumoCategoria'
 
 /**
@@ -65,7 +64,7 @@ export const noticiasRadar = definirChamada<{
     desde: ex('data'),
     ate: ex('data'),
     maxItens: 8,
-    memoria: EX_MEMORIA,
+    memoria: ex('bloco de Memória Pessoal'),
     candidatos: `[1] ${ex('título da novidade')}\n    ${ex('tipo de fonte')} · ${ex('fonte')} · ${ex('data')} · ${ex('domínio')} · ${ex('métricas')}\n    ${ex('descrição')}`
   }
 })
