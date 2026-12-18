@@ -116,6 +116,14 @@ function scanRoot(root: string, base: Omit<ClaudeSkillInfo, 'id' | 'name' | 'des
 
 let cache: { at: number; items: ClaudeSkillInfo[] } | null = null
 
+function caminhoReal(file: string): string {
+  try {
+    return fs.realpathSync(file)
+  } catch {
+    return file
+  }
+}
+
 export function listClaudeSkills(projects: ProjectRef[], fresh = false): ClaudeSkillInfo[] {
   if (!fresh && cache && Date.now() - cache.at < 15_000) return cache.items
   const items: ClaudeSkillInfo[] = []
@@ -124,15 +132,25 @@ export function listClaudeSkills(projects: ProjectRef[], fresh = false): ClaudeS
   }
   const seen = new Set<string>()
   for (const p of projects) {
+    // Repos de um workspace podem ter `.claude/skills` como symlink para a raiz: o mesmo arquivo entra
+    // uma vez só por projeto. Entre projetos (e contas) repete, porque o autocompletar filtra por eles.
+    const arquivos = new Set<string>()
+    const semRepetir = (lista: ClaudeSkillInfo[]): ClaudeSkillInfo[] =>
+      lista.filter((s) => {
+        const real = caminhoReal(s.path)
+        if (arquivos.has(real)) return false
+        arquivos.add(real)
+        return true
+      })
     const root = path.join(p.localPath.replace(/^~(?=$|\/)/, os.homedir()), '.claude')
     if (seen.has(root) || !fs.existsSync(root)) continue
     seen.add(root)
-    items.push(...scanRoot(root, { scope: 'project', source: p.name, configDir: null, projectId: p.id }))
+    items.push(...semRepetir(scanRoot(root, { scope: 'project', source: p.name, configDir: null, projectId: p.id })))
     for (const r of p.repos ?? []) {
       const sub = path.join(r.dir, '.claude')
       if (seen.has(sub) || !fs.existsSync(sub)) continue
       seen.add(sub)
-      items.push(...scanRoot(sub, { scope: 'project', source: `${p.name} · ${r.name}`, configDir: null, projectId: p.id }))
+      items.push(...semRepetir(scanRoot(sub, { scope: 'project', source: `${p.name} · ${r.name}`, configDir: null, projectId: p.id })))
     }
   }
   items.sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name))
